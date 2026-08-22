@@ -31,6 +31,7 @@ export default function ReportsIndexScreen() {
   const [reports, setReports] = useState<IncidentReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [mine, setMine] = useState(!isLeadership);
 
   const topPad = useTopPad();
@@ -41,8 +42,12 @@ export default function ReportsIndexScreen() {
     try {
       const data = await ApiService.getIncidentReports(mine ? { mine: true } : {});
       setReports(data);
+      setLoadError(false);
     } catch (e) {
-      console.error(e);
+      // M3: Netzfehler ist KEIN „keine Protokolle" — der Fehlerzustand ist
+      // getrennt, damit niemand glaubt, seine Protokolle seien weg.
+      console.error("Failed to load reports:", e);
+      setLoadError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -124,6 +129,21 @@ export default function ReportsIndexScreen() {
         ListEmptyComponent={
           loading ? (
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
+          ) : loadError ? (
+            <View style={styles.empty}>
+              <Ionicons name="cloud-offline-outline" size={52} color={theme.danger} />
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("report.loadError", lang)}</Text>
+              <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("report.loadErrorDesc", lang)}</Text>
+              <Pressable
+                onPress={() => { setLoading(true); void load(); }}
+                accessibilityRole="button"
+                accessibilityLabel={t("common.retry", lang)}
+                style={[styles.retryBtn, { borderColor: theme.tint }]}
+              >
+                <Ionicons name="refresh" size={16} color={theme.tint} />
+                <Text style={[styles.retryBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
+              </Pressable>
+            </View>
           ) : (
             <View style={styles.empty}>
               <Ionicons name="document-text-outline" size={52} color={theme.textTertiary} />
@@ -215,6 +235,19 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   newBtnText: { color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  retryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 11,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    backgroundColor: "transparent",
+    marginTop: 8,
+  },
+  retryBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   filterRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
   filterBtn: {
     paddingHorizontal: 14,
