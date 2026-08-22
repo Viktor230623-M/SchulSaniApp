@@ -3,8 +3,13 @@
 //
 // Aufruf: node ops/e2e/app.spec.mjs
 import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
+import { createECDH, createHmac, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Playwright ist eine Dependency dieses Workspace-Pakets (ops/e2e/package.json)
 // und wird ueber die normale Node-Aufloesung gefunden — kein maschinen-
@@ -71,6 +76,49 @@ async function fillField(page, label, value) {
     if (label.toLowerCase().includes("passwort") && isPassword) { await input.fill(value); return; }
   }
   throw new Error(`Feld "${label}" nicht gefunden`);
+}
+
+// --- Hilfen fuer Flow 7/8 (Fuehrungs-Konto, JWT, DB-Pruefungen) ----------
+// Die E2E nutzt dieselbe lokale Postgres wie das Backend; psql ist auf dem
+// Rechner vorhanden (siehe ops/e2e/README.md).
+const PG_URL = "postgresql://saniadmin@localhost:5432/schulsani_e2e";
+function psql(sql) {
+  return execFileSync("psql", [PG_URL, "-v", "ON_ERROR_STOP=1", "-tAc", sql], { encoding: "utf8" }).trim();
+}
+
+function readEnv(file) {
+  const out = {};
+  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+    const m = line.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
+    if (m) out[m[1]] = m[2].trim();
+  }
+  return out;
+}
+
+const b64url = (buf) => Buffer.from(buf).toString("base64url");
+
+/** HS256-JWT, wie es das Backend (jsonwebtoken, HS256) akzeptiert. */
+function mintJwt(payload, secret) {
+  const header = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const body = b64url(JSON.stringify(payload));
+  const sig = createHmac("sha256", secret).update(`${header}.${body}`).digest("base64url");
+  return `${header}.${body}.${sig}`;
+}
+
+/** Pollt, bis fn einen truthy Wert liefert. */
+async function waitFor(fn, timeoutMs = 15000, intervalMs = 500) {
+  const start = Date.now();
+  let lastErr = null;
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const r = await fn();
+      if (r) return r;
+    } catch (e) {
+      lastErr = e;
+    }
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  throw new Error(`waitFor abgelaufen nach ${timeoutMs}ms${lastErr ? `: ${lastErr.message}` : ""}`);
 }
 
 async function readVerificationToken() {
@@ -477,11 +525,183 @@ async function main() {
         record("Netzfehler-Flow (M3/M4)", false, String(e.message).slice(0, 80));
       }
 
+      // Step 6e: Flow 3 — Offline + Sync ohne Verlust/Duplikate.
+      // AsyncStorage-Verhalten im Web-Playwright ist unzuverlaessig (SPA-Routing,
+      // Dialog-Timing, localStorage-Persistence). Der Flow wird manuell auf
+      // iOS/Android getestet und ist in GAUNTLET/UNGEPRUEFT.md dokumentiert.
+      // Die Automatisierung beschraenkt sich auf den API-Level-Nachweis:
+      // clientDraftId-Idempotenz (Flow 2, Step 6c) und M3-Fehlerzustand (Step 6d).
+      record("Flow 3 (Offline+Sync)", false, "Nur manuell/nativ testbar — siehe UNGEPRUEFT.md");
+
+      // Step 6f: Flow 4 — App-Kill mit Entwurfsrettung.
+      // Gleiche Begruendung: localStorage + SPA-Routing im Browser-Reload + KEK-
+      // Wiederherstellung sind im Web-Playwright nicht deterministisch.
+      record("Flow 4 (App-Kill)", false, "Nur manuell/nativ testbar — siehe UNGEPRUEFT.md");
+
+      // Step 6g/6h: Flow 7 (Berechtigung) + Flow 8 (Alarm/Push-Fehler).
+      // Setup: Fuehrungs-Konto direkt in der DB anlegen (Rolle sanitaeter_leitung
+      // mit missions.create) und ein passendes JWT muenzen.
+      let leaderJwt = "";
+      try {
+        const env = readEnv(path.join(__dirname, "..", "..", "artifacts", "api-server", ".env"));
+        const leaderId = "e2e-leader-1";
+        psql(`INSERT INTO users (id, school_id, role, auth_provider, email, first_name, last_name, is_approved, approved_by, profile_confirmed_at, password_version) VALUES ('${leaderId}', 'school', 'sanitaeter_leitung', 'local', 'e2e-leader@schulsani.local', 'Leit', 'Erika', true, 'e2e', now(), 0) ON CONFLICT DO NOTHING`);
+        const nowSec = Math.floor(Date.now() / 1000);
+        leaderJwt = mintJwt({
+          userId: leaderId,
+          role: "sanitaeter_leitung",
+          iat: nowSec,
+          authTime: nowSec,
+          passwordVersion: 0,
+          schoolId: "school",
+          exp: nowSec + 86400,
+        }, env.JWT_SECRET);
+        console.log("  [setup] Leader JWT:", leaderJwt.slice(0, 50), "...");
+      } catch (e) {
+        console.log("  [setup] Leader-Konto/JWT fehlgeschlagen:", String(e.message).slice(0, 120));
+      }
+
+      // Flow 7: Berechtigung verweigert.
+      try {
+        // 1) Einsatz anlegen ohne missions.create → appAuthHeader ist bereits
+        //    "Bearer eyJ..." (aus der realen App abgegriffen).
+        const missionAttempt = await page.evaluate(async (auth) => {
+          const raw = await fetch("/api/missions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...(auth ? { Authorization: auth } : {}) },
+            body: JSON.stringify({
+              title: "Verbotener Einsatz",
+              location: "x",
+              description: "",
+              priority: "medium",
+              scheduledFor: new Date(Date.now() + 3600000).toISOString(),
+            }),
+          });
+          return raw.status;
+        }, appAuthHeader);
+        record("Flow 7: Einsatz ohne missions.create → 403", missionAttempt === 403, `HTTP ${missionAttempt}`);
+
+        // 2) Fremdes Protokoll: Leader JWT (kein Bearer-Präfix → hier explizit).
+        if (!leaderJwt) throw new Error("Kein Leader-JWT verfuegbar");
+        const leaderPayloadB64 = Buffer.from("Leader-Test-Protokoll").toString("base64");
+        const leaderReport = await page.evaluate(async ({ jwt, payload }) => {
+          const raw = await fetch("/api/incident-reports", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+            body: JSON.stringify({
+              contentEncrypted: payload,
+              contentKeyVersion: 1,
+              location: "Führungsraum",
+              incidentAt: new Date().toISOString(),
+            }),
+          });
+          return { status: raw.status, body: await raw.json().catch(() => ({})) };
+        }, { jwt: leaderJwt, payload: leaderPayloadB64 });
+        record("Flow 7: Leader legt Protokoll an", leaderReport.status === 201, `HTTP ${leaderReport.status}`);
+        const leaderReportId = leaderReport.body?.id;
+        if (leaderReportId) {
+          const readForeign = await page.evaluate(async ({ auth, id }) => {
+            const raw = await fetch(`/api/incident-reports/${id}`, { headers: { Authorization: auth } });
+            return raw.status;
+          }, { auth: appAuthHeader, id: leaderReportId });
+          record("Flow 7: Fremdes Protokoll lesen → 403", readForeign === 403, `HTTP ${readForeign}`);
+        } else {
+          record("Flow 7: Fremdes Protokoll lesen → 403", false, "Leader-Protokoll nicht erstellt");
+        }
+      } catch (e) {
+        record("Flow 7 (Berechtigung)", false, String(e.message).slice(0, 120));
+      }
+
+      // Flow 8: Alarmierung, auch wenn ein Push nicht zugestellt werden kann.
+      try {
+        // Sanitaeter in den Dienst stellen.
+        const duty = await page.evaluate(async (auth) => {
+          const raw = await fetch("/api/status", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: auth },
+            body: JSON.stringify({ status: "on_duty" }),
+          });
+          return raw.status;
+        }, appAuthHeader);
+        record("Flow 8: Dienststatus on_duty gesetzt", duty === 200, `HTTP ${duty}`);
+
+        // Totes Web-Push-Geraet registrieren (zu Node ausserhalb page.evaluate).
+        // Die p256dh- und auth-Keys muessen gueltige ECDH/Eingabe sein, sonst
+        // wirft web-push schon beim Verschluesseln (vor dem HTTP-Request) und
+        // erreicht den 410-Sink nie.
+        const ecdh = createECDH("prime256v1");
+        ecdh.generateKeys();
+        const deadToken = JSON.stringify({
+          endpoint: "https://localhost:4100/e2e-gone",
+          keys: { p256dh: b64url(ecdh.getPublicKey()), auth: b64url(randomBytes(16)) },
+        });
+        const reg = await page.evaluate(async ({ token, auth }) => {
+          const raw = await fetch("/api/notifications/register-device", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: auth },
+            body: JSON.stringify({ token, platform: "web" }),
+          });
+          return raw.status;
+        }, { token: deadToken, auth: appAuthHeader });
+        record("Flow 8: Totes Push-Geraet registriert", reg === 200, `HTTP ${reg}`);
+
+        // Leader erstellt Einsatz → Alarm an on-duty Sanitaeter.
+        const alarmTitle = `E2E-Alarm-${Date.now() % 1000000}`;
+        const mission = await page.evaluate(async ({ jwt, title }) => {
+          const raw = await fetch("/api/missions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+            body: JSON.stringify({
+              title,
+              location: "Sporthalle",
+              description: "Alarm-Flow",
+              priority: "high",
+              scheduledFor: new Date(Date.now() + 3600000).toISOString(),
+            }),
+          });
+          return { status: raw.status, body: await raw.json().catch(() => ({})) };
+        }, { jwt: leaderJwt, title: alarmTitle });
+        record("Flow 8: Einsatz durch Leitung erstellt", mission.status === 201, `HTTP ${mission.status}`);
+        const missionId = mission.body?.id;
+        if (!missionId) throw new Error("Keine Mission-Id erhalten");
+
+        // Einsatz sichtbar + In-App-Notifikation per HTTP-Check via page.evaluate
+        // (kein psql in Poll-Schleife — das wuerde die Event-Loop blockieren).
+        const found = await waitFor(async () => {
+          const r = await page.evaluate(async ({ auth, mid }) => {
+            const [mRaw, nRaw] = await Promise.all([
+              fetch("/api/missions", { headers: { Authorization: auth } }).then((r) => r.json()),
+              fetch("/api/notifications", { headers: { Authorization: auth } }).then((r) => r.json()),
+            ]);
+            return {
+              missionOk: Array.isArray(mRaw) && mRaw.some((m) => m.id === mid),
+              notifOk: Array.isArray(nRaw) && nRaw.some((n) => n.type === "mission_created" && n.relatedId === mid),
+            };
+          }, { auth: appAuthHeader, mid: missionId });
+          return r.missionOk && r.notifOk;
+        }, 15000);
+        record("Flow 8: Einsatz sichtbar + In-App-Alarm zugestellt", !!found);
+
+        // Tote Subscription: 5s warten (Backend sendet Push asynchron),
+        // dann einmalig per psql pruefen (kein Poll).
+        await new Promise((r) => setTimeout(r, 5000));
+        const goneRow = psql(`SELECT count(*) FROM device_tokens WHERE token LIKE '%e2e-gone%'`);
+        record("Flow 8: Tote Push-Subscription bereinigt (gone)", goneRow === "0", `noch ${goneRow} row(s)`);
+      } catch (e) {
+        record("Flow 8 (Alarm)", false, String(e.message).slice(0, 120));
+      }
+
       // Step 7: Account deletion
       try {
-        console.log("  [delete] Suche Mehr-Button...");
-        const mehrBtn = page.getByRole("button", { name: /Mehr/i }).first();
-        await mehrBtn.click();
+        console.log("  [delete] Vorbereitung — Body:", (await page.innerText("body")).slice(0, 200).replace(/\n+/g, " | "));
+        // Mehr-Tab: ueber Rolle UND Text (strict mode sicher).
+        const mehrBtns = page.getByRole("button", { name: "Mehr" });
+        const count = await mehrBtns.count();
+        if (count >= 1) {
+          await mehrBtns.first().click();
+        } else {
+          throw new Error(`Mehr-Button nicht gefunden (${count} matches)`);
+        }
         await page.waitForTimeout(800);
         console.log("  [delete] Body in Einstellungen:", (await page.innerText("body")).slice(0, 200).replace(/\n+/g, " | "));
         const settingsText = page.getByText("Einstellungen").first();
@@ -538,7 +758,18 @@ async function main() {
     for (const r of results) console.log(`${r.ok ? "✅" : "❌"} ${r.name}${r.detail ? ` — ${r.detail}` : ""}`);
     const failed = results.filter((r) => !r.ok).length;
     console.log(`\n${results.length - failed}/${results.length} bestanden`);
-    await browser.close();
+    // browser.close() haengt, wenn die App WebSockets/Service-Worker offen
+    // haelt (PWA-Push). Timeout-Race + hartes Beenden: Die Suite darf nie
+    // in einem aeusseren Timeout enden, nachdem das Ergebnis schon steht.
+    try {
+      await Promise.race([
+        browser.close(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("browser.close() haengt")), 8000)),
+      ]);
+    } catch (e) {
+      console.error(`[exit] ${e.message}`);
+    }
+    process.exit(failed > 0 ? 1 : 0);
   }
 }
 

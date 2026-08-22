@@ -630,6 +630,7 @@ export default function ReportScreen() {
         {/* Header */}
         <View style={styles.headerRow}>
           <Pressable
+            testID="report-form-back-btn"
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
             style={styles.backBtn}
           >
