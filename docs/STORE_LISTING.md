@@ -52,6 +52,8 @@ Demo-Zugang für den Review:
 - Instanz: https://demo.schulsaniapp.com (Web) bzw. App mit Demo-Build
 - Account: siehe beigelegte Review-Zugangsdaten (Schul-Code und Konto werden
   vor Einreichung frisch angelegt und in den Review Notes hinterlegt)
+- Frische Zugangsdaten + fertiger Review-Notes-Text: `ops/e2e/make-review-access.sh`
+  (M9) — vor jeder Einreichung neu ausführen, nie denselben Account zweimal verwenden
 
 Hinweise:
 - Einsatzprotokolle sind Ende-zu-Ende verschlüsselt; Inhalte sind serverseitig nie lesbar.
@@ -72,6 +74,7 @@ Hinweise:
 | Icon | 512×512 (aus 1024er ableiten) |
 | Feature-Graphic | 1024×500, markengrün, Logo + Name (noch zu erstellen) |
 | Datenschutzerklärung | `https://schulsaniapp.com/datenschutz.html` |
+| Kontolöschung (Google Data-Deletion-URL) | `https://schulsaniapp.com/konto-loeschen.html` — in Play Console unter „Data deletion" eintragen (Pflicht ab 2024) |
 | Altersfreigabe (IARC) | Fragebogen ausfüllen (Gesundheitsbezug) |
 | Data-Safety-Form | Kontaktinfos, IDs, Gesundheitsdaten (verschlüsselt, nicht geteilt, keine Erhebung für Werbung) |
 
