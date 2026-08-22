@@ -15,7 +15,9 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { AppGateScreen } from "@/components/AppGateScreen";
 import { GlassLoader } from "@/components/GlassLoader";
+import { useAppGate } from "@/hooks/useAppGate";
 import { recordCrash, uploadCrashLog } from "@/services/crashReporter";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import ApiService, { setAuthToken } from "@/services/ApiService";
@@ -66,6 +68,7 @@ function RootLayoutNav() {
   const user = useAppStore((s) => s.user);
   const cryptoLocked = useAppStore((s) => s.cryptoLocked);
   const profileConfirmedAt = user?.profileConfirmedAt;
+  const { gate } = useAppGate();
   const needsProfileConfirmation = authStatus === "authed" && profileConfirmedAt === null;
   const needsPasswordChange = authStatus === "authed" && user?.mustChangePassword === true;
 
@@ -136,6 +139,13 @@ function RootLayoutNav() {
       router.navigate(pending as Parameters<typeof router.navigate>[0]);
     }
   }, [authStatus, cryptoLocked]);
+
+  // M7 — Kill-Switch / Wartung / Force-Update: Solange das Gate nicht "ok" ist,
+  // wird KEINE Navigation gerendert. Fail-open: Ist der Status nicht abrufbar,
+  // bleibt der Zustand "ok" und die App startet normal.
+  if (gate.status !== "ok") {
+    return <AppGateScreen gate={gate} />;
+  }
 
   // Solange die Sitzung geprueft wird, weder Anwendung noch Anmeldung zeigen —
   // ein angemeldeter Nutzer soll dabei nicht kurz den Login-Bildschirm sehen.

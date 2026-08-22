@@ -22,6 +22,13 @@ import { fromBase64, toBase64 } from "./crypto/encoding";
 const API_BASE = `https://${process.env["EXPO_PUBLIC_DOMAIN"]}/api`;
 
 /** Anmeldeweg dieser Installation, wie ihn GET /auth/providers liefert. */
+export interface AppStatus {
+  minVersion: { ios: string; android: string };
+  killSwitch: boolean;
+  maintenance: boolean;
+  checkedAt: string;
+}
+
 export interface AuthProviderInfo {
   key: string;
   displayName: string;
@@ -587,6 +594,36 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       isTealUnlocked: data.isTealUnlocked,
       token: data.token,
     };
+  },
+
+  /**
+   * M7 — App-Status (Force-Update/Kill-Switch). Oeffentlicher Endpunkt, kein
+   * Login noetig. Wirft bei Netzfehler/Timeout: Der Aufrufer muss dann
+   * fail-open entscheiden (App startet normal, wenn der Status nicht
+   * abrufbar ist — ein Serverausfall darf die App nicht sperren).
+   */
+  async getAppStatus(): Promise<AppStatus> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8_000);
+    try {
+      const resp = await fetch(`${API_BASE}/app/status`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!resp.ok) throw new Error("App-Status nicht abrufbar");
+      const data = await resp.json();
+      return {
+        minVersion: {
+          ios: data.minVersion?.ios ?? "0.0.0",
+          android: data.minVersion?.android ?? "0.0.0",
+        },
+        killSwitch: data.killSwitch === true,
+        maintenance: data.maintenance === true,
+        checkedAt: data.checkedAt ?? new Date().toISOString(),
+      };
+    } finally {
+      clearTimeout(timeout);
+    }
   },
 
   /**

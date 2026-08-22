@@ -3,6 +3,15 @@ import { APP_NAME } from "@/constants/appConfig";
 
 const translations = {
   de: {
+    gate: {
+      updateTitle: "App-Update erforderlich",
+      updateDesc: "Für diese Version der SchulSaniApp ist ein Update nötig. Bitte lade die neueste Version aus dem Store, um die App weiter zu nutzen.",
+      updateNow: "Jetzt aktualisieren",
+      maintenanceTitle: "Wartungsarbeiten",
+      maintenanceDesc: "Die SchulSaniApp wird gerade gewartet. Bitte versuche es in ein paar Minuten erneut.",
+      blockedTitle: "App vorübergehend gesperrt",
+      blockedDesc: "Die SchulSaniApp ist vorübergehend gesperrt. Bitte versuche es später erneut.",
+    },
     tabs: {
       news: "Neuigkeiten",
       newsShort: "News",
@@ -823,6 +832,15 @@ const translations = {
     },
   },
   en: {
+    gate: {
+      updateTitle: "App update required",
+      updateDesc: "A newer version of SchulSaniApp is required. Please update the app from the store to continue.",
+      updateNow: "Update now",
+      maintenanceTitle: "Maintenance",
+      maintenanceDesc: "SchulSaniApp is under maintenance. Please try again in a few minutes.",
+      blockedTitle: "App temporarily blocked",
+      blockedDesc: "SchulSaniApp is temporarily blocked. Please try again later.",
+    },
     tabs: {
       news: "News",
       newsShort: "News",
