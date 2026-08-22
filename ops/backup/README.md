@@ -42,10 +42,24 @@ eintragen (siehe `schulsani-backup.service`).
 
 `schulsani-restore-test.sh` vierteljaehrlich ausfuehren und das Ergebnis notieren.
 
-## Offener Punkt
+## Offsite-Kopie (M6)
 
-Die Sicherungen liegen auf derselben Platte wie die Produktivdatenbank. Sie
-schuetzen gegen versehentliches Loeschen, fehlerhafte Migrationen und
-Datenbankdefekte, **nicht** gegen einen Ausfall des Speichermediums. Vor dem
-Produktivbetrieb muss eine verschluesselte, raeumlich getrennte Kopie mit
-regelmaessiger Wiederherstellungsprobe eingerichtet und nachgewiesen werden.
+Das Backup-Skript kopiert die verschluesselte Sicherung nach der lokalen
+Erstellung automatisch auf ein raeumlich getrenntes Ziel, wenn
+`SCHULSANI_OFFSITE_TARGET` gesetzt ist (rsync-Ziel, z. B. Netcup Storage-Box):
+
+```sh
+# in der systemd-Unit oder /etc/environment:
+SCHULSANI_OFFSITE_TARGET="rsync://backup@u12345.your-storagebox.de:23/schulsani"
+```
+
+Schlaegt die Offsite-Kopie fehl, bricht das Skript mit Fehler ab (sichtbar im
+systemd-Journal); die lokale Sicherung bleibt erhalten. Die Offsite-Kopie ist
+verschluesselt (AES256, Passphrase in `/root/.schulsani-backup.key`), die
+Storage-Box selbst kennt den Inhalt nicht. Einmal einrichten, dann prueft der
+vierteljaerliche Restore-Test auch die Offsite-Kopie: Datei herunterladen und
+`schulsani-restore-test.sh` gegen sie laufen lassen.
+
+**Nachweis (M6):** Nach Einrichtung einmal komplett durchspielen und das
+Ergebnis im Betriebshandbuch notieren — lokale Sicherung + Offsite-Kopie +
+Restore aus der Offsite-Kopie.
