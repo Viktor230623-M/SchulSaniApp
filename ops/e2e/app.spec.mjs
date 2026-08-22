@@ -265,7 +265,9 @@ async function main() {
       await fillField(page, "Passwort", PASSWORD);
       await snap(page, "05-login-filled");
       await page.getByRole("button", { name: "Anmelden" }).first().click();
-      await page.waitForTimeout(3000);
+      // Der Passwort-Proof (libsodium, scrypt-aehnlich) laeuft im Browser und
+      // braucht je nach Maschine 2-8s — grosszuegig warten.
+      await page.waitForTimeout(9000);
       await snap(page, "06-after-login");
       const afterLogin = await page.innerText("body").catch(() => "");
       console.log("URL after login:", page.url());
@@ -317,11 +319,12 @@ async function main() {
         }
       }
 
+      // Auth-Header der App mitschneiden: der Session-Token liegt nur im
+      // Bundle-Speicher, page.evaluate-fetch hat ihn nicht.
+      let appAuthHeader = null;
+
       // Step 6b: Treffen (Meeting) erstellen und Tracking pruefen
       try {
-        // Auth-Header der App mitschneiden: der Session-Token liegt nur im
-        // Bundle-Speicher, page.evaluate-fetch hat ihn nicht.
-        let appAuthHeader = null;
         const onApiReq = (r) => {
           if (r.url().includes("/api/news") && !appAuthHeader) {
             const h = r.headers()["authorization"];
@@ -360,6 +363,55 @@ async function main() {
         record("Signup-Sperre bei ausstehendem Treffen", signupGate === 400, `HTTP ${signupGate}`);
       } catch (e) {
         record("Treffen-Flow", false, String(e.message).slice(0, 80));
+      }
+
+      // Step 6c: Einsatzprotokoll-Lebenszyklus (Flow 2) + serverseitige
+      // Autorisierung (Flow 5, Teil): Protokoll anlegen, wiederfinden,
+      // abschliessen — und ohne Session lesen muessen 401 liefern.
+      try {
+        const cipher = (t) => Buffer.from(t).toString("base64");
+        const withApi = async (path, opts) => page.evaluate(
+          async ({ p, o, auth }) => {
+            const raw = await fetch(p, { ...(o ?? {}), headers: { ...((o ?? {}).headers ?? {}), ...(auth ? { Authorization: auth } : {}) } });
+            let body = null;
+            try { body = await raw.clone().json(); } catch { /* leer */ }
+            return { status: raw.status, body };
+          },
+          { p: path, o: opts, auth: appAuthHeader },
+        );
+
+        // 1) Entwurf anlegen
+        const create = await withApi("/api/incident-reports", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contentEncrypted: cipher("E2E: Sturz auf dem Schulhof"),
+            contentKeyVersion: 1,
+            location: "Sporthalle 2",
+            incidentAt: new Date().toISOString(),
+          }),
+        });
+        const reportId = create.body?.id;
+        record("Protokoll anlegen (draft)", create.status === 201 && !!reportId, `HTTP ${create.status}`);
+
+        // 2) Wiederfinden in der Liste
+        const list = await withApi("/api/incident-reports?mine=true");
+        const found = Array.isArray(list.body) && list.body.some((r) => r.id === reportId);
+        record("Protokoll in Liste gefunden", found);
+
+        // 3) Abschliessen und Status pruefen
+        const submit = await withApi(`/api/incident-reports/${reportId}/submit`, { method: "POST" });
+        const single = await withApi(`/api/incident-reports/${reportId}`);
+        record("Protokoll abgeschlossen (submitted)", submit.status === 200 && single.body?.status === "submitted", `HTTP ${submit.status}, status=${single.body?.status}`);
+
+        // 4) IDOR-Teil: ohne Session (kein Auth-Header) muss der Abruf scheitern
+        const anon = await page.evaluate(async () => {
+          const raw = await fetch("/api/incident-reports", { headers: {} });
+          return raw.status;
+        });
+        record("Ohne Session abgelehnt (401)", anon === 401, `HTTP ${anon}`);
+      } catch (e) {
+        record("Protokoll-Flow", false, String(e.message).slice(0, 80));
       }
 
       // Step 7: Account deletion
