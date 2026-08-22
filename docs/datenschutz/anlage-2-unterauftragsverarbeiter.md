@@ -9,7 +9,7 @@ lit. d DSGVO).
 
 | # | Unterauftragsverarbeiter | Leistung/Zweck | Verarbeitete Daten | Ort der Verarbeitung | Übermittlungsgrundlage bei Drittland |
 |---|---|---|---|---|---|
-| 1 | **[Hosting-Provider]** (z. B. [Name], [Standort]) | Betrieb der Server- und Datenbankinfrastruktur im Modell A (Hosting, Speicherung, Backups) | alle personenbezogenen Daten, die im Betrieb der Anwendung anfallen; Einsatzprotokoll-Inhalte nur als Chiffrat (E2E-Verschlüsselung) | **[Land / EU / EWR]** | [Innerhalb EU/EWR: kein Drittlandtransfer; sonst: SCCs, Art. 46 DSGVO] |
+| 1 | **Netcup GmbH** (Standort: Rechenzentrum **Wien, Österreich — EU/EWR**) | Betrieb der Server- und Datenbankinfrastruktur im Modell A (Hosting, Speicherung, Backups) | alle personenbezogenen Daten, die im Betrieb der Anwendung anfallen; Einsatzprotokoll-Inhalte nur als Chiffrat (E2E-Verschlüsselung) | Wien, Österreich (EU/EWR) | **Kein Drittlandtransfer** (EU/EWR); AVV mit Netcup abgeschlossen (Netcup-DPA, Art. 28) |
 | 2 | **Google LLC / Firebase** — Firebase Cloud Messaging (FCM) | Zustellung von Push-Benachrichtigungen an Android-Geräte über das zentrale FCM-Konto des Auftragsverarbeiters | Geräte-Tokens (FCM-Token), inhaltsleere Push-Payloads (nur `notificationId`, `type`, `relatedId`), Zustellzeitpunkte | EU und USA | USA: **Angemessenheitsbeschluss „EU–US Data Privacy Framework" (DPF)** für Google LLC (zertifiziert); ergänzend/falls nicht anwendbar: **EU-Standardvertragsklauseln (SCCs)** nach Art. 46 Abs. 2 lit. c DSGVO; technische Zusatzmaßnahmen (inhaltsleere Payloads, Datenminimierung) |
 | 3 | **Apple Inc.** — Apple Push Notification Service (APNs) | Zustellung von Push-Benachrichtigungen an iOS-Geräte über das zentrale APNs-Konto des Auftragsverarbeiters | Geräte-Tokens (APNs-Token), inhaltsleere Push-Payloads (nur `notificationId`, `type`, `relatedId`), Zustellzeitpunkte | weltweit, Rechenzentren u. a. in den USA | USA: **EU–US Data Privacy Framework (DPF)** für Apple Inc. (zertifiziert); ergänzend/falls nicht anwendbar: **EU-SCCs**; technische Zusatzmaßnahmen (inhaltsleere Payloads) |
 
@@ -42,12 +42,16 @@ lit. d DSGVO).
 
 ### Hosting-Provider (nur Modell A)
 
-Der konkrete Hosting-Provider wird vor Vertragsschluss benannt
-([Platzhalter]). Die Verarbeitung erfolgt vorzugsweise innerhalb der
-EU/des EWR. Sollte ein Drittlandtransfer erforderlich sein, werden
-Standardvertragsklauseln geschlossen und technische Zusatzmaßnahmen
-dokumentiert. Aufgrund der Ende-zu-Ende-Verschlüsselung liegen beim
-Hosting-Provider für Einsatzprotokolle ausschließlich Chiffrate vor.
+Hosting-Anbieter ist **Netcup GmbH** (Kaiserslautern, Deutschland; Server
+im Rechenzentrum **Wien, Österreich**). Der Betrieb erfolgt vollständig
+innerhalb der EU/des EWR — **kein Drittlandtransfer**. Der zwischen
+Betreiber und Netcup geschlossene Auftragsverarbeitungsvertrag (Netcup-DPA
+nach Art. 28 DSGVO, abrufbar unter
+<https://www.netcup.com/legal/datenschutz>) wird dem Verantwortlichen auf
+Anfrage zur Verfügung gestellt. Aufgrund der Ende-zu-Ende-Verschlüsselung
+liegen beim Hosting-Provider für Einsatzprotokolle ausschließlich Chiffrate
+vor. Backups werden verschlüsselt (GPG/AES256) erstellt und gemäß
+Löschkonzept 30 Tage vorgehalten (offsite-Ziel: siehe ops/backup/README.md).
 
 ### Keine weiteren Unterauftragsverarbeiter
 

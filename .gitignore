@@ -93,3 +93,5 @@ AUDIT/
 GAUNTLET/
 GAUNTLET2/
 marketing/
+ops/ssh nicht in .gitignore
+ops/ssh/id_ed25519_schulsani_netcup
