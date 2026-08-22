@@ -7,6 +7,9 @@ des Verantwortlichen eingeschaltet. Der Auftragsverarbeiter informiert den
 Verantwortlichen rechtzeitig über beabsichtigte Änderungen (Art. 28 Abs. 3
 lit. d DSGVO).
 
+Auftragsverarbeiterin (Anlage zum AVV): **Kremena Teofilova Todorova**, Blankeneser
+Landstraße 64, 22587 Hamburg (Weisungsempfänger: **Viktor Gnjatić**).
+
 | # | Unterauftragsverarbeiter | Leistung/Zweck | Verarbeitete Daten | Ort der Verarbeitung | Übermittlungsgrundlage bei Drittland |
 |---|---|---|---|---|---|
 | 1 | **Netcup GmbH** (Standort: Rechenzentrum **Wien, Österreich — EU/EWR**) | Betrieb der Server- und Datenbankinfrastruktur im Modell A (Hosting, Speicherung, Backups) | alle personenbezogenen Daten, die im Betrieb der Anwendung anfallen; Einsatzprotokoll-Inhalte nur als Chiffrat (E2E-Verschlüsselung) | Wien, Österreich (EU/EWR) | **Kein Drittlandtransfer** (EU/EWR); AVV mit Netcup abgeschlossen (Netcup-DPA, Art. 28) |

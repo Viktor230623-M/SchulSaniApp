@@ -7,6 +7,11 @@ Diese Anlage ist zusammen mit [avv-modell-a.md](avv-modell-a.md) bzw.
 [avv-modell-b-push.md](avv-modell-b-push.md) zu verwenden und ergänzt
 deren §§ 2 und 3.
 
+**Parteien (Stand August 2026, bis Gewerbegründung):**
+Auftragnehmerin: **Kremena Teofilova Todorova**, Blankeneser Landstraße 64, 22587 Hamburg
+(Weisungsempfänger für den technischen Betrieb: **Viktor Gnjatić**, support@schulsaniapp.com, 0160 96245201).
+Nach familiengerichtlicher Genehmigung (§§ 112, 113 BGB) kann die Vertragsposition auf Viktor Gnjatić übergehen (siehe AVV-Ziffer 14).
+
 ---
 
 ## 1. Gegenstand (Art und Zweck) der Verarbeitung
