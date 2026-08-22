@@ -25,6 +25,12 @@ node scripts/check_dsfa_measures.mjs || fail "check_dsfa_measures"
 step "Betreiber-Identitaet konsistent"
 node scripts/check_identity_consistency.mjs || fail "check_identity_consistency"
 
+step "Migrations-Konsistenz (keine orphanen SQL-Dateien)"
+node scripts/check_migrations.mjs || fail "check_migrations"
+
+step "Drizzle-Schema-Check (Migrationen == Schema)"
+(cd lib/db && DATABASE_URL="postgresql://x@localhost:5432/x" pnpm check) || fail "drizzle-kit check"
+
 step "Secret-Scan (Working Tree + Git-History)"
 node scripts/check_secrets.mjs || fail "check_secrets"
 
