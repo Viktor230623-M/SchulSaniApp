@@ -24,6 +24,9 @@
         ],
         "NSPhotoLibraryUsageDescription": "Für dein Profilbild: du wählst ein Foto aus deiner Fotobibliothek aus. Es wird nur auf diesem Gerät gespeichert."
       },
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "privacyManifests": {
         "NSPrivacyAccessedAPITypes": [
           {
