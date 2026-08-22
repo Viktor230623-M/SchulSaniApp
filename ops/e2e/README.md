@@ -65,7 +65,7 @@ export LC_ALL="en_US.UTF-8" PATH="/usr/local/opt/node@22/bin:$PATH"
 
 # alle vier Services starten (je ein Terminal, oder nohup + kill):
 node ops/e2e/smtp-sink.mjs          # Port 2525, schreibt /tmp/schulsani-e2e/mail.log
-env -u PORT NODE_TLS_REJECT_UNAUTHORIZED=0 node artifacts/api-server/dist/index.cjs   # Port 3002 (Backend liest .env; PORT-Variable im Shell-Umfeld kann stören → -u PORT)
+env -u PORT NODE_TLS_REJECT_UNAUTHORIZED=0 SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_USER= SMTP_PASSWORD= SMTP_TLS_INSECURE=true SMTP_REQUIRE_TLS=false node artifacts/api-server/dist/index.cjs   # Port 3002; SMTP-* ueberschreibt die Produktions-.env, damit der lokale Sink genutzt wird
 node ops/e2e/proxy.mjs              # https://localhost:8443 → statisch + /api → Backend
 node ops/e2e/push-sink.mjs          # https://localhost:4100 → antwortet 410 Gone (Flow 8: toter Push-Endpunkt)
 

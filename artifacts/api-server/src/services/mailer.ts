@@ -46,7 +46,7 @@ function getTransporter(): nodemailer.Transporter {
     secure: smtpSecure,
     auth: smtpUser && smtpPassword ? { user: smtpUser, pass: smtpPassword } : undefined,
     requireTLS: smtpRequireTls,
-    tls: { rejectUnauthorized: true },
+    tls: { rejectUnauthorized: process.env["SMTP_TLS_INSECURE"] !== "true" },
   });
   return transporter;
 }
