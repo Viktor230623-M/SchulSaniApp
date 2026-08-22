@@ -1,5 +1,14 @@
 import { runRetention } from "./retention";
 import { runSchoolExports } from "./exports";
+import { runHealthMonitor, startHealthMonitor } from "./healthMonitor";
+import { db } from "@workspace/db";
+
+/** Prueft die DB-Erreichbarkeit fuer den Health-Monitor (wirft bei Fehler). */
+function checkDbHealth(): Promise<unknown> {
+  return db.select({ id: require("@workspace/db").usersTable.id })
+    .from(require("@workspace/db").usersTable)
+    .limit(1);
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -37,4 +46,6 @@ export function startScheduler(): void {
   void tick();
   const timer = setInterval(() => void tick(), DAY_MS);
   timer.unref();
+  // Health-Monitor: DB-Ausfall innerhalb weniger Minuten per Mail melden.
+  startHealthMonitor(checkDbHealth);
 }

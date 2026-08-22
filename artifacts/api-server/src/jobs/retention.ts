@@ -14,6 +14,7 @@ import {
   usersTable,
   roleChangeLogTable,
   sessionsTable,
+  crashReportsTable,
 } from "@workspace/db";
 import { computeCutoffs } from "../lib/retentionRules";
 
@@ -160,6 +161,13 @@ export async function runRetention(now: Date = new Date()): Promise<RetentionRes
     ))
     .returning({ id: sessionsTable.id });
   results.push({ table: "sessions", action: "deleted", count: sessions.length });
+
+  // Anonyme Crash-Meldungen sind Monitoring-Daten ohne Aufbewahrungspflicht;
+  // 90 Tage reichen fuer die Fehleranalyse nach einem Release.
+  const crash = await db.delete(crashReportsTable)
+    .where(lt(crashReportsTable.createdAt, cutoffs.crashReports))
+    .returning({ id: crashReportsTable.id });
+  results.push({ table: "crash_reports", action: "deleted", count: crash.length });
 
   return results;
 }

@@ -37,6 +37,8 @@ export interface RetentionCutoffs {
   unverifiedAccounts: Date;
   /** Meeting-Anmeldungen: 90 Tage nach Meeting-Ende (ohne Endzeit: nach Beginn). */
   meetingSignups: Date;
+  /** Anonyme Crash-Meldungen: 90 Tage (kein Personenbezug, Monitoring-Daten). */
+  crashReports: Date;
 }
 
 function minusDays(now: Date, days: number): Date {
@@ -73,5 +75,6 @@ export function computeCutoffs(now: Date): RetentionCutoffs {
     authTokens: minusDays(now, 7),
     unverifiedAccounts: minusDays(now, 30),
     meetingSignups: minusDays(now, 90),
+    crashReports: minusDays(now, 90),
   };
 }

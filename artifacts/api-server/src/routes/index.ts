@@ -15,6 +15,7 @@ import exportsRouter from "./exports";
 import cryptoRouter from "./crypto";
 import webhooksRouter from "./webhooks";
 import privacyRequestsRouter from "./privacyRequests";
+import crashReportsRouter from "./crashReports";
 
 const router: IRouter = Router();
 
@@ -33,6 +34,7 @@ router.use("/roster", rosterRouter);
 router.use("/exports", exportsRouter);
 router.use("/crypto", cryptoRouter);
 router.use("/privacy/requests", privacyRequestsRouter);
+router.use(crashReportsRouter);
 router.use(webhooksRouter);
 
 export default router;

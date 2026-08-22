@@ -519,6 +519,20 @@ export const sessionsTable = pgTable("sessions", {
   revokedAt: timestamp("revoked_at"),
 }, (t) => [index("sessions_user_id_idx").on(t.userId)]);
 
+// Anonyme Crash-Meldungen der App (Health-Monitoring, B4). Bewusst ohne
+// Personenbezug: App-Version, Plattform, Fehlerdetails, Anzahl, Zeitpunkt.
+// Aufbewahrung 90 Tage (Loeschkonzept, retentionRules.ts).
+export const crashReportsTable = pgTable("crash_reports", {
+  id: text("id").primaryKey(),
+  appVersion: text("app_version").notNull(),
+  platform: text("platform").notNull(),
+  errorName: text("error_name").notNull(),
+  errorMessage: text("error_message").notNull(),
+  errorStack: text("error_stack"),
+  count: integer("count").notNull().default(1),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [index("crash_reports_created_at_idx").on(t.createdAt)]);
+
 // Vorgaben fuer den Datenexport der Schule. Eine Zeile je Schule, im
 // Installationsschritt oder ueber die Verwaltung angelegt. Das Intervall legt
 // fest, wie oft die Schule ihre abgeschlossenen Protokolle als PDF-Buendel
