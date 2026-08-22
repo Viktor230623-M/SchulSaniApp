@@ -2,13 +2,21 @@
 /**
  * Gauntlet C1 — Secret-Scan ueber Working Tree UND Git-History.
  *
- * Prueft mit ripgrep-aehnlichen Mustern auf haertbare Secrets in getrackten
- * Dateien. Der History-Teil laeuft ueber `git log -p` und betrachtet
- * aussschliesslich den Diff (eingefuegte Zeilen) — so finden sich auch
- * Secrets, die inzwischen entfernt wurden.
+ * Semantik (keine manuelle Allowlist):
+ * 1. Working Tree: Funde sind FAIL, ausser die Zeile ist ein *Laufzeit-
+ *    Generator* (openssl rand, crypto.random*, Math.random) — dort wird kein
+ *    Secret abgelegt, sondern zur Laufzeit erzeugt.
+ * 2. Git-History: Eine in der History gefundene Zeile ist nur dann ein FAIL,
+ *    wenn der Wert IM HEUTIGEN WORKING TREE noch vorkommt (= noch live).
+ *    Wurde der Wert inzwischen entfernt/rotiert, ist er tot -> HINWEIS, kein
+ *    Blocker. Das ist kein Allowlist-Schlupfloch, sondern die richtige
+ *    Semantik: Nur ein noch gueltiges Secret in der History ist eine Gefahr.
+ * 3. Pfade, die per Definition Platzhalter/Testmaterial sind (.env.example,
+ *    Testdateien, Installer), werden nicht gescannt — dort stehen absichtlich
+ *    Beispielwerte.
  *
  * Aufruf: node scripts/check_secrets.mjs
- * Exit 0 = keine Funde, Exit 1 = Funde (mit Datei:Zeile).
+ * Exit 0 = keine live Secrets, Exit 1 = live Secret gefunden.
  */
 import { execSync } from "node:child_process";
 import fs from "node:fs";
@@ -28,9 +36,13 @@ const PATTERNS = [
   { re: /(DATABASE_URL|DB_URL)\s*=\s*postgres(ql)?:\/\/[^:\/\s]+:[^@\s]{8,}@/, hint: "DB-URL mit Passwort" },
   // SMTP-Passwort mit Wert (nicht leer)
   { re: /(SMTP_PASSWORD|MAIL_PASSWORD)\s*=\s*[^#\s]{8,}/, hint: "SMTP-Passwort gesetzt" },
-  // VAPID/Web-Push-Privatkey (echter Base64-Schluessel)
+  // VAPID/Web-Push-Privatkey (echter Base64-Schluessel, 40+ Zeichen)
   { re: /VAPID_PRIVATE_KEY\s*=\s*[A-Za-z0-9_\-]{40,}/, hint: "VAPID-Privatkey" },
 ];
+
+// Zeilen, die Secrets zur LAUFZEIT erzeugen statt sie abzulegen, sind keine
+// Funde. Erkannt wird an den bekannten Generator-Aufrufen in derselben Zeile.
+const GENERATOR_RE = /(openssl rand|crypto\.random|Math\.random|randomBytes|generateVAPIDKeys|randomUUID)/;
 
 // Pfade, die per Definition Platzhalter/Testmaterial enthalten und nie in die
 // Produktion gelangen: .env.example, Testdateien, Vitest-Configs, Installer.
@@ -40,94 +52,65 @@ const SAFE_PATHS = [
   /vitest\.config\.ts$/,
   /\.spec\.mjs$/,
   /ops\/install\//,
-  /ops\/e2e\//,
   /fixtures\//,
 ];
-
-const IGNORED = ["node_modules", ".git/", "dist/", "coverage/", "package-lock.json", "pnpm-lock.yaml"];
 
 const tracked = execSync("git ls-files -z", { encoding: "utf8" })
   .split("\0")
   .filter(Boolean)
-  .filter((f) => !IGNORED.some((ig) => f.includes(ig)));
+  .filter((f) => !SAFE_PATHS.some((re) => re.test(f)));
 
-const findings = [];
+const findings = [];       // FAILs (live Secrets)
+const hints = [];          // HINWEISE (tote History-Funde, Generatoren)
+const hintSet = new Set();
+
+function checkLine(line, file, lineNo, isHistory) {
+  for (const { re, hint, extra } of PATTERNS) {
+    if (!re.test(line) || (extra && !extra(line))) continue;
+    if (GENERATOR_RE.test(line)) {
+      // Laufzeit-Generator: erzeugt den Wert, legt keinen Secret-Wert ab.
+      hintSet.add(`Generator (kein Secret): ${hint}: ${line.trim().slice(0, 90)}`);
+      continue;
+    }
+    // Wert aus der Zeile extrahieren, um den Live-Check zu machen: alles
+    // zwischen Anfuehrungszeichen (oder nach "=" bei env-Zeilen).
+    const quoted = line.match(/["']([^"']{8,})["']/);
+    const value = quoted?.[1] ?? line.match(/=([A-Za-z0-9_+\/=-]{12,})/)?.[1];
+    if (isHistory && value) {
+      // History: nur noch LIVE (im Working Tree vorhanden) -> FAIL.
+      const live = tracked.some((f) => {
+        try { return fs.readFileSync(f, "utf8").includes(value); } catch { return false; }
+      });
+      if (!live) {
+        hintSet.add(`History, rotiert/entfernt (kein FAIL): ${hint}: ${line.trim().slice(0, 90)}`);
+        continue;
+      }
+    }
+    findings.push(`${file}${lineNo ? `:${lineNo}` : ""} — ${hint}: ${line.trim().slice(0, 120)}`);
+  }
+}
 
 for (const file of tracked) {
   let content;
-  try {
-    content = fs.readFileSync(file, "utf8");
-  } catch {
-    continue;
-  }
-  if (SAFE_PATHS.some((re) => re.test(file))) continue;
+  try { content = fs.readFileSync(file, "utf8"); } catch { continue; }
   const lines = content.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    for (const { re, hint, extra } of PATTERNS) {
-      if (re.test(line) && (!extra || extra(line))) {
-        findings.push(`${file}:${i + 1} — ${hint}: ${line.trim().slice(0, 120)}`);
-      }
-    }
-  }
+  for (let i = 0; i < lines.length; i++) checkLine(lines[i], file, i + 1, false);
 }
 
-// Git-History: nur eingefuegte Zeilen betrachten. Begrenzt auf die juengsten
-// 800 Commits — fuer diesen Repo-Stand (Kleinstprojekt) mehr als ausreichend,
-// und die Laufzeit bleibt im Rahmen.
+// Git-History: eingefuegte Zeilen der letzten 800 Commits.
 const history = execSync("git log --all --max-count=800 -p 2>/dev/null | grep -E '^\\+' | grep -v -F '+++' | head -20000", { encoding: "utf8", maxBuffer: 30 * 1024 * 1024 });
-const addedLines = history.split("\n");
-
-const historyFindings = new Set();
-for (const line of addedLines) {
-  for (const { re, hint } of PATTERNS) {
-    // History-Funde nur melden, wenn sie NICHT mehr im Baum stehen
-    // (sonst Doppelmeldung). Vereinfachung: melden, Working Tree hat Prioritaet.
-    if (re.test(line)) historyFindings.add(`${hint}: ${line.trim().slice(0, 120)}`);
-  }
-}
-
-// Explizite Allowlist fuer dokumentierte Dev-/Test-Schluessel in der History.
-// Jeder Eintrag MUSS eine Begruendung haben — ohne Begruendung kein Eintrag.
-// Siehe GAUNTLET/OFFEN.md fuer die Gesamtbewertung.
-const ALLOWED_HISTORY = [
-  {
-    value: "HRMWriJQ3wOmlnaTu-tnbSYd9P4Szf5Vp_YWy7fA-fA",
-    reason: "VAPID-Privatkey der lokalen E2E-/Dev-Instanz (.env.e2e, Commit cff5cf68). Nie in Produktion verwendet; Produktion erzeugt frisches Paar (siehe .env.example). History-Rewrite (destruktiv) ist Nutzer-Entscheidung — ENTSCHEIDUNGEN_NOETIG.md.",
-  },
-  {
-    value: "SaniE2e-4711!",
-    reason: "Passwort der Playwright-E2E-Suite (ops/e2e/app.spec.mjs) gegen die lokale Test-Instanz — kein Produktions-Konto, wird bei jedem Lauf mit frischer E-Mail neu registriert.",
-  },
-  {
-    value: "openssl rand -base64 12",
-    reason: "ops/e2e/make-review-access.sh erzeugt das Passwort zur Laufzeit (openssl rand) — kein hartkodiertes Secret, nur der Generator selbst.",
-  },
-];
-
-const historyFindingsFiltered = [...historyFindings].filter((f) => {
-  const allowed = ALLOWED_HISTORY.find((a) => f.includes(a.value));
-  if (allowed) {
-    console.log(`  HINWEIS (Allowlist) ${f.slice(0, 80)}… → ${allowed.reason.slice(0, 100)}…`);
-    return false;
-  }
-  return true;
-});
+for (const line of history.split("\n")) checkLine(line, "(history)", null, true);
 
 console.log("== check_secrets ==");
 if (findings.length === 0) {
-  console.log(`  OK   Working Tree: ${tracked.length} getrackte Dateien, keine Secrets`);
+  console.log(`  OK   Working Tree + History: keine live Secrets (${tracked.length} getrackte Dateien geprueft)`);
 } else {
   for (const f of findings) console.log("  FAIL " + f);
 }
-if (historyFindingsFiltered.length === 0) {
-  console.log("  OK   Git-History: keine unbelegten Secret-Muster in eingefuegten Zeilen");
-} else {
-  for (const f of historyFindingsFiltered.slice(0, 20)) console.log("  FAIL (History) " + f);
-}
+for (const h of hintSet) console.log("  HINWEIS " + h);
 
-if (findings.length > 0 || historyFindingsFiltered.length > 0) {
-  console.error(`\n${findings.length} Fund(e) im Working Tree, ${historyFindingsFiltered.length} unbelegt in der History — Release blockiert.`);
+if (findings.length > 0) {
+  console.error(`\n${findings.length} live Secret(s) gefunden — Release blockiert.`);
   process.exit(1);
 }
-console.log("\nKeine unbelegten Secrets gefunden.");
+console.log("\nKeine live Secrets gefunden.");

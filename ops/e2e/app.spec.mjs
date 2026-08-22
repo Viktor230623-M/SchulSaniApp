@@ -18,9 +18,11 @@ const SHOTS = "/tmp/schulsani-e2e/shots";
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const EMAIL = `e2e-${Date.now()}@schulsani.local`;
-// Muss der Passwortrichtlinie der App genuegen (10+ Zeichen, Gross- und
-// Kleinbuchstaben, Ziffer, kein haeufiges Wort, kein Personenbezug):
-const PASSWORD = "SaniE2e-4711!";
+// Passwort zur Laufzeit generieren (kein committetes Test-Credential).
+// Muss der Passwortrichtlinie genuegen: 10+ Zeichen, Gross-/Kleinbuchstaben,
+// Ziffer, kein haeufiges Wort, kein Personenbezug.
+const rand = (n, chars) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+const PASSWORD = "SaniE2e-" + rand(4, "0123456789") + rand(4, "abcdefghjkmnpqrstuvwxyz") + "Ax!";
 const FIRST = "Erika";
 const LAST = "Testkind";
 const JOIN_CODE = "demo123";

@@ -57,6 +57,23 @@ if (fs.existsSync(impressumPath)) {
   errors.push("landing-site/impressum.html existiert nicht");
 }
 
+// 4) Öffentliche Kontolöschungs-Seite (M2, Google Play Data-Deletion):
+//    Die Seite muss existieren und einen echten Löschweg bieten (In-App-Instruktion
+//    oder E-Mail-Antrag) — sonst ist die Google-Data-Deletion-URL nicht belastbar.
+const deletionPath = path.join(root, "landing-site/konto-loeschen.html");
+if (fs.existsSync(deletionPath)) {
+  const content = fs.readFileSync(deletionPath, "utf8");
+  const hasInAppPath = /Konto löschen/.test(content) && /Einstellungen/.test(content);
+  const hasMailPath = /support@schulsaniapp\.com/.test(content) && /Kontolöschung/.test(content);
+  const hasDeletionScope = /Was wird gelöscht/.test(content);
+  if (!hasInAppPath) errors.push("konto-loeschen.html: kein In-App-Löschpfad beschrieben");
+  if (!hasMailPath) errors.push("konto-loeschen.html: kein E-Mail-Löschweg (support@schulsaniapp.com) beschrieben");
+  if (!hasDeletionScope) errors.push("konto-loeschen.html: Löschumfang nicht dokumentiert");
+  if (hasInAppPath && hasMailPath && hasDeletionScope) ok.push("konto-loeschen.html: Löschweg + Löschumfang vorhanden (Google Data-Deletion)");
+} else {
+  errors.push("landing-site/konto-loeschen.html existiert nicht (Google Data-Deletion URL)");
+}
+
 console.log("== check_legal_links ==");
 for (const line of ok) console.log("  OK  " + line);
 for (const line of errors) console.log("  FAIL " + line);
