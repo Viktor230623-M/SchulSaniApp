@@ -12,9 +12,9 @@ Dieses Dokument ist Arbeitstand, kein finaler Text — vor dem Einreichen einmal
 | Kategorie | Education |
 | Bundle-ID | `com.schulsani.app` |
 | Version / Build | aus `app.json` / Release-Skript (`scripts/release.mjs`) |
-| Support-URL | `https://demo.schulsaniapp.com/` |
-| Marketing-URL | `https://demo.schulsaniapp.com/` |
-| Datenschutz-URL | `https://demo.schulsaniapp.com/datenschutz.html` |
+| Support-URL | `https://schulsaniapp.com/` |
+| Marketing-URL | `https://schulsaniapp.com/` |
+| Datenschutz-URL | `https://schulsaniapp.com/datenschutz.html` |
 | Altersfreigabe | Selbstauskunft: 12+ (Gesundheitsbezug; Inhalte E2E-verschlüsselt, schulisch vermittelt) — vor Einreichung prüfen |
 | Icon | ✅ vorhanden: `assets/images/icon.png`, 1024×1024, ohne Alpha |
 
@@ -71,7 +71,7 @@ Hinweise:
 | Package | `com.schulsani.app` |
 | Icon | 512×512 (aus 1024er ableiten) |
 | Feature-Graphic | 1024×500, markengrün, Logo + Name (noch zu erstellen) |
-| Datenschutzerklärung | `https://demo.schulsaniapp.com/datenschutz.html` |
+| Datenschutzerklärung | `https://schulsaniapp.com/datenschutz.html` |
 | Altersfreigabe (IARC) | Fragebogen ausfüllen (Gesundheitsbezug) |
 | Data-Safety-Form | Kontaktinfos, IDs, Gesundheitsdaten (verschlüsselt, nicht geteilt, keine Erhebung für Werbung) |
 

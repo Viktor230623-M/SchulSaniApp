@@ -64,7 +64,10 @@ docs/superpowers/
 .playwright-mcp/
 
 # Marketing-Landing (demo.schulsaniapp.com) — kommt nicht auf GitHub
-landing-site/
+landing-site/*
+# Ausnahme: Rechtstexte (Impressum/Datenschutz) sind release-kritisch und muessen versioniert sein
+!landing-site/impressum.html
+!landing-site/datenschutz.html
 
 # graphify — lokale Artefakte, nicht committen
 .graphify/branch.json

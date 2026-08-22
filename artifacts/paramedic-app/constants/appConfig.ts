@@ -51,7 +51,7 @@ export const THEME_COLOR = pflicht(
 export const LICENSE_EMAIL = "team@schulsaniapp.com";
 
 /** Veroeffentlichte Datenschutzerklaerung (App-Store-Listing und In-App-Link). */
-export const PRIVACY_URL = "https://demo.schulsaniapp.com/datenschutz.html";
+export const PRIVACY_URL = "https://schulsaniapp.com/datenschutz.html";
 
 /** Veroeffentlichtes Impressum (App-Store-Listing und In-App-Link). */
-export const IMPRESSUM_URL = "https://demo.schulsaniapp.com/impressum.html";
+export const IMPRESSUM_URL = "https://schulsaniapp.com/impressum.html";
