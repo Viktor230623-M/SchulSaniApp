@@ -16,7 +16,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { GlassLoader } from "@/components/GlassLoader";
-import { recordCrash } from "@/services/crashReporter";
+import { recordCrash, uploadCrashLog } from "@/services/crashReporter";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import ApiService, { setAuthToken } from "@/services/ApiService";
 import {
@@ -82,6 +82,12 @@ function RootLayoutNav() {
       if (restored) {
         setToken(restored.token);
         login(restored.user);
+        // Anonyme Crash-Metadaten nach Login an den eigenen Server melden
+        // (kein Drittanbieter, keine Inhalte). Best-effort, nie blockierend.
+        void uploadCrashLog(
+          `https://${process.env["EXPO_PUBLIC_DOMAIN"]}`,
+          restored.token,
+        ).catch(() => {});
       } else {
         setAuthStatus("anon");
       }
