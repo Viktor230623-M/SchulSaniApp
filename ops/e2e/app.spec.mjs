@@ -194,29 +194,32 @@ async function main() {
     } else if (isOnLogin || isOnStart || isOnRegister) {
       console.log("On login/start/register page. Running full registration flow...");
 
-      // Step 2: Navigate to register
-      // The user can be on /start (school picker), /login (direct provider
-      // login), or /registrieren. Navigate to the registration form from any
-      // of these entry points.
-      if (isOnStart || isOnLogin) {
+      // Step 2: Navigate to register — robust, auf Bedingung statt auf Klicks
+      // in fester Reihenfolge. Das E-Mail-Feld muss erscheinen; die Einstiegs-
+      // pfade variieren (Schul-Auswahl, Provider-Liste, direktes Formular).
+      const emailField = page.getByLabel("E-Mail").first().or(page.getByPlaceholder(/E-Mail/).first());
+      for (let attempt = 0; attempt < 3 && !(await emailField.isVisible({ timeout: 3000 }).catch(() => false)); attempt++) {
         const registerLink = page.getByText("Konto erstellen", { exact: true }).first()
           .or(page.getByText("Registrieren", { exact: true }).first());
         if (await registerLink.isVisible({ timeout: 3000 }).catch(() => false)) {
           await registerLink.click({ timeout: 5000 });
-        } else {
-          // May need to select the email provider first on multi-provider setups
-          const emailProvider = page.getByText("E-Mail", { exact: true }).first();
-          if (await emailProvider.isVisible({ timeout: 2000 }).catch(() => false)) {
-            await emailProvider.click({ timeout: 5000 });
-            await page.waitForTimeout(1500);
-            const registerLink2 = page.getByText("Konto erstellen", { exact: true }).first()
-              .or(page.getByText("Registrieren", { exact: true }).first());
-            await registerLink2.click({ timeout: 5000 });
-          }
+          await page.waitForTimeout(1200);
+          continue;
         }
-        await page.waitForTimeout(1500);
+        // Provider-Liste: „Schul-Konto" (local) oder „E-Mail" antippen.
+        const providerBtn = page.getByText("Schul-Konto", { exact: true }).first()
+          .or(page.getByText("E-Mail", { exact: true }).first());
+        if (await providerBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+          await providerBtn.click({ timeout: 5000 });
+          await page.waitForTimeout(1200);
+          continue;
+        }
+        break;
       }
-
+      if (!(await emailField.isVisible({ timeout: 3000 }).catch(() => false))) {
+        console.log("  [register] Formular nicht sichtbar, URL:", page.url(), "Body:", (await page.innerText("body")).slice(0, 200).replace(/\n+/g, " | "));
+      }
+      await emailField.waitFor({ timeout: 15000 });
       await snap(page, "02-register");
 
       // Fill registration form
@@ -257,19 +260,34 @@ async function main() {
       });
       record("E-Mail verifiziert", verifyResp.ok(), `HTTP ${verifyResp.status()}`);
 
-      // Step 4: Login
+      // Step 4: Login — Warten auf Bedingungen statt fester Sleeps.
       await page.goto(BASE + "/login", { waitUntil: "load" });
-      // Wait for the provider auto-selection and form to render.
-      // The login page loads schools, then providers, then auto-selects the
-      // first (and only) provider — the username/password fields render after.
-      await page.waitForTimeout(4000);
+      // Das Login-Formular erscheint erst nach Schul-/Provider-Auswahl:
+      // auf das Benutzername-Feld warten, nicht blind schlafen.
+      const loginUserField = page.getByLabel("Benutzername").first().or(page.getByPlaceholder(/Benutzername/).first());
+      await loginUserField.waitFor({ timeout: 20000 });
       await fillField(page, "Benutzername", EMAIL);
       await fillField(page, "Passwort", PASSWORD);
       await snap(page, "05-login-filled");
       await page.getByRole("button", { name: "Anmelden" }).first().click();
-      // Der Passwort-Proof (libsodium, scrypt-aehnlich) laeuft im Browser und
-      // braucht je nach Maschine 2-8s — grosszuegig warten.
-      await page.waitForTimeout(9000);
+      // Nach dem Login leitet die App weiter (Name-Bestaetigen oder Tabs) oder
+      // zeigt einen Fehler. Der Passwort-Proof (libsodium) braucht je nach
+      // Maschine 2-8s — also auf den Endzustand warten, nicht auf eine Dauer.
+      await page.waitForFunction(
+        () => {
+          // Nur Zustaende NACH dem Login zaehlen: Namens-Bestaetigung oder Tabs.
+          // (Die Login-Seite selbst enthaelt "Anmelden"/"Anmeldewege" — diese
+          // Marker wuerden die Bedingung sofort erfuellen.)
+          const t = document.body.innerText || "";
+          return (
+            t.includes("Bestätigen") ||
+            t.includes("Neuigkeiten") || t.includes("Einsatz") || t.includes("Dienst")
+          );
+        },
+        { timeout: 25000 },
+      ).catch(() => {});
+      // Kurz nachziehen, damit der Endzustand stabil gerendert ist.
+      await page.waitForTimeout(500);
       await snap(page, "06-after-login");
       const afterLogin = await page.innerText("body").catch(() => "");
       console.log("URL after login:", page.url());
@@ -414,6 +432,49 @@ async function main() {
         record("Ohne Session abgelehnt (401)", anon === 401, `HTTP ${anon}`);
       } catch (e) {
         record("Protokoll-Flow", false, String(e.message).slice(0, 80));
+      }
+
+      // Step 6d: Netzfehler-Zustand (M3/M4) — ein Fehler ist KEIN „keine
+      // Protokolle". Request-Interception simuliert einen Serverausfall auf der
+      // Protokoll-Liste (frisch gemounteter Stack-Screen); die App muss den
+      // Fehlerzustand mit Retry zeigen, nicht die leere Liste. Kein Reload:
+      // ein harter Reload wuerde den Entschluesselungs-Schluessel (KEK) aus
+      // dem Speicher werfen und auf /entsperren landen.
+      try {
+        await page.route("**/api/incident-reports**", (route) => {
+          route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "simulierter Ausfall" }) });
+        });
+        await page.getByRole("button", { name: /Einsätze/i }).first().click();
+        await page.waitForTimeout(600);
+        await page.getByTestId("missions-doc-btn").click();
+        await page.waitForFunction(
+          () => {
+            const t = document.body.innerText || "";
+            return t.includes("konnten nicht geladen werden") || t.includes("Keine Protokolle");
+          },
+          { timeout: 10000 },
+        ).catch(() => {});
+        const errBody = await page.innerText("body");
+        const showsError = errBody.includes("konnten nicht geladen werden") && errBody.includes("Erneut versuchen");
+        const showsEmpty = errBody.includes("Keine Protokolle");
+        record("Netzfehler zeigt Fehlerzustand statt leerer Liste (M3)", showsError && !showsEmpty, showsError ? "" : "Fehlerzustand nicht sichtbar");
+
+        // Netz "reparieren" und Retry: Der Fehler muss verschwinden.
+        await page.unroute("**/api/incident-reports**");
+        await page.getByText("Erneut versuchen", { exact: true }).first().click();
+        await page.waitForFunction(
+          () => !(document.body.innerText || "").includes("konnten nicht geladen werden"),
+          { timeout: 10000 },
+        ).catch(() => {});
+        const afterRetry = await page.innerText("body");
+        record("Retry nach Netzfehler laedt wieder (M3)", !afterRetry.includes("konnten nicht geladen werden"));
+
+        // Zurueck zur App-Navigation (report-Screen verlassen), damit Step 7
+        // (Kontoloeschung) den Mehr-Button findet.
+        await page.getByTestId("report-back-btn").click();
+        await page.waitForTimeout(600);
+      } catch (e) {
+        record("Netzfehler-Flow (M3/M4)", false, String(e.message).slice(0, 80));
       }
 
       // Step 7: Account deletion

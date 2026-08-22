@@ -435,6 +435,7 @@ export default function MissionsScreen() {
             </View>
             <View style={styles.headerActions}>
               <Pressable
+                testID="missions-doc-btn"
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   router.push("/report");

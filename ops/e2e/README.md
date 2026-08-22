@@ -37,10 +37,14 @@ cd lib/db && DATABASE_URL=postgresql://saniadmin@localhost:5432/schulsani_e2e pn
 cd artifacts/api-server && export PATH="/usr/local/opt/node@22/bin:$PATH" && pnpm build
 
 # Web-Build MIT Localhost-Domain — wichtig! Der Produktions-Build (EXPO_PUBLIC_DOMAIN=schulsaniapp.com)
-# wuerde die API extern suchen. Fuer E2E muss die Domain auf den Proxy zeigen:
+# wuerde die API extern suchen. Fuer E2E muss die Domain auf den Proxy zeigen.
+# ACHTUNG: Die Variable muss exportiert sein, damit auch `expo export` sie sieht —
+# ein Praefix wie `VAR=x node ... && npx expo export` gilt nur fuer den ersten Befehl
+# und baut still die Produktions-Domain ein (nur an fehlgeschlagenen Providers-
+# Requests im Login sichtbar). Bei Verdacht: Cache leeren (rm -rf dist .expo).
+export EXPO_PUBLIC_DOMAIN="localhost:8443" EXPO_PUBLIC_SCHOOL_NAME="SchulSaniApp" \
+  EXPO_PUBLIC_APP_NAME="SchulSaniApp" EXPO_PUBLIC_THEME_COLOR="#16A34A"
 cd artifacts/paramedic-app && \
-  EXPO_PUBLIC_DOMAIN="localhost:8443" EXPO_PUBLIC_SCHOOL_NAME="SchulSaniApp" \
-  EXPO_PUBLIC_APP_NAME="SchulSaniApp" EXPO_PUBLIC_THEME_COLOR="#16A34A" \
   node scripts/generate-web-assets.js && \
   npx expo export --platform web
 ```
