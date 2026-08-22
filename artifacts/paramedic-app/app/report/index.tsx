@@ -82,6 +82,7 @@ export default function ReportsIndexScreen() {
           <View>
             <View style={[styles.headerRow, { borderBottomColor: theme.cardBorder }]}>
               <Pressable
+                testID="report-back-btn"
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
                 style={styles.backBtn}
               >
