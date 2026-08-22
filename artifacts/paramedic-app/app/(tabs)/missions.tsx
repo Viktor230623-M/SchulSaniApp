@@ -75,8 +75,16 @@ function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, 
   async function doAccept() {
     setLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await onAccept();
-    setLoading(false);
+    try {
+      await onAccept();
+    } catch (err) {
+      // M4: Spinner darf nie haengen bleiben — Fehler melden, Zustand zuruecksetzen.
+      console.error("Failed to accept mission:", err);
+      const message = err instanceof Error ? err.message : t("missions.acceptError", lang);
+      notify(t("common.error", lang), message);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function doReject() {
@@ -90,8 +98,15 @@ function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, 
     if (!confirmed) return;
     setLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    await onReject();
-    setLoading(false);
+    try {
+      await onReject();
+    } catch (err) {
+      // M4: Spinner nie haengen lassen; onReject zeigt bereits eine Meldung,
+      // hier nur loggen und zuruecksetzen.
+      console.error("Failed to reject mission:", err);
+    } finally {
+      setLoading(false);
+    }
   }
 
   function fmt(iso: string) {
@@ -363,6 +378,7 @@ export default function MissionsScreen() {
   } = useAppStore();
   const [refreshing, setRefreshing] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const canCreate = has("missions.create");
   const canViewAllMissions = has("missions.view_all");
@@ -374,8 +390,12 @@ export default function MissionsScreen() {
     try {
       const data = await ApiService.getMissions();
       setMissions(data);
+      setLoadError(false);
     } catch (err) {
+      // Wichtig im Ernstfall: Netzfehler ist KEIN „keine Einsaetze". Der
+      // Fehlerzustand mit Retry ist von der leeren Liste getrennt (M3).
       console.error("Failed to load missions:", err);
+      setLoadError(true);
     } finally {
       setMissionsLoading(false);
     }
@@ -445,11 +465,28 @@ export default function MissionsScreen() {
         }
         ListEmptyComponent={
           !missionsLoading ? (
-            <View style={styles.empty}>
-              <MaterialCommunityIcons name="ambulance" size={52} color={theme.textTertiary} />
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("missions.noMissions", lang)}</Text>
-              <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("missions.noMissionsDesc", lang)}</Text>
-            </View>
+            loadError ? (
+              <View style={styles.empty}>
+                <Ionicons name="cloud-offline-outline" size={52} color={theme.danger} />
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("missions.loadError", lang)}</Text>
+                <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("missions.loadErrorDesc", lang)}</Text>
+                <Pressable
+                  onPress={() => { void load(); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.retry", lang)}
+                  style={[styles.rejectBtn, { marginTop: 8, paddingHorizontal: 24, borderColor: theme.tint }]}
+                >
+                  <Ionicons name="refresh" size={16} color={theme.tint} />
+                  <Text style={[styles.rejectBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.empty}>
+                <MaterialCommunityIcons name="ambulance" size={52} color={theme.textTertiary} />
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("missions.noMissions", lang)}</Text>
+                <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("missions.noMissionsDesc", lang)}</Text>
+              </View>
+            )
           ) : (
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
