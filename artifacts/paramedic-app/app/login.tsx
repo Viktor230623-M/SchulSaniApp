@@ -67,14 +67,35 @@ export default function LoginScreen() {
   const [redirectError, setRedirectError] = useState("");
   // Der OIDC-Rueckweg landet ohne Sitzung wieder hier, wenn die Adresse zu
   // einem anderen Konto gehoert -- der Grund reist als Parameter mit.
-  const { fehler } = useLocalSearchParams<{ fehler?: string }>();
+  const { fehler, email: fehlerEmail } = useLocalSearchParams<{ fehler?: string; email?: string }>();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [resendState, setResendState] = useState<"idle" | "sending" | "sent">("idle");
+  const [konfliktEmailState, setKonfliktEmailState] = useState("");
 
   useEffect(() => {
     if (fehler === "email-konflikt") setRedirectError(t("auth.emailKonflikt", lang));
+    if (fehler === "freischaltung") router.replace("/freischaltung-warten?via=oidc");
+    if (fehler === "fehlgeschlagen") setRedirectError(t("auth.loginFailed", lang));
   }, [fehler, lang]);
+
+  // Die blockierte Adresse aus dem OIDC-Ruecksprung oder dem nativen
+  // Apple-Login: Bestaetigungsmail fuer das bestehende, unbestaetigte Konto
+  // erneut anfordern.
+  const konfliktEmail = (typeof fehlerEmail === "string" ? fehlerEmail.trim() : "") || konfliktEmailState;
+  async function resendKonfliktMail() {
+    if (!konfliktEmail || resendState === "sending") return;
+    setResendState("sending");
+    try {
+      await ApiService.resendLocalVerification(konfliktEmail, selectedSchoolId);
+      setResendState("sent");
+      setRedirectError("");
+    } catch (err) {
+      setRedirectError(err instanceof Error ? err.message : t("auth.verifyFailed", lang));
+      setResendState("idle");
+    }
+  }
 
   // Im Cloud-Betrieb beginnt die Anmeldung mit der Wahl der Schule; erst
   // danach werden die Anmeldewege geladen. Im Selbsthosting gibt es genau
@@ -191,8 +212,19 @@ export default function LoginScreen() {
         // Neues Konto auf einer Instanz mit Schul-Zugangscode: der einmalige
         // Handoff fuehrt in den Schul-Code-Screen statt in die App.
         router.replace({ pathname: "/schul-code", params: { handoff: err.handoff } });
+      } else if (err instanceof AuthError && err.email) {
+        // Die Adresse gehoert zu einem nie bestaetigten Konto: die App
+        // zeigt die Meldung und bietet an, die Bestaetigungsmail neu
+        // anzufordern.
+        setRedirectError(err.message);
+        setKonfliktEmailState(err.email);
       } else {
-        setRedirectError(err instanceof Error ? err.message : t("auth.redirectFailed", lang));
+        const msg = err instanceof Error ? err.message : "";
+        if (msg.includes("Freischaltung")) {
+          router.replace("/freischaltung-warten?via=oidc");
+        } else {
+          setRedirectError(msg || t("auth.redirectFailed", lang));
+        }
       }
     } finally {
       setRedirecting(false);
@@ -209,7 +241,12 @@ export default function LoginScreen() {
       login(restored.user);
       router.replace(restored.user.mustChangePassword ? "/passwort-wechseln" : restored.user.profileConfirmedAt === null ? "/name-bestaetigen" : "/(tabs)/news");
     } catch (err) {
-      setRedirectError(err instanceof Error ? err.message : t("auth.loginFailed", lang));
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.includes("Freischaltung")) {
+        router.replace("/freischaltung-warten?via=oidc");
+      } else {
+        setRedirectError(msg || t("auth.loginFailed", lang));
+      }
     } finally {
       setRedirecting(false);
     }
@@ -245,6 +282,16 @@ export default function LoginScreen() {
       setRedirecting(false);
       if (callback?.queryParams?.fehler === "email-konflikt") {
         setRedirectError(t("auth.emailKonflikt", lang));
+        const cbEmail = typeof callback.queryParams?.email === "string" ? callback.queryParams.email.trim() : "";
+        if (cbEmail) setKonfliktEmailState(cbEmail);
+        return;
+      }
+      if (callback?.queryParams?.fehler === "freischaltung") {
+        router.replace("/freischaltung-warten?via=oidc");
+        return;
+      }
+      if (callback?.queryParams?.fehler === "fehlgeschlagen") {
+        setRedirectError(t("auth.loginFailed", lang));
         return;
       }
       if (joinCodeHandoff) {
@@ -495,7 +542,24 @@ export default function LoginScreen() {
         )}
 
         <View style={styles.footer}>
-          {multiTenant && schools !== null && schools.length > 0 && (
+          {konfliktEmail && resendState !== "sent" && (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={t("auth.resendVerification", lang)}
+              onPress={resendKonfliktMail}
+              disabled={resendState === "sending"}
+              style={styles.footerLink}
+            >
+              <Ionicons name="mail-unread-outline" size={17} color={theme.tint} />
+              <Text style={[styles.footerLinkText, { color: theme.tint, textDecorationLine: "underline" }]}>
+                {resendState === "sending" ? t("auth.redirecting", lang) : t("auth.resendVerification", lang)}
+              </Text>
+            </Pressable>
+          )}
+          {konfliktEmail && resendState === "sent" && (
+            <Text style={[styles.noticeText, { color: theme.textSecondary, textAlign: "center" }]}>{t("auth.resendSuccess", lang)}</Text>
+          )}
+          {schools !== null && schools.length > 0 && (
             <Pressable
               accessibilityRole="link"
               accessibilityLabel={t("auth.loginWithSchoolId", lang)}

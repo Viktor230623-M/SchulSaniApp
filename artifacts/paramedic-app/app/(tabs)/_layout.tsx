@@ -6,6 +6,7 @@ import { Platform } from "react-native";
 
 import { GlasTabLeiste } from "@/components/GlasTabLeiste";
 import { t } from "@/constants/i18n";
+import { SCHOOL_NAME } from "@/constants/appConfig";
 import { getTheme } from "@/constants/theme";
 import { useAppStore } from "@/store/useAppStore";
 
@@ -14,6 +15,11 @@ export default function TabLayout() {
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
+  const selectedSchool = useAppStore((s) => s.selectedSchool);
+  // Im Selbsthosting zeigt die einzige Schule ihren Namen; im Cloud-Betrieb
+  // die jeweils gewaehlte. Beim ersten Login aus dem Schul-ID-Screen kommt
+  // der Name aus dem Store, nicht aus der statischen Build-Zeit-Konfiguration.
+  const headerName = selectedSchool?.name || SCHOOL_NAME;
 
   return (
     <Tabs
@@ -32,7 +38,16 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: theme.tabBarActive,
         tabBarInactiveTintColor: theme.tabBarInactive,
-        headerShown: false,
+        headerTitle: headerName,
+        headerTitleStyle: {
+          fontFamily: "Inter_700Bold",
+          fontSize: 18,
+          color: theme.text,
+        },
+        headerStyle: {
+          backgroundColor: theme.background,
+        },
+        headerShadowVisible: false,
         // Kein zusaetzlicher Abstand nach unten: jeder Bildschirm haelt in
         // seinem contentContainerStyle bereits `insets.bottom + 120` frei, und
         // das reicht fuer die schwebende Leiste (LEISTE_PLATZ). Beides zusammen
