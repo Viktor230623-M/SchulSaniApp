@@ -149,6 +149,7 @@ const translations = {
         "Gib die Schul-ID eurer Schule ein. Sie steht in der Lizenz-E-Mail, die eure Schule von uns erhalten hat.",
       schulIdLabel: "Schul-ID",
       schulIdButton: "Weiter",
+      schulIdLoading: "Schulen werden geladen …",
       schulIdNotFound:
         "Keine Schule mit dieser ID gefunden. Prüfe die Schreibweise oder frage eure Betreuung.",
       schulIdHint: "Eure Schule ist noch nicht dabei?",
@@ -983,6 +984,7 @@ const translations = {
       schulIdBody: "Enter your school's ID. You'll find it in the license email your school received from us.",
       schulIdLabel: "School ID",
       schulIdButton: "Continue",
+      schulIdLoading: "Loading schools …",
       schulIdNotFound: "No school found with this ID. Check the spelling or ask your coordinator.",
       schulIdHint: "Your school not on board yet?",
     },

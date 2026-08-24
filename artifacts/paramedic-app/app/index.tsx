@@ -9,10 +9,14 @@ export default function Index() {
   // Waehrend der Pruefung nichts entscheiden — sonst landet ein angemeldeter
   // Nutzer kurz auf dem Login-Screen.
   if (authStatus === "loading") return null;
-  // Ohne gewaehlte Schule gibt es nichts anzumelden: Erstnutzer sehen
-  // zuerst den Schul-ID-Bildschirm, erst danach die Anmeldung. Im
-  // Selbsthosting wird die einzige Schule automatisch vorausgewaehlt.
-  if (authStatus === "anon") return selectedSchool ? <Redirect href="/login" /> : <Redirect href="/schul-id" />;
+  // Sobald Schulen vom Server geladen sind, wird die einzige
+  // Schule automatisch ausgewaehlt — erst dann weiterleiten.
+  // Sonst wuerde <Redirect href="/schul-id"/> sofort feuern,
+  // noch bevor der Schul-ID-Screen die Liste abgerufen hat.
+  if (authStatus === "anon") {
+    if (selectedSchool) return <Redirect href="/login" />;
+    return <Redirect href="/schul-id" />;
+  }
   // Dieselben Bedingungen wie die Stack.Protected-Guards in _layout.tsx: Die
   // Tabs sind gesperrt, bis Passwort, Entschluesselung und Name geklaert
   // sind. Ein Redirect auf eine Route, die der Guard nicht matcht, wuerde
