@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
@@ -57,7 +57,7 @@ import type { AuthProfile, AuthProvider, AuthResult, PasswordAuthProvider, Redir
 import { hashLoginProof, verifyLoginProof } from "../auth/providers/local";
 import { upsertUserCryptoKey } from "../lib/userCrypto";
 import { issueAuthToken, hashAuthToken } from "../lib/authTokens";
-import { assertMailerConfig, authLink, sendMail, verifyMailer } from "../services/mailer";
+import { assertMailerConfig, authLink, createAuthMail, sendMail, verifyMailer } from "../services/mailer";
 import { validateProfileName } from "../lib/profileName";
 import { normaliseEmail } from "../lib/email";
 import { logIdentityChangeTx } from "../lib/identityChangeLog";
@@ -294,6 +294,22 @@ const authProviders = loadAuthProviders(relaySettings);
 const localProvider = authProviders.find((provider): provider is PasswordAuthProvider => provider.type === "local");
 if (localProvider) {
   assertMailerConfig();
+}
+
+/**
+ * E-Mail-Bestaetigung: ein Link-Token fuer den Klick UND ein 6-stelliger
+ * Code zum Eintippen. Beide landen als eigene auth_tokens-Zeile (gehasht),
+ * sodass /local/verify beide Wege akzeptiert — der Code ist einfach ein
+ * zweites, kurzes Token. Der Link bleibt 24h gueltig, der Code ebenso.
+ */
+async function issueEmailVerifyTokens(userId: string, expiresAt: Date): Promise<{ token: string; code: string }> {
+  const token = randomBytes(32).toString("base64url");
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  await db.insert(authTokensTable).values([
+    { id: randomUUID(), userId, kind: "email_verify", tokenHash: hashAuthToken(token), expiresAt },
+    { id: randomUUID(), userId, kind: "email_verify", tokenHash: hashAuthToken(code), expiresAt },
+  ]);
+  return { token, code };
 }
 
 export function getLocalProvider(): PasswordAuthProvider {
@@ -553,6 +569,7 @@ router.post("/local/register", localAccountLimiter, async (req, res) => {
   let pendingRegistration: {
     userId: string;
     token: string;
+    code: string;
     passwordHash: string;
     loginSalt: string;
     email: string;
@@ -566,19 +583,20 @@ router.post("/local/register", localAccountLimiter, async (req, res) => {
       // E-Mail und Passwort bleiben absichtlich ohne Seiteneffekt: Der
       // Registrierungsversuch darf keine bestehende Kennung verraten.
     } else if (account?.authProvider === getLocalProvider().key && !account.emailVerifiedAt) {
-      const token = await issueAuthToken(account.id, "email_verify", new Date(Date.now() + 24 * 60 * 60 * 1000));
-      const text = `Bestaetige deine E-Mail-Adresse innerhalb von 24 Stunden:\n\n${authLink("email-bestaetigen", token)}\n\nWenn du diese Registrierung nicht gestartet hast, ignoriere diese E-Mail.`;
-      mail = { to: account.email ?? email, subject: "E-Mail-Adresse bestaetigen", text, html: htmlMailText(text) };
+      const { token, code } = await issueEmailVerifyTokens(account.id, new Date(Date.now() + 24 * 60 * 60 * 1000));
+      const branded = createAuthMail({ kind: "verify", link: authLink("email-bestaetigen", token), code });
+      mail = { to: account.email ?? email, ...branded };
     } else if (account) {
       const text = "Es wurde versucht, mit dieser E-Mail-Adresse ein Konto anzulegen. Wenn du das nicht warst, musst du nichts tun.";
       mail = { to: account.email ?? email, subject: "Registrierungsversuch mit deiner E-Mail-Adresse", text, html: htmlMailText(text) };
     } else {
       const userId = randomUUID();
       const token = randomBytes(32).toString("base64url");
+      const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
       const passwordHash = await hashLoginProof(proof);
-      pendingRegistration = { userId, token, passwordHash, loginSalt, email, username, firstName, lastName, schoolId };
-      const text = `Bestaetige deine E-Mail-Adresse innerhalb von 24 Stunden:\n\n${authLink("email-bestaetigen", token)}\n\nWenn du diese Registrierung nicht gestartet hast, ignoriere diese E-Mail.`;
-      mail = { to: email, subject: "E-Mail-Adresse bestaetigen", text, html: htmlMailText(text) };
+      pendingRegistration = { userId, token, code, passwordHash, loginSalt, email, username, firstName, lastName, schoolId };
+      const branded = createAuthMail({ kind: "verify", link: authLink("email-bestaetigen", token), code });
+      mail = { to: email, ...branded };
     }
   } catch (err) {
     console.error("Lokale Registrierung konnte nicht abgeschlossen werden:", err instanceof Error ? err.message : "unbekannter Fehler");
@@ -588,7 +606,7 @@ router.post("/local/register", localAccountLimiter, async (req, res) => {
   }
 
   if (pendingRegistration) {
-    const { userId, token, passwordHash, loginSalt, email: registrationEmail, username: registrationUsername, firstName: registrationFirstName, lastName: registrationLastName, schoolId: registrationSchoolId } = pendingRegistration;
+    const { userId, token, code, passwordHash, loginSalt, email: registrationEmail, username: registrationUsername, firstName: registrationFirstName, lastName: registrationLastName, schoolId: registrationSchoolId } = pendingRegistration;
     await db.transaction(async (tx) => {
       await tx.insert(usersTable).values({
         id: userId,
@@ -610,13 +628,11 @@ router.post("/local/register", localAccountLimiter, async (req, res) => {
         createdAt: new Date(),
         updatedAt: new Date(),
       });
-      await tx.insert(authTokensTable).values({
-        id: randomUUID(),
-        userId,
-        kind: "email_verify",
-        tokenHash: hashAuthToken(token),
-        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-      });
+      const verifyExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      await tx.insert(authTokensTable).values([
+        { id: randomUUID(), userId, kind: "email_verify", tokenHash: hashAuthToken(token), expiresAt: verifyExpiresAt },
+        { id: randomUUID(), userId, kind: "email_verify", tokenHash: hashAuthToken(code), expiresAt: verifyExpiresAt },
+      ]);
       // Jedes Konto hat eine primaere Identitaet (Spec Schritt 1) -- das
       // lokale Konto genauso wie die OIDC-Konten aus reconcileAccount. Sonst
       // zeigte die Anmeldeliste bei frischen lokalen Konten nichts an.
@@ -707,9 +723,9 @@ router.post("/local/verify/resend", localAccountLimiter, async (req, res) => {
     const [user] = await db.select({ id: usersTable.id, email: usersTable.email, emailVerifiedAt: usersTable.emailVerifiedAt }).from(usersTable).where(and(eq(usersTable.email, email), eq(usersTable.authProvider, getLocalProvider().key), eq(usersTable.schoolId, resendSchoolId))).limit(1);
   let mail: { to: string; subject: string; text: string; html: string } | undefined;
   if (user && !user.emailVerifiedAt) {
-    const token = await issueAuthToken(user.id, "email_verify", new Date(Date.now() + 24 * 60 * 60 * 1000));
-    const text = `Bestaetige deine E-Mail-Adresse innerhalb von 24 Stunden:\n\n${authLink("email-bestaetigen", token)}`;
-    mail = { to: user.email ?? email, subject: "E-Mail-Adresse bestaetigen", text, html: htmlMailText(text) };
+    const { token, code } = await issueEmailVerifyTokens(user.id, new Date(Date.now() + 24 * 60 * 60 * 1000));
+    const branded = createAuthMail({ kind: "verify", link: authLink("email-bestaetigen", token), code });
+    mail = { to: user.email ?? email, ...branded };
   }
   await waitForAuthResponse(startedAt);
   if (mail) void sendMail(mail).catch((err) => console.error("Bestaetigungs-Mail konnte nicht versendet werden:", err instanceof Error ? err.message : "unbekannter Fehler"));
@@ -750,8 +766,8 @@ router.post("/local/password/forgot", resetIpLimiter, resetEmailLimiter, async (
   let mail: { to: string; subject: string; text: string; html: string } | undefined;
   if (user && user.emailVerifiedAt) {
     const token = await issueAuthToken(user.id, "password_reset", new Date(Date.now() + 60 * 60 * 1000));
-    const text = `Setze dein Passwort innerhalb von 60 Minuten neu:\n\n${authLink("passwort-zuruecksetzen", token)}`;
-    mail = { to: email, subject: "Passwort zuruecksetzen", text, html: htmlMailText(text) };
+    const branded = createAuthMail({ kind: "reset", link: authLink("passwort-zuruecksetzen", token) });
+    mail = { to: email, ...branded };
   }
   await waitForAuthResponse(startedAt);
   if (mail) void sendMail(mail).catch((err) => console.error("Passwort-Reset-Mail konnte nicht versendet werden:", err instanceof Error ? err.message : "unbekannter Fehler"));
@@ -1200,9 +1216,19 @@ router.get("/providers", publicInfoLimiter, async (req, res) => {
 
 /**
  * Aktive Schulen im Cloud-Betrieb, oeffentlich — der Schul-Waehler braucht
- * id und name, bevor eine Anmeldung beginnt. Im Selbsthosting leer.
+ * id und name, bevor eine Anmeldung beginnt. Im Selbsthosting liefert die
+ * Instanz ihre eigene Schule, damit auch dort die Schul-ID-Anmeldung geht.
  */
 router.get("/schools", publicInfoLimiter, async (_req, res) => {
+  if (!config.multiTenant) {
+    const schoolId = process.env["SCHOOL_ID"]?.trim() || "school";
+    const schoolName = process.env["SCHOOL_NAME"]?.trim() || config.appName;
+    res.json({
+      multiTenant: false,
+      schools: [{ id: schoolId, name: schoolName, joinCodeRequired: config.joinCode !== undefined }],
+    });
+    return;
+  }
   res.json({ multiTenant: config.multiTenant, schools: await listPublicSchools() });
 });
 
@@ -1524,11 +1550,16 @@ async function reconcileAccount(
   let firstName: string;
   let lastName: string;
   if (sameEmail) {
-    firstName = sameEmail.firstName || profile.firstName || subject;
+    firstName = sameEmail.firstName || profile.firstName || "";
     lastName = sameEmail.lastName || profile.lastName || "";
   } else {
-    firstName = profile.firstName || existing?.firstName || subject;
-    lastName = profile.lastName || existing?.lastName || "";
+    // Apple liefert subject als opaque User-ID (random hash). Das taugt nicht
+    // als Vorname. Ist kein Name da, bleibt das Feld leer und die App fordert
+    // den Nutzer mit dem Name-bestaetigen-Screen zur Eingabe auf.
+    const givenName = profile.firstName && profile.firstName.length > 0 ? profile.firstName : undefined;
+    const familyName = profile.lastName && profile.lastName.length > 0 ? profile.lastName : undefined;
+    firstName = givenName || existing?.firstName || "";
+    lastName = familyName || existing?.lastName || "";
   }
   // Unbestaetigte Google-Adressen bleiben leer. Eine bestehende Adresse bleibt
   // erhalten, wenn ein spaeterer Ruecksprung keinen verifizierten Claim liefert.
@@ -1717,14 +1748,16 @@ async function completeOidcCallback(req: import("express").Request, res: import(
 
     if (!account.isApproved) {
       // Web-Flow: kein rohes JSON im Redirect-Rueckweg, sondern der
-      // Freischaltungs-Screen der App. Der native Handoff (returnTo) bleibt
-      // bei JSON: er endet in der App, die den Zustand selbst anzeigt.
-      if (!authResult.returnTo) {
-        const landing = new URL("/freischaltung-warten?via=oidc", config.allowedOrigins[0] ?? "http://localhost");
-        res.redirect(landing.toString());
+      // Freischaltungs-Screen der App. Der native Handoff (returnTo) reist
+      // als fehler-Parameter zurueck in die App, die den Zustand anzeigt.
+      const landing = new URL("/freischaltung-warten?via=oidc", config.allowedOrigins[0] ?? "http://localhost");
+      if (authResult.returnTo) {
+        const landingUrl = new URL(authResult.returnTo);
+        landingUrl.searchParams.set("fehler", "freischaltung");
+        res.redirect(landingUrl.toString());
         return;
       }
-      res.status(403).json({ error: "Dein Account wartet auf Freischaltung durch einen Administrator." });
+      res.redirect(landing.toString());
       return;
     }
 
@@ -1749,17 +1782,28 @@ async function completeOidcCallback(req: import("express").Request, res: import(
     res.redirect(config.allowedOrigins[0] ?? "/");
   } catch (err) {
     if (err instanceof EmailBelongsToOtherAccount) {
+      // Die blockierte Adresse reist mit: Die App bietet an, die
+      // Bestaetigungsmail fuer das bestehende Konto erneut anzufordern.
+      const konfliktEmail = authResult.profile.email || "";
       if (authResult.returnTo) {
         const landingUrl = new URL(authResult.returnTo);
         landingUrl.searchParams.set("fehler", EMAIL_CONFLICT_PARAM);
+        if (konfliktEmail) landingUrl.searchParams.set("email", konfliktEmail);
         res.redirect(landingUrl.toString());
         return;
       }
       const landing = new URL(`/login?fehler=${EMAIL_CONFLICT_PARAM}`, config.allowedOrigins[0] ?? "http://localhost");
+      if (konfliktEmail) landing.searchParams.set("email", konfliktEmail);
       res.redirect(landing.toString());
       return;
     }
     console.error("OIDC-Anmeldung: Kontoabgleich fehlgeschlagen:", err);
+    if (authResult.returnTo) {
+      const landingUrl = new URL(authResult.returnTo);
+      landingUrl.searchParams.set("fehler", "fehlgeschlagen");
+      res.redirect(landingUrl.toString());
+      return;
+    }
     res.status(500).json({ error: "Anmeldung fehlgeschlagen." });
   }
 }
@@ -1798,9 +1842,11 @@ router.post("/apple/native/complete", authLimiter, async (req, res) => {
     return;
   }
 
+  // Alle OIDC-Anbieter haben verifyNativeToken — der native Apple-Login darf
+  // nur an den Apple-Anbieter gehen, nicht an den ersten Redirect-Anbieter.
   const provider = authProviders.find(
     (candidate): candidate is RedirectAuthProvider =>
-      candidate.type === "oidc-redirect" && Boolean(candidate.verifyNativeToken),
+      candidate.type === "oidc-redirect" && candidate.key === "apple" && Boolean(candidate.verifyNativeToken),
   );
   const verifyNativeToken = provider?.verifyNativeToken;
   if (!provider || !verifyNativeToken) {
@@ -1886,7 +1932,7 @@ router.post("/apple/native/complete", authLimiter, async (req, res) => {
     });
   } catch (err) {
     if (err instanceof EmailBelongsToOtherAccount) {
-      res.status(409).json({ error: EMAIL_CONFLICT_MESSAGE, code: "EMAIL_IN_USE" });
+      res.status(409).json({ error: EMAIL_CONFLICT_MESSAGE, code: "EMAIL_IN_USE", email: authResult.profile.email || undefined });
       return;
     }
     console.error("Apple-Anmeldung: Kontoabgleich fehlgeschlagen:", err);
