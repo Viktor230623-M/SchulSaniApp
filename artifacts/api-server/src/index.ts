@@ -1,11 +1,19 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Pfad zur eigenen Datei: tsx fuehrt die Datei als ESM aus (kein __dirname),
+// der esbuild-Build als CJS (kein import.meta.url). Beide Faelle abdecken.
+const ownDir =
+  typeof __dirname !== "undefined"
+    ? __dirname
+    : dirname(fileURLToPath(import.meta.url));
 
 // Geheimnisse stehen in artifacts/api-server/.env (chmod 600), nicht in der
 // Prozesskonfiguration. Node liest die Datei selbst; bereits gesetzte
 // Variablen werden dabei nicht ueberschrieben. Muss vor dem Laden von ./app
 // geschehen, weil dort JWT_SECRET beim Import geprueft wird.
-const envPath = join(__dirname, "..", ".env");
+const envPath = join(ownDir, "..", ".env");
 if (existsSync(envPath)) {
   process.loadEnvFile(envPath);
 }
