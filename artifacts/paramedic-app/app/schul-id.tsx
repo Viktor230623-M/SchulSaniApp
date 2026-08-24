@@ -18,6 +18,7 @@ export default function SchulIdScreen() {
   const setSelectedSchool = useAppStore((s) => s.setSelectedSchool);
   const [id, setId] = useState("");
   const [schools, setSchools] = useState<PublicSchool[] | null>(null);
+  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -25,10 +26,10 @@ export default function SchulIdScreen() {
     let cancelled = false;
     ApiService.getSchools()
       .then((result) => {
-        if (!cancelled) setSchools(result.schools);
+        if (!cancelled) { setSchools(result.schools); setLoading(false); }
       })
       .catch(() => {
-        if (!cancelled) setSchools([]);
+        if (!cancelled) { setSchools([]); setLoading(false); }
       });
     return () => {
       cancelled = true;
@@ -40,7 +41,7 @@ export default function SchulIdScreen() {
     setSubmitting(true);
     setError("");
     const gesucht = id.trim().toLowerCase();
-    const treffer = schools.find((school) => school.id.toLowerCase() === gesucht);
+    const treffer = schools.find((school) => school.id.toLowerCase() === gesucht || school.name.toLowerCase() === gesucht);
     if (treffer) {
       setSelectedSchool({ id: treffer.id, name: treffer.name });
       router.replace("/login");
@@ -59,13 +60,17 @@ export default function SchulIdScreen() {
         theme={theme}
         icon="school-outline"
         autoComplete="username"
-        onSubmitEditing={submit}
+        onSubmitEditing={!loading ? submit : undefined}
       />
-      {error ? <AuthMessage text={error} error theme={theme} /> : null}
+      {loading ? (
+        <AuthMessage text={t("auth.schulIdLoading", lang)} theme={theme} />
+      ) : error ? (
+        <AuthMessage text={error} error theme={theme} />
+      ) : null}
       <AuthButton
         label={t("auth.schulIdButton", lang)}
-        loading={submitting}
-        disabled={!id.trim()}
+        loading={loading || submitting}
+        disabled={!id.trim() || loading}
         onPress={submit}
         theme={theme}
       />
