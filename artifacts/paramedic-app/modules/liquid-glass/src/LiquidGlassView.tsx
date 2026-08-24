@@ -11,17 +11,23 @@ export interface LiquidGlassViewProps {
   style?: StyleProp<ViewStyle>;
 }
 
-// Das Modul steckt nur in einem Dev-Build oder Store-Build. Expo Go kennt es
-// nicht -- der Aufruf wirft dort, und der Fallback uebernimmt die Rezeptur aus
-// GlasTabLeiste. Deshalb ist das Laden defensiv und nur auf iOS versucht.
+// Das Modul steckt nur in einem Dev-Build oder Store-Build. Expo Go und
+// auch manche EAS-Configs laden das native Modul nicht. requireNativeViewManager
+// wirft hart beim Registrieren — der try/catch auf Dateiebene faengt das
+// ab, bevor React ueberhaupt in den Komponentenbaum geht. Ist kein natives
+// Glas da, liefert LiquidGlassView immer null.
 let NativeView: React.ComponentType<LiquidGlassViewProps> | null = null;
-if (Platform.OS === "ios") {
+function tryLoadNativeView(): React.ComponentType<LiquidGlassViewProps> | null {
+  if (Platform.OS !== "ios") return null;
   try {
-    NativeView = requireNativeViewManager("LiquidGlass");
+    return requireNativeViewManager("LiquidGlass");
   } catch {
-    NativeView = null;
+    return null;
   }
 }
+
+// Nur EINMAL beim ersten Import versuchen — nicht bei jedem Render.
+NativeView = tryLoadNativeView();
 
 /** True, sobald das native Glas tatsaechlich im Client steckt. */
 export const nativeGlassAvailable = NativeView !== null;
