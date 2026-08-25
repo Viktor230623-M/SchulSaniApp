@@ -758,11 +758,12 @@ step_setup_tls() {
     return 0
   fi
 
-  local script_dir app_root domain dist_path site_file acme_file resolved_ip server_ip
+  local script_dir app_root domain dist_path landing_path site_file acme_file resolved_ip server_ip
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   app_root="$(cd "${script_dir}/../.." && pwd)"
   domain="$(read_env_value "${app_root}/artifacts/paramedic-app/.env" "EXPO_PUBLIC_DOMAIN")"
   dist_path="${app_root}/artifacts/paramedic-app/dist"
+  landing_path="${app_root}/landing-site"
 
   if [[ -z "$domain" ]]; then
     fail_with "Domain unbekannt (EXPO_PUBLIC_DOMAIN fehlt in .env)." "Erst Einrichtungsassistenten durchlaufen lassen."
@@ -801,7 +802,7 @@ step_setup_tls() {
   fi
 
   # Gemeinsame Locations fuer HTTP- und TLS-Block rendern und ablegen.
-  sed -e "s#<DIST_PATH>#${dist_path}#g" -e "s#<BACKEND_PORT>#${BACKEND_PORT}#g" \
+  sed -e "s#<DIST_PATH>#${dist_path}#g" -e "s#<BACKEND_PORT>#${BACKEND_PORT}#g" -e "s#<LANDING_PATH>#${landing_path}#g" \
     "${script_dir}/nginx-locations.conf" >"/etc/nginx/schulsani/locations.conf"
 
   site_file="/etc/nginx/sites-available/schulsani"
