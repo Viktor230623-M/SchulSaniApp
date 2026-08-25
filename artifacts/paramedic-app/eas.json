@@ -7,6 +7,7 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "node": "22.14.0",
       "ios": {
         "resourceClass": "m-medium"
       },
@@ -23,6 +24,7 @@
     },
     "preview": {
       "distribution": "internal",
+      "node": "22.14.0",
       "ios": {
         "resourceClass": "m-medium"
       },
@@ -39,6 +41,7 @@
     },
     "production": {
       "autoIncrement": true,
+      "node": "22.14.0",
       "ios": {
         "resourceClass": "m-medium"
       },
