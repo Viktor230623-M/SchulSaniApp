@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "1",
+      "buildNumber": "4",
       "entitlements": {
         "aps-environment": "development"
       },
