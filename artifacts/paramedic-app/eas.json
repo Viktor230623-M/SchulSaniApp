@@ -25,6 +25,7 @@
     "preview": {
       "distribution": "internal",
       "node": "22.14.0",
+      "autoIncrement": true,
       "ios": {
         "resourceClass": "m-medium"
       },
