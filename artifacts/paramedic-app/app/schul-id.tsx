@@ -75,7 +75,6 @@ export default function SchulIdScreen() {
         theme={theme}
       />
       <AuthLink label={t("auth.schulIdHint", lang)} onPress={() => router.push("/lizenz")} theme={theme} />
-      <AuthLink label={t("auth.backToLogin", lang)} onPress={() => router.replace("/")} theme={theme} />
     </AuthShell>
   );
 }
