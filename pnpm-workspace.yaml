@@ -58,11 +58,11 @@ catalog:
 
 autoInstallPeers: false
 
-# pnpm 11 liest die erlaubten Postinstall-Builds aus allowBuilds (vorher
-# onlyBuiltDependencies). Ohne esbuild-Build fehlt das esbuild-Binary und
-# `pnpm install` bricht mit ERR_PNPM_IGNORED_BUILDS ab.
+# Erlaubte Postinstall-Builds. Ohne esbuild-Build fehlt das esbuild-Binary
+# und `pnpm install` bricht mit ERR_PNPM_IGNORED_BUILDS ab.
 allowBuilds:
   '@swc/core': true
+  dtrace-provider: false
   esbuild: true
   msw: true
   react-native-libsodium: true
@@ -103,3 +103,4 @@ overrides:
   "nanoid@<3.3.18": "^3.3.18"
   "@babel/core@<7.29.6": "^7.29.6"
   "body-parser@>=2 <2.3.0": "^2.3.0"
+
