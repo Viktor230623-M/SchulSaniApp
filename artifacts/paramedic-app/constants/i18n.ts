@@ -840,6 +840,7 @@ const translations = {
       migrationFailed: "Verschlüsselung der Alt-Protokolle fehlgeschlagen.",
     },
     common: {
+      back: "Zurück",
       loading: "Laden...",
       error: "Fehler",
       retry: "Erneut versuchen",
@@ -1702,6 +1703,7 @@ const translations = {
       migrationFailed: "Encrypting legacy reports failed.",
     },
     common: {
+      back: "Back",
       loading: "Loading...",
       error: "Error",
       retry: "Retry",
