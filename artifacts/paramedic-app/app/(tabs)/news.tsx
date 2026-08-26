@@ -25,6 +25,7 @@ import { GlassLoader } from "@/components/GlassLoader";
 import { DatePickerField } from "@/components/DatePickerField";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
+import { zeitAnzeige, zeitZiffern, zeitZuHHMM } from "@/utils/zeit";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
 import type { AppLanguage, NewsItem, NewsStatus } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
@@ -33,48 +34,6 @@ import { has, useAppStore } from "@/store/useAppStore";
 import { localized } from "@/utils/localize";
 
 type Filter = "all" | NewsStatus;
-
-/**
- * Formatiert eine Uhrzeit-Eingabe zu HH:MM. Nicht-Ziffern fallen weg, nach
- * zwei Stunden-Ziffern kommt der Doppelpunkt automatisch. Ungueltige Werte
- * werden nie angenommen: "2799" ist unmoeglich, weil die 27 als Stunde
- * (und 99 als Minute) gar nicht erst entstehen kann — die Eingabe bleibt
- * bei der zuletzt gueltigen Teilform stehen.
- */
-function zeitEingabe(roh: string): string {
-  const ziffern = roh.replace(/\D/g, "").slice(0, 4);
-  if (!ziffern) return "";
-
-  const erste = ziffern[0]!;
-  let stunden: string;
-  let minuten = "";
-  if (erste === "0" || erste === "1") {
-    // 00-19: beide Ziffern gehoeren zur Stunde.
-    stunden = erste + (ziffern[1] ?? "");
-    if (ziffern[1] !== undefined) minuten = ziffern.slice(2, 4);
-  } else if (erste === "2") {
-    // 20-23: die zweite Ziffer darf nur 0-3 sein, sonst ist sie Minuten-Zehner.
-    if (ziffern[1] !== undefined && ziffern[1] <= "3") {
-      stunden = "2" + ziffern[1];
-      minuten = ziffern.slice(2, 4);
-    } else {
-      stunden = "2";
-      if (ziffern[1] !== undefined) minuten = ziffern.slice(1, 3);
-    }
-  } else {
-    // 3-9: eine Ziffer Stunde (03-09), die naechste ist Minuten-Zehner.
-    stunden = erste;
-    if (ziffern[1] !== undefined) minuten = ziffern.slice(1, 3);
-  }
-
-  // Minuten-Zehner darf nur 0-5 sein; Minuten ueber 59 werden abgewiesen
-  // statt still auf 59 geklemmt — die Eingabe zeigt nie einen Wert, den der
-  // Nutzer nicht getippt hat.
-  if (minuten.length === 2 && minuten > "59") minuten = minuten.slice(0, 1);
-  if (minuten.length === 1 && minuten[0] > "5") minuten = "";
-
-  return minuten ? `${stunden.padStart(2, "0")}:${minuten}` : `${stunden.padStart(2, "0")}:`;
-}
 
 function fmtMeetingWhen(item: NewsItem, lang: AppLanguage): string {
   if (!item.meetingAt) return "";
@@ -351,24 +310,22 @@ export default function NewsScreen() {
   // Meeting (create)
   const [isMeeting, setIsMeeting] = useState(false);
   const [meetingDate, setMeetingDate] = useState<Date>(new Date());
-  const [meetingStartTime, setMeetingStartTime] = useState("15:00");
+  const [meetingStartTime, setMeetingStartTime] = useState("1500");
   const [meetingEndTime, setMeetingEndTime] = useState("");
   const [meetingLocation, setMeetingLocation] = useState("");
   const [meetingNotify, setMeetingNotify] = useState(false);
   // Meeting (edit)
   const [editIsMeeting, setEditIsMeeting] = useState(false);
   const [editMeetingDate, setEditMeetingDate] = useState<Date>(new Date());
-  const [editMeetingStartTime, setEditMeetingStartTime] = useState("15:00");
+  const [editMeetingStartTime, setEditMeetingStartTime] = useState("1500");
   const [editMeetingEndTime, setEditMeetingEndTime] = useState("");
   const [editMeetingLocation, setEditMeetingLocation] = useState("");
   const [editMeetingNotify, setEditMeetingNotify] = useState(false);
 
   const canModerate = has("news.moderate");
 
-  const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
-
-  function dateWithTime(d: Date, time: string): Date {
-    const [h, m] = time.split(":").map(Number);
+  function dateWithTime(d: Date, ziffern: string): Date {
+    const [h, m] = (zeitZuHHMM(ziffern) ?? "00:00").split(":").map(Number);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h ?? 0, m ?? 0);
   }
 
@@ -468,13 +425,19 @@ export default function NewsScreen() {
     setEditMeetingNotify(!!item.meetingNotifyOnSignup);
   }
 
+  // Liefert den Ziffernstrom fuer die Zeitfelder, nicht "HH:MM" — der State
+  // haelt nur Ziffern, formatiert wird erst in der Anzeige.
   function fmtTimeOnly(iso: string): string {
     const d = new Date(iso);
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    return `${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
   async function handleEditSubmit() {
     if (!editItem || !editTitle.trim() || !editContent.trim()) return;
+    if (editIsMeeting && (editStartZeitFehler || editEndeZeitFehler)) {
+      notify(t("common.error", lang), t("news.meetingInvalidTime", lang));
+      return;
+    }
     setEditSubmitting(true);
     const meeting = editIsMeeting
       ? {
@@ -498,11 +461,7 @@ export default function NewsScreen() {
 
   async function handleCreate() {
     if (!newTitle.trim() || !newContent.trim()) return;
-    if (isMeeting && !TIME_RE.test(meetingStartTime)) {
-      notify(t("common.error", lang), t("news.meetingInvalidTime", lang));
-      return;
-    }
-    if (isMeeting && meetingEndTime && !TIME_RE.test(meetingEndTime)) {
+    if (isMeeting && (startZeitFehler || endeZeitFehler)) {
       notify(t("common.error", lang), t("news.meetingInvalidTime", lang));
       return;
     }
@@ -522,6 +481,7 @@ export default function NewsScreen() {
     setNewContent("");
     setIsMeeting(false);
     setMeetingLocation("");
+    setMeetingStartTime("1500");
     setMeetingEndTime("");
     setMeetingNotify(false);
     setSubmitting(false);
@@ -570,6 +530,14 @@ export default function NewsScreen() {
   });
 
   const unread = news.filter((n) => n.status === "approved" && !n.isRead).length;
+  // Ungueltig ist nur, was auch getippt wurde: ein leeres Feld ist waehrend der
+  // Eingabe in Ordnung und wird erst beim Absenden zum Fehler.
+  const startZeitFehler = isMeeting && zeitZuHHMM(meetingStartTime) === null;
+  const endeZeitFehler = isMeeting && meetingEndTime.length > 0 && zeitZuHHMM(meetingEndTime) === null;
+  const editStartZeitFehler = editIsMeeting && zeitZuHHMM(editMeetingStartTime) === null;
+  const editEndeZeitFehler =
+    editIsMeeting && editMeetingEndTime.length > 0 && zeitZuHHMM(editMeetingEndTime) === null;
+
   const topPad = useTopPad();
 
   return (
@@ -745,28 +713,37 @@ export default function NewsScreen() {
                   <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
                     <Text style={[styles.meetingTimeLabel, { color: theme.textTertiary }]}>{t("news.meetingStart", lang)}</Text>
                     <TextInput
-                      value={meetingStartTime}
-                      onChangeText={(text) => setMeetingStartTime(zeitEingabe(text))}
-                      placeholder="15:00"
+                      value={zeitAnzeige(meetingStartTime)}
+                      onChangeText={(text) => setMeetingStartTime(zeitZiffern(text))}
+                      testID="meeting-start-time"
+                      placeholder="HH:MM"
                       placeholderTextColor={theme.textTertiary}
                       style={[styles.textInNoBorder, { color: theme.text }]}
                       autoCapitalize="none"
-                      keyboardType="numbers-and-punctuation"
+                      keyboardType="number-pad"
+                      maxLength={5}
                     />
                   </View>
                   <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
                     <Text style={[styles.meetingTimeLabel, { color: theme.textTertiary }]}>{t("news.meetingEnd", lang)}</Text>
                     <TextInput
-                      value={meetingEndTime}
-                      onChangeText={(text) => setMeetingEndTime(zeitEingabe(text))}
-                      placeholder="–"
+                      value={zeitAnzeige(meetingEndTime)}
+                      onChangeText={(text) => setMeetingEndTime(zeitZiffern(text))}
+                      testID="meeting-end-time"
+                      placeholder="HH:MM"
                       placeholderTextColor={theme.textTertiary}
                       style={[styles.textInNoBorder, { color: theme.text }]}
                       autoCapitalize="none"
-                      keyboardType="numbers-and-punctuation"
+                      keyboardType="number-pad"
+                      maxLength={5}
                     />
                   </View>
                 </View>
+                {(startZeitFehler || endeZeitFehler) && (
+                  <Text testID="meeting-time-error" style={[styles.zeitFehler, { color: theme.danger }]}>
+                    {t("news.meetingInvalidTime", lang)}
+                  </Text>
+                )}
                 <TextInput
                   value={meetingLocation}
                   onChangeText={setMeetingLocation}
@@ -888,28 +865,37 @@ export default function NewsScreen() {
                   <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
                     <Text style={[styles.meetingTimeLabel, { color: theme.textTertiary }]}>{t("news.meetingStart", lang)}</Text>
                     <TextInput
-                      value={editMeetingStartTime}
-                      onChangeText={(text) => setEditMeetingStartTime(zeitEingabe(text))}
-                      placeholder="15:00"
+                      value={zeitAnzeige(editMeetingStartTime)}
+                      onChangeText={(text) => setEditMeetingStartTime(zeitZiffern(text))}
+                      testID="edit-meeting-start-time"
+                      placeholder="HH:MM"
                       placeholderTextColor={theme.textTertiary}
                       style={[styles.textInNoBorder, { color: theme.text }]}
                       autoCapitalize="none"
-                      keyboardType="numbers-and-punctuation"
+                      keyboardType="number-pad"
+                      maxLength={5}
                     />
                   </View>
                   <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
                     <Text style={[styles.meetingTimeLabel, { color: theme.textTertiary }]}>{t("news.meetingEnd", lang)}</Text>
                     <TextInput
-                      value={editMeetingEndTime}
-                      onChangeText={(text) => setEditMeetingEndTime(zeitEingabe(text))}
-                      placeholder="–"
+                      value={zeitAnzeige(editMeetingEndTime)}
+                      onChangeText={(text) => setEditMeetingEndTime(zeitZiffern(text))}
+                      testID="edit-meeting-end-time"
+                      placeholder="HH:MM"
                       placeholderTextColor={theme.textTertiary}
                       style={[styles.textInNoBorder, { color: theme.text }]}
                       autoCapitalize="none"
-                      keyboardType="numbers-and-punctuation"
+                      keyboardType="number-pad"
+                      maxLength={5}
                     />
                   </View>
                 </View>
+                {(editStartZeitFehler || editEndeZeitFehler) && (
+                  <Text testID="edit-meeting-time-error" style={[styles.zeitFehler, { color: theme.danger }]}>
+                    {t("news.meetingInvalidTime", lang)}
+                  </Text>
+                )}
                 <TextInput
                   value={editMeetingLocation}
                   onChangeText={setEditMeetingLocation}
@@ -1000,6 +986,7 @@ const styles = StyleSheet.create({
   meetingToggleText: { fontSize: 14, fontFamily: "Inter_600SemiBold", flex: 1 },
   meetingForm: { gap: 12 },
   timeRow: { flexDirection: "row", gap: 10 },
+  zeitFehler: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: -4 },
   textInWrap: { flex: 1, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, borderRadius: 12, borderWidth: 1 },
   meetingTimeLabel: { fontSize: 11, fontFamily: "Inter_400Regular", marginBottom: 2 },
   textInNoBorder: { fontSize: 15, fontFamily: "Inter_500Medium", padding: 0 },
