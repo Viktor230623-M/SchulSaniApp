@@ -1,14 +1,18 @@
 import { Ionicons } from "@expo/vector-icons";
+import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -16,6 +20,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
+import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { DatePickerField } from "@/components/DatePickerField";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -28,6 +33,48 @@ import { has, useAppStore } from "@/store/useAppStore";
 import { localized } from "@/utils/localize";
 
 type Filter = "all" | NewsStatus;
+
+/**
+ * Formatiert eine Uhrzeit-Eingabe zu HH:MM. Nicht-Ziffern fallen weg, nach
+ * zwei Stunden-Ziffern kommt der Doppelpunkt automatisch. Ungueltige Werte
+ * werden nie angenommen: "2799" ist unmoeglich, weil die 27 als Stunde
+ * (und 99 als Minute) gar nicht erst entstehen kann — die Eingabe bleibt
+ * bei der zuletzt gueltigen Teilform stehen.
+ */
+function zeitEingabe(roh: string): string {
+  const ziffern = roh.replace(/\D/g, "").slice(0, 4);
+  if (!ziffern) return "";
+
+  const erste = ziffern[0]!;
+  let stunden: string;
+  let minuten = "";
+  if (erste === "0" || erste === "1") {
+    // 00-19: beide Ziffern gehoeren zur Stunde.
+    stunden = erste + (ziffern[1] ?? "");
+    if (ziffern[1] !== undefined) minuten = ziffern.slice(2, 4);
+  } else if (erste === "2") {
+    // 20-23: die zweite Ziffer darf nur 0-3 sein, sonst ist sie Minuten-Zehner.
+    if (ziffern[1] !== undefined && ziffern[1] <= "3") {
+      stunden = "2" + ziffern[1];
+      minuten = ziffern.slice(2, 4);
+    } else {
+      stunden = "2";
+      if (ziffern[1] !== undefined) minuten = ziffern.slice(1, 3);
+    }
+  } else {
+    // 3-9: eine Ziffer Stunde (03-09), die naechste ist Minuten-Zehner.
+    stunden = erste;
+    if (ziffern[1] !== undefined) minuten = ziffern.slice(1, 3);
+  }
+
+  // Minuten-Zehner darf nur 0-5 sein; Minuten ueber 59 werden abgewiesen
+  // statt still auf 59 geklemmt — die Eingabe zeigt nie einen Wert, den der
+  // Nutzer nicht getippt hat.
+  if (minuten.length === 2 && minuten > "59") minuten = minuten.slice(0, 1);
+  if (minuten.length === 1 && minuten[0] > "5") minuten = "";
+
+  return minuten ? `${stunden.padStart(2, "0")}:${minuten}` : `${stunden.padStart(2, "0")}:`;
+}
 
 function fmtMeetingWhen(item: NewsItem, lang: AppLanguage): string {
   if (!item.meetingAt) return "";
@@ -279,6 +326,10 @@ export default function NewsScreen() {
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
+  // Echter Liquid-Glass-Effekt (UIGlassEffect) gibt es nur auf iOS mit
+  // Dev-/Store-Build; ueberall sonst bleibt der einfache Farbkreis.
+  const dunkel = istDunklesThema(theme.background);
+  const glassVerfuegbar = Platform.OS === "ios" && isLiquidGlassAvailable();
   const user = useAppStore((s) => s.user);
   const { news, newsLoading, setNews, setNewsLoading, updateNewsItem, addNewsItem, removeNewsItem } = useAppStore();
 
@@ -528,7 +579,7 @@ export default function NewsScreen() {
         keyExtractor={(n) => n.id}
         contentContainerStyle={{
           paddingTop: topPad + 20,
-          paddingBottom: insets.bottom + 120,
+          paddingBottom: insets.bottom + LEISTE_PLATZ,
           paddingHorizontal: 16,
           gap: 10,
           flexGrow: 1,
@@ -558,11 +609,31 @@ export default function NewsScreen() {
                   </Pressable>
                 )}
                 <Pressable
+                  testID="news-settings"
+                  onPress={() => router.push("/settings")}
+                  accessibilityLabel={t("tabs.settings", lang)}
+                  style={[styles.iconBtn, { backgroundColor: theme.backgroundTertiary }]}
+                >
+                  <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
+                </Pressable>
+                <Pressable
                   testID="news-add"
                   onPress={() => setShowCreate(true)}
-                  style={[styles.iconBtn, { backgroundColor: theme.tint }]}
+                  accessibilityLabel={t("news.newArticle", lang)}
+                  style={styles.iconBtn}
                 >
-                  <Ionicons name="add" size={20} color="#fff" />
+                  {/* Echtes UIGlassEffect auf iOS 26; Fallback: der bisherige
+                      Gruen-Kreis. Kein opacity-Spiel auf dem GlassView. */}
+                  {glassVerfuegbar ? (
+                    <GlassView
+                      glassEffectStyle="regular"
+                      colorScheme={dunkel ? "dark" : "light"}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  ) : (
+                    <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.tint }]} />
+                  )}
+                  <Ionicons name="add" size={20} color={glassVerfuegbar ? theme.tint : "#fff"} />
                 </Pressable>
               </View>
             </View>
@@ -653,16 +724,19 @@ export default function NewsScreen() {
               numberOfLines={6}
               style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 120, textAlignVertical: "top" }]}
             />
-            <Pressable
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setIsMeeting(!isMeeting); }}
-              style={[styles.meetingToggleRow, { borderColor: isMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: isMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}
-            >
+            <View style={[styles.meetingToggleRow, { borderColor: isMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: isMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}>
               <Ionicons name="calendar" size={18} color={isMeeting ? "#8B5CF6" : theme.textTertiary} />
               <Text style={[styles.meetingToggleText, { color: isMeeting ? "#8B5CF6" : theme.text }]}>
                 {t("news.meetingToggle", lang)}
               </Text>
-              <Ionicons name={isMeeting ? "checkmark-circle" : "ellipse-outline"} size={20} color={isMeeting ? "#8B5CF6" : theme.textTertiary} />
-            </Pressable>
+              <Switch
+                value={isMeeting}
+                onValueChange={(wert) => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setIsMeeting(wert); }}
+                trackColor={{ true: "#8B5CF6", false: theme.cardBorder }}
+                thumbColor="#fff"
+                accessibilityLabel={t("news.meetingToggle", lang)}
+              />
+            </View>
 
             {isMeeting && (
               <View style={styles.meetingForm}>
@@ -672,22 +746,24 @@ export default function NewsScreen() {
                     <Text style={[styles.meetingTimeLabel, { color: theme.textTertiary }]}>{t("news.meetingStart", lang)}</Text>
                     <TextInput
                       value={meetingStartTime}
-                      onChangeText={setMeetingStartTime}
+                      onChangeText={(text) => setMeetingStartTime(zeitEingabe(text))}
                       placeholder="15:00"
                       placeholderTextColor={theme.textTertiary}
                       style={[styles.textInNoBorder, { color: theme.text }]}
                       autoCapitalize="none"
+                      keyboardType="numbers-and-punctuation"
                     />
                   </View>
                   <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
                     <Text style={[styles.meetingTimeLabel, { color: theme.textTertiary }]}>{t("news.meetingEnd", lang)}</Text>
                     <TextInput
                       value={meetingEndTime}
-                      onChangeText={setMeetingEndTime}
+                      onChangeText={(text) => setMeetingEndTime(zeitEingabe(text))}
                       placeholder="–"
                       placeholderTextColor={theme.textTertiary}
                       style={[styles.textInNoBorder, { color: theme.text }]}
                       autoCapitalize="none"
+                      keyboardType="numbers-and-punctuation"
                     />
                   </View>
                 </View>
@@ -698,14 +774,20 @@ export default function NewsScreen() {
                   placeholderTextColor={theme.textTertiary}
                   style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
                 />
-                <Pressable onPress={() => setMeetingNotify(!meetingNotify)} style={styles.meetingNotifyToggle}>
+                <View style={styles.meetingNotifyToggle}>
                   <Ionicons name={meetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={meetingNotify ? "#8B5CF6" : theme.textTertiary} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.meetingToggleText, { color: meetingNotify ? "#8B5CF6" : theme.text }]}>{t("news.meetingNotify", lang)}</Text>
                     <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.meetingNotifyHint", lang)}</Text>
                   </View>
-                  <Ionicons name={meetingNotify ? "toggle" : "toggle-outline"} size={22} color={meetingNotify ? "#8B5CF6" : theme.textTertiary} />
-                </Pressable>
+                  <Switch
+                    value={meetingNotify}
+                    onValueChange={setMeetingNotify}
+                    trackColor={{ true: "#8B5CF6", false: theme.cardBorder }}
+                    thumbColor="#fff"
+                    accessibilityLabel={t("news.meetingNotify", lang)}
+                  />
+                </View>
               </View>
             )}
 
@@ -785,16 +867,19 @@ export default function NewsScreen() {
               numberOfLines={6}
               style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 120, textAlignVertical: "top" }]}
             />
-            <Pressable
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setEditIsMeeting(!editIsMeeting); }}
-              style={[styles.meetingToggleRow, { borderColor: editIsMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: editIsMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}
-            >
+            <View style={[styles.meetingToggleRow, { borderColor: editIsMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: editIsMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}>
               <Ionicons name="calendar" size={18} color={editIsMeeting ? "#8B5CF6" : theme.textTertiary} />
               <Text style={[styles.meetingToggleText, { color: editIsMeeting ? "#8B5CF6" : theme.text }]}>
                 {t("news.meetingToggle", lang)}
               </Text>
-              <Ionicons name={editIsMeeting ? "checkmark-circle" : "ellipse-outline"} size={20} color={editIsMeeting ? "#8B5CF6" : theme.textTertiary} />
-            </Pressable>
+              <Switch
+                value={editIsMeeting}
+                onValueChange={(wert) => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setEditIsMeeting(wert); }}
+                trackColor={{ true: "#8B5CF6", false: theme.cardBorder }}
+                thumbColor="#fff"
+                accessibilityLabel={t("news.meetingToggle", lang)}
+              />
+            </View>
 
             {editIsMeeting && (
               <View style={styles.meetingForm}>
@@ -804,22 +889,24 @@ export default function NewsScreen() {
                     <Text style={[styles.meetingTimeLabel, { color: theme.textTertiary }]}>{t("news.meetingStart", lang)}</Text>
                     <TextInput
                       value={editMeetingStartTime}
-                      onChangeText={setEditMeetingStartTime}
+                      onChangeText={(text) => setEditMeetingStartTime(zeitEingabe(text))}
                       placeholder="15:00"
                       placeholderTextColor={theme.textTertiary}
                       style={[styles.textInNoBorder, { color: theme.text }]}
                       autoCapitalize="none"
+                      keyboardType="numbers-and-punctuation"
                     />
                   </View>
                   <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
                     <Text style={[styles.meetingTimeLabel, { color: theme.textTertiary }]}>{t("news.meetingEnd", lang)}</Text>
                     <TextInput
                       value={editMeetingEndTime}
-                      onChangeText={setEditMeetingEndTime}
+                      onChangeText={(text) => setEditMeetingEndTime(zeitEingabe(text))}
                       placeholder="–"
                       placeholderTextColor={theme.textTertiary}
                       style={[styles.textInNoBorder, { color: theme.text }]}
                       autoCapitalize="none"
+                      keyboardType="numbers-and-punctuation"
                     />
                   </View>
                 </View>
@@ -830,14 +917,20 @@ export default function NewsScreen() {
                   placeholderTextColor={theme.textTertiary}
                   style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
                 />
-                <Pressable onPress={() => setEditMeetingNotify(!editMeetingNotify)} style={styles.meetingNotifyToggle}>
+                <View style={styles.meetingNotifyToggle}>
                   <Ionicons name={editMeetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={editMeetingNotify ? "#8B5CF6" : theme.textTertiary} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.meetingToggleText, { color: editMeetingNotify ? "#8B5CF6" : theme.text }]}>{t("news.meetingNotify", lang)}</Text>
                     <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.meetingNotifyHint", lang)}</Text>
                   </View>
-                  <Ionicons name={editMeetingNotify ? "toggle" : "toggle-outline"} size={22} color={editMeetingNotify ? "#8B5CF6" : theme.textTertiary} />
-                </Pressable>
+                  <Switch
+                    value={editMeetingNotify}
+                    onValueChange={setEditMeetingNotify}
+                    trackColor={{ true: "#8B5CF6", false: theme.cardBorder }}
+                    thumbColor="#fff"
+                    accessibilityLabel={t("news.meetingNotify", lang)}
+                  />
+                </View>
               </View>
             )}
 
@@ -858,7 +951,16 @@ const styles = StyleSheet.create({
   unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 },
   headerBtns: { flexDirection: "row", gap: 8 },
-  iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  iconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    // Die Hintergrundflaeche (Glas oder Farbe) liegt absolut darin und muss
+    // an den Ecken beschnitten werden.
+    overflow: "hidden",
+  },
   markAllBtn: { paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
   markAllText: { fontSize: 13, fontFamily: "Inter_500Medium" },
   filterScroll: { marginBottom: 8 },

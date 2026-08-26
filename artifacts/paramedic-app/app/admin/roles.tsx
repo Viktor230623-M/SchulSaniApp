@@ -14,8 +14,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
-import { getTheme } from "@/constants/theme";
-import type { PermissionDef, RoleInfo } from "@/models";
+import { getTheme, withAlpha } from "@/constants/theme";
+import type { AppLanguage, PermissionDef, RoleInfo } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import { t } from "@/constants/i18n";
 import ApiService from "@/services/ApiService";
@@ -30,6 +30,39 @@ const COLOR_CHOICES = [
   "#3B82F6", "#6366F1", "#A855F7", "#EC4899", "#64748B",
 ];
 
+/** Klartext-Gruppennamen je Bereichspraefix eines Berechtigungsschluessels. */
+const PERMISSION_GROUP_LABELS: Record<string, string> = {
+  users: "settings.roleGroupUsers",
+  news: "settings.roleGroupNews",
+  loa: "settings.roleGroupLoa",
+  missions: "settings.roleGroupMissions",
+  activity: "settings.roleGroupActivity",
+  notifications: "settings.roleGroupNotifications",
+  reports: "settings.roleGroupReports",
+  roster: "settings.roleGroupRoster",
+  roles: "settings.roleGroupRoles",
+};
+
+const ROLE_DESC_KEYS: Record<string, string> = {
+  owner: "settings.roleDescOwner",
+  admin: "settings.roleDescAdmin",
+  sanitaeter_leitung_admin: "settings.roleDescSanitaeterLeitungAdmin",
+  sanitaeter_leitung: "settings.roleDescSanitaeterLeitung",
+  sanitaeter: "settings.roleDescSanitaeter",
+  teacher: "settings.roleDescTeacher",
+};
+
+function permissionGroupKey(permKey: string): string {
+  return permKey.split(".")[0] ?? "";
+}
+
+/** Rollen-Kurzbeschreibung: bekannte Systemrollen haben einen Klartext, eigene Rollen einen generischen. */
+function roleDescription(role: RoleInfo, lang: AppLanguage): string {
+  const key = ROLE_DESC_KEYS[role.key];
+  if (key) return t(key as any, lang);
+  return t("settings.roleDescCustom", lang);
+}
+
 export default function RolesScreen() {
   const insets = useSafeAreaInsets();
   const themeKey = useAppStore((s) => s.theme);
@@ -41,6 +74,7 @@ export default function RolesScreen() {
   const [roles, setRoles] = useState<RoleInfo[]>([]);
   const [catalog, setCatalog] = useState<PermissionDef[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [rolePermissions, setRolePermissions] = useState<Record<string, string[]>>({});
   const [loadingPermissions, setLoadingPermissions] = useState(false);
@@ -56,11 +90,17 @@ export default function RolesScreen() {
   const [busyRoleId, setBusyRoleId] = useState<string | null>(null);
 
   async function loadRoles() {
+    setLoading(true);
+    setLoadError(false);
     try {
       const data = await ApiService.getRoles();
       setRoles(Array.isArray(data) ? data.slice().sort((a, b) => a.sortOrder - b.sortOrder) : []);
     } catch (err) {
-      await notify(t("common.error", lang), err instanceof Error ? err.message : t("settings.roleLoadFailed", lang));
+      setLoadError(true);
+      setRoles([]);
+      if (!(err instanceof Error && /401|403/.test(err.message))) {
+        await notify(t("common.error", lang), err instanceof Error ? err.message : t("settings.roleLoadFailed", lang));
+      }
     } finally {
       setLoading(false);
     }
@@ -161,6 +201,19 @@ export default function RolesScreen() {
   }
 
   async function handleDelete(role: RoleInfo) {
+    // Warnung, wenn der Rolle noch Personen zugewiesen sind — vor der
+    // generischen Loesch-Bestaetigung.
+    if (role.userCount > 0) {
+      const warned = await confirmAction({
+        title: t("settings.roleDeleteTitle", lang),
+        message: t("settings.roleDeleteHasUsers", lang)
+          .replace("{name}", role.displayName)
+          .replace("{n}", String(role.userCount)),
+        confirmLabel: t("common.delete", lang),
+        destructive: true,
+      });
+      if (!warned) return;
+    }
     const confirmed = await confirmAction({
       title: t("settings.roleDeleteTitle", lang),
       message: t("settings.roleDeleteConfirm", lang).replace("{name}", role.displayName),
@@ -171,6 +224,7 @@ export default function RolesScreen() {
     setBusyRoleId(role.id);
     try {
       await ApiService.deleteRole(role.id);
+      if (expandedId === role.id) setExpandedId(null);
       await loadRoles();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
@@ -191,6 +245,15 @@ export default function RolesScreen() {
     );
   }
 
+  // Berechtigungskatalog nach Bereich gruppieren und die Reihenfolge der
+  // Bereiche stabil halten (Reihenfolge des Katalogs, nicht alphabetisch).
+  const catalogByGroup = catalog.reduce<Record<string, PermissionDef[]>>((acc, perm) => {
+    if (perm.hiddenFromUi && perm.key !== "roles.manage") return acc;
+    const group = permissionGroupKey(perm.key);
+    (acc[group] ??= []).push(perm);
+    return acc;
+  }, {});
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView
@@ -203,6 +266,8 @@ export default function RolesScreen() {
       >
         <View style={[styles.headerRow, { borderBottomColor: theme.cardBorder }]}>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Zurück"
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
             style={styles.backBtn}
           >
@@ -212,7 +277,36 @@ export default function RolesScreen() {
         </View>
 
         {loading ? (
-          <ActivityIndicator color={theme.tint} style={{ marginTop: 30 }} />
+          <RoleSkeleton theme={theme} />
+        ) : loadError ? (
+          <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+            <Ionicons name="cloud-offline-outline" size={40} color={theme.textTertiary} />
+            <Text style={[styles.stateTitle, { color: theme.text }]}>{t("settings.rolesLoadError", lang)}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("common.retry", lang)}
+              onPress={loadRoles}
+              style={[styles.primaryBtn, { backgroundColor: theme.tint }]}
+            >
+              <Ionicons name="refresh" size={16} color="#fff" />
+              <Text style={styles.primaryBtnText}>{t("common.retry", lang)}</Text>
+            </Pressable>
+          </View>
+        ) : roles.length === 0 ? (
+          <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+            <Ionicons name="people-outline" size={40} color={theme.textTertiary} />
+            <Text style={[styles.stateTitle, { color: theme.text }]}>{t("settings.rolesEmpty", lang)}</Text>
+            <Text style={[styles.stateBody, { color: theme.textSecondary }]}>{t("settings.rolesEmptyHint", lang)}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("settings.createRole", lang)}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCreating(true); }}
+              style={[styles.primaryBtn, { backgroundColor: theme.tint }]}
+            >
+              <Ionicons name="add" size={16} color="#fff" />
+              <Text style={styles.primaryBtnText}>{t("settings.createRole", lang)}</Text>
+            </Pressable>
+          </View>
         ) : (
           <>
             {roles.map((role) => {
@@ -224,36 +318,53 @@ export default function RolesScreen() {
 
               return (
                 <View key={role.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-                  <Pressable onPress={() => toggleExpand(role.id)} style={styles.roleRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${role.displayName}, ${roleDescription(role, lang)}, ${role.userCount} ${t("settings.userCount", lang)}`}
+                    onPress={() => toggleExpand(role.id)}
+                    style={styles.roleRow}
+                  >
                     <View style={[styles.swatch, { backgroundColor: swatch }]} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.roleName, { color: theme.text }]}>{role.displayName}</Text>
-                      <Text style={[styles.roleMeta, { color: theme.textSecondary }]}>
-                        {role.key} · {role.userCount} {t("settings.userCount", lang)}
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={[styles.roleName, { color: theme.text }]}>
+                        {lang === "en" && role.displayNameEn ? role.displayNameEn : role.displayName}
                       </Text>
+                      <Text style={[styles.roleDesc, { color: theme.textSecondary }]} numberOfLines={2}>
+                        {roleDescription(role, lang)}
+                      </Text>
+                      <View style={styles.roleMetaRow}>
+                        <Ionicons name="person-outline" size={13} color={theme.textTertiary} />
+                        <Text style={[styles.roleMeta, { color: theme.textTertiary }]}>
+                          {role.userCount} {t("settings.userCount", lang)}
+                        </Text>
+                      </View>
                     </View>
                     <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={theme.textTertiary} />
                   </Pressable>
 
                   <View style={styles.actionRow}>
                     <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t("common.edit", lang)} ${role.displayName}`}
                       onPress={() => startEdit(role)}
                       style={[styles.smallBtn, { borderColor: theme.cardBorder }]}
                     >
-                      <Ionicons name="pencil-outline" size={14} color={theme.text} />
+                      <Ionicons name="pencil-outline" size={15} color={theme.text} />
                       <Text style={[styles.smallBtnText, { color: theme.text }]}>{t("common.edit", lang)}</Text>
                     </Pressable>
                     {!role.isSystem && (
                       <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t("common.delete", lang)} ${role.displayName}`}
                         onPress={() => handleDelete(role)}
                         disabled={busy}
-                        style={[styles.smallBtn, { borderColor: theme.danger + "55", opacity: busy ? 0.5 : 1 }]}
+                        style={[styles.smallBtn, { borderColor: withAlpha(theme.danger, 0.45), opacity: busy ? 0.5 : 1 }]}
                       >
                         {busy ? (
                           <ActivityIndicator size="small" color={theme.danger} />
                         ) : (
                           <>
-                            <Ionicons name="trash-outline" size={14} color={theme.danger} />
+                            <Ionicons name="trash-outline" size={15} color={theme.danger} />
                             <Text style={[styles.smallBtnText, { color: theme.danger }]}>{t("common.delete", lang)}</Text>
                           </>
                         )}
@@ -268,12 +379,15 @@ export default function RolesScreen() {
                         onChangeText={setEditName}
                         placeholder={t("settings.roleDisplayNamePlaceholder", lang)}
                         placeholderTextColor={theme.textTertiary}
+                        accessibilityLabel={t("settings.roleDisplayNamePlaceholder", lang)}
                         style={[styles.input, { backgroundColor: theme.background, borderColor: theme.cardBorder, color: theme.text }]}
                       />
                       <View style={styles.colorRow}>
                         {COLOR_CHOICES.map((c) => (
                           <Pressable
                             key={c}
+                            accessibilityRole="button"
+                            accessibilityLabel={c}
                             onPress={() => setEditColor(c)}
                             style={[
                               styles.colorDot,
@@ -284,12 +398,14 @@ export default function RolesScreen() {
                       </View>
                       <View style={styles.editActions}>
                         <Pressable
+                          accessibilityRole="button"
                           onPress={() => setEditingId(null)}
                           style={[styles.secondaryBtn, { borderColor: theme.cardBorder }]}
                         >
                           <Text style={[styles.secondaryBtnText, { color: theme.textSecondary }]}>{t("common.cancel", lang)}</Text>
                         </Pressable>
                         <Pressable
+                          accessibilityRole="button"
                           onPress={() => saveEdit(role)}
                           disabled={busy}
                           style={[styles.primaryBtn, { backgroundColor: theme.tint, opacity: busy ? 0.5 : 1 }]}
@@ -303,35 +419,45 @@ export default function RolesScreen() {
                   {expanded && (
                     <View style={[styles.permBox, { borderTopColor: theme.cardBorder }]}>
                       {loadingPermissions && !rolePermissions[role.id] ? (
-                        <ActivityIndicator color={theme.tint} style={{ marginVertical: 12 }} />
+                        <ActivityIndicator color={theme.tint} style={{ marginVertical: 14 }} />
                       ) : (
-                        catalog.map((p) => {
-                          const locked = p.key === "roles.manage";
-                          const checked = perms.includes(p.key);
+                        Object.entries(catalogByGroup).map(([group, permsInGroup]) => {
+                          const groupLabel = PERMISSION_GROUP_LABELS[group];
                           return (
-                            <Pressable
-                              key={p.key}
-                              onPress={() => togglePermission(role, p.key)}
-                              disabled={locked}
-                              style={[styles.permRow, { opacity: locked ? 0.5 : 1 }]}
-                            >
-                              <Ionicons
-                                name={checked ? "checkbox" : "square-outline"}
-                                size={20}
-                                color={locked ? theme.textTertiary : checked ? theme.tint : theme.textSecondary}
-                              />
-                              <View style={{ flex: 1 }}>
-                                <Text style={[styles.permKey, { color: theme.text }]}>{p.key}</Text>
-                                <Text style={[styles.permDesc, { color: theme.textSecondary }]}>
-                                  {p.description}
-                                </Text>
-                                {locked && (
-                                  <Text style={[styles.permLockedHint, { color: theme.textTertiary }]}>
-                                    {t("settings.roleLockedHint", lang)}
-                                  </Text>
-                                )}
-                              </View>
-                            </Pressable>
+                            <View key={group} style={styles.permGroup}>
+                              <Text style={[styles.permGroupTitle, { color: theme.textTertiary }]}>
+                                {groupLabel ? t(groupLabel as any, lang) : group}
+                              </Text>
+                              {permsInGroup.map((p) => {
+                                const locked = p.key === "roles.manage";
+                                const checked = perms.includes(p.key);
+                                return (
+                                  <Pressable
+                                    key={p.key}
+                                    accessibilityRole="checkbox"
+                                    accessibilityState={{ checked }}
+                                    accessibilityLabel={p.description}
+                                    onPress={() => togglePermission(role, p.key)}
+                                    disabled={locked}
+                                    style={[styles.permRow, { opacity: locked ? 0.5 : 1 }]}
+                                  >
+                                    <Ionicons
+                                      name={checked ? "checkbox" : "square-outline"}
+                                      size={22}
+                                      color={locked ? theme.textTertiary : checked ? theme.tint : theme.textSecondary}
+                                    />
+                                    <View style={{ flex: 1 }}>
+                                      <Text style={[styles.permDesc, { color: theme.text }]}>{p.description}</Text>
+                                      {locked && (
+                                        <Text style={[styles.permLockedHint, { color: theme.textTertiary }]}>
+                                          {t("settings.roleLockedHint", lang)}
+                                        </Text>
+                                      )}
+                                    </View>
+                                  </Pressable>
+                                );
+                              })}
+                            </View>
                           );
                         })
                       )}
@@ -351,23 +477,27 @@ export default function RolesScreen() {
                   placeholderTextColor={theme.textTertiary}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  accessibilityLabel={t("settings.roleKeyPlaceholder", lang)}
                   style={[styles.input, { backgroundColor: theme.background, borderColor: theme.cardBorder, color: theme.text }]}
                 />
                 <TextInput
                   value={newName}
                   onChangeText={setNewName}
-                  placeholder="Anzeigename"
+                  placeholder={t("settings.roleDisplayNamePlaceholder", lang)}
                   placeholderTextColor={theme.textTertiary}
+                  accessibilityLabel={t("settings.roleDisplayNamePlaceholder", lang)}
                   style={[styles.input, { backgroundColor: theme.background, borderColor: theme.cardBorder, color: theme.text }]}
                 />
                 <View style={styles.editActions}>
                   <Pressable
+                    accessibilityRole="button"
                     onPress={() => { setCreating(false); setNewKey(""); setNewName(""); }}
                     style={[styles.secondaryBtn, { borderColor: theme.cardBorder }]}
                   >
                     <Text style={[styles.secondaryBtnText, { color: theme.textSecondary }]}>{t("common.cancel", lang)}</Text>
                   </Pressable>
                   <Pressable
+                    accessibilityRole="button"
                     onPress={handleCreate}
                     disabled={busyRoleId === "__create__" || !newKey.trim() || !newName.trim()}
                     style={[
@@ -385,6 +515,8 @@ export default function RolesScreen() {
               </View>
             ) : (
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("settings.createRole", lang)}
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCreating(true); }}
                 style={[styles.addBtn, { borderColor: theme.tint }]}
               >
@@ -395,6 +527,27 @@ export default function RolesScreen() {
           </>
         )}
       </ScrollView>
+    </View>
+  );
+}
+
+/** Lade-Zustand ohne Spinner-Sprung: drei stabile Platzhalter-Karten. */
+function RoleSkeleton({ theme }: { theme: ReturnType<typeof getTheme> }) {
+  const block = { backgroundColor: theme.backgroundTertiary };
+  return (
+    <View style={{ gap: 14 }}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={styles.roleRow}>
+            <View style={[styles.swatch, block]} />
+            <View style={{ flex: 1, gap: 8 }}>
+              <View style={[styles.skeletonLine, { width: "55%", ...block }]} />
+              <View style={[styles.skeletonLine, { width: "85%", ...block }]} />
+              <View style={[styles.skeletonLine, { width: "35%", ...block }]} />
+            </View>
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -410,39 +563,69 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     marginBottom: 14,
   },
-  backBtn: { padding: 4 },
-  headerTitle: { fontSize: 20, fontFamily: "Inter_700Bold" },
-  card: { borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14 },
-  cardTitle: { fontSize: 13, fontFamily: "Inter_700Bold", marginBottom: 10, letterSpacing: 0.3 },
+  backBtn: { minWidth: 44, minHeight: 44, justifyContent: "center" },
+  headerTitle: { fontSize: 20, fontFamily: "Inter_700Bold", marginLeft: 4 },
+  stateCard: {
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 28,
+    marginTop: 8,
+  },
+  stateTitle: { fontSize: 16, fontFamily: "Inter_700Bold", textAlign: "center" },
+  stateBody: { fontSize: 13, lineHeight: 19, fontFamily: "Inter_400Regular", textAlign: "center", maxWidth: 320 },
+  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 14, gap: 12 },
+  cardTitle: { fontSize: 14, fontFamily: "Inter_700Bold", letterSpacing: 0.3 },
   roleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  swatch: { width: 16, height: 16, borderRadius: 5 },
-  roleName: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
-  roleMeta: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
-  actionRow: { flexDirection: "row", gap: 10, marginTop: 10 },
+  swatch: { width: 14, height: 14, borderRadius: 5 },
+  roleName: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  roleDesc: { fontSize: 12, lineHeight: 17, fontFamily: "Inter_400Regular" },
+  roleMetaRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  roleMeta: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  actionRow: { flexDirection: "row", gap: 10 },
   smallBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    minHeight: 44,
+    justifyContent: "center",
   },
-  smallBtnText: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  editBox: { borderTopWidth: 1, marginTop: 12, paddingTop: 12, gap: 10 },
-  input: { borderWidth: 1, borderRadius: 10, padding: 10, fontSize: 14, fontFamily: "Inter_400Regular" },
+  smallBtnText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  editBox: { borderTopWidth: 1, marginTop: 4, paddingTop: 12, gap: 12 },
+  input: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 14, fontFamily: "Inter_400Regular", minHeight: 48 },
   colorRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  colorDot: { width: 26, height: 26, borderRadius: 13, borderWidth: 2 },
+  colorDot: { width: 30, height: 30, borderRadius: 15, borderWidth: 2 },
   editActions: { flexDirection: "row", gap: 10, justifyContent: "flex-end" },
-  secondaryBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
+  secondaryBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 16, minHeight: 44, justifyContent: "center" },
   secondaryBtnText: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  primaryBtn: { borderRadius: 10, paddingHorizontal: 16, paddingVertical: 9, minWidth: 90, alignItems: "center" },
+  primaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 10,
+    paddingHorizontal: 18,
+    minHeight: 44,
+    minWidth: 90,
+  },
   primaryBtnText: { color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  permBox: { borderTopWidth: 1, marginTop: 12, paddingTop: 10, gap: 4 },
-  permRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 8 },
-  permKey: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
-  permDesc: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 1 },
+  permBox: { borderTopWidth: 1, marginTop: 4, paddingTop: 10, gap: 14 },
+  permGroup: { gap: 2 },
+  permGroupTitle: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    textTransform: "uppercase",
+    letterSpacing: 0.7,
+    marginBottom: 2,
+  },
+  permRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, minHeight: 44, paddingVertical: 8 },
+  permDesc: { fontSize: 13, lineHeight: 18, fontFamily: "Inter_400Regular" },
   permLockedHint: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2, fontStyle: "italic" },
+  skeletonLine: { height: 12, borderRadius: 6 },
   addBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -451,7 +634,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: "dashed",
     borderRadius: 12,
-    paddingVertical: 14,
+    minHeight: 48,
   },
   addBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
 });

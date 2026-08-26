@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
 import { useTopPad } from "@/hooks/useTopPad";
-import { SCHOOL_NAME } from "@/constants/appConfig";
+import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
 import ApiService, { AuthError, syncCryptoLockState, type AuthProviderInfo, type PublicSchool } from "@/services/ApiService";
@@ -322,7 +322,9 @@ export default function LoginScreen() {
   const isLocal = selectedProvider?.type === "local";
   const istAppleNativ = selectedProvider?.key === "apple" && Platform.OS === "ios";
   const dunkel = istDunklesThema(theme.background);
-  const displayName = selectedSchool?.name || SCHOOL_NAME;
+  // Ohne gewaehlte Schule (Login/Onboarding) steht der App-Name, nie ein
+  // hartkodierter Schulname aus der Build-Zeit-Konfiguration.
+  const displayName = selectedSchool?.name || APP_NAME;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>

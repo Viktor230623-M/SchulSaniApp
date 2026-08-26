@@ -16,7 +16,7 @@ import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { useTopPad } from "@/hooks/useTopPad";
 import { getTheme, withAlpha } from "@/constants/theme";
-import { SCHOOL_NAME } from "@/constants/appConfig";
+import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
 import { useAppStore } from "@/store/useAppStore";
 
@@ -43,7 +43,7 @@ export function AuthShell({ theme, title, body, children }: AuthShellProps) {
         >
           <View style={styles.header}>
             <MedicalCross size={56} color={theme.tint} />
-            <Text style={[styles.brand, { color: theme.text }]}>{SCHOOL_NAME}</Text>
+            <Text style={[styles.brand, { color: theme.text }]}>{APP_NAME}</Text>
             <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
             <Text style={[styles.body, { color: theme.textSecondary }]}>{body}</Text>
           </View>
@@ -66,6 +66,7 @@ export function AuthField({
   keyboardType,
   autoComplete,
   onSubmitEditing,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -75,9 +76,10 @@ export function AuthField({
   password?: boolean;
   visible?: boolean;
   onToggleVisibility?: () => void;
-  keyboardType?: "default" | "email-address";
-  autoComplete?: "email" | "password" | "new-password" | "name" | "username";
+  keyboardType?: "default" | "email-address" | "number-pad";
+  autoComplete?: "email" | "password" | "new-password" | "name" | "username" | "one-time-code";
   onSubmitEditing?: () => void;
+  maxLength?: number;
 }) {
   const lang = useAppStore((s) => s.language);
 
@@ -95,6 +97,7 @@ export function AuthField({
           autoCorrect={false}
           autoComplete={autoComplete}
           keyboardType={keyboardType}
+          maxLength={maxLength}
           style={[styles.input, { color: theme.text }]}
           onSubmitEditing={onSubmitEditing}
           returnKeyType={onSubmitEditing ? "done" : "next"}

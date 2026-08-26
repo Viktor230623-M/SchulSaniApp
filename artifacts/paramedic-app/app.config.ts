@@ -62,10 +62,18 @@ function pflicht(name: string, fallback?: string): string {
   );
 }
 
-const appName = pflicht("EXPO_PUBLIC_APP_NAME", "SchulSaniApp");
+const appName = "SchulSaniApp";
 const themeColor = pflicht("EXPO_PUBLIC_THEME_COLOR", "#22C55E");
 const domain = pflicht("EXPO_PUBLIC_DOMAIN", "schulsaniapp.com");
-const bundleId = pflicht("APP_BUNDLE_ID", "com.schulsani.app");
+const bundleId = "com.schulsaniapp.app";
+// EAS injects GOOGLE_SERVICES_JSON as a temporary file path from the
+// protected EAS file variable. Local native builds pass the same variable
+// explicitly (GOOGLE_SERVICES_JSON=google-services.json); never infer a
+// repository path during cloud archive creation.
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim();
+if (googleServicesFile && !fs.existsSync(path.resolve(googleServicesFile))) {
+  throw new Error(`Firebase-Konfiguration fehlt: ${googleServicesFile}`);
+}
 // Web-Pfad unterm die App ausgeliefert wird (z.B. "/app" fuer die Demo unter
 // demo.schulsaniapp.com/app). Leer = Wurzel (Produktion).
 const webBaseUrl = process.env.EXPO_BASE_URL?.trim() ?? "";
@@ -84,11 +92,11 @@ function mitRouterOrigin(plugins: PluginEntry[] | undefined): PluginEntry[] {
 export default (): ExpoConfig => {
   const basis = appJson.expo as unknown as ExpoConfig;
 
-  // aps-environment gehoert zum Build-Profil, nicht fest verdrahtet: Ein
-  // Store-/TestFlight-Build mit "development" bekäme tote Push-Zustellung.
-  // EAS setzt die Variable je Profil; lokal (Expo Go / prebuild) bleibt development.
+  // Ad-hoc-/Preview- und Store-Builds verwenden den Production-APNs-Endpunkt.
+  // Nur der Development-Client darf das Sandbox-Entitlement erhalten.
+  // EAS setzt EAS_BUILD_PROFILE beim Aufloesen der dynamischen Konfiguration.
   const pushProfile =
-    process.env["EAS_BUILD_PROFILE"] === "production" ? "production" : "development";
+    process.env["EAS_BUILD_PROFILE"] === "development" ? "development" : "production";
 
   return {
     ...basis,
@@ -96,6 +104,7 @@ export default (): ExpoConfig => {
     ios: {
       ...basis.ios,
       bundleIdentifier: bundleId,
+      usesAppleSignIn: true,
       entitlements: {
         ...basis.ios?.entitlements,
         "aps-environment": pushProfile,
@@ -104,12 +113,20 @@ export default (): ExpoConfig => {
     android: {
       ...basis.android,
       package: bundleId,
+      ...(googleServicesFile ? { googleServicesFile: path.resolve(googleServicesFile) } : {}),
     },
     web: {
       ...basis.web,
       name: appName,
       shortName: appName,
       themeColor,
+    },
+    extra: {
+      ...basis.extra,
+      router: {
+        ...(basis.extra?.router as Record<string, unknown> | undefined),
+        origin: `https://${domain}`,
+      },
     },
     experiments: {
       ...basis.experiments,
