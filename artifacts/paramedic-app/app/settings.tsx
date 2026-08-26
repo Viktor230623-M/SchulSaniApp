@@ -452,6 +452,15 @@ export default function SettingsScreen() {
 
   const topPad = useTopPad();
 
+  // Die Einstellungen sind ein Stack-Screen ohne System-Header, also traegt der
+  // Bildschirm seinen Rueckweg selbst. Ueber einen Deep-Link kann er der erste
+  // Screen im Stack sein — dann gibt es kein Zurueck, und der Weg fuehrt auf die
+  // Startseite statt ins Leere.
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/news");
+  };
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.background }]}
@@ -463,7 +472,19 @@ export default function SettingsScreen() {
       }}
       showsVerticalScrollIndicator={false}
     >
-      <Text style={[styles.heading, { color: theme.text }]}>{t("settings.title", lang)}</Text>
+      <View style={styles.headerRow}>
+        <Pressable
+          testID="settings-back"
+          onPress={handleBack}
+          accessibilityRole="button"
+          accessibilityLabel={t("common.back", lang)}
+          hitSlop={8}
+          style={styles.backBtn}
+        >
+          <Ionicons name="chevron-back" size={26} color={theme.tint} />
+        </Pressable>
+        <Text style={[styles.heading, { color: theme.text }]}>{t("settings.title", lang)}</Text>
+      </View>
 
       <View style={[styles.profileCard, appleCardStyle(theme)]}>
         <Pressable onPress={handlePickImage} style={styles.avatarWrap}>
@@ -1210,7 +1231,17 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  // Der Pfeil sitzt optisch am linken Rand: das 44er-Tap-Ziel wird nach links
+  // ausgeglichen, damit das Icon mit der Ueberschrift buendig ist.
+  backBtn: {
+    width: 44,
+    height: 44,
+    marginLeft: -10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heading: { flexShrink: 1, fontSize: 28, fontFamily: "Inter_700Bold" },
   privacySection: { padding: 16, gap: 10 },
   privacyRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
   privacyText: { flex: 1, fontSize: 15, fontFamily: "Inter_500Medium" },

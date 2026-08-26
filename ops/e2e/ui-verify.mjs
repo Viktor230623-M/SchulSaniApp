@@ -459,6 +459,20 @@ async function runMobileFlow(browser) {
   record("Settings: Verschlüsselungs-Statuszeile sichtbar", settingsText.includes("Ende-zu-Ende verschlüsselt"));
   record("Settings: was/wann/wer-Erklärung sichtbar", settingsText.includes("auf deinem Gerät verschlüsselt") && settingsText.includes("sichere Verbindung"));
 
+  // Rueckweg aus den Einstellungen. Der Screen laeuft ohne System-Header, also
+  // muss der Knopf da sein UND zurueckfuehren — beides einzeln geprueft, weil
+  // ein sichtbarer Knopf ohne Wirkung genau der Fehler waere, den wir suchen.
+  const backBtn = page.locator('[data-testid="settings-back"]');
+  record("Settings: Zurück-Knopf vorhanden", (await backBtn.count()) > 0);
+  if ((await backBtn.count()) > 0) {
+    await backBtn.first().click();
+    const zurueck = await waitFor(() => !page.url().includes("/settings"), 8000).then(() => true).catch(() => false);
+    record("Settings: Zurück-Knopf führt zurück", zurueck, page.url());
+    await page.locator('[data-testid="news-settings"]').first().click();
+    await waitFor(() => page.url().includes("/settings"), 15000);
+    await page.waitForTimeout(800);
+  }
+
   // Crypto-Block sichtbar machen und fotografieren (liegt unter der
   // Profilkarte; ohne Scroll zeigt der Screenshot nur den Anfang).
   try {
@@ -509,6 +523,19 @@ async function runMobileFlow(browser) {
   } catch (e) {
     record("Rollen-Screen geöffnet", false, String(e.message).slice(0, 100));
   }
+
+  // /settings frisch geladen: Im Web ueberlebt die Sitzung keinen Full-Reload,
+  // also greift der Auth-Gate. Geprueft wird deshalb, was hier wahr ist — kein
+  // Sackgassen-Screen ohne Ausweg. Der canGoBack-Zweig im Screen selbst gilt
+  // dem nativen Deep-Link und ist mit diesem Web-Harness nicht erreichbar.
+  await page.goto(`${BASE}/settings`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(2000);
+  const gateUrl = page.url();
+  record(
+    "Settings: Direktaufruf ohne Sitzung endet nicht in einer Sackgasse",
+    ["/login", "/schul-id", "/start", "/entsperren"].some((r) => gateUrl.includes(r)),
+    gateUrl,
+  );
 
   record("[mobile] Keine Console-/Page-Fehler", consoleErrors.length === 0, consoleErrors.slice(0, 5).join(" | "));
   await context.close();
