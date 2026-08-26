@@ -83,7 +83,8 @@
             "./assets/sounds/alarm.wav"
           ]
         }
-      ]
+      ],
+      "./plugins/withTabDrawables"
     ],
     "experiments": {
       "typedRoutes": true,
