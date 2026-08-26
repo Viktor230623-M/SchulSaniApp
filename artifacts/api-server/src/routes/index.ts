@@ -15,6 +15,7 @@ import rosterRouter from "./roster";
 import exportsRouter from "./exports";
 import cryptoRouter from "./crypto";
 import webhooksRouter from "./webhooks";
+import appleNotificationsRouter from "./appleNotifications";
 import privacyRequestsRouter from "./privacyRequests";
 import crashReportsRouter from "./crashReports";
 
@@ -38,5 +39,6 @@ router.use("/crypto", cryptoRouter);
 router.use("/privacy/requests", privacyRequestsRouter);
 router.use(crashReportsRouter);
 router.use(webhooksRouter);
+router.use(appleNotificationsRouter);
 
 export default router;

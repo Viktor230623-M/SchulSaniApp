@@ -115,6 +115,11 @@ vi.mock("../services/mailer", () => ({
     sentMails.value.push({ to: mail.to, subject: mail.subject });
   },
   authLink: (path: string, token: string) => `https://sani.vitest.beispiel.invalid/${path}?token=${token}`,
+  createAuthMail: ({ kind, link }: { kind: "verify" | "reset"; link: string }) => ({
+    subject: kind === "verify" ? "E-Mail-Adresse bestaetigen" : "Passwort zuruecksetzen",
+    text: link,
+    html: link,
+  }),
 }));
 
 let app: Express;
