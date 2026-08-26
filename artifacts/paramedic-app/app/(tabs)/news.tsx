@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -19,7 +19,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useTopPad } from "@/hooks/useTopPad";
+import { useListPadding, useScreenInsets } from "@/hooks/useScreenInsets";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { DatePickerField } from "@/components/DatePickerField";
@@ -520,6 +521,14 @@ export default function NewsScreen() {
     }
   }
 
+  // Der aktive Chip muss beim Oeffnen vollstaendig sichtbar sein. Ohne das
+  // kann die Reihe in einer angescrollten Position stehen und die erste Pille
+  // ist links angeschnitten.
+  useEffect(() => {
+    const x = Math.max(0, aktiverChipX.current - 8);
+    filterScrollRef.current?.scrollTo({ x, animated: false });
+  }, [filter]);
+
   const filtered = news.filter((n) => {
     if (filter === "all") {
       return n.status === "approved" || n.authorId === user?.id || canModerate;
@@ -538,7 +547,11 @@ export default function NewsScreen() {
   const editEndeZeitFehler =
     editIsMeeting && editMeetingEndTime.length > 0 && zeitZuHHMM(editMeetingEndTime) === null;
 
-  const topPad = useTopPad();
+  const filterScrollRef = useRef<ScrollView>(null);
+  const aktiverChipX = useRef(0);
+
+  const listPadding = useListPadding();
+  const screenInsets = useScreenInsets();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -546,73 +559,82 @@ export default function NewsScreen() {
         data={filtered}
         keyExtractor={(n) => n.id}
         contentContainerStyle={{
-          paddingTop: topPad + 20,
-          paddingBottom: insets.bottom + LEISTE_PLATZ,
-          paddingHorizontal: 16,
+          ...listPadding,
           gap: 10,
           flexGrow: 1,
         }}
         ListHeaderComponent={
           <View>
-            <View style={styles.headerRow}>
-              <View>
-                <Text style={[styles.heading, { color: theme.text }]}>{t("news.title", lang)}</Text>
-                {unread > 0 && (
+            <ScreenHeader
+              title={t("news.title", lang)}
+              theme={theme}
+              lang={lang}
+              subtitle={
+                unread > 0 ? (
                   <Text style={[styles.unreadHint, { color: theme.tint }]}>
                     {unread} {t("news.unread", lang)}
                   </Text>
-                )}
-              </View>
-              <View style={styles.headerBtns}>
-                {unread > 0 && (
-                  <Pressable
-                    onPress={handleMarkAllRead}
-                    disabled={markingAll}
-                    style={[styles.markAllBtn, { backgroundColor: theme.tintLight, borderColor: theme.tint + "44", opacity: markingAll ? 0.6 : 1 }]}
-                  >
-                    {markingAll
-                      ? <ActivityIndicator size="small" color={theme.tintDark} />
-                      : <Text style={[styles.markAllText, { color: theme.tintDark }]}>{t("news.markAllRead", lang)}</Text>
-                    }
-                  </Pressable>
-                )}
-                <Pressable
-                  testID="news-settings"
-                  onPress={() => router.push("/settings")}
-                  accessibilityLabel={t("tabs.settings", lang)}
-                  style={[styles.iconBtn, { backgroundColor: theme.backgroundTertiary }]}
-                >
-                  <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
-                </Pressable>
-                <Pressable
-                  testID="news-add"
-                  onPress={() => setShowCreate(true)}
-                  accessibilityLabel={t("news.newArticle", lang)}
-                  style={styles.iconBtn}
-                >
-                  {/* Echtes UIGlassEffect auf iOS 26; Fallback: der bisherige
-                      Gruen-Kreis. Kein opacity-Spiel auf dem GlassView. */}
-                  {glassVerfuegbar ? (
-                    <GlassView
-                      glassEffectStyle="regular"
-                      colorScheme={dunkel ? "dark" : "light"}
-                      style={StyleSheet.absoluteFill}
-                    />
-                  ) : (
-                    <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.tint }]} />
+                ) : null
+              }
+              actions={
+                <>
+                  {unread > 0 && (
+                    <Pressable
+                      onPress={handleMarkAllRead}
+                      disabled={markingAll}
+                      style={[styles.markAllBtn, { backgroundColor: theme.tintLight, borderColor: theme.tint + "44", opacity: markingAll ? 0.6 : 1 }]}
+                    >
+                      {markingAll
+                        ? <ActivityIndicator size="small" color={theme.tintDark} />
+                        : <Text style={[styles.markAllText, { color: theme.tintDark }]}>{t("news.markAllRead", lang)}</Text>
+                      }
+                    </Pressable>
                   )}
-                  <Ionicons name="add" size={20} color={glassVerfuegbar ? theme.tint : "#fff"} />
-                </Pressable>
-              </View>
-            </View>
+                  <Pressable
+                    testID="news-add"
+                    onPress={() => setShowCreate(true)}
+                    accessibilityLabel={t("news.newArticle", lang)}
+                    style={styles.iconBtn}
+                  >
+                    {/* Echtes UIGlassEffect auf iOS 26; Fallback: der bisherige
+                        Gruen-Kreis. Kein opacity-Spiel auf dem GlassView. */}
+                    {glassVerfuegbar ? (
+                      <GlassView
+                        glassEffectStyle="regular"
+                        colorScheme={dunkel ? "dark" : "light"}
+                        style={StyleSheet.absoluteFill}
+                      />
+                    ) : (
+                      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.tint }]} />
+                    )}
+                    <Ionicons name="add" size={20} color={glassVerfuegbar ? theme.tint : "#fff"} />
+                  </Pressable>
+                </>
+              }
+            />
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
+            {/* Die Reihe zieht sich ueber die volle Breite, damit die Chips beim
+                Scrollen unter dem Seitenrand durchlaufen statt an einer Kante
+                abzuschneiden; der Rand steckt im contentContainerStyle. Der
+                aktive Chip wird beim Oeffnen ganz sichtbar gemacht — sonst kann
+                die Reihe angescrollt stehen und die erste Pille ist halbiert. */}
+            <ScrollView
+              ref={filterScrollRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={[styles.filterScroll, { marginLeft: -listPadding.paddingLeft, marginRight: -listPadding.paddingRight }]}
+              contentContainerStyle={{ paddingLeft: listPadding.paddingLeft, paddingRight: listPadding.paddingRight }}
+            >
               {(["all", "approved", "pending", "rejected"] as const).map((f) => {
                 const label = f === "all" ? t("news.allArticles", lang) : f === "approved" ? t("news.filterApproved", lang) : f === "pending" ? t("news.filterPending", lang) : t("news.filterRejected", lang);
                 return (
                   <Pressable
                     key={f}
+                    testID={`news-filter-${f}`}
                     onPress={() => setFilter(f)}
+                    onLayout={(e) => {
+                      if (f === filter) aktiverChipX.current = e.nativeEvent.layout.x;
+                    }}
                     style={[
                       styles.filterPill,
                       { backgroundColor: filter === f ? theme.tint : theme.backgroundTertiary },
@@ -935,7 +957,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 },
   headerBtns: { flexDirection: "row", gap: 8 },
   iconBtn: {
     width: 44,

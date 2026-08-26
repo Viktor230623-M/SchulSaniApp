@@ -389,6 +389,99 @@ async function runMobileFlow(browser) {
     await addBtn.click({ timeout: 8000 });
     await page.waitForTimeout(1200);
 
+
+    // Kopfzeile und Chip-Reihe duerfen an keiner Kante beschnitten werden.
+    // Gemessen wird an echten Rechtecken, nicht am Augenschein.
+    const kopf = await page.evaluate(() => {
+      const vw = window.innerWidth;
+      const zahnrad = document.querySelector('[data-testid="header-settings"]');
+      const plus = document.querySelector('[data-testid="news-add"]');
+      const chip = document.querySelector('[data-testid="news-filter-all"]');
+      let scroller = chip?.parentElement ?? null;
+      while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
+      const r = (el) => (el ? el.getBoundingClientRect() : null);
+      const cr = r(chip), sr = r(scroller);
+      return {
+        vw,
+        zahnradRechts: r(zahnrad)?.right ?? null,
+        plusRechts: r(plus)?.right ?? null,
+        plusLinks: r(plus)?.left ?? null,
+        chipLinks: cr?.left ?? null,
+        chipBreite: cr?.width ?? null,
+        scrollerLinks: sr?.left ?? null,
+        scrollLeft: scroller?.scrollLeft ?? null,
+        chipRadius: chip ? getComputedStyle(chip).borderTopLeftRadius : null,
+      };
+    });
+
+    record("[header] Zahnrad im Viewport", kopf.zahnradRechts !== null && kopf.zahnradRechts <= kopf.vw,
+      `right=${kopf.zahnradRechts} vw=${kopf.vw}`);
+    record("[header] Plus-Knopf im Viewport", kopf.plusRechts !== null && kopf.plusRechts <= kopf.vw,
+      `right=${kopf.plusRechts} vw=${kopf.vw}`);
+    record("[header] Plus-Knopf nicht links abgeschnitten", kopf.plusLinks !== null && kopf.plusLinks >= 0,
+      `left=${kopf.plusLinks}`);
+    record("[chips] Aktiver Chip vollstaendig sichtbar",
+      kopf.chipLinks !== null && kopf.scrollerLinks !== null && kopf.chipLinks >= kopf.scrollerLinks - 0.5,
+      `chip=${kopf.chipLinks} scroller=${kopf.scrollerLinks} scrollLeft=${kopf.scrollLeft}`);
+    record("[chips] Runde Kante nicht weggeschnitten", kopf.chipRadius === "20px", `radius=${kopf.chipRadius}`);
+
+    // Gegenprobe bei engem Geraet, im Querformat und bei grosser Schrift. Der
+    // Beschnitt trat genau dort auf, wo der Platz knapp wird — eine Messung bei
+    // 390 Punkten allein wuerde ihn nie sehen.
+    const messeKopf = () =>
+      page.evaluate(() => {
+        const vw = window.innerWidth;
+        const r = (sel) => {
+          const el = document.querySelector(sel);
+          return el ? el.getBoundingClientRect() : null;
+        };
+        const zahnrad = r('[data-testid="header-settings"]');
+        const plus = r('[data-testid="news-add"]');
+        const chip = r('[data-testid="news-filter-all"]');
+        return {
+          vw,
+          zahnradRechts: zahnrad?.right ?? null,
+          zahnradBreite: zahnrad?.width ?? null,
+          plusLinks: plus?.left ?? null,
+          chipLinks: chip?.left ?? null,
+        };
+      });
+
+    const stress = [
+      { name: "schmal 320", viewport: { width: 320, height: 568 }, schrift: null },
+      { name: "quer 844", viewport: { width: 844, height: 390 }, schrift: null },
+      { name: "grosse Schrift", viewport: { width: 390, height: 844 }, schrift: 1.6 },
+    ];
+    for (const fall of stress) {
+      await page.setViewportSize(fall.viewport);
+      if (fall.schrift) {
+        await page.addStyleTag({
+          content: `#stress-schrift, html { font-size: ${16 * fall.schrift}px !important; }`,
+        });
+      }
+      await page.waitForTimeout(700);
+      const m = await messeKopf();
+      const drin =
+        m.zahnradRechts !== null && m.zahnradRechts <= m.vw + 0.5 && m.plusLinks !== null && m.plusLinks >= -0.5;
+      record(`[header] ${fall.name}: Knoepfe im Viewport`, drin,
+        `zahnrad.right=${m.zahnradRechts} plus.left=${m.plusLinks} vw=${m.vw}`);
+      record(`[header] ${fall.name}: Zahnrad nicht gestaucht`,
+        m.zahnradBreite !== null && m.zahnradBreite >= 43,
+        `breite=${m.zahnradBreite}`);
+      record(`[chips] ${fall.name}: erster Chip nicht angeschnitten`,
+        m.chipLinks !== null && m.chipLinks >= -0.5, `chip.left=${m.chipLinks}`);
+      await snap(page, `07d-header-${fall.name.replace(/\s+/g, "-")}`);
+    }
+    // Zuruecksetzen ohne Reload — ein Full-Reload wuerde die Sitzung verlieren
+    // und alle folgenden Pruefungen auf dem Entsperr-Screen landen lassen.
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll("style")) {
+        if (el.textContent?.includes("#stress-schrift")) el.remove();
+      }
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(800);
+
     const switches = page.getByRole("switch");
     const switchCount = await switches.count();
     record("News: 'Als Meeting festlegen' ist ein echter Switch", switchCount >= 1, `Switches: ${switchCount}`);
@@ -488,7 +581,7 @@ async function runMobileFlow(browser) {
   // 8) Settings: Crypto-Block + Ende-Scroll
   await page.getByText("News", { exact: true }).last().click();
   await page.waitForTimeout(600);
-  await page.locator('[data-testid="news-settings"]').first().click();
+  await page.locator('[data-testid="header-settings"]').first().click();
   await waitFor(() => page.url().includes("/settings"), 15000);
   await page.waitForTimeout(1000);
   await snap(page, "08-settings");
@@ -505,7 +598,7 @@ async function runMobileFlow(browser) {
     await backBtn.first().click();
     const zurueck = await waitFor(() => !page.url().includes("/settings"), 8000).then(() => true).catch(() => false);
     record("Settings: Zurück-Knopf führt zurück", zurueck, page.url());
-    await page.locator('[data-testid="news-settings"]').first().click();
+    await page.locator('[data-testid="header-settings"]').first().click();
     await waitFor(() => page.url().includes("/settings"), 15000);
     await page.waitForTimeout(800);
   }

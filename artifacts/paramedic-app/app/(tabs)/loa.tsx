@@ -15,7 +15,8 @@ import {
 } from "react-native";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTopPad } from "@/hooks/useTopPad";
+import { useListPadding } from "@/hooks/useScreenInsets";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -181,7 +182,7 @@ export default function LOAScreen() {
     : othersRequests;
   const showModerationActions = canModerate && tab === "all";
 
-  const topPad = useTopPad();
+  const listPadding = useListPadding();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -189,25 +190,27 @@ export default function LOAScreen() {
         data={visible}
         keyExtractor={(r) => r.id}
         contentContainerStyle={{
-          paddingTop: topPad + 20,
-          paddingBottom: insets.bottom + LEISTE_PLATZ,
-          paddingHorizontal: 16,
+          ...listPadding,
           gap: 10,
           flexGrow: 1,
         }}
         ListHeaderComponent={
           <View style={{ gap: 12, marginBottom: 4 }}>
-            <View style={styles.headerRow}>
-              <Text style={[styles.heading, { color: theme.text }]}>{t("loa.title", lang)}</Text>
-              {canCreate && (
-                <Pressable
-                  onPress={() => setShowCreate(true)}
-                  style={[styles.iconBtn, { backgroundColor: theme.tint }]}
-                >
-                  <Ionicons name="add" size={20} color="#fff" />
-                </Pressable>
-              )}
-            </View>
+            <ScreenHeader
+              title={t("loa.title", lang)}
+              theme={theme}
+              lang={lang}
+              actions={
+                canCreate ? (
+                  <Pressable
+                    onPress={() => setShowCreate(true)}
+                    style={[styles.iconBtn, { backgroundColor: theme.tint }]}
+                  >
+                    <Ionicons name="add" size={20} color="#fff" />
+                  </Pressable>
+                ) : null
+              }
+            />
             {canModerate && (
               <View
                 style={[styles.segmentRow, { backgroundColor: theme.backgroundTertiary }]}
@@ -393,7 +396,6 @@ export default function LOAScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
   iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   card: { padding: 14, gap: 8 },
   cardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
