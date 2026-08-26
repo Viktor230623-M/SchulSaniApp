@@ -19,7 +19,7 @@ interface SeedLabel {
 // ROLE_CONFIG in settings.tsx. Bewusst abgeschrieben, damit sich fuer den
 // Bestand nichts aendert.
 const SEED_LABELS: Record<string, SeedLabel> = {
-  owner: { de: "Eigentuemer", en: "Owner", color: "#0F766E", sortOrder: 10 },
+  owner: { de: "Eigentümer", en: "Owner", color: "#0F766E", sortOrder: 10 },
   admin: { de: "Administrator", en: "Administrator", color: "#DC2626", sortOrder: 20 },
   sanitaeter_leitung_admin: { de: "Sanitaeter Leitung Admin", en: "Head Admin", color: "#2563EB", sortOrder: 30 },
   sanitaeter_leitung: { de: "Sanitaeter Leitung", en: "Head Paramedic", color: "#2563EB", sortOrder: 40 },
