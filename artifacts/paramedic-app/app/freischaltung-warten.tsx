@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { useTopPad } from "@/hooks/useTopPad";
-import { SCHOOL_NAME } from "@/constants/appConfig";
+import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
 import { useAppStore } from "@/store/useAppStore";
@@ -31,7 +31,8 @@ export default function FreischaltungWartenScreen() {
   const insets = useSafeAreaInsets();
   const topPad = useTopPad();
   const selectedSchool = useAppStore((s) => s.selectedSchool);
-  const displayName = selectedSchool?.name || SCHOOL_NAME;
+  // Ohne gewaehlte Schule (noch nicht angemeldet) steht der App-Name.
+  const displayName = selectedSchool?.name || APP_NAME;
 
   const viaOidc = rawVia === "oidc";
   const email = typeof rawEmail === "string" ? rawEmail : "";

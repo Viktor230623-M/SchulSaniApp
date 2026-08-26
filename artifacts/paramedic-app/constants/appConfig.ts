@@ -59,7 +59,7 @@ export const IMPRESSUM_URL = "https://schulsaniapp.com/impressum.html";
 /** Store-Links fuer den Update-Hinweis (M7). Apple-ID nach Store-Eintrag eintragen. */
 export const STORE_URLS = {
   ios: "https://apps.apple.com/app/id0000000000",
-  android: "https://play.google.com/store/apps/details?id=com.schulsani.app",
+  android: "https://play.google.com/store/apps/details?id=com.schulsaniapp.app",
 };
 
 /** Minimale App-Version, ab der die App als veraltet gilt (Fallback, wenn der Server keine Vorgabe liefert). */

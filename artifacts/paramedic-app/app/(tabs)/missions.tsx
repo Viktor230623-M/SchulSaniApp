@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
+import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
@@ -420,7 +421,7 @@ export default function MissionsScreen() {
         keyExtractor={(m) => m.id}
         contentContainerStyle={{
           paddingTop: topPad + 20,
-          paddingBottom: insets.bottom + 120,
+          paddingBottom: insets.bottom + LEISTE_PLATZ,
           paddingHorizontal: 16,
           gap: 12,
           flexGrow: 1,

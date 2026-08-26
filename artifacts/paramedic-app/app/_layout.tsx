@@ -88,7 +88,7 @@ function RootLayoutNav() {
         // Anonyme Crash-Metadaten nach Login an den eigenen Server melden
         // (kein Drittanbieter, keine Inhalte). Best-effort, nie blockierend.
         void uploadCrashLog(
-          `https://${process.env["EXPO_PUBLIC_DOMAIN"]}`,
+          `https://${process.env.EXPO_PUBLIC_DOMAIN}`,
           restored.token,
         ).catch(() => {});
       } else {
@@ -182,6 +182,7 @@ function RootLayoutNav() {
         <Stack.Screen name="admin/exports" options={{ headerShown: false }} />
         <Stack.Screen name="admin/crypto" options={{ headerShown: false }} />
         <Stack.Screen name="activity-log" />
+        <Stack.Screen name="settings" options={{ headerShown: false }} />
         <Stack.Screen name="konto-loeschen" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={needsPasswordChange}>

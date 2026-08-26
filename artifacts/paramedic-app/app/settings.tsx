@@ -100,6 +100,9 @@ export default function SettingsScreen() {
   const canCorrectProfile = has("users.correct_profile");
   const canManageRoles = canAssignRole || canDeleteUsers || isAdmin || canManageRoleCatalog || canCorrectProfile;
   const canExportData = has("reports.read_all") && has("reports.see_patient_info");
+  // Gleiche Berechtigung wie der Crypto-Verwaltungs-Screen (admin/crypto).
+  const canManageCrypto = has("reports.read_all") && has("reports.see_patient_info");
+  const [showCryptoDetails, setShowCryptoDetails] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [pendingUsers, setPendingUsers] = useState<User[]>([]);
   const [loadingPending, setLoadingPending] = useState(false);
@@ -141,7 +144,7 @@ export default function SettingsScreen() {
       result === "success" ? undefined : t("settings.linkFailed", lang),
     );
     void loadIdentities();
-    router.replace("/(tabs)/settings");
+    router.replace("/settings");
   }, [linkParams.link, lang]);
 
   async function handleRemoveIdentity(identity: AuthIdentityInfo) {
@@ -454,7 +457,7 @@ export default function SettingsScreen() {
       style={[styles.container, { backgroundColor: theme.background }]}
       contentContainerStyle={{
         paddingTop: topPad + 20,
-        paddingBottom: insets.bottom + 120,
+        paddingBottom: insets.bottom + 24,
         paddingHorizontal: 16,
         gap: 20,
       }}
@@ -858,22 +861,6 @@ export default function SettingsScreen() {
             </Pressable>
           )}
 
-          {canExportData && (
-            <Pressable
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push("/admin/crypto");
-              }}
-              style={styles.sectionHeaderRow}
-            >
-              <View style={styles.adminHeaderLeft}>
-                <Ionicons name="shield-outline" size={13} color={theme.textTertiary} />
-                <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("crypto.title", lang)}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={theme.textTertiary} />
-            </Pressable>
-          )}
-
           <Pressable
             onPress={() => {
               setShowAdmin((v) => !v);
@@ -1135,6 +1122,51 @@ export default function SettingsScreen() {
         <Text style={styles.logoutText}>{t("settings.deleteAccount", lang)}</Text>
       </Pressable>
 
+      {/* Datenverschluesselung — verstaendlich fuer alle, Details aufklappbar. */}
+      <View style={[styles.privacySection, appleCardStyle(theme)]}>
+        <View style={[styles.cryptoStatusRow, { backgroundColor: withAlpha("#16A34A", 0.12) }]}>
+          <Ionicons name="shield-checkmark" size={20} color="#16A34A" />
+          <Text style={[styles.cryptoStatusText, { color: theme.text }]}>{t("crypto.settingsStatus", lang)}</Text>
+        </View>
+
+        <View style={styles.cryptoRow}>
+          <Ionicons name="phone-portrait-outline" size={18} color={theme.tint} />
+          <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWhat", lang)}</Text>
+        </View>
+        <View style={styles.cryptoRow}>
+          <Ionicons name="lock-closed-outline" size={18} color={theme.tint} />
+          <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWhen", lang)}</Text>
+        </View>
+        <View style={styles.cryptoRow}>
+          <Ionicons name="eye-off-outline" size={18} color={theme.tint} />
+          <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWho", lang)}</Text>
+        </View>
+
+        <Pressable
+          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowCryptoDetails((v) => !v); }}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showCryptoDetails }}
+          style={styles.cryptoDetailsToggle}
+        >
+          <Text style={[styles.cryptoDetailsToggleText, { color: theme.tint }]}>{t("crypto.settingsDetailsTitle", lang)}</Text>
+          <Ionicons name={showCryptoDetails ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} />
+        </Pressable>
+        {showCryptoDetails && (
+          <Text style={[styles.cryptoDetails, { color: theme.textTertiary }]}>{t("crypto.settingsDetails", lang)}</Text>
+        )}
+
+        {canManageCrypto && (
+          <Pressable
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push("/admin/crypto"); }}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.cryptoManageBtn, { borderColor: theme.tint, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Ionicons name="key-outline" size={16} color={theme.tint} />
+            <Text style={[styles.cryptoManageBtnText, { color: theme.tint }]}>{t("crypto.settingsManage", lang)}</Text>
+          </Pressable>
+        )}
+      </View>
+
       <View style={[styles.privacySection, appleCardStyle(theme)]}>
         <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("settings.legal", lang)}</Text>
         <Pressable
@@ -1182,6 +1214,36 @@ const styles = StyleSheet.create({
   privacySection: { padding: 16, gap: 10 },
   privacyRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
   privacyText: { flex: 1, fontSize: 15, fontFamily: "Inter_500Medium" },
+  cryptoStatusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 13,
+    borderRadius: 12,
+  },
+  cryptoStatusText: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: "Inter_600SemiBold" },
+  cryptoRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 3 },
+  cryptoRowText: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: "Inter_400Regular" },
+  cryptoDetailsToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 44,
+    alignSelf: "flex-start",
+  },
+  cryptoDetailsToggleText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  cryptoDetails: { fontSize: 12, lineHeight: 18, fontFamily: "Inter_400Regular", paddingTop: 2 },
+  cryptoManageBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    minHeight: 44,
+    marginTop: 4,
+  },
+  cryptoManageBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   profileCard: { padding: 16, flexDirection: "row", alignItems: "flex-start", gap: 16 },
   avatarWrap: { position: "relative" },
   avatar: { width: 72, height: 72, borderRadius: 20 },

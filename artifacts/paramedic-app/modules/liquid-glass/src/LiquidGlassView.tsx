@@ -1,4 +1,4 @@
-import { requireNativeViewManager } from "expo-modules-core";
+import { requireNativeModule, requireNativeViewManager } from "expo-modules-core";
 import React from "react";
 import { Platform, type StyleProp, type ViewStyle } from "react-native";
 
@@ -18,8 +18,17 @@ export interface LiquidGlassViewProps {
 // Glas da, liefert LiquidGlassView immer null.
 let NativeView: React.ComponentType<LiquidGlassViewProps> | null = null;
 function tryLoadNativeView(): React.ComponentType<LiquidGlassViewProps> | null {
+  // Das native Modul gibt es nur auf iOS — auf Web und Android darf nie ein
+  // ViewManagerAdapter gemountet werden (der wuerde als roter Kasten
+  // "Unimplemented component" rendern).
   if (Platform.OS !== "ios") return null;
   try {
+    // requireNativeViewManager allein reicht nicht: In Expo Go und in
+    // Builds ohne das Modul gibt es einen generischen Adapter zurueck, der
+    // erst beim Mounten als "Unimplemented component: <ViewManagerAdapter_…>"
+    // scheitert. requireNativeModule wirft dagegen sofort, wenn das native
+    // Modul nicht registriert ist — das ist der eigentliche Capability-Check.
+    requireNativeModule("LiquidGlass");
     return requireNativeViewManager("LiquidGlass");
   } catch {
     return null;

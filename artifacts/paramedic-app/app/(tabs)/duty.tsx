@@ -21,6 +21,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
+import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { useRoles } from "@/hooks/useRoles";
 import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -454,7 +455,7 @@ export default function DutyScreen() {
       <ScrollView
         contentContainerStyle={{
           paddingTop: topPad + 20,
-          paddingBottom: insets.bottom + 120,
+          paddingBottom: insets.bottom + LEISTE_PLATZ,
           paddingHorizontal: 16,
           gap: 16,
         }}

@@ -51,6 +51,12 @@ export interface PasswordCheck {
 
 // Haeufige bzw. offensichtliche Passwoerter. Kleingeschrieben verglichen; die
 // Liste bleibt bewusst kurz und schul-/appspezifisch statt einer Massenliste.
+//
+// Wichtig: Es wird nicht auf Teilstrings geprueft ("UiTest-1234" enthaelt
+// "test" und "1234", ist aber kein schwaches Passwort). Abgelehnt wird nur,
+// wenn der Eintrag als eigenstaendiges Wort im Passwort steht oder das
+// Passwort selbst der Eintrag ist -- "mein passwort 1" und "passwort1"
+// fallen darunter, ein gutes Passwort mit dem Teilstring "test" nicht.
 const COMMON_PASSWORDS = [
   "password",
   "passwort",
@@ -77,6 +83,25 @@ const COMMON_PASSWORDS = [
   "test",
 ];
 
+/**
+ * true, wenn der Eintrag als eigenstaendiges Wort im Passwort steht.
+ * Als Wortgrenzen gelten Anfang/Ende des Passworts und alle Zeichen, die
+ * keine Buchstaben oder Ziffern sind. "passwort" in "mein-passwort-1"
+ * zaehlt als Wort, in "meinpasswort1" nicht.
+ */
+function isStandaloneWord(haystack: string, word: string): boolean {
+  let from = 0;
+  while (true) {
+    const start = haystack.indexOf(word, from);
+    if (start === -1) return false;
+    const before = start === 0 ? "" : haystack[start - 1];
+    const after = start + word.length >= haystack.length ? "" : haystack[start + word.length];
+    const isBoundary = (ch: string) => ch === "" || !/[a-z0-9äöüß]/i.test(ch);
+    if (isBoundary(before) && isBoundary(after)) return true;
+    from = start + 1;
+  }
+}
+
 /** Personenbezogene Teilstrings, die nicht im Passwort vorkommen duerfen. */
 function personalTokens(context: PasswordContext): string[] {
   const raw = [
@@ -100,9 +125,9 @@ export function checkPassword(password: string, context: PasswordContext = {}): 
     lowercase: /\p{Ll}/u.test(password),
     uppercase: /\p{Lu}/u.test(password),
     digit: /\d/.test(password),
-    // Ein Passwort, das ein Allerweltswort nur umschliesst ("meinpasswort1"),
-    // ist genauso schwach wie das Wort selbst -- daher Teilstring-Vergleich.
-    noCommon: password.length > 0 && !COMMON_PASSWORDS.some((entry) => lower.includes(entry)),
+    // Nur eigenstaendige Woerter zaehlen: "passwort" in "mein passwort 1"
+    // oder als ganzes Passwort ja, der Teilstring in "UiTest-1234" nein.
+    noCommon: password.length > 0 && !COMMON_PASSWORDS.some((entry) => isStandaloneWord(lower, entry)),
     noPersonal: password.length > 0 && !personalTokens(context).some((token) => lower.includes(token)),
   };
 

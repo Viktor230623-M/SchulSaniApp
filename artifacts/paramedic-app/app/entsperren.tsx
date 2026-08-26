@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
 import { useTopPad } from "@/hooks/useTopPad";
-import { SCHOOL_NAME } from "@/constants/appConfig";
+import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
 import ApiService, { ensureCryptoUnlocked } from "@/services/ApiService";
@@ -34,6 +34,8 @@ export default function EntsperrenScreen() {
   const lang = useAppStore((s) => s.language);
   const theme = getTheme(useAppStore((s) => s.theme));
   const topPad = useTopPad();
+  const selectedSchool = useAppStore((s) => s.selectedSchool);
+  const displayName = selectedSchool?.name || APP_NAME;
 
   const [hasKeypair, setHasKeypair] = useState<boolean | null>(null);
   const [secret, setSecret] = useState("");
@@ -81,7 +83,7 @@ export default function EntsperrenScreen() {
       >
         <View style={styles.header}>
           <MedicalCross size={56} color={theme.tint} animate />
-          <Text style={[styles.title, { color: theme.text }]}>{SCHOOL_NAME}</Text>
+          <Text style={[styles.title, { color: theme.text }]}>{displayName}</Text>
         </View>
 
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>

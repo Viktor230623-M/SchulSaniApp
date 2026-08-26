@@ -1,7 +1,7 @@
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -10,6 +10,9 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+const SEITENRAND = 10;
+const HOEHE = 64;
 import { istDunklesThema, withAlpha, type ThemeColors } from "@/constants/theme";
 import { LiquidGlassView, nativeGlassAvailable } from "@/modules/liquid-glass/src/LiquidGlassView";
 
@@ -27,8 +30,6 @@ interface TabRoute {
 interface TabLeisteProps {
   state: { index: number; routes: TabRoute[] };
   descriptors: Record<string, { options: TabOptionen }>;
-  settingsLabel?: string;
-  moreLabel?: string;
   navigation: {
     emit: (ereignis: any) => any;
     navigate: (...args: any[]) => void;
@@ -42,53 +43,75 @@ interface TabOptionen {
   tabBarIcon?: ((props: { color: string; focused: boolean; size: number }) => React.ReactNode) | undefined;
 }
 
-const SEITENRAND = 10;
-const HOEHE = 62;
-const ABSTAND_ZUM_KNOPF = 8;
-
 /**
  * Platz, den ein Bildschirm unten freilassen muss, damit sein letztes Element
  * nicht unter der schwebenden Leiste verschwindet. Der Sicherheitsabstand des
  * Geraets kommt beim Verwenden dazu.
+ *
+ * Nur die Web-Leiste schwebt ueber dem Inhalt. Die nativen Tab-Leisten auf
+ * iOS/Android reservieren ihren Platz selbst — dort ist kein zusaetzlicher
+ * Abstand noetig, sonst entsteht unten eine leere Flaeche.
  */
-export const LEISTE_PLATZ = HOEHE + 24;
+export const LEISTE_PLATZ = Platform.OS === "web" ? HOEHE + 24 : 0;
+
+/** Kleinst- und groesstmoegliche Beschriftungsgroesse in der Leiste. */
+const MIN_LABEL_GROESSE = 7.5;
+const MAX_LABEL_GROESSE = 10;
+// Gemessene mittlere Zeichenbreite von Inter_600SemiBold (0.57-0.61em je
+// Zeichen) plus Puffer: schmal, damit lange Labels wie "Abwesenheit" auf
+// schmalen Geraeten nicht umkippen. adjustsFontSizeToFit schrumpft nur auf
+// iOS; hier rechnet jede Plattform selbst.
+const ZEICHENBREITE = 0.63;
 
 /**
- * Schwebende Leiste aus Glas statt der durchgehenden Leiste am unteren Rand.
- *
- * Fuenf Hauptziele liegen in einer beschrifteten Pille. Einstellungen bleibt
- * als kleiner, klar beschrifteter Zugang daneben und nimmt keinen Platz in der
- * Hauptnavigation ein.
+ * Schriftgroesse, bei der das Label in die Tab-Breite passt. Genau genug,
+ * weil die Pille einen Puffer hat; bei sehr schmalen Geraeten wird auf
+ * MIN_LABEL_GROESSE geklemmt statt das Label zu verstecken.
+ */
+function passendeGroesse(label: string, breite: number): number {
+  if (!label || breite <= 0) return MAX_LABEL_GROESSE;
+  const groesse = breite / (label.length * ZEICHENBREITE);
+  return Math.min(MAX_LABEL_GROESSE, Math.max(MIN_LABEL_GROESSE, groesse));
+}
+
+/**
+ * Schwebende Leiste aus Glas statt der durchgehenden Leiste am unteren Rand —
+ * nur noch das Web nutzt sie; iOS/Android bekommen die echte native
+ * Tab-Leiste (siehe app/(tabs)/_layout.tsx).
  *
  * Drei Schichten machen das Material glaessig statt matt: der Weichzeichner
- * (auf iOS das native Apple-Material, im Web blur mit Saettigung), die helle
- * Oberkante, auf die das Licht faellt, und der diagonale Specular-Schein.
- * Auf Android gibt es bis heute keinen brauchbaren Flaechenweichzeichner; dort
- * traegt eine halbdurchsichtige Flaeche zusammen mit Schein und Kante den
- * Look. Auf iOS mit Dev-Build uebernimmt ein nativer SwiftUI-View mit dem
- * echten Liquid-Glass-Material (iOS 26) -- siehe modules/liquid-glass.
+ * (im Web blur mit Saettigung), die helle Oberkante, auf die das Licht faellt,
+ * und der diagonale Specular-Schein.
  */
 export function GlasTabLeiste({
   state,
   descriptors,
   navigation,
   theme,
-  settingsLabel,
-  moreLabel,
 }: TabLeisteProps & { theme: ThemeColors }) {
   const insets = useSafeAreaInsets();
+  const { width: fensterBreite } = useWindowDimensions();
   const dunkel = istDunklesThema(theme.background);
-  const hauptRouten = state.routes.filter((route) => route.name !== "settings");
-  const einstellungen = state.routes.find((route) => route.name === "settings");
-  const einstellungenAktiv = einstellungen?.key === state.routes[state.index]?.key;
+  // Textbreite pro Tab: Fenster minus Seitenraender und Pille-Innenabstand,
+  // geteilt durch die Tabs, minus Feld-Padding. 2px Extra-Puffer: schon ein
+  // Pixel Ueberlauf schaltet die Ellipse ein.
+  const textBreiteProTab =
+    (fensterBreite - SEITENRAND * 2 - 6) / Math.max(state.routes.length, 1) - 4 - 2;
 
   return (
     <View
       pointerEvents="box-none"
       style={[styles.rahmen, { paddingBottom: Math.max(insets.bottom, 12) }]}
     >
-      <Glasflaeche theme={theme} dunkel={dunkel} radius={HOEHE / 2} intensity={dunkel ? 70 : 60} style={styles.hauptPille}>
-        {hauptRouten.map((route) => (
+      <Glasflaeche
+        theme={theme}
+        dunkel={dunkel}
+        radius={HOEHE / 2}
+        intensity={dunkel ? 70 : 60}
+        style={styles.hauptPille}
+        innerStyle={styles.pilleInnen}
+      >
+        {state.routes.map((route) => (
           <Feld
             key={route.key}
             route={route}
@@ -96,30 +119,10 @@ export function GlasTabLeiste({
             descriptors={descriptors}
             navigation={navigation}
             theme={theme}
+            textBreite={textBreiteProTab}
           />
         ))}
       </Glasflaeche>
-
-      {einstellungen && (
-        <Glasflaeche
-          theme={theme}
-          dunkel={dunkel}
-          radius={HOEHE / 2}
-          intensity={dunkel ? 55 : 45}
-          style={[styles.knopf, { marginLeft: ABSTAND_ZUM_KNOPF }]}
-        >
-          <Feld
-            route={einstellungen}
-            aktiv={einstellungenAktiv}
-            descriptors={descriptors}
-            navigation={navigation}
-            theme={theme}
-            accessibilityLabel={moreLabel && settingsLabel ? `${moreLabel}, ${settingsLabel}` : settingsLabel ?? moreLabel}
-            labelOverride={moreLabel}
-            fuellendeBreite
-          />
-        </Glasflaeche>
-      )}
     </View>
   );
 }
@@ -130,6 +133,7 @@ function Glasflaeche({
   radius,
   intensity,
   style,
+  innerStyle,
   children,
 }: {
   theme: ThemeColors;
@@ -138,31 +142,47 @@ function Glasflaeche({
   /** Blur-Intensitaet der BlurView; die groessere Pille liest dicker als der Knopf. */
   intensity: number;
   style?: any;
+  /** Stil der inneren, materialbeschneidenden Schicht (z. B. Zeilenrichtung). */
+  innerStyle?: any;
   children: React.ReactNode;
 }) {
   const nativ = Platform.OS === "ios" && nativeGlassAvailable;
   const weichzeichner = !nativ && (Platform.OS === "ios" || Platform.OS === "web");
 
+  // Zwei Schichten: aussen traegt die Flaeche den Schatten, innen wird das
+  // Material an den Ecken beschnitten. Haette die aeussere Schicht overflow
+  // hidden, kaemme auf iOS/Android kein Schatten mehr heraus (masksToBounds
+  // kappt ihn an allen vier Kanten) — die Leiste wuerde flach und an den
+  // Raendern abgeschnitten wirken.
   return (
     <View
       style={[
-        styles.glas,
+        styles.schatten,
         {
           borderRadius: radius,
-          // Alles aus dem Thema, nichts fest verdrahtet: sonst haengt ueber
-          // jedem Thema dieselbe weisse Leiste.
-          borderColor: theme.tabBarBorder,
-          // Licht faellt von oben auf das Material: die Oberkante ist heller
-          // als der Rest der Kante.
-          borderTopColor: dunkel ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.55)",
-          // Ohne Weichzeichner traegt die Farbe allein und muss deutlich
-          // dichter sein, sonst wird die Leiste vor hellem Inhalt unlesbar.
-          backgroundColor: weichzeichner || nativ ? "transparent" : withAlpha(theme.card, 0.86),
           shadowColor: dunkel ? "#000" : theme.tabBarBorder,
         },
         style,
       ]}
     >
+      <View
+        style={[
+          styles.glas,
+          {
+            borderRadius: radius,
+            // Alles aus dem Thema, nichts fest verdrahtet: sonst haengt ueber
+            // jedem Thema dieselbe weisse Leiste.
+            borderColor: theme.tabBarBorder,
+            // Licht faellt von oben auf das Material: die Oberkante ist heller
+            // als der Rest der Kante.
+            borderTopColor: dunkel ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.55)",
+            // Ohne Weichzeichner traegt die Farbe allein und muss deutlich
+            // dichter sein, sonst wird die Leiste vor hellem Inhalt unlesbar.
+            backgroundColor: weichzeichner || nativ ? "transparent" : withAlpha(theme.card, 0.86),
+          },
+          innerStyle,
+        ]}
+      >
       {nativ && (
         <LiquidGlassView
           cornerRadius={radius}
@@ -177,12 +197,13 @@ function Glasflaeche({
           {Platform.OS === "web" ? (
             // Web: ein Durchgang mit Saettigung statt BlurView -- der
             // Saettigungsschub gehoert zum Glass-Look, die native BlurView auf
-            // iOS bringt ihn von selbst mit.
+            // iOS bringt ihn von selbst mit. 200% wie bei Apples Material,
+            // damit der Untergrund farblich durchschlaegt statt grau zu werden.
             <View
               pointerEvents="none"
               style={[
                 StyleSheet.absoluteFill,
-                { borderRadius: radius, backdropFilter: "blur(24px) saturate(180%)" },
+                { borderRadius: radius, backdropFilter: "blur(24px) saturate(200%)" },
               ] as any}
             />
           ) : (
@@ -228,7 +249,7 @@ function Glasflaeche({
           colors={
             dunkel
               ? ["rgba(255,255,255,0.10)", "rgba(255,255,255,0.02)", "rgba(255,255,255,0)"]
-              : ["rgba(255,255,255,0.18)", "rgba(255,255,255,0.04)", "rgba(255,255,255,0)"]
+              : ["rgba(255,255,255,0.20)", "rgba(255,255,255,0.05)", "rgba(255,255,255,0)"]
           }
           start={{ x: 0, y: 0 }}
           end={{ x: 0.7, y: 1 }}
@@ -237,6 +258,7 @@ function Glasflaeche({
       )}
 
       {children}
+      </View>
     </View>
   );
 }
@@ -247,18 +269,14 @@ function Feld({
   descriptors,
   navigation,
   theme,
-  fuellendeBreite = false,
-  accessibilityLabel,
-  labelOverride,
+  textBreite = 60,
 }: {
   route: TabRoute;
   aktiv: boolean;
   descriptors: TabLeisteProps["descriptors"];
   navigation: TabLeisteProps["navigation"];
   theme: ThemeColors;
-  fuellendeBreite?: boolean;
-  accessibilityLabel?: string;
-  labelOverride?: string;
+  textBreite?: number;
 }) {
   const { options } = descriptors[route.key]!;
   const druck = useSharedValue(0);
@@ -298,17 +316,18 @@ function Feld({
   }
 
   const farbe = aktiv ? theme.tabBarActive : theme.tabBarInactive;
-  const label = labelOverride ?? (typeof options.tabBarLabel === "string" ? options.tabBarLabel : options.title);
+  const label = typeof options.tabBarLabel === "string" ? options.tabBarLabel : options.title;
+  const labelGroesse = passendeGroesse(label ?? "", textBreite);
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={aktiv ? { selected: true } : {}}
-      accessibilityLabel={accessibilityLabel ?? options.tabBarAccessibilityLabel ?? options.title}
+      accessibilityLabel={options.tabBarAccessibilityLabel ?? options.title}
       onPress={beiDruck}
       onPressIn={() => (druck.value = withTiming(1, { duration: 90 }))}
       onPressOut={() => (druck.value = withTiming(0, { duration: 140 }))}
-      style={[styles.feld, fuellendeBreite ? styles.feldVoll : null]}
+      style={styles.feld}
     >
       {/* Die aktive Pille liegt als Hintergrund unter Icon und Label.
           Waere sie deren Eltern, wuerden inaktive Tabs unsichtbar, weil die
@@ -322,10 +341,8 @@ function Feld({
       </Animated.View>
       {label && (
         <Animated.Text
-          style={[styles.label, styles.inhalt, { color: farbe }]}
+          style={[styles.label, styles.inhalt, { color: farbe, fontSize: labelGroesse }]}
           numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.8}
         >
           {label}
         </Animated.Text>
@@ -348,43 +365,43 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
-  glas: {
-    borderWidth: 1,
-    overflow: "hidden",
+  // Schatten traegt die aeussere Schicht, damit overflow:hidden der inneren
+  // (Material-Beschneidung) ihn nicht kappt. Sonst wirkt die schwebende
+  // Leiste flach und oben/unten abgeschnitten.
+  schatten: {
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.22,
     shadowRadius: 24,
     elevation: 10,
   },
+  glas: {
+    flex: 1,
+    alignSelf: "stretch",
+    borderWidth: 1,
+    overflow: "hidden",
+  },
   hauptPille: {
     flex: 1,
     height: HOEHE,
+  },
+  // Die Zeilenrichtung lebt in der inneren Schicht, damit die Materialflaeche
+  // (die darunter liegt) trotzdem die volle Pille fuellt.
+  pilleInnen: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 6,
-  },
-  knopf: {
-    width: HOEHE,
-    height: HOEHE,
-    // Ohne das schrumpft der Knopf im Web auf ein Viertel seiner Breite,
-    // sobald die Labels in der Pille lang sind -- das Zahnrad wird dann vom
-    // eigenen Rand abgeschnitten.
-    flexShrink: 0,
-    alignItems: "center",
-    justifyContent: "center",
   },
   feld: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    height: HOEHE - 8,
+    height: HOEHE - 6,
     paddingHorizontal: 2,
     // Ueber Weichzeichner, Toenung und Schein. Ohne feste Reihenfolge malt
     // WebKit die Glasschichten teils ueber Symbol und Beschriftung; sichtbar
     // wird der Tab dann erst, wenn ihn eine Beruehrung neu zeichnen laesst.
     zIndex: 1,
   },
-  feldVoll: { paddingHorizontal: 0 },
   // Die aktive Pille liegt als Hintergrund unter Icon und Label und nimmt
   // die volle Feldbreite: So sitzt sie bei kurzen Labels wie "News" genauso
   // sauber wie bei langen wie "Abwesenheit". Icon und Label bleiben immer
@@ -400,6 +417,9 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
     fontSize: 10,
     lineHeight: 12,
+    // Etwas Luft zwischen Symbol und Beschriftung -- ohne Abstand sitzen sie
+    // aufeinander und die Leiste wirkt auf kleinem Raum gedraengt.
+    marginTop: 2,
     fontFamily: "Inter_600SemiBold",
   },
 });

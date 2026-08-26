@@ -19,7 +19,7 @@ import * as secureStore from "./crypto/secureStore";
 import { clearIncidentDraftsForUser } from "./incidentDraftStore";
 import { fromBase64, toBase64 } from "./crypto/encoding";
 
-const API_BASE = `https://${process.env["EXPO_PUBLIC_DOMAIN"]}/api`;
+const API_BASE = `https://${process.env.EXPO_PUBLIC_DOMAIN}/api`;
 
 /** Anmeldeweg dieser Installation, wie ihn GET /auth/providers liefert. */
 export interface AppStatus {
@@ -219,10 +219,12 @@ async function encryptReportPayload(payload: Record<string, unknown>): Promise<{
 /** Fehler mit Zusatzdaten, etwa dem Handoff des Schul-Zugangscode-Vorgangs. */
 export class AuthError extends Error {
   readonly handoff?: string;
-  constructor(message: string, handoff?: string) {
+  readonly email?: string;
+  constructor(message: string, handoff?: string, email?: string) {
     super(message);
     this.name = "AuthError";
     this.handoff = handoff;
+    this.email = email;
   }
 }
 
@@ -550,6 +552,11 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       // Handoff mit, der den Schul-Code-Screen fuettert.
       if (data?.code === "JOIN_CODE_REQUIRED" && typeof data.handoff === "string") {
         throw new AuthError(data.error ?? "Der Schul-Zugangscode fehlt.", data.handoff);
+      }
+      // E-Mail gehoert zu einem nie bestaetigten Konto: die Adresse reist
+      // mit, damit der Anmeldebildschirm die Mail erneut anfordern kann.
+      if (data?.code === "EMAIL_IN_USE" && typeof data.email === "string") {
+        throw new AuthError(data.error ?? "Anmeldung fehlgeschlagen", undefined, data.email);
       }
       throw new Error(data.error ?? "Anmeldung fehlgeschlagen");
     }
