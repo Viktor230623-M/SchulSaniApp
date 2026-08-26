@@ -9,9 +9,10 @@ dist/
 web-build/
 expo-env.d.ts
 
-# Native
-ios/
-android/
+# Native (prebuild-generiert). Anker auf das Projekt-Root, sonst wuerde die
+# Regel auch assets/android/ schlucken.
+/ios/
+/android/
 *.orig.*
 *.jks
 *.p8
