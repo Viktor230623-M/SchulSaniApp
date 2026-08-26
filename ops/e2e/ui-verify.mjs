@@ -399,20 +399,57 @@ async function runMobileFlow(browser) {
       record("News: Benachrichtigungs-Switch erscheint (echter Switch)", nachher >= 2, `Switches nach An: ${nachher}`);
     }
 
-    const startField = page.getByPlaceholder("15:00").last();
-    await startField.fill("1500");
-    await page.waitForTimeout(400);
-    const formatiert = await startField.inputValue();
-    record("News: Uhrzeit 1500 → 15:00 (Doppelpunkt automatisch)", formatiert === "15:00", `Wert: "${formatiert}"`);
+    const startField = page.locator('[data-testid="meeting-start-time"]');
+    const wert = () => startField.inputValue();
 
-    await startField.fill("2799");
-    await page.waitForTimeout(400);
-    const ungueltig = await startField.inputValue();
-    record(
-      "News: ungueltige Uhrzeit (2799) unmoeglich",
-      !ungueltig.includes("2799") && /^\d{2}:\d{0,2}$/.test(ungueltig),
-      `Wert: "${ungueltig}"`,
-    );
+    // Aufbau: der Doppelpunkt erscheint mit der 3. Ziffer, nicht frueher.
+    await startField.fill("");
+    await page.waitForTimeout(200);
+    for (const [tippen, erwartet] of [["1", "1"], ["10", "10"], ["103", "10:3"], ["1030", "10:30"]]) {
+      await startField.fill(tippen);
+      await page.waitForTimeout(150);
+      record(`Zeit: "${tippen}" → "${erwartet}"`, (await wert()) === erwartet, `Wert: "${await wert()}"`);
+    }
+
+    // Abbau per Backspace muss exakt rueckwaerts laufen und das Feld wirklich
+    // leeren — der alte Formatierer hing hier fest, weil er den Doppelpunkt
+    // nach jeder Loeschung neu anhaengte.
+    await startField.click();
+    for (const erwartet of ["10:3", "10", "1", ""]) {
+      await startField.press("Backspace");
+      await page.waitForTimeout(150);
+      record(`Zeit: Backspace → "${erwartet}"`, (await wert()) === erwartet, `Wert: "${await wert()}"`);
+    }
+
+    // Leeres Feld ist ein gueltiger Zwischenzustand: nur Platzhalter, kein Rest.
+    record("Zeit: Feld vollstaendig leerbar", (await wert()) === "", `Wert: "${await wert()}"`);
+
+    // Drei Ziffern sind unvollstaendige Minuten → Fehler, nicht stilles Raten.
+    await startField.fill("103");
+    await page.waitForTimeout(300);
+    const fehler103 = await page.locator('[data-testid="meeting-time-error"]').count();
+    record("Zeit: 3 Ziffern melden inline einen Fehler", fehler103 > 0);
+
+    // Stunde ausserhalb 0-23 ebenfalls, ohne die Eingabe zu blockieren.
+    await startField.fill("27");
+    await page.waitForTimeout(300);
+    const fehler27 = await page.locator('[data-testid="meeting-time-error"]').count();
+    record("Zeit: Stunde 27 melden inline einen Fehler", fehler27 > 0, `Wert: "${await wert()}"`);
+
+    // Gueltige Eingabe raeumt den Fehler wieder weg.
+    await startField.fill("1030");
+    await page.waitForTimeout(300);
+    const fehlerWeg = await page.locator('[data-testid="meeting-time-error"]').count();
+    record("Zeit: gueltige Eingabe loescht den Fehler", fehlerWeg === 0);
+
+    // Endzeit darf leer bleiben, ohne einen Fehler auszuloesen.
+    const endField = page.locator('[data-testid="meeting-end-time"]');
+    await endField.fill("");
+    await page.waitForTimeout(300);
+    record("Zeit: leere Endzeit ist kein Fehler", (await page.locator('[data-testid="meeting-time-error"]').count()) === 0);
+
+    await startField.fill("1500");
+    await page.waitForTimeout(200);
     await snap(page, "07c-news-meeting-form");
 
     // Modal schliessen: der X-Knopf ist ein Icon ohne Text, oben rechts im
