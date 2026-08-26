@@ -20,7 +20,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useTopPad } from "@/hooks/useTopPad";
+import { useListPadding } from "@/hooks/useScreenInsets";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { useRoles } from "@/hooks/useRoles";
 import { MedicalCross } from "@/components/MedicalCross";
@@ -419,7 +420,7 @@ export default function DutyScreen() {
     }
   }
 
-  const topPad = useTopPad();
+  const listPadding = useListPadding();
 
   const byDay = new Map<string, Shift[]>();
   for (const s of shifts) {
@@ -454,17 +455,17 @@ export default function DutyScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView
         contentContainerStyle={{
-          paddingTop: topPad + 20,
-          paddingBottom: insets.bottom + LEISTE_PLATZ,
-          paddingHorizontal: 16,
+          ...listPadding,
           gap: 16,
         }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headingRow}>
-          <Text style={[styles.heading, { color: theme.text, flex: 1 }]}>
-            {t("duty.title", lang)}
-          </Text>
+        <ScreenHeader
+          title={t("duty.title", lang)}
+          theme={theme}
+          lang={lang}
+          actions={
+            <>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("emergency.call", lang)}
@@ -477,7 +478,9 @@ export default function DutyScreen() {
             <Ionicons name="call" size={16} color={theme.danger} />
             <Text style={[styles.emergencyText, { color: theme.danger }]}>{t("emergency.call", lang)}</Text>
           </Pressable>
-        </View>
+            </>
+          }
+        />
 
         <View style={{ alignItems: "center", gap: 24 }}>
           <MedicalCross size={80} color={isOnDuty ? theme.tint : theme.textTertiary} animate={isOnDuty} />
@@ -770,7 +773,6 @@ export default function DutyScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  headingRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   emergencyBtn: {
     minHeight: 40,
     paddingHorizontal: 12,

@@ -13,7 +13,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useTopPad } from "@/hooks/useTopPad";
+import { useListPadding } from "@/hooks/useScreenInsets";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -139,7 +140,7 @@ export default function NotificationsScreen() {
   const highPriority = safeNotifications.filter((n) => n.priority === "high" && !n.isRead);
   const normal = safeNotifications.filter((n) => n.priority !== "high");
   const unread = safeNotifications.filter((n) => !n.isRead && n.userId === user?.id).length;
-  const topPad = useTopPad();
+  const listPadding = useListPadding();
 
   return (
     <ErrorBoundary>
@@ -148,9 +149,7 @@ export default function NotificationsScreen() {
         data={normal}
         keyExtractor={(n) => n.id}
         contentContainerStyle={{
-          paddingTop: topPad + 20,
-          paddingBottom: insets.bottom + LEISTE_PLATZ,
-          paddingHorizontal: 16,
+          ...listPadding,
           gap: 8,
           flexGrow: 1,
         }}
@@ -162,12 +161,18 @@ export default function NotificationsScreen() {
                 <Pressable onPress={load}><Text style={{ color: theme.danger, textDecorationLine: "underline" }}>{t("common.retry", lang)}</Text></Pressable>
               </View>
             )}
-            <View style={styles.headerRow}>
-              <View>
-                <Text style={[styles.heading, { color: theme.text }]}>{t("notifications.title", lang)}</Text>
-                {unread > 0 && <Text style={[styles.unreadHint, { color: theme.tint }]}>{unread} {t("notifications.unread", lang)}</Text>}
-              </View>
-            </View>
+            <ScreenHeader
+              title={t("notifications.title", lang)}
+              theme={theme}
+              lang={lang}
+              subtitle={
+                unread > 0 ? (
+                  <Text style={[styles.unreadHint, { color: theme.tint }]}>
+                    {unread} {t("notifications.unread", lang)}
+                  </Text>
+                ) : null
+              }
+            />
             {unread > 0 && (
               <View style={styles.markAllRow}>
                 <Pressable
@@ -207,7 +212,6 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerRow: { marginBottom: 4 },
   markAllRow: { flexDirection: "row", justifyContent: "flex-end", marginTop: 10, marginBottom: 10 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },

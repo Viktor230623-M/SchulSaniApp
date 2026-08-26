@@ -18,7 +18,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useTopPad } from "@/hooks/useTopPad";
+import { useListPadding } from "@/hooks/useScreenInsets";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -412,7 +413,7 @@ export default function MissionsScreen() {
     setMissions([m, ...missions]);
   }
 
-  const topPad = useTopPad();
+  const listPadding = useListPadding();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -420,21 +421,22 @@ export default function MissionsScreen() {
         data={missions}
         keyExtractor={(m) => m.id}
         contentContainerStyle={{
-          paddingTop: topPad + 20,
-          paddingBottom: insets.bottom + LEISTE_PLATZ,
-          paddingHorizontal: 16,
+          ...listPadding,
           gap: 12,
           flexGrow: 1,
         }}
         ListHeaderComponent={
-          <View style={styles.headerRow}>
-            <View style={styles.headerLeft}>
-              <Text style={[styles.heading, { color: theme.text }]}>{t("missions.title", lang)}</Text>
+          <ScreenHeader
+            title={t("missions.title", lang)}
+            theme={theme}
+            lang={lang}
+            subtitle={
               <View style={[styles.countBadge, { backgroundColor: theme.tint }]}>
                 <Text style={styles.countText}>{missions.length}</Text>
               </View>
-            </View>
-            <View style={styles.headerActions}>
+            }
+            actions={
+              <>
               <Pressable
                 testID="missions-doc-btn"
                 onPress={() => {
@@ -462,8 +464,9 @@ export default function MissionsScreen() {
                   <Ionicons name="add" size={20} color="#fff" />
                 </Pressable>
               )}
-            </View>
-          </View>
+              </>
+            }
+          />
         }
         ListEmptyComponent={
           !missionsLoading ? (
@@ -533,9 +536,6 @@ export default function MissionsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
-  headerActions: { flexDirection: "row", gap: 8 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   countBadge: { borderRadius: 12, minWidth: 24, height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   countText: { color: "#fff", fontSize: 12, fontFamily: "Inter_700Bold" },
