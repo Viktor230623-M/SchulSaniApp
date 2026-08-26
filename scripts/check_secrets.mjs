@@ -35,7 +35,7 @@ const PATTERNS = [
   // PostgreSQL-Credentials mit echten Werten (nicht Platzhalter wie benutzer:passwort)
   { re: /(DATABASE_URL|DB_URL)\s*=\s*postgres(ql)?:\/\/[^:\/\s]+:[^@\s]{8,}@/, hint: "DB-URL mit Passwort" },
   // SMTP-Passwort mit Wert (nicht leer)
-  { re: /(SMTP_PASSWORD|MAIL_PASSWORD)\s*=\s*[^#\s]{8,}/, hint: "SMTP-Passwort gesetzt" },
+  { re: /\b(SMTP_PASSWORD|MAIL_PASSWORD)\s*=\s*(?![A-Za-z_][A-Za-z0-9_]*=)(?:"[^"]{8,}"|'[^']{8,}'|[^#\s]{8,})/, hint: "SMTP-Passwort gesetzt" },
   // VAPID/Web-Push-Privatkey (echter Base64-Schluessel, 40+ Zeichen)
   { re: /VAPID_PRIVATE_KEY\s*=\s*[A-Za-z0-9_\-]{40,}/, hint: "VAPID-Privatkey" },
 ];

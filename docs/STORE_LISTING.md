@@ -10,7 +10,7 @@ Dieses Dokument ist Arbeitstand, kein finaler Text — vor dem Einreichen einmal
 | Name | SchulSaniApp |
 | Subtitle (30 Zeichen) | DE: „Einsätze. Alarm. Dienstplan." · EN: "Missions. Alerts. Roster." |
 | Kategorie | Education |
-| Bundle-ID | `com.schulsani.app` |
+| Bundle-ID | `com.schulsaniapp.app` |
 | Version / Build | aus `app.json` / Release-Skript (`scripts/release.mjs`) |
 | Support-URL | `https://schulsaniapp.com/` |
 | Marketing-URL | `https://schulsaniapp.com/` |
@@ -70,7 +70,7 @@ Hinweise:
 | Kurzbeschreibung (80 Z.) | „Einsätze protokollieren, Alarm per Push, Dienstplan — für Schulsanitätsdienste." |
 | Vollbeschreibung | wie App-Store-Text (DE + EN) |
 | Kategorie | Education |
-| Package | `com.schulsani.app` |
+| Package | `com.schulsaniapp.app` |
 | Icon | 512×512 (aus 1024er ableiten) |
 | Feature-Graphic | 1024×500, markengrün, Logo + Name (noch zu erstellen) |
 | Datenschutzerklärung | `https://schulsaniapp.com/datenschutz.html` |

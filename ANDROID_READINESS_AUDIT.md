@@ -8,21 +8,21 @@
 
 ## 1. Android Readiness Summary
 
-**There is no Android app.**
+**Status: Android app builds and is installable (updated 2026-08-23).**
 
-- No `android/` folder exists in `artifacts/paramedic-app/` (the `ios/` folder exists as a local, gitignored prebuild; `android/` was never generated).
-- No Gradle files, no `AndroidManifest.xml`, no `google-services.json`, no Firebase project config, no signing config, no Play Console linkage.
-- The app is Expo SDK 54 / RN 0.81.5 (`expo run:android` would prebuild a project on demand), so the *foundation* is sound — but **nothing Android-specific has been built, configured, or tested.**
-- The **server side of Android push is already implemented and tenant-safe** (`sendFcm()` in `src/lib/push/fcm.ts`, FCM HTTP v1 with service account, empty payloads). The missing half is entirely client-side: a Firebase-enabled Android build that can obtain FCM device tokens.
+- ~~No `android/` folder~~ ✅ Resolved — EAS Build prebuilds the Android project in the cloud; a signed **preview APK** (`com.schulsaniapp.app`, app name `SchulSaniApp`) was built and integrity-checked (`~/Downloads/SchulSaniApp-preview-2.1.0.apk`).
+- ~~No Firebase config~~ ✅ Resolved — the Firebase Android config is provided to EAS as a protected file variable (`GOOGLE_SERVICES_JSON`); the build log confirms it is injected and the bundle resolves to `com.schulsaniapp.app`.
+- The app is Expo SDK 54 / RN 0.81.5; the local `android/` folder is still generated-only (gitignored) — reproducible builds come from EAS.
+- The **server side of Android push is implemented and tenant-safe** (`sendFcm()` in `src/lib/push/fcm.ts`, FCM HTTP v1 with service account, empty payloads). The preview build can obtain FCM device tokens; real-device FCM delivery still needs an on-device test.
 
 **Readiness scores (0–100):**
 
 | Area | Score | Comment |
 |---|---|---|
-| Android app | **5/100** | Prebuildable skeleton only; nothing shipped, tested, or configured |
-| Google Play submission | **0/100** | No Play Console, no signing, no listing, no Data Safety form |
-| Android push notifications | **20/100** | Server path done (FCM v1, tenant-scoped); client + Firebase project missing |
-| iOS push notifications | **40/100** | Server done; client wired via expo-notifications but **aps-environment entitlement missing** in the iOS prebuild → dead in release until fixed |
+| Android app | **70/100** | EAS preview APK builds and installs (Firebase injected); Play release signing/listing still open |
+| Google Play submission | **0/100** | No Play Console, no Play App Signing upload, no listing, no Data Safety form |
+| Android push notifications | **60/100** | Server path done (FCM v1, tenant-scoped) + Firebase client config wired; real-device FCM test pending |
+| iOS push notifications | **80/100** | Server done; `aps-environment=production` emitted for preview/production; preview IPA built — on-device push test pending |
 | Cross-platform push architecture | **55/100** | Design is good (direct APNs/FCM, no Expo Push dependency, empty payloads, per-(user,school) token binding). Both native client halves incomplete |
 
 ---
@@ -55,7 +55,7 @@ Server:  artifacts/api-server/src/lib/push/fcm.ts  ✅ exists, production-grade
 | Feature | Status |
 |---|---|
 | Android project (`android/`, Gradle, Kotlin/Java) | ❌ Missing (prebuild would generate) |
-| Application/package ID | ⚠️ Env-driven `APP_BUNDLE_ID`; default would be `com.schulsani.app` |
+| Application/package ID | ⚠️ Env-driven `APP_BUNDLE_ID`; default would be `com.schulsaniapp.app` |
 | minSdk / targetSdk / compileSdk | ❌ Not set anywhere (Expo default only) — **Play requires target API ≥ current-1 year; verify at build** |
 | versionCode / versionName | ⚠️ `versionCode: 1`, version from app.json (release script bumps versionCode) |
 | Release build config (minify/R8, proguard) | ❌ Missing |
@@ -78,8 +78,8 @@ Server:  artifacts/api-server/src/lib/push/fcm.ts  ✅ exists, production-grade
 
 ## 4. Google Play Blockers (P0)
 
-1. **No Android app to upload.** Nothing builds, nothing is signed, nothing is in Play Console.
-2. **No Firebase project / `google-services.json`** → push (a core feature: emergency alerts) cannot work on Android.
+1. ~~No Android app to upload~~ ✅ Resolved 2026-08-23 — EAS preview APK built and verified for `com.schulsaniapp.app`. Play Console upload, Play App Signing enrollment and a release AAB remain (store steps, not code).
+2. ~~No Firebase project / `google-services.json`~~ ✅ Resolved — Firebase config is injected as a protected EAS file variable; FCM client code can obtain device tokens. Real-device FCM delivery test still pending.
 3. **No release signing** — no keystore, no Play App Signing enrollment.
 4. **Target API level unverified** — Play rejects apps whose targetSdk is >1 year old; must be set and verified (Expo 54 default targetSdk should be recent, but it must be confirmed in the generated project and kept current).
 5. **Data Safety form + privacy policy** — same legal surface as iOS (§6 of APP_STORE_READINESS_AUDIT): published privacy policy URL required; Data Safety form must declare health data (E2E-encrypted), identifiers, contact info, and note **data is NOT shared/collected beyond the school instance**.
