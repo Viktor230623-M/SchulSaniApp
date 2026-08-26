@@ -62,6 +62,7 @@ artifacts/api-server/auth-providers.json.bak
 docs/superpowers/
 .claude/
 .playwright-mcp/
+CLAUDE.md
 
 # Marketing-Landing (demo.schulsaniapp.com) — kommt nicht auf GitHub
 landing-site/*
@@ -93,5 +94,32 @@ AUDIT/
 GAUNTLET/
 GAUNTLET2/
 marketing/
-ops/ssh nicht in .gitignore
-ops/ssh/id_ed25519_schulsani_netcup
+
+# SSH-Schluessel (privat UND public) — niemals committen
+ops/ssh/
+
+# Nicht-App-Artefakte: Schul-/Vertragsdokumente, Mail-Profile, PDF-Tooling, lokale Workdirs.
+# Diese Dateien gehoeren NICHT ins Repo; nur App-Code und release-kritische Rechtstexte
+# (docs/datenschutz/, landing-site/impressum.html, landing-site/datenschutz.html) werden committet.
+.freebuff/
+.venv-avv/
+preview_tmp/
+avv_hamburg.pdf
+AVV_FHH_Anlage2_original.pdf
+AVV_SchulSaniApp_Gymnasium_Blankenese.docx
+AVV_SchulSaniApp_Gymnasium_Blankenese.md
+AVV_SchulSaniApp_Gymnasium_Blankenese.pdf
+Anschreiben_SchulSaniApp_Gymnasium_Blankenese.docx
+Anschreiben_SchulSaniApp_Gymnasium_Blankenese.md
+Anschreiben_SchulSaniApp_Gymnasium_Blankenese.pdf
+Datenschutzkonzept_SchulSaniApp.docx
+Datenschutzkonzept_SchulSaniApp.md
+Datenschutzkonzept_SchulSaniApp.pdf
+Deckblatt_SchulSaniApp_Gymnasium_Blankenese.pdf
+SchulSaniApp_*.mobileconfig
+scripts/build_avv_pdf.py
+scripts/build_deckblatt_pdf.py
+scripts/fill_avv_pdf.py
+scripts/make_avv_docx.py
+scripts/md_to_docx.py
+scripts/md_to_pdf.py

@@ -6,8 +6,8 @@ App das Apple-Entitlement `com.apple.developer.usernotifications.critical-alerts
 Ohne Antrag geht das nicht — Apple prüft jeden Antrag manuell.
 
 **Stand der Daten:**
-- Bundle-ID: `com.schulsani.app`
-- App-Name: SchulSani (Store-Name siehe STORE_LISTING)
+- Bundle-ID: `com.schulsaniapp.app`
+- App-Name: SchulSaniApp (Store-Name siehe STORE_LISTING)
 - APNs-Code: existiert bereits (`api-server/src/lib/push/apns.ts`, inhaltsleere Payloads)
 - Expo: `expo-notifications` mit Sounds (`alarm.wav`)
 
@@ -19,7 +19,7 @@ Ohne Antrag geht das nicht — Apple prüft jeden Antrag manuell.
    https://developer.apple.com anmelden — das Konto, dem die App gehört.
 2. Formular öffnen:
    **https://developer.apple.com/contact/request/notifications-critical-alerts**
-3. App identifizieren: App-Name **SchulSani**, Bundle-ID **com.schulsani.app**.
+3. App identifizieren: App-Name **SchulSaniApp**, Bundle-ID **com.schulsaniapp.app**.
 4. Begründung aus Abschnitt 2 unten einfügen (englisch, das Formular ist englisch).
 5. Absenden. **Bearbeitungszeit: Tage bis wenige Wochen**, Rückfragen von Apple sind normal.
 
@@ -33,7 +33,7 @@ Begründung, nur der konkrete Notfall.
 ## 2. Fertige Begründung (englisch, einfügen)
 
 > **Purpose of the app**
-> SchulSani is a school paramedic (Schulsanitätsdienst) app used by German
+> SchulSaniApp is a school paramedic (Schulsanitätsdienst) app used by German
 > secondary schools. Trained student paramedics respond to medical incidents
 > at school: injuries, collapses, allergic reactions, seizures, circulatory
 > problems. The app alerts the on-duty team, documents the incident at the

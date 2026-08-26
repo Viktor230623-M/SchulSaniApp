@@ -168,8 +168,8 @@ gehoert dieselbe Aenderung immer auch in `assistant/server.js`,
 darf nie hinter dem Stand von Backend und App zurueckbleiben.
 
 Die App-Kennung ist kein Feld der Einrichtung. Name, Farbe und Bundle-ID sind
-fest verdrahtet (`BRAND_*` in `server.js`): `SchulSani`, `#22C55E`,
-`com.schulsani.app`. Eine Bundle-ID fuer alle Instanzen ist das SaaS-Modell —
+fest verdrahtet (`BRAND_*` in `server.js`): `SchulSaniApp`, `#22C55E`,
+`com.schulsaniapp.app`. Eine Bundle-ID fuer alle Instanzen ist das SaaS-Modell —
 eine App im Store, jede Schule eine eigene Instanz (Subdomain auf einem
 gehosteten Server oder eigener Server). Die Schule konfiguriert nur Domain,
 Anmeldewege, SMTP, Schul-Zugangscode und das Eigentuemerkonto. Eine Aenderung

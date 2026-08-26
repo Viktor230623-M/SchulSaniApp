@@ -116,9 +116,9 @@ const LOCAL_PASSWORD_MIN_LENGTH = 10;
 // Diese Werte sind kein Feld der Einrichtung — die Schule konfiguriert nur
 // Domain, Anmeldewege, SMTP und Eigentuemer. Aenderungen betreffen alle
 // Instanzen und passieren nur in Absprache mit dem Eigentuemer.
-const BRAND_APP_NAME = "SchulSani";
+const BRAND_APP_NAME = "SchulSaniApp";
 const BRAND_THEME_COLOR = "#22C55E";
-const BRAND_BUNDLE_ID = "com.schulsani.app";
+const BRAND_BUNDLE_ID = "com.schulsaniapp.app";
 
 // Der Server speichert nie das Passwort, nur SHA-256 des lokal abgeleiteten
 // Argon2id-Proofs -- dieselben Parameter wie der Client (siehe

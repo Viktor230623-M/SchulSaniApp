@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SchulSani — Einrichtung</title>
+<title>SchulSaniApp — Einrichtung</title>
 <style nonce="__NONCE__">
   :root {
     --bg: #FFFFFF;
@@ -266,7 +266,7 @@
 <div class="wrap">
   <header class="top">
     <div class="badge" aria-hidden="true">S</div>
-    <h1>SchulSani — Einrichtung</h1>
+    <h1>SchulSaniApp — Einrichtung</h1>
     <p class="subtitle">Diese Seite laeuft nur auf diesem Server, waehrend die Einrichtung dauert.</p>
   </header>
 
@@ -530,7 +530,7 @@
         </div>
         <div class="field" data-field="mailFromName">
           <label for="mailFromName">Absendername <span class="optional">(optional)</span></label>
-          <input type="text" id="mailFromName" name="mailFromName" autocomplete="off" placeholder="SchulSani">
+          <input type="text" id="mailFromName" name="mailFromName" autocomplete="off" placeholder="SchulSaniApp">
           <div class="error"><span>—</span></div>
         </div>
       </div>
@@ -950,9 +950,9 @@
       ["Anbieter", providerNames.length ? providerNames.join(", ") : "(nur E-Mail)"],
       ["SMTP", isLocal() ? cfg.smtpHost + ":" + cfg.smtpPort : "(nicht gesetzt)"],
       ["Absender", cfg.mailFrom || "(nicht gesetzt)"],
-      ["Anwendungsname", "SchulSani (fest)"],
+      ["Anwendungsname", "SchulSaniApp (fest)"],
       ["Akzentfarbe", "#22C55E (fest)"],
-      ["Bundle-Kennung", "com.schulsani.app (fest)"],
+      ["Bundle-Kennung", "com.schulsaniapp.app (fest)"],
       ["Schul-Kennung", cfg.schoolId || "(nicht gesetzt)"],
       ["Eigentuemer", isLocal() ? el("ownerEmail").value : (el("externalSubject").value || "(nicht gesetzt)")]
     ];
