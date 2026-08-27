@@ -49,6 +49,34 @@ Acht leere Bildschirme sagten unter der Ueberschrift nur noch einmal, dass
 nichts da ist. Jetzt sagen sie, was als naechstes passiert. Der Rest des
 Katalogs ist fachlich und direkt geschrieben; keine SaaS-Floskeln gefunden.
 
+## Kritik — ein Durchgang, Spec-Modus, frischer Kontext
+
+**Urteil: FAIL.** Rubric A faellt an 6 Regeln (5, 8, 9, 11, 12, 13), Rubric B
+steht bei 3/10. Der Kern des Vorwurfs ist berechtigt: `constants/tokens/` hat
+genau einen Verbraucher (`WEIGHT` in notifications.tsx). Die Werte sind
+geschrieben und nicht angeschlossen — die Probleme mit Schriftgroessen,
+Abstaenden, Radien und Schatten stehen unveraendert im Code. Ein Tokenmodul mit
+einem Verbraucher ist keine Grundlage, sondern ein Vorschlag.
+
+Was die Kritik als sauber durchgelassen hat: Regel 1, 2, 3, 4, 6, 7, 10, 14.
+Inter und der aufgemalte Glanz sind vollstaendig weg, keine haengenden Importe,
+`tsc` gruen.
+
+Daraufhin behoben:
+- Der Splash verschwand seit dem Wegfall der Schriften sofort und liess den
+  Ladebildschirm aufblitzen; er haelt jetzt wieder bis zur Sitzungspruefung.
+- `Symbol` verdeckte den eingebauten Namen in 28 Modulen — heisst `AppIcon`.
+- `rectangle.portrait.and.arrow.right` gibt es erst ab iOS 16, Ziel ist 15.1.
+- Der `fallback`-Zweig von `SymbolView` greift auf iOS nie; entfernt und die
+  Falle im Kopf der Datei vermerkt.
+- Tippfehler "ausloest" im Leerzustand der Einsaetze.
+- Die Kommentare in den Tokendateien standen in der Vergangenheit, als waere der
+  Umbau durch. `UI_AUDIT.md` §E trennt Phase 1 jetzt in 1a/1b/1c.
+
+Offen aus der Kritik, weil an den Simulator gebunden: das Anschliessen der
+Tokens, `weight` an den 165 Icon-Stellen, `appleCardStyle` (Rand *und* Schatten
+auf derselben Flaeche), volle Trennstriche statt Texteinzug.
+
 ## Blockiert
 
 - **Phase 2** (Chrome, Materialien): braucht einen laufenden iOS-26-Simulator.
