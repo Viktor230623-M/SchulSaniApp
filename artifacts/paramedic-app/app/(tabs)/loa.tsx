@@ -205,7 +205,7 @@ export default function LOAScreen() {
                     onPress={() => setShowCreate(true)}
                     style={[styles.iconBtn, { backgroundColor: theme.tint }]}
                   >
-                    <AppIcon sf="plus" ion="add" size={20} color="#fff" />
+                    <AppIcon weight="semibold" sf="plus" ion="add" size={20} color="#fff" />
                   </Pressable>
                 ) : null
               }
@@ -240,7 +240,7 @@ export default function LOAScreen() {
         ListEmptyComponent={
           !loading ? (
             <View style={styles.empty}>
-              <AppIcon sf="calendar" ion="calendar-outline" size={52} color={theme.textTertiary} />
+              <AppIcon weight="semibold" sf="calendar" ion="calendar-outline" size={52} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("loa.noRequests", lang)}</Text>
             </View>
           ) : (
@@ -297,7 +297,7 @@ export default function LOAScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.modalTitle", lang)}</Text>
             <Pressable onPress={() => setShowCreate(false)}>
-              <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
+              <AppIcon weight="semibold" sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>

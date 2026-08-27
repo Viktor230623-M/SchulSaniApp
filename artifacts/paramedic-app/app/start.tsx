@@ -78,7 +78,7 @@ export default function StartScreen() {
         onPress={call112}
         style={({ pressed }) => [styles.emergencyBtn, { borderColor: theme.danger, opacity: pressed ? 0.8 : 1 }]}
       >
-        <AppIcon sf="phone.fill" ion="call" size={18} color={theme.danger} />
+        <AppIcon weight="bold" sf="phone.fill" ion="call" size={18} color={theme.danger} />
         <Text style={[styles.emergencyText, { color: theme.danger }]}>{t("emergency.call", lang)}</Text>
       </Pressable>
     </AuthShell>

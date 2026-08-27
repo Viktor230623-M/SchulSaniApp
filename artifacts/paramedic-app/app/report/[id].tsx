@@ -634,7 +634,7 @@ export default function ReportScreen() {
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
             style={styles.backBtn}
           >
-            <AppIcon sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
+            <AppIcon weight="bold" sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
             {displayTitle ? `${tReport("protocolPrefix")} ${displayTitle}` : tReport("walkinTitle")}
@@ -653,7 +653,7 @@ export default function ReportScreen() {
 
         {isLocked && (
           <View style={[styles.lockedBanner, { backgroundColor: "#22C55E15", borderColor: "#22C55E40" }]}>
-            <AppIcon sf="lock.fill" ion="lock-closed" size={14} color="#22C55E" />
+            <AppIcon weight="medium" sf="lock.fill" ion="lock-closed" size={14} color="#22C55E" />
             <Text style={[styles.lockedText, { color: "#22C55E" }]}>{tReport("lockedNotice")}</Text>
           </View>
         )}
@@ -685,7 +685,7 @@ export default function ReportScreen() {
               onPress={handleSharePdf}
               style={[styles.actionBtn, { backgroundColor: theme.tint }]}
             >
-              <AppIcon sf="square.and.arrow.up" ion="share-outline" size={16} color="#fff" />
+              <AppIcon weight="semibold" sf="square.and.arrow.up" ion="share-outline" size={16} color="#fff" />
               <Text style={styles.actionBtnText}>{tReport("sharePdf")}</Text>
             </Pressable>
             {(isAuthor || isLeadership) && (
@@ -693,7 +693,7 @@ export default function ReportScreen() {
                 onPress={() => setShowAddendum(true)}
                 style={[styles.actionBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1 }]}
               >
-                <AppIcon sf="plus.circle" ion="add-circle-outline" size={16} color={theme.tint} />
+                <AppIcon weight="semibold" sf="plus.circle" ion="add-circle-outline" size={16} color={theme.tint} />
                 <Text style={[styles.actionBtnText, { color: theme.tint }]}>{tReport("addAddendum")}</Text>
               </Pressable>
             )}
@@ -766,7 +766,7 @@ export default function ReportScreen() {
                 }}
                 style={[styles.callBtn, { borderColor: theme.tint }]}
               >
-                <AppIcon sf="phone.fill" ion="call" size={16} color={theme.tint} />
+                <AppIcon weight="semibold" sf="phone.fill" ion="call" size={16} color={theme.tint} />
                 <Text style={[styles.callBtnText, { color: theme.tint }]}>{emergencyContactPhone.trim()}</Text>
               </Pressable>
             )}
@@ -872,7 +872,7 @@ export default function ReportScreen() {
             style={styles.collapsibleHeader}
           >
             <Text style={[styles.sectionLabelInline, { color: theme.tint }]}>{tReport("sectionVitals")}</Text>
-            <AppIcon sf={vitalsExpanded ? "chevron.up" : "chevron.down"} ion={vitalsExpanded ? "chevron-up" : "chevron-down"} size={18} color={theme.tint} />
+            <AppIcon weight="medium" sf={vitalsExpanded ? "chevron.up" : "chevron.down"} ion={vitalsExpanded ? "chevron-up" : "chevron-down"} size={18} color={theme.tint} />
           </Pressable>
           {vitalsExpanded && (
             <View style={{ gap: 8 }}>

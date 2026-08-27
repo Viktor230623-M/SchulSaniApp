@@ -375,9 +375,9 @@ export default function LoginScreen() {
                   { borderColor: theme.inputBorder, backgroundColor: theme.inputBackground, opacity: pressed ? 0.8 : 1 },
                 ]}
               >
-                <AppIcon sf="graduationcap" ion="school-outline" size={20} color={theme.tint} />
+                <AppIcon weight="medium" sf="graduationcap" ion="school-outline" size={20} color={theme.tint} />
                 <Text style={[styles.providerText, { color: theme.text }]}>{school.name}</Text>
-                <AppIcon sf="chevron.right" ion="chevron-forward" size={18} color={theme.textTertiary} />
+                <AppIcon weight="medium" sf="chevron.right" ion="chevron-forward" size={18} color={theme.textTertiary} />
               </Pressable>
             ))}
           </View>
@@ -394,7 +394,7 @@ export default function LoginScreen() {
             }}
             style={styles.backRow}
           >
-            <AppIcon sf="chevron.left" ion="chevron-back" size={18} color={theme.tint} />
+            <AppIcon weight="medium" sf="chevron.left" ion="chevron-back" size={18} color={theme.tint} />
             <Text style={[styles.backText, { color: theme.tint }]}>{t("auth.chooseSchool", lang)}</Text>
           </Pressable>
         )}
@@ -418,7 +418,7 @@ export default function LoginScreen() {
                 >
                   <Ionicons name={visual.icon} size={20} color={visual.color} />
                   <Text style={[styles.providerText, { color: theme.text }]}>{provider.displayName}</Text>
-                  <AppIcon sf="chevron.right" ion="chevron-forward" size={18} color={theme.textTertiary} />
+                  <AppIcon weight="medium" sf="chevron.right" ion="chevron-forward" size={18} color={theme.textTertiary} />
                 </Pressable>
               );
             })}
@@ -434,7 +434,7 @@ export default function LoginScreen() {
                 onPress={() => setSelectedProvider(null)}
                 style={styles.backRow}
               >
-                <AppIcon sf="chevron.left" ion="chevron-back" size={18} color={theme.tint} />
+                <AppIcon weight="medium" sf="chevron.left" ion="chevron-back" size={18} color={theme.tint} />
                 <Text style={[styles.backText, { color: theme.tint }]}>{t("auth.backToProviders", lang)}</Text>
               </Pressable>
             )}
@@ -483,7 +483,7 @@ export default function LoginScreen() {
                     style={[styles.localInput, styles.passwordInput, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.inputBackground }]}
                   />
                   <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? t("auth.hidePassword", lang) : t("auth.showPassword", lang)} onPress={() => setShowPassword((visible) => !visible)} style={styles.passwordToggle}>
-                    <AppIcon sf={showPassword ? "eye.slash" : "eye"} ion={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
+                    <AppIcon weight="semibold" sf={showPassword ? "eye.slash" : "eye"} ion={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
                   </Pressable>
                 </View>
                 <Pressable accessibilityRole="link" onPress={() => router.push("/passwort-vergessen")} style={styles.localLink}>
@@ -553,7 +553,7 @@ export default function LoginScreen() {
               disabled={resendState === "sending"}
               style={styles.footerLink}
             >
-              <AppIcon sf="envelope.badge" ion="mail-unread-outline" size={17} color={theme.tint} />
+              <AppIcon weight="semibold" sf="envelope.badge" ion="mail-unread-outline" size={17} color={theme.tint} />
               <Text style={[styles.footerLinkText, { color: theme.tint, textDecorationLine: "underline" }]}>
                 {resendState === "sending" ? t("auth.redirecting", lang) : t("auth.resendVerification", lang)}
               </Text>
@@ -569,7 +569,7 @@ export default function LoginScreen() {
               onPress={() => router.push("/schul-id")}
               style={styles.footerLink}
             >
-              <AppIcon sf="key" ion="key-outline" size={17} color={theme.tint} />
+              <AppIcon weight="semibold" sf="key" ion="key-outline" size={17} color={theme.tint} />
               <Text style={[styles.footerLinkText, { color: theme.text, textDecorationLine: "underline" }]}>{t("auth.loginWithSchoolId", lang)}</Text>
             </Pressable>
           )}
@@ -579,7 +579,7 @@ export default function LoginScreen() {
             onPress={() => router.push("/lizenz")}
             style={styles.footerLink}
           >
-            <AppIcon sf="questionmark.circle" ion="help-circle-outline" size={17} color={theme.tint} />
+            <AppIcon weight="semibold" sf="questionmark.circle" ion="help-circle-outline" size={17} color={theme.tint} />
             <Text style={[styles.footerLinkText, { color: theme.text, textDecorationLine: "underline" }]}>{t("auth.schoolNotIncluded", lang)}</Text>
           </Pressable>
         </View>

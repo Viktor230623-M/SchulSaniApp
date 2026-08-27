@@ -143,7 +143,7 @@ export default function ActivityLogScreen() {
             }}
             style={styles.backButton}
           >
-            <AppIcon sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
+            <AppIcon weight="bold" sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: theme.text }]}>
             {t("settings.activityLog", lang)}
@@ -152,7 +152,7 @@ export default function ActivityLogScreen() {
 
         {weekKeys.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <AppIcon sf="clock" ion="time-outline" size={52} color={theme.textTertiary} />
+            <AppIcon weight="semibold" sf="clock" ion="time-outline" size={52} color={theme.textTertiary} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
               {t("activityLog.noActivity", lang)}
             </Text>
@@ -177,7 +177,7 @@ export default function ActivityLogScreen() {
                 >
                   <Pressable onPress={() => toggleWeek(weekKey)} style={styles.cardHeader}>
                     <View style={styles.cardHeaderLeft}>
-                      <AppIcon
+                      <AppIcon weight="semibold"
                         sf={isExpanded ? "chevron.down" : "chevron.right"}
                         ion={isExpanded ? "chevron-down" : "chevron-forward"}
                         size={20}
@@ -212,7 +212,7 @@ export default function ActivityLogScreen() {
                                 { backgroundColor: actionConfig.color + "20" },
                               ]}
                             >
-                              <AppIcon sf={actionConfig.sf} ion={actionConfig.icon}
+                              <AppIcon weight="medium" sf={actionConfig.sf} ion={actionConfig.icon}
                                 size={16}
                                 color={actionConfig.color}
                               />

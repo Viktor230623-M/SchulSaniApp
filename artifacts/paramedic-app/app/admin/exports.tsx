@@ -147,7 +147,7 @@ export default function ExportsScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + topPad }]}>
         <Pressable onPress={() => router.back()} hitSlop={8} style={styles.backBtn}>
-          <AppIcon sf="chevron.left" ion="chevron-back" size={26} color={theme.text} />
+          <AppIcon weight="bold" sf="chevron.left" ion="chevron-back" size={26} color={theme.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: theme.text }]}>{t("settings.dataExport", lang)}</Text>
       </View>
@@ -194,7 +194,7 @@ export default function ExportsScreen() {
             <ActivityIndicator color="#fff" />
           ) : (
             <>
-              <AppIcon sf="arrow.down.circle" ion="download-outline" size={18} color="#fff" />
+              <AppIcon weight="bold" sf="arrow.down.circle" ion="download-outline" size={18} color="#fff" />
               <Text style={styles.createBtnText}>{t("settings.exportNow", lang)}</Text>
             </>
           )}
@@ -239,7 +239,7 @@ export default function ExportsScreen() {
                       <ActivityIndicator color="#fff" size="small" />
                     ) : (
                       <>
-                        <AppIcon sf="arrow.down" ion="arrow-down" size={16} color="#fff" />
+                        <AppIcon weight="bold" sf="arrow.down" ion="arrow-down" size={16} color="#fff" />
                         <Text style={styles.downloadBtnText}>{t("settings.exportDownload", lang)}</Text>
                       </>
                     )}

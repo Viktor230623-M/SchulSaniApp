@@ -73,7 +73,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
             },
           ]}
         >
-          <AppIcon sf="exclamationmark.circle.fill" ion="alert-circle" size={20} color={theme.text} />
+          <AppIcon weight="bold" sf="exclamationmark.circle.fill" ion="alert-circle" size={20} color={theme.text} />
         </Pressable>
       ) : null}
 

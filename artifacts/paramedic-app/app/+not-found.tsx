@@ -33,7 +33,7 @@ export default function NotFoundScreen() {
               { backgroundColor: theme.tint, opacity: pressed ? 0.85 : 1 },
             ]}
           >
-            <AppIcon sf="house" ion="home-outline" size={18} color="#fff" />
+            <AppIcon weight="semibold" sf="house" ion="home-outline" size={18} color="#fff" />
             <Text style={styles.buttonText}>{t("common.backHome", lang)}</Text>
           </Pressable>
         </View>

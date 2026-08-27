@@ -474,7 +474,7 @@ export default function DutyScreen() {
               { borderColor: theme.danger, opacity: pressed ? 0.8 : 1 },
             ]}
           >
-            <AppIcon sf="phone.fill" ion="call" size={16} color={theme.danger} />
+            <AppIcon weight="bold" sf="phone.fill" ion="call" size={16} color={theme.danger} />
             <Text style={[styles.emergencyText, { color: theme.danger }]}>{t("emergency.call", lang)}</Text>
           </Pressable>
             </>
@@ -497,7 +497,7 @@ export default function DutyScreen() {
                 <ActivityIndicator color="#fff" />
               ) : (
                 <>
-                  <AppIcon
+                  <AppIcon weight="bold"
                     sf={isOnDuty ? "checkmark.shield.fill" : "xmark.shield.fill"}
                     ion={isOnDuty ? "shield-checkmark" : "shield-outline"}
                     size={28}
@@ -514,7 +514,7 @@ export default function DutyScreen() {
         </View>
 
         <View style={[styles.statusCard, { backgroundColor: isOnDuty ? theme.tintLight : theme.backgroundTertiary }]}>
-          <AppIcon
+          <AppIcon weight="medium"
             sf={isOnDuty ? "checkmark.circle.fill" : "xmark.circle.fill"}
             ion={isOnDuty ? "checkmark-circle" : "close-circle"}
             size={20}
@@ -530,20 +530,20 @@ export default function DutyScreen() {
             <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("duty.rosterTitle", lang)}</Text>
             {canManage && (
               <Pressable onPress={() => openModal(null)} style={[styles.addBtn, { backgroundColor: theme.tint }]}>
-                <AppIcon sf="plus" ion="add" size={18} color="#fff" />
+                <AppIcon weight="semibold" sf="plus" ion="add" size={18} color="#fff" />
                 <Text style={styles.addBtnText}>{t("duty.rosterAdd", lang)}</Text>
               </Pressable>
             )}
           </View>
           <View style={styles.rosterWeekRow}>
             <Pressable onPress={() => moveWeek(-1)} hitSlop={10} style={styles.weekNav}>
-              <AppIcon sf="chevron.left" ion="chevron-back" size={20} color={theme.tint} />
+              <AppIcon weight="semibold" sf="chevron.left" ion="chevron-back" size={20} color={theme.tint} />
             </Pressable>
             <Text style={[styles.rosterWeekLabel, { color: theme.text }]}>
               {t("duty.rosterWeekShort", lang)} {isoWeek(weekStart)} · {weekRange}
             </Text>
             <Pressable onPress={() => moveWeek(1)} hitSlop={10} style={styles.weekNav}>
-              <AppIcon sf="chevron.right" ion="chevron-forward" size={20} color={theme.tint} />
+              <AppIcon weight="semibold" sf="chevron.right" ion="chevron-forward" size={20} color={theme.tint} />
             </Pressable>
           </View>
 
@@ -671,7 +671,7 @@ export default function DutyScreen() {
                       )}
                       {canManage && (
                         <Pressable onPress={() => openModal(s)} hitSlop={8}>
-                          <AppIcon sf="pencil" ion="pencil" size={16} color={theme.textTertiary} />
+                          <AppIcon weight="semibold" sf="pencil" ion="pencil" size={16} color={theme.textTertiary} />
                         </Pressable>
                       )}
                     </View>
@@ -749,7 +749,7 @@ export default function DutyScreen() {
           <View style={styles.modalBackdrop}>
             <View style={[styles.emergencyCard, { backgroundColor: theme.card, borderColor: theme.danger }]}>
               <View style={[styles.emergencyBadge, { backgroundColor: theme.danger + "1A" }]}>
-                <AppIcon sf="exclamationmark.triangle.fill" ion="warning" size={26} color={theme.danger} />
+                <AppIcon weight="bold" sf="exclamationmark.triangle.fill" ion="warning" size={26} color={theme.danger} />
               </View>
               <Text style={[styles.emergencyTitle, { color: theme.text }]}>{t("emergency.callConfirm", lang)}</Text>
               <Text style={[styles.emergencyBody, { color: theme.textSecondary }]}>{t("emergency.callBody", lang)}</Text>
@@ -757,7 +757,7 @@ export default function DutyScreen() {
                 onPress={dialEmergency}
                 style={({ pressed }) => [styles.emergencyCallBtn, { backgroundColor: theme.danger, opacity: pressed ? 0.85 : 1 }]}
               >
-                <AppIcon sf="phone.fill" ion="call" size={18} color="#fff" />
+                <AppIcon weight="bold" sf="phone.fill" ion="call" size={18} color="#fff" />
                 <Text style={styles.emergencyCallBtnText}>{t("emergency.callNow", lang)}</Text>
               </Pressable>
               <Pressable onPress={() => setEmergencyOpen(false)} style={[styles.emergencyCancelBtn, { borderColor: theme.cardBorder }]}>

@@ -95,7 +95,7 @@ export default function ReportsIndexScreen() {
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
                 style={styles.backBtn}
               >
-                <AppIcon sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
+                <AppIcon weight="bold" sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
               </Pressable>
               <Text style={[styles.headerTitle, { color: theme.text }]}>{t("report.reports", lang)}</Text>
               <Pressable
@@ -105,7 +105,7 @@ export default function ReportsIndexScreen() {
                 }}
                 style={[styles.newBtn, { backgroundColor: theme.tint }]}
               >
-                <AppIcon sf="plus" ion="add" size={18} color="#fff" />
+                <AppIcon weight="semibold" sf="plus" ion="add" size={18} color="#fff" />
                 <Text style={styles.newBtnText}>{t("report.walkin", lang)}</Text>
               </Pressable>
             </View>
@@ -141,7 +141,7 @@ export default function ReportsIndexScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           ) : loadError ? (
             <View style={styles.empty}>
-              <AppIcon sf="icloud.slash" ion="cloud-offline-outline" size={52} color={theme.danger} />
+              <AppIcon weight="semibold" sf="icloud.slash" ion="cloud-offline-outline" size={52} color={theme.danger} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("report.loadError", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("report.loadErrorDesc", lang)}</Text>
               <Pressable
@@ -150,13 +150,13 @@ export default function ReportsIndexScreen() {
                 accessibilityLabel={t("common.retry", lang)}
                 style={[styles.retryBtn, { borderColor: theme.tint }]}
               >
-                <AppIcon sf="arrow.clockwise" ion="refresh" size={16} color={theme.tint} />
+                <AppIcon weight="semibold" sf="arrow.clockwise" ion="refresh" size={16} color={theme.tint} />
                 <Text style={[styles.retryBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
               </Pressable>
             </View>
           ) : (
             <View style={styles.empty}>
-              <AppIcon sf="doc.text" ion="document-text-outline" size={52} color={theme.textTertiary} />
+              <AppIcon weight="semibold" sf="doc.text" ion="document-text-outline" size={52} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("report.noReports", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("report.noReportsDesc", lang)}</Text>
             </View>
@@ -177,7 +177,7 @@ export default function ReportsIndexScreen() {
             >
               <View style={styles.cardTop}>
                 <View style={[styles.outcomeIndicator, { backgroundColor: color + "20", borderColor: color + "40" }]}>
-                  <AppIcon {...ausgangsSymbol(item.outcome)} size={20} color={color} />
+                  <AppIcon weight="semibold" {...ausgangsSymbol(item.outcome)} size={20} color={color} />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>

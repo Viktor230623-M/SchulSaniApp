@@ -69,7 +69,7 @@ export function DatePickerField({ value, onChange, label }: Props) {
         {label && <Text style={[styles.label, { color: theme.textTertiary }]}>{label}</Text>}
         <View style={styles.fieldRow}>
           <Text style={[styles.fieldValue, { color: theme.text }]}>{formatDate(value)}</Text>
-          <AppIcon sf="calendar" ion="calendar-outline" size={18} color={theme.textTertiary} />
+          <AppIcon weight="bold" sf="calendar" ion="calendar-outline" size={18} color={theme.textTertiary} />
         </View>
       </Pressable>
 
@@ -79,11 +79,11 @@ export function DatePickerField({ value, onChange, label }: Props) {
             {/* Header */}
             <View style={styles.header}>
               <Pressable onPress={prevMonth} style={styles.navBtn}>
-                <AppIcon sf="chevron.left" ion="chevron-back" size={20} color={theme.text} />
+                <AppIcon weight="bold" sf="chevron.left" ion="chevron-back" size={20} color={theme.text} />
               </Pressable>
               <Text style={[styles.monthLabel, { color: theme.text }]}>{MONTHS[month]} {year}</Text>
               <Pressable testID="date-picker-next" onPress={nextMonth} style={styles.navBtn}>
-                <AppIcon sf="chevron.right" ion="chevron-forward" size={20} color={theme.text} />
+                <AppIcon weight="semibold" sf="chevron.right" ion="chevron-forward" size={20} color={theme.text} />
               </Pressable>
             </View>
 

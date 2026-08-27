@@ -47,7 +47,7 @@ export function ScreenHeader({ title, subtitle, actions, theme, lang, dunkel }: 
           accessibilityLabel={t("tabs.settings", lang)}
         >
           <GlassSurface variant="headerButton" theme={theme} dunkel={dunkel} style={styles.iconBtn}>
-            <AppIcon sf="gearshape" ion="settings-outline" size={20} color={theme.textSecondary} />
+            <AppIcon weight="bold" sf="gearshape" ion="settings-outline" size={20} color={theme.textSecondary} />
           </GlassSurface>
         </Pressable>
       </View>

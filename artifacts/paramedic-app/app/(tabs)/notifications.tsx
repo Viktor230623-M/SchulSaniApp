@@ -54,7 +54,7 @@ function HighPriorityBanner({ items, theme, lang }: { items: NotificationItem[];
   return (
     <View style={[styles.hpSection, { backgroundColor: theme.danger + "20", borderColor: theme.danger + "40" }]}>
       <View style={styles.hpHeader}>
-        <AppIcon sf="exclamationmark.triangle.fill" ion="warning" size={16} color={theme.danger} />
+        <AppIcon weight="bold" sf="exclamationmark.triangle.fill" ion="warning" size={16} color={theme.danger} />
         <Text style={[styles.hpTitle, { color: theme.danger }]}>{t("notifications.highPriority", lang)}</Text>
       </View>
       {items.map((n) => (
@@ -193,7 +193,7 @@ export default function NotificationsScreen() {
         ListEmptyComponent={
           !notificationsLoading ? (
             <View style={styles.empty}>
-              <AppIcon sf="bell" ion="notifications-outline" size={52} color={theme.textTertiary} />
+              <AppIcon weight="semibold" sf="bell" ion="notifications-outline" size={52} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("notifications.noNotifications", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("notifications.noNotificationsDesc", lang)}</Text>
             </View>

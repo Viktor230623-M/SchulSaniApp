@@ -106,7 +106,7 @@ export function AuthField({
         />
         {password && onToggleVisibility && (
           <Pressable accessibilityRole="button" accessibilityLabel={visible ? t("auth.hidePassword", lang) : t("auth.showPassword", lang)} onPress={onToggleVisibility} style={styles.iconButton}>
-            <AppIcon sf={visible ? "eye.slash" : "eye"} ion={visible ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
+            <AppIcon weight="bold" sf={visible ? "eye.slash" : "eye"} ion={visible ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
           </Pressable>
         )}
       </View>

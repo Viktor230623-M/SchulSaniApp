@@ -154,7 +154,7 @@ function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, 
           >
             {loading ? <ActivityIndicator size="small" color={theme.danger} /> : (
               <>
-                <AppIcon sf="xmark" ion="close" size={16} color={theme.danger} />
+                <AppIcon weight="semibold" sf="xmark" ion="close" size={16} color={theme.danger} />
                 <Text style={[styles.rejectBtnText, { color: theme.danger }]}>{t("missions.reject", lang)}</Text>
               </>
             )}
@@ -169,7 +169,7 @@ function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, 
           >
             {loading ? <ActivityIndicator size="small" color="#fff" /> : (
               <>
-                <AppIcon sf="checkmark" ion="checkmark" size={16} color="#fff" />
+                <AppIcon weight="semibold" sf="checkmark" ion="checkmark" size={16} color="#fff" />
                 <Text style={styles.acceptBtnText}>{t("missions.accept", lang)}</Text>
               </>
             )}
@@ -194,7 +194,7 @@ function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, 
           }}
           style={[styles.documentBtn, { backgroundColor: theme.tint + "15", borderColor: theme.tint + "40" }]}
         >
-          <AppIcon sf="doc.text" ion="document-text-outline" size={16} color={theme.tint} />
+          <AppIcon weight="semibold" sf="doc.text" ion="document-text-outline" size={16} color={theme.tint} />
           <Text style={[styles.documentBtnText, { color: theme.tint }]}>{t("report.documentAndComplete", lang)}</Text>
         </Pressable>
       )}
@@ -447,7 +447,7 @@ export default function MissionsScreen() {
                   { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1, opacity: pressed ? 0.7 : 1 },
                 ]}
               >
-                <AppIcon sf="doc.text" ion="document-text-outline" size={20} color={theme.tint} />
+                <AppIcon weight="bold" sf="doc.text" ion="document-text-outline" size={20} color={theme.tint} />
               </Pressable>
               {canCreate && (
                 <Pressable
@@ -460,7 +460,7 @@ export default function MissionsScreen() {
                     { backgroundColor: theme.tint, opacity: pressed ? 0.8 : 1 },
                   ]}
                 >
-                  <AppIcon sf="plus" ion="add" size={20} color="#fff" />
+                  <AppIcon weight="semibold" sf="plus" ion="add" size={20} color="#fff" />
                 </Pressable>
               )}
               </>
@@ -471,7 +471,7 @@ export default function MissionsScreen() {
           !missionsLoading ? (
             loadError ? (
               <View style={styles.empty}>
-                <AppIcon sf="icloud.slash" ion="cloud-offline-outline" size={52} color={theme.danger} />
+                <AppIcon weight="semibold" sf="icloud.slash" ion="cloud-offline-outline" size={52} color={theme.danger} />
                 <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("missions.loadError", lang)}</Text>
                 <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("missions.loadErrorDesc", lang)}</Text>
                 <Pressable
@@ -480,13 +480,13 @@ export default function MissionsScreen() {
                   accessibilityLabel={t("common.retry", lang)}
                   style={[styles.rejectBtn, { marginTop: 8, paddingHorizontal: 24, borderColor: theme.tint }]}
                 >
-                  <AppIcon sf="arrow.clockwise" ion="refresh" size={16} color={theme.tint} />
+                  <AppIcon weight="semibold" sf="arrow.clockwise" ion="refresh" size={16} color={theme.tint} />
                   <Text style={[styles.rejectBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
                 </Pressable>
               </View>
             ) : (
               <View style={styles.empty}>
-                <AppIcon sf="cross.case.fill" ion="medkit-outline" size={52} color={theme.textTertiary} />
+                <AppIcon weight="semibold" sf="cross.case.fill" ion="medkit-outline" size={52} color={theme.textTertiary} />
                 <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("missions.noMissions", lang)}</Text>
                 <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("missions.noMissionsDesc", lang)}</Text>
               </View>

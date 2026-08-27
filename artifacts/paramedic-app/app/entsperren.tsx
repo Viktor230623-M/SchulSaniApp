@@ -87,7 +87,7 @@ export default function EntsperrenScreen() {
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View style={styles.iconRow}>
             <View style={[styles.iconBox, { backgroundColor: theme.tintLight }]}>
-              <AppIcon sf="lock" ion="lock-closed-outline" size={22} color={theme.tint} />
+              <AppIcon weight="semibold" sf="lock" ion="lock-closed-outline" size={22} color={theme.tint} />
             </View>
             <View style={styles.copy}>
               <Text style={[styles.cardTitle, { color: theme.text }]}>
@@ -142,7 +142,7 @@ export default function EntsperrenScreen() {
               <ActivityIndicator color="#fff" size="small" />
             ) : (
               <>
-                <AppIcon sf="key" ion="key-outline" size={18} color="#fff" />
+                <AppIcon weight="semibold" sf="key" ion="key-outline" size={18} color="#fff" />
                 <Text style={styles.unlockBtnText}>
                   {hasKeypair === false ? t("crypto.setupButton", lang) : t("crypto.unlockButton", lang)}
                 </Text>

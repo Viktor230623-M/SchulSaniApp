@@ -52,7 +52,7 @@ export default function FreischaltungWartenScreen() {
         {/* Status-Karte — ruhig, informativ, kein Fehler */}
         <View style={[styles.card, appleCardStyle(theme)]}>
           <View style={[styles.iconRow, { backgroundColor: withAlpha(theme.tint, 0.08) }]}>
-            <AppIcon
+            <AppIcon weight="bold"
               sf={istDunklesThema(theme.background) ? "moon" : "clock"}
               ion={istDunklesThema(theme.background) ? "moon-outline" : "time-outline"}
               size={48}
