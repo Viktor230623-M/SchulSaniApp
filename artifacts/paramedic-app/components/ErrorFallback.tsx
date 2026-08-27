@@ -1,5 +1,5 @@
-import { Feather } from "@expo/vector-icons";
 import { reloadAppAsync } from "expo";
+import { Symbol } from "@/components/Symbol";
 import React, { useState } from "react";
 import {
   Modal,
@@ -73,7 +73,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
             },
           ]}
         >
-          <Feather name="alert-circle" size={20} color={theme.text} />
+          <Symbol sf="exclamationmark.circle.fill" ion="alert-circle" size={20} color={theme.text} />
         </Pressable>
       ) : null}
 
@@ -139,7 +139,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
                     { opacity: pressed ? 0.6 : 1 },
                   ]}
                 >
-                  <Feather name="x" size={24} color={theme.text} />
+                  <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
                 </Pressable>
               </View>
 

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Symbol } from "@/components/Symbol";
 import React from "react";
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -18,14 +18,14 @@ export function AppGateScreen({ gate }: { gate: Extract<AppGateState, { status: 
   const theme = getTheme(useAppStore((s) => s.theme));
 
   const cfg = {
-    update: { icon: "download-outline" as const, title: t("gate.updateTitle", lang), desc: t("gate.updateDesc", lang) },
-    maintenance: { icon: "construct-outline" as const, title: t("gate.maintenanceTitle", lang), desc: t("gate.maintenanceDesc", lang) },
-    blocked: { icon: "lock-closed-outline" as const, title: t("gate.blockedTitle", lang), desc: t("gate.blockedDesc", lang) },
+    update: { icon: "download-outline" as const, sf: "arrow.down.circle" as const, title: t("gate.updateTitle", lang), desc: t("gate.updateDesc", lang) },
+    maintenance: { icon: "construct-outline" as const, sf: "wrench.and.screwdriver" as const, title: t("gate.maintenanceTitle", lang), desc: t("gate.maintenanceDesc", lang) },
+    blocked: { icon: "lock-closed-outline" as const, sf: "lock" as const, title: t("gate.blockedTitle", lang), desc: t("gate.blockedDesc", lang) },
   }[gate.status];
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <Ionicons name={cfg.icon} size={64} color={theme.tint} />
+      <Symbol sf={cfg.sf} ion={cfg.icon} size={64} color={theme.tint} />
       <Text style={[styles.title, { color: theme.text }]}>{cfg.title}</Text>
       <Text style={[styles.desc, { color: theme.textSecondary }]}>{cfg.desc}</Text>
       {gate.status === "update" && (
@@ -46,8 +46,8 @@ export function AppGateScreen({ gate }: { gate: Extract<AppGateState, { status: 
 
 const styles = StyleSheet.create({
   container: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 16 },
-  title: { fontSize: 22, fontFamily: "Inter_700Bold", textAlign: "center" },
-  desc: { fontSize: 15, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 22 },
+  title: { fontSize: 22, fontWeight: "700", textAlign: "center" },
+  desc: { fontSize: 15, fontWeight: "400", textAlign: "center", lineHeight: 22 },
   btn: { marginTop: 8, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 14 },
-  btnText: { color: "#fff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  btnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
 });

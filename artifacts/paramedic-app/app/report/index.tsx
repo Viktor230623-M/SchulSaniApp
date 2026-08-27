@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -15,11 +14,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
 import { GlassLoader } from "@/components/GlassLoader";
+import { Symbol } from "@/components/Symbol";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { IncidentReport } from "@/models";
 import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
+
+function ausgangsSymbol(outcome: string | null | undefined) {
+  if (outcome === "ambulance_112" || outcome === "hospital") {
+    return { sf: "exclamationmark.triangle.fill", ion: "warning" } as const;
+  }
+  if (outcome === "back_to_class") {
+    return { sf: "checkmark.circle.fill", ion: "checkmark-circle" } as const;
+  }
+  return { sf: "arrow.right.circle.fill", ion: "arrow-forward-circle" } as const;
+}
 
 export default function ReportsIndexScreen() {
   const insets = useSafeAreaInsets();
@@ -86,7 +96,7 @@ export default function ReportsIndexScreen() {
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
                 style={styles.backBtn}
               >
-                <Ionicons name="chevron-back" size={28} color={theme.text} />
+                <Symbol sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
               </Pressable>
               <Text style={[styles.headerTitle, { color: theme.text }]}>{t("report.reports", lang)}</Text>
               <Pressable
@@ -96,7 +106,7 @@ export default function ReportsIndexScreen() {
                 }}
                 style={[styles.newBtn, { backgroundColor: theme.tint }]}
               >
-                <Ionicons name="add" size={18} color="#fff" />
+                <Symbol sf="plus" ion="add" size={18} color="#fff" />
                 <Text style={styles.newBtnText}>{t("report.walkin", lang)}</Text>
               </Pressable>
             </View>
@@ -132,7 +142,7 @@ export default function ReportsIndexScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           ) : loadError ? (
             <View style={styles.empty}>
-              <Ionicons name="cloud-offline-outline" size={52} color={theme.danger} />
+              <Symbol sf="icloud.slash" ion="cloud-offline-outline" size={52} color={theme.danger} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("report.loadError", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("report.loadErrorDesc", lang)}</Text>
               <Pressable
@@ -141,13 +151,13 @@ export default function ReportsIndexScreen() {
                 accessibilityLabel={t("common.retry", lang)}
                 style={[styles.retryBtn, { borderColor: theme.tint }]}
               >
-                <Ionicons name="refresh" size={16} color={theme.tint} />
+                <Symbol sf="arrow.clockwise" ion="refresh" size={16} color={theme.tint} />
                 <Text style={[styles.retryBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
               </Pressable>
             </View>
           ) : (
             <View style={styles.empty}>
-              <Ionicons name="document-text-outline" size={52} color={theme.textTertiary} />
+              <Symbol sf="doc.text" ion="document-text-outline" size={52} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("report.noReports", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("report.noReportsDesc", lang)}</Text>
             </View>
@@ -168,17 +178,7 @@ export default function ReportsIndexScreen() {
             >
               <View style={styles.cardTop}>
                 <View style={[styles.outcomeIndicator, { backgroundColor: color + "20", borderColor: color + "40" }]}>
-                  <Ionicons
-                    name={
-                      item.outcome === "ambulance_112" || item.outcome === "hospital"
-                        ? "warning"
-                        : item.outcome === "back_to_class"
-                          ? "checkmark-circle"
-                          : "arrow-forward-circle"
-                    }
-                    size={20}
-                    color={color}
-                  />
+                  <Symbol {...ausgangsSymbol(item.outcome)} size={20} color={color} />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   backBtn: { padding: 4, marginLeft: -4 },
-  headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold", flex: 1 },
+  headerTitle: { fontSize: 28, fontWeight: "700", flex: 1 },
   newBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
   },
-  newBtnText: { color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  newBtnText: { color: "#fff", fontSize: 13, fontWeight: "600" },
   retryBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
     marginTop: 8,
   },
-  retryBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  retryBtnText: { fontSize: 14, fontWeight: "600" },
   filterRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
   filterBtn: {
     paddingHorizontal: 14,
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
   },
-  filterText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  filterText: { fontSize: 13, fontWeight: "500" },
   card: {
     borderRadius: 14,
     borderWidth: 1,
@@ -278,12 +278,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexShrink: 0,
   },
-  cardTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  cardMeta: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  cardDate: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  cardTitle: { fontSize: 14, fontWeight: "600" },
+  cardMeta: { fontSize: 12, fontWeight: "400" },
+  cardDate: { fontSize: 11, fontWeight: "400" },
   statusPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, alignSelf: "flex-start" },
-  statusPillText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  statusPillText: { fontSize: 11, fontWeight: "600" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80, gap: 12 },
-  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
-  emptyDesc: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center" },
+  emptyTitle: { fontSize: 18, fontWeight: "600" },
+  emptyDesc: { fontSize: 14, fontWeight: "400", textAlign: "center" },
 });

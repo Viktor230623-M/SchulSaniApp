@@ -1,4 +1,3 @@
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
 import {
@@ -27,6 +26,7 @@ import { useRoles } from "@/hooks/useRoles";
 import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { DatePickerField } from "@/components/DatePickerField";
+import { Symbol } from "@/components/Symbol";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { AppLanguage, Shift, User } from "@/models";
@@ -477,7 +477,7 @@ export default function DutyScreen() {
               { borderColor: theme.danger, opacity: pressed ? 0.8 : 1 },
             ]}
           >
-            <Ionicons name="call" size={16} color={theme.danger} />
+            <Symbol sf="phone.fill" ion="call" size={16} color={theme.danger} />
             <Text style={[styles.emergencyText, { color: theme.danger }]}>{t("emergency.call", lang)}</Text>
           </Pressable>
             </>
@@ -500,8 +500,9 @@ export default function DutyScreen() {
                 <ActivityIndicator color="#fff" />
               ) : (
                 <>
-                  <MaterialCommunityIcons
-                    name={isOnDuty ? "shield-check" : "shield-off"}
+                  <Symbol
+                    sf={isOnDuty ? "checkmark.shield.fill" : "xmark.shield.fill"}
+                    ion={isOnDuty ? "shield-checkmark" : "shield-outline"}
                     size={28}
                     color="#fff"
                   />
@@ -516,8 +517,9 @@ export default function DutyScreen() {
         </View>
 
         <View style={[styles.statusCard, { backgroundColor: isOnDuty ? theme.tintLight : theme.backgroundTertiary }]}>
-          <Ionicons
-            name={isOnDuty ? "checkmark-circle" : "close-circle"}
+          <Symbol
+            sf={isOnDuty ? "checkmark.circle.fill" : "xmark.circle.fill"}
+            ion={isOnDuty ? "checkmark-circle" : "close-circle"}
             size={20}
             color={isOnDuty ? theme.tint : theme.textTertiary}
           />
@@ -531,20 +533,20 @@ export default function DutyScreen() {
             <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("duty.rosterTitle", lang)}</Text>
             {canManage && (
               <Pressable onPress={() => openModal(null)} style={[styles.addBtn, { backgroundColor: theme.tint }]}>
-                <Ionicons name="add" size={18} color="#fff" />
+                <Symbol sf="plus" ion="add" size={18} color="#fff" />
                 <Text style={styles.addBtnText}>{t("duty.rosterAdd", lang)}</Text>
               </Pressable>
             )}
           </View>
           <View style={styles.rosterWeekRow}>
             <Pressable onPress={() => moveWeek(-1)} hitSlop={10} style={styles.weekNav}>
-              <Ionicons name="chevron-back" size={20} color={theme.tint} />
+              <Symbol sf="chevron.left" ion="chevron-back" size={20} color={theme.tint} />
             </Pressable>
             <Text style={[styles.rosterWeekLabel, { color: theme.text }]}>
               {t("duty.rosterWeekShort", lang)} {isoWeek(weekStart)} · {weekRange}
             </Text>
             <Pressable onPress={() => moveWeek(1)} hitSlop={10} style={styles.weekNav}>
-              <Ionicons name="chevron-forward" size={20} color={theme.tint} />
+              <Symbol sf="chevron.right" ion="chevron-forward" size={20} color={theme.tint} />
             </Pressable>
           </View>
 
@@ -672,7 +674,7 @@ export default function DutyScreen() {
                       )}
                       {canManage && (
                         <Pressable onPress={() => openModal(s)} hitSlop={8}>
-                          <Ionicons name="pencil" size={16} color={theme.textTertiary} />
+                          <Symbol sf="pencil" ion="pencil" size={16} color={theme.textTertiary} />
                         </Pressable>
                       )}
                     </View>
@@ -719,7 +721,7 @@ export default function DutyScreen() {
           <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("duty.notes", lang)}</Text>
           {[t("duty.hint1", lang), t("duty.hint2", lang), t("duty.hint3", lang)].map((hint) => (
             <View key={hint} style={styles.hintRow}>
-              <Ionicons name="information-circle-outline" size={16} color={theme.textTertiary} />
+              <Symbol sf="info.circle" ion="information-circle-outline" size={16} color={theme.textTertiary} />
               <Text style={[styles.hintText, { color: theme.textSecondary }]}>{hint}</Text>
             </View>
           ))}
@@ -750,7 +752,7 @@ export default function DutyScreen() {
           <View style={styles.modalBackdrop}>
             <View style={[styles.emergencyCard, { backgroundColor: theme.card, borderColor: theme.danger }]}>
               <View style={[styles.emergencyBadge, { backgroundColor: theme.danger + "1A" }]}>
-                <Ionicons name="warning" size={26} color={theme.danger} />
+                <Symbol sf="exclamationmark.triangle.fill" ion="warning" size={26} color={theme.danger} />
               </View>
               <Text style={[styles.emergencyTitle, { color: theme.text }]}>{t("emergency.callConfirm", lang)}</Text>
               <Text style={[styles.emergencyBody, { color: theme.textSecondary }]}>{t("emergency.callBody", lang)}</Text>
@@ -758,7 +760,7 @@ export default function DutyScreen() {
                 onPress={dialEmergency}
                 style={({ pressed }) => [styles.emergencyCallBtn, { backgroundColor: theme.danger, opacity: pressed ? 0.85 : 1 }]}
               >
-                <Ionicons name="call" size={18} color="#fff" />
+                <Symbol sf="phone.fill" ion="call" size={18} color="#fff" />
                 <Text style={styles.emergencyCallBtnText}>{t("emergency.callNow", lang)}</Text>
               </Pressable>
               <Pressable onPress={() => setEmergencyOpen(false)} style={[styles.emergencyCancelBtn, { borderColor: theme.cardBorder }]}>
@@ -774,7 +776,7 @@ export default function DutyScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
+  heading: { fontSize: 28, fontWeight: "700" },
   emergencyBtn: {
     minHeight: 40,
     paddingHorizontal: 12,
@@ -784,88 +786,88 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
-  emergencyText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  emergencyText: { fontSize: 13, fontWeight: "700" },
   emergencyCard: { width: "100%", maxWidth: 420, borderRadius: 20, padding: 22, borderWidth: 1.5, gap: 12, alignItems: "center" },
   emergencyBadge: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" },
-  emergencyTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
-  emergencyBody: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
+  emergencyTitle: { fontSize: 18, fontWeight: "700" },
+  emergencyBody: { fontSize: 14, fontWeight: "400", textAlign: "center", lineHeight: 20 },
   emergencyCallBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
     alignSelf: "stretch", paddingVertical: 14, borderRadius: 14,
   },
-  emergencyCallBtnText: { color: "#fff", fontSize: 15, fontFamily: "Inter_700Bold" },
+  emergencyCallBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
   emergencyCancelBtn: { alignSelf: "stretch", paddingVertical: 12, borderRadius: 14, borderWidth: 1, alignItems: "center" },
-  emergencyCancelText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  emergencyCancelText: { fontSize: 14, fontWeight: "600" },
   toggleBtn: {
     width: 220, paddingVertical: 28, borderRadius: 24, alignItems: "center", gap: 8,
     shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.10, shadowRadius: 10, elevation: 6,
   },
-  toggleBtnLabel: { fontSize: 18, fontFamily: "Inter_700Bold", color: "#fff" },
-  toggleBtnHint: { fontSize: 12, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.75)" },
+  toggleBtnLabel: { fontSize: 18, fontWeight: "700", color: "#fff" },
+  toggleBtnHint: { fontSize: 12, fontWeight: "400", color: "rgba(255,255,255,0.75)" },
   statusCard: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderRadius: 14, width: "100%" },
-  statusText: { fontSize: 14, fontFamily: "Inter_500Medium", flex: 1 },
+  statusText: { fontSize: 14, fontWeight: "500", flex: 1 },
   section: { width: "100%", padding: 16, gap: 12 },
-  sectionTitle: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
-  noOne: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  sectionTitle: { fontSize: 12, fontWeight: "600" },
+  noOne: { fontSize: 14, fontWeight: "400" },
   userRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  avatarText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  avatarText: { fontSize: 13, fontWeight: "700" },
   userInfo: { flex: 1 },
-  userName: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  userRole: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  userName: { fontSize: 14, fontWeight: "600" },
+  userRole: { fontSize: 12, fontWeight: "400" },
   onDutyPip: { width: 8, height: 8, borderRadius: 4 },
   hintRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  hintText: { fontSize: 13, fontFamily: "Inter_400Regular", flex: 1, lineHeight: 18 },
+  hintText: { fontSize: 13, fontWeight: "400", flex: 1, lineHeight: 18 },
   rosterHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   addBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
-  addBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  addBtnText: { fontSize: 13, fontWeight: "600", color: "#fff" },
   rosterWeekRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   weekNav: { padding: 6 },
-  rosterWeekLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  rosterDay: { fontSize: 12, fontFamily: "Inter_600SemiBold", textTransform: "capitalize", marginTop: 4 },
+  rosterWeekLabel: { fontSize: 13, fontWeight: "600" },
+  rosterDay: { fontSize: 12, fontWeight: "600", textTransform: "capitalize", marginTop: 4 },
   weekRow: { flexDirection: "row", gap: 8 },
   weekCell: {
     flex: 1, alignItems: "center", gap: 3,
     paddingVertical: 10, borderRadius: 14, borderWidth: 1,
   },
-  weekCellDay: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
-  weekCellDate: { fontSize: 16, fontFamily: "Inter_700Bold" },
-  weekCellNames: { fontSize: 9.5, fontFamily: "Inter_500Medium", textAlign: "center", paddingHorizontal: 3, lineHeight: 12 },
-  weekCellOpen: { fontSize: 9.5, fontFamily: "Inter_700Bold", textTransform: "uppercase", letterSpacing: 0.4 },
+  weekCellDay: { fontSize: 11, fontWeight: "600" },
+  weekCellDate: { fontSize: 16, fontWeight: "700" },
+  weekCellNames: { fontSize: 9.5, fontWeight: "500", textAlign: "center", paddingHorizontal: 3, lineHeight: 12 },
+  weekCellOpen: { fontSize: 9.5, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.4 },
   vertretungCard: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 6 },
-  vertretungTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
-  vertretungDesc: { fontSize: 12.5, fontFamily: "Inter_400Regular" },
+  vertretungTitle: { fontSize: 14, fontWeight: "700" },
+  vertretungDesc: { fontSize: 12.5, fontWeight: "400" },
   vertretungRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 6 },
   joinBtn: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999, minWidth: 110, alignItems: "center" },
-  joinBtnText: { fontSize: 13, fontFamily: "Inter_700Bold", color: "#fff" },
-  filterReset: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  joinBtnText: { fontSize: 13, fontWeight: "700", color: "#fff" },
+  filterReset: { fontSize: 13, fontWeight: "600" },
   miniAction: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
-  miniActionText: { fontSize: 12.5, fontFamily: "Inter_600SemiBold" },
+  miniActionText: { fontSize: 12.5, fontWeight: "600" },
   shiftCard: {
     flexDirection: "row", alignItems: "center", gap: 12,
     padding: 12, borderRadius: 14,
   },
   shiftTimeCol: { alignItems: "flex-start", minWidth: 48 },
-  shiftTime: { fontSize: 15, fontFamily: "Inter_700Bold" },
-  shiftTimeEnd: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  shiftTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  shiftLocation: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  shiftMembers: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  shiftTime: { fontSize: 15, fontWeight: "700" },
+  shiftTimeEnd: { fontSize: 12, fontWeight: "400" },
+  shiftTitle: { fontSize: 14, fontWeight: "600" },
+  shiftLocation: { fontSize: 13, fontWeight: "400" },
+  shiftMembers: { fontSize: 12, fontWeight: "400" },
   modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", padding: 20 },
   modalCard: { width: "100%", maxWidth: 420, borderRadius: 20, padding: 20, borderWidth: 1, gap: 14 },
-  modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  modalTitle: { fontSize: 18, fontWeight: "700" },
   inputWrap: { padding: 12, borderRadius: 12, borderWidth: 1 },
-  inputLabel: { fontSize: 12, fontFamily: "Inter_400Regular", marginBottom: 4 },
-  inputText: { fontSize: 15, fontFamily: "Inter_500Medium", padding: 0 },
+  inputLabel: { fontSize: 12, fontWeight: "400", marginBottom: 4 },
+  inputText: { fontSize: 15, fontWeight: "500", padding: 0 },
   timeRow: { flexDirection: "row", gap: 12 },
   memberRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   memberChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
-  memberChipText: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  modalError: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  memberChipText: { fontSize: 13, fontWeight: "500" },
+  modalError: { fontSize: 13, fontWeight: "500" },
   modalSave: { paddingVertical: 14, borderRadius: 14, alignItems: "center" },
-  modalSaveText: { fontSize: 15, fontFamily: "Inter_700Bold", color: "#fff" },
+  modalSaveText: { fontSize: 15, fontWeight: "700", color: "#fff" },
   modalDelete: { paddingVertical: 12, borderRadius: 14, alignItems: "center", borderWidth: 1 },
-  modalDeleteText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  modalDeleteText: { fontSize: 14, fontWeight: "600" },
   modalCancel: { paddingVertical: 12, borderRadius: 14, alignItems: "center", borderWidth: 1 },
-  modalCancelText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  modalCancelText: { fontSize: 14, fontWeight: "600" },
 });

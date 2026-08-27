@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
 import {
@@ -23,6 +22,7 @@ import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
 import { DatePickerField } from "@/components/DatePickerField";
+import { Symbol } from "@/components/Symbol";
 import type { LOARequest, LOAStatus } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
@@ -208,7 +208,7 @@ export default function LOAScreen() {
                     onPress={() => setShowCreate(true)}
                     style={[styles.iconBtn, { backgroundColor: theme.tint }]}
                   >
-                    <Ionicons name="add" size={20} color="#fff" />
+                    <Symbol sf="plus" ion="add" size={20} color="#fff" />
                   </Pressable>
                 ) : null
               }
@@ -243,7 +243,7 @@ export default function LOAScreen() {
         ListEmptyComponent={
           !loading ? (
             <View style={styles.empty}>
-              <Ionicons name="calendar-outline" size={52} color={theme.textTertiary} />
+              <Symbol sf="calendar" ion="calendar-outline" size={52} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("loa.noRequests", lang)}</Text>
             </View>
           ) : (
@@ -300,7 +300,7 @@ export default function LOAScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.modalTitle", lang)}</Text>
             <Pressable onPress={() => setShowCreate(false)}>
-              <Ionicons name="close" size={24} color={theme.text} />
+              <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
@@ -340,7 +340,7 @@ export default function LOAScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.rejectTitle", lang)}</Text>
             <Pressable onPress={() => setRejectId(null)}>
-              <Ionicons name="close" size={24} color={theme.text} />
+              <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <View style={{ padding: 20, gap: 14 }}>
@@ -369,7 +369,7 @@ export default function LOAScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.appealModalTitle", lang)}</Text>
             <Pressable onPress={() => setAppealId(null)}>
-              <Ionicons name="close" size={24} color={theme.text} />
+              <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <View style={{ padding: 20, gap: 14 }}>
@@ -397,30 +397,30 @@ export default function LOAScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
+  heading: { fontSize: 28, fontWeight: "700" },
   iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   card: { padding: 14, gap: 8 },
   cardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  name: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  dates: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  reason: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  name: { fontSize: 16, fontWeight: "600" },
+  dates: { fontSize: 13, fontWeight: "400" },
+  reason: { fontSize: 14, fontWeight: "400" },
   noteBox: { padding: 10, borderRadius: 8 },
-  noteText: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  noteText: { fontSize: 12, fontWeight: "400" },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  badgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  badgeText: { fontSize: 11, fontWeight: "600" },
   actions: { flexDirection: "row", gap: 8, marginTop: 8 },
   btn: { flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, alignItems: "center" },
-  btnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  btnText: { fontSize: 13, fontWeight: "600" },
   segmentRow: { flexDirection: "row", borderRadius: 12, padding: 3 },
   segmentPill: { position: "absolute", top: 3, bottom: 3, left: 3, borderRadius: 10 },
   segmentBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center", zIndex: 1 },
-  segmentText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  segmentText: { fontSize: 13, fontWeight: "600" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80, gap: 12 },
-  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
+  emptyTitle: { fontSize: 18, fontWeight: "600" },
   modal: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderBottomWidth: 1 },
-  modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
-  input: { padding: 14, borderRadius: 12, borderWidth: 1, fontSize: 16, fontFamily: "Inter_400Regular" },
+  modalTitle: { fontSize: 18, fontWeight: "700" },
+  input: { padding: 14, borderRadius: 12, borderWidth: 1, fontSize: 16, fontWeight: "400" },
   submitBtn: { paddingVertical: 15, borderRadius: 12, alignItems: "center" },
-  submitBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  submitBtnText: { fontSize: 16, fontWeight: "600", color: "#fff" },
 });

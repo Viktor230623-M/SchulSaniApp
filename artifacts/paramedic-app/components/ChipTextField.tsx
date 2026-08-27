@@ -121,14 +121,14 @@ export default function ChipTextField({
 
 const styles = StyleSheet.create({
   wrapper: { marginBottom: 16 },
-  fieldLabel: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 6 },
+  fieldLabel: { fontSize: 13, fontWeight: "500", marginBottom: 6 },
   input: {
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    fontFamily: "Inter_400Regular",
+    fontWeight: "400",
     minHeight: 46,
   },
   inputMultiline: { minHeight: 80, textAlignVertical: "top" },
@@ -139,5 +139,5 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  chipText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  chipText: { fontSize: 13, fontWeight: "500" },
 });

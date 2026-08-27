@@ -162,5 +162,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 12, marginBottom: 12 },
   figure: { flex: 1, alignItems: "center" },
   svg: { width: "100%", aspectRatio: 100 / 220 },
-  caption: { fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 6 },
+  caption: { fontSize: 12, fontWeight: "500", marginTop: 6 },
 });

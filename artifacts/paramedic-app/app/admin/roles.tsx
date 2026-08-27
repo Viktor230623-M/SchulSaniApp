@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Symbol } from "@/components/Symbol";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -271,7 +271,7 @@ export default function RolesScreen() {
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
             style={styles.backBtn}
           >
-            <Ionicons name="chevron-back" size={28} color={theme.text} />
+            <Symbol sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: theme.text }]}>{t("settings.manageRoles", lang)}</Text>
         </View>
@@ -280,7 +280,7 @@ export default function RolesScreen() {
           <RoleSkeleton theme={theme} />
         ) : loadError ? (
           <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Ionicons name="cloud-offline-outline" size={40} color={theme.textTertiary} />
+            <Symbol sf="icloud.slash" ion="cloud-offline-outline" size={40} color={theme.textTertiary} />
             <Text style={[styles.stateTitle, { color: theme.text }]}>{t("settings.rolesLoadError", lang)}</Text>
             <Pressable
               accessibilityRole="button"
@@ -288,13 +288,13 @@ export default function RolesScreen() {
               onPress={loadRoles}
               style={[styles.primaryBtn, { backgroundColor: theme.tint }]}
             >
-              <Ionicons name="refresh" size={16} color="#fff" />
+              <Symbol sf="arrow.clockwise" ion="refresh" size={16} color="#fff" />
               <Text style={styles.primaryBtnText}>{t("common.retry", lang)}</Text>
             </Pressable>
           </View>
         ) : roles.length === 0 ? (
           <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Ionicons name="people-outline" size={40} color={theme.textTertiary} />
+            <Symbol sf="person.2" ion="people-outline" size={40} color={theme.textTertiary} />
             <Text style={[styles.stateTitle, { color: theme.text }]}>{t("settings.rolesEmpty", lang)}</Text>
             <Text style={[styles.stateBody, { color: theme.textSecondary }]}>{t("settings.rolesEmptyHint", lang)}</Text>
             <Pressable
@@ -303,7 +303,7 @@ export default function RolesScreen() {
               onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCreating(true); }}
               style={[styles.primaryBtn, { backgroundColor: theme.tint }]}
             >
-              <Ionicons name="add" size={16} color="#fff" />
+              <Symbol sf="plus" ion="add" size={16} color="#fff" />
               <Text style={styles.primaryBtnText}>{t("settings.createRole", lang)}</Text>
             </Pressable>
           </View>
@@ -333,13 +333,13 @@ export default function RolesScreen() {
                         {roleDescription(role, lang)}
                       </Text>
                       <View style={styles.roleMetaRow}>
-                        <Ionicons name="person-outline" size={13} color={theme.textTertiary} />
+                        <Symbol sf="person" ion="person-outline" size={13} color={theme.textTertiary} />
                         <Text style={[styles.roleMeta, { color: theme.textTertiary }]}>
                           {role.userCount} {t("settings.userCount", lang)}
                         </Text>
                       </View>
                     </View>
-                    <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={theme.textTertiary} />
+                    <Symbol sf={expanded ? "chevron.up" : "chevron.down"} ion={expanded ? "chevron-up" : "chevron-down"} size={18} color={theme.textTertiary} />
                   </Pressable>
 
                   <View style={styles.actionRow}>
@@ -349,7 +349,7 @@ export default function RolesScreen() {
                       onPress={() => startEdit(role)}
                       style={[styles.smallBtn, { borderColor: theme.cardBorder }]}
                     >
-                      <Ionicons name="pencil-outline" size={15} color={theme.text} />
+                      <Symbol sf="pencil" ion="pencil-outline" size={15} color={theme.text} />
                       <Text style={[styles.smallBtnText, { color: theme.text }]}>{t("common.edit", lang)}</Text>
                     </Pressable>
                     {!role.isSystem && (
@@ -364,7 +364,7 @@ export default function RolesScreen() {
                           <ActivityIndicator size="small" color={theme.danger} />
                         ) : (
                           <>
-                            <Ionicons name="trash-outline" size={15} color={theme.danger} />
+                            <Symbol sf="trash" ion="trash-outline" size={15} color={theme.danger} />
                             <Text style={[styles.smallBtnText, { color: theme.danger }]}>{t("common.delete", lang)}</Text>
                           </>
                         )}
@@ -441,8 +441,9 @@ export default function RolesScreen() {
                                     disabled={locked}
                                     style={[styles.permRow, { opacity: locked ? 0.5 : 1 }]}
                                   >
-                                    <Ionicons
-                                      name={checked ? "checkbox" : "square-outline"}
+                                    <Symbol
+                                      sf={checked ? "checkmark.square.fill" : "square"}
+                                      ion={checked ? "checkbox" : "square-outline"}
                                       size={22}
                                       color={locked ? theme.textTertiary : checked ? theme.tint : theme.textSecondary}
                                     />
@@ -520,7 +521,7 @@ export default function RolesScreen() {
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCreating(true); }}
                 style={[styles.addBtn, { borderColor: theme.tint }]}
               >
-                <Ionicons name="add" size={18} color={theme.tint} />
+                <Symbol sf="plus" ion="add" size={18} color={theme.tint} />
                 <Text style={[styles.addBtnText, { color: theme.tint }]}>{t("settings.createRole", lang)}</Text>
               </Pressable>
             )}
@@ -554,7 +555,7 @@ function RoleSkeleton({ theme }: { theme: ReturnType<typeof getTheme> }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  notAllowed: { textAlign: "center", fontSize: 15, fontFamily: "Inter_500Medium" },
+  notAllowed: { textAlign: "center", fontSize: 15, fontWeight: "500" },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -564,7 +565,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   backBtn: { minWidth: 44, minHeight: 44, justifyContent: "center" },
-  headerTitle: { fontSize: 20, fontFamily: "Inter_700Bold", marginLeft: 4 },
+  headerTitle: { fontSize: 20, fontWeight: "700", marginLeft: 4 },
   stateCard: {
     alignItems: "center",
     gap: 10,
@@ -573,16 +574,16 @@ const styles = StyleSheet.create({
     padding: 28,
     marginTop: 8,
   },
-  stateTitle: { fontSize: 16, fontFamily: "Inter_700Bold", textAlign: "center" },
-  stateBody: { fontSize: 13, lineHeight: 19, fontFamily: "Inter_400Regular", textAlign: "center", maxWidth: 320 },
+  stateTitle: { fontSize: 16, fontWeight: "700", textAlign: "center" },
+  stateBody: { fontSize: 13, lineHeight: 19, fontWeight: "400", textAlign: "center", maxWidth: 320 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 14, gap: 12 },
-  cardTitle: { fontSize: 14, fontFamily: "Inter_700Bold", letterSpacing: 0.3 },
+  cardTitle: { fontSize: 14, fontWeight: "700", letterSpacing: 0.3 },
   roleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   swatch: { width: 14, height: 14, borderRadius: 5 },
-  roleName: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  roleDesc: { fontSize: 12, lineHeight: 17, fontFamily: "Inter_400Regular" },
+  roleName: { fontSize: 16, fontWeight: "600" },
+  roleDesc: { fontSize: 12, lineHeight: 17, fontWeight: "400" },
   roleMetaRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  roleMeta: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  roleMeta: { fontSize: 12, fontWeight: "400" },
   actionRow: { flexDirection: "row", gap: 10 },
   smallBtn: {
     flexDirection: "row",
@@ -594,14 +595,14 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: "center",
   },
-  smallBtnText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  smallBtnText: { fontSize: 13, fontWeight: "500" },
   editBox: { borderTopWidth: 1, marginTop: 4, paddingTop: 12, gap: 12 },
-  input: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 14, fontFamily: "Inter_400Regular", minHeight: 48 },
+  input: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 14, fontWeight: "400", minHeight: 48 },
   colorRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   colorDot: { width: 30, height: 30, borderRadius: 15, borderWidth: 2 },
   editActions: { flexDirection: "row", gap: 10, justifyContent: "flex-end" },
   secondaryBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 16, minHeight: 44, justifyContent: "center" },
-  secondaryBtnText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  secondaryBtnText: { fontSize: 13, fontWeight: "500" },
   primaryBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -612,19 +613,19 @@ const styles = StyleSheet.create({
     minHeight: 44,
     minWidth: 90,
   },
-  primaryBtnText: { color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  primaryBtnText: { color: "#fff", fontSize: 13, fontWeight: "600" },
   permBox: { borderTopWidth: 1, marginTop: 4, paddingTop: 10, gap: 14 },
   permGroup: { gap: 2 },
   permGroupTitle: {
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
+    fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.7,
     marginBottom: 2,
   },
   permRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, minHeight: 44, paddingVertical: 8 },
-  permDesc: { fontSize: 13, lineHeight: 18, fontFamily: "Inter_400Regular" },
-  permLockedHint: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2, fontStyle: "italic" },
+  permDesc: { fontSize: 13, lineHeight: 18, fontWeight: "400" },
+  permLockedHint: { fontSize: 11, fontWeight: "400", marginTop: 2, fontStyle: "italic" },
   skeletonLine: { height: 12, borderRadius: 6 },
   addBtn: {
     flexDirection: "row",
@@ -636,5 +637,5 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     minHeight: 48,
   },
-  addBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  addBtnText: { fontSize: 14, fontWeight: "600" },
 });

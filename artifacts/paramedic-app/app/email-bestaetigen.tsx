@@ -74,7 +74,7 @@ export default function EmailBestaetigenScreen() {
             value={code}
             onChangeText={setCode}
             theme={theme}
-            icon="keypad-outline"
+            icon="keypad-outline" iconSf="number"
             keyboardType="number-pad"
             maxLength={6}
             autoComplete="one-time-code"
@@ -83,7 +83,7 @@ export default function EmailBestaetigenScreen() {
           <AuthButton label={t("auth.verifyCodeButton", lang)} loading={loading} disabled={!code} onPress={verifyCode} theme={theme} />
           <Text style={[styles.separator, { color: theme.textTertiary }]}>— {t("auth.verifyOr", lang)} —</Text>
           {!token && (
-            <AuthField label={t("auth.email", lang)} value={email} onChangeText={setEmail} theme={theme} icon="mail-outline" keyboardType="email-address" autoComplete="email" onSubmitEditing={resend} />
+            <AuthField label={t("auth.email", lang)} value={email} onChangeText={setEmail} theme={theme} icon="mail-outline" iconSf="envelope" keyboardType="email-address" autoComplete="email" onSubmitEditing={resend} />
           )}
           <AuthButton label={t("auth.resendVerification", lang)} loading={loading} disabled={!email} onPress={resend} theme={theme} />
         </>
@@ -102,5 +102,5 @@ export default function EmailBestaetigenScreen() {
 }
 
 const styles = StyleSheet.create({
-  separator: { textAlign: "center", fontSize: 13, fontFamily: "Inter_500Medium" },
+  separator: { textAlign: "center", fontSize: 13, fontWeight: "500" },
 });

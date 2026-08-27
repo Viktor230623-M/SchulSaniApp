@@ -1,11 +1,11 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import { Tabs } from "expo-router";
 import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
 import { DynamicColorIOS, Platform } from "react-native";
 
 import { GlasTabLeiste } from "@/components/GlasTabLeiste";
+import { Symbol } from "@/components/Symbol";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import { useAppStore } from "@/store/useAppStore";
@@ -45,7 +45,7 @@ export default function TabLayout() {
           options={{
             title: t("tabs.news", lang),
             tabBarLabel: t("tabs.newsShort", lang),
-            tabBarIcon: ({ color }) => <Ionicons name="newspaper-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => <Symbol sf="newspaper" ion="newspaper-outline" size={22} color={color} />,
           }}
         />
         <Tabs.Screen
@@ -53,7 +53,7 @@ export default function TabLayout() {
           options={{
             title: t("tabs.loa", lang),
             tabBarLabel: t("tabs.loaShort", lang),
-            tabBarIcon: ({ color }) => <Ionicons name="calendar-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => <Symbol sf="calendar" ion="calendar-outline" size={22} color={color} />,
           }}
         />
         <Tabs.Screen
@@ -62,7 +62,7 @@ export default function TabLayout() {
             title: t("tabs.duty", lang),
             tabBarLabel: t("tabs.dutyShort", lang),
             tabBarIcon: ({ color }) => (
-              <MaterialCommunityIcons name="medical-bag" size={22} color={color} />
+              <Symbol sf="cross.case.fill" ion="medkit-outline" size={22} color={color} />
             ),
           }}
         />
@@ -71,7 +71,7 @@ export default function TabLayout() {
           options={{
             title: t("tabs.missions", lang),
             tabBarLabel: t("tabs.missionsShort", lang),
-            tabBarIcon: ({ color }) => <Ionicons name="flash-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => <Symbol sf="bolt" ion="flash-outline" size={22} color={color} />,
           }}
         />
         <Tabs.Screen
@@ -80,7 +80,7 @@ export default function TabLayout() {
             title: t("tabs.notifications", lang),
             tabBarLabel: t("tabs.notificationsShort", lang),
             tabBarIcon: ({ color }) => (
-              <Ionicons name="notifications-outline" size={22} color={color} />
+              <Symbol sf="bell" ion="notifications-outline" size={22} color={color} />
             ),
           }}
         />

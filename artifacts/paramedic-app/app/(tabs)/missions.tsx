@@ -1,4 +1,3 @@
-import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -23,6 +22,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
+import { Symbol } from "@/components/Symbol";
 import { t } from "@/constants/i18n";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
 import type { AppLanguage, Mission, MissionPriority, MissionStatus } from "@/models";
@@ -134,12 +134,12 @@ function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, 
       <Text style={[styles.missionDesc, { color: theme.textSecondary }]}>{localized(mission, "description", lang, mission.description)}</Text>
 
       <View style={styles.metaRow}>
-        <Feather name="map-pin" size={13} color={theme.textTertiary} />
+        <Symbol sf="mappin" ion="location-outline" size={13} color={theme.textTertiary} />
         <Text style={[styles.metaText, { color: theme.textTertiary }]}>{mission.location}</Text>
       </View>
       {mission.patientInfo && (
         <View style={styles.metaRow}>
-          <Ionicons name="person-outline" size={13} color={theme.textTertiary} />
+          <Symbol sf="person" ion="person-outline" size={13} color={theme.textTertiary} />
           <Text style={[styles.metaText, { color: theme.textTertiary }]}>{mission.patientInfo}</Text>
         </View>
       )}
@@ -156,7 +156,7 @@ function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, 
           >
             {loading ? <ActivityIndicator size="small" color={theme.danger} /> : (
               <>
-                <Ionicons name="close" size={16} color={theme.danger} />
+                <Symbol sf="xmark" ion="close" size={16} color={theme.danger} />
                 <Text style={[styles.rejectBtnText, { color: theme.danger }]}>{t("missions.reject", lang)}</Text>
               </>
             )}
@@ -171,7 +171,7 @@ function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, 
           >
             {loading ? <ActivityIndicator size="small" color="#fff" /> : (
               <>
-                <Ionicons name="checkmark" size={16} color="#fff" />
+                <Symbol sf="checkmark" ion="checkmark" size={16} color="#fff" />
                 <Text style={styles.acceptBtnText}>{t("missions.accept", lang)}</Text>
               </>
             )}
@@ -196,7 +196,7 @@ function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, 
           }}
           style={[styles.documentBtn, { backgroundColor: theme.tint + "15", borderColor: theme.tint + "40" }]}
         >
-          <Ionicons name="document-text-outline" size={16} color={theme.tint} />
+          <Symbol sf="doc.text" ion="document-text-outline" size={16} color={theme.tint} />
           <Text style={[styles.documentBtnText, { color: theme.tint }]}>{t("report.documentAndComplete", lang)}</Text>
         </Pressable>
       )}
@@ -450,7 +450,7 @@ export default function MissionsScreen() {
                   { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1, opacity: pressed ? 0.7 : 1 },
                 ]}
               >
-                <Ionicons name="document-text-outline" size={20} color={theme.tint} />
+                <Symbol sf="doc.text" ion="document-text-outline" size={20} color={theme.tint} />
               </Pressable>
               {canCreate && (
                 <Pressable
@@ -463,7 +463,7 @@ export default function MissionsScreen() {
                     { backgroundColor: theme.tint, opacity: pressed ? 0.8 : 1 },
                   ]}
                 >
-                  <Ionicons name="add" size={20} color="#fff" />
+                  <Symbol sf="plus" ion="add" size={20} color="#fff" />
                 </Pressable>
               )}
               </>
@@ -474,7 +474,7 @@ export default function MissionsScreen() {
           !missionsLoading ? (
             loadError ? (
               <View style={styles.empty}>
-                <Ionicons name="cloud-offline-outline" size={52} color={theme.danger} />
+                <Symbol sf="icloud.slash" ion="cloud-offline-outline" size={52} color={theme.danger} />
                 <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("missions.loadError", lang)}</Text>
                 <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("missions.loadErrorDesc", lang)}</Text>
                 <Pressable
@@ -483,13 +483,13 @@ export default function MissionsScreen() {
                   accessibilityLabel={t("common.retry", lang)}
                   style={[styles.rejectBtn, { marginTop: 8, paddingHorizontal: 24, borderColor: theme.tint }]}
                 >
-                  <Ionicons name="refresh" size={16} color={theme.tint} />
+                  <Symbol sf="arrow.clockwise" ion="refresh" size={16} color={theme.tint} />
                   <Text style={[styles.rejectBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
                 </Pressable>
               </View>
             ) : (
               <View style={styles.empty}>
-                <MaterialCommunityIcons name="ambulance" size={52} color={theme.textTertiary} />
+                <Symbol sf="cross.case.fill" ion="medkit-outline" size={52} color={theme.textTertiary} />
                 <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("missions.noMissions", lang)}</Text>
                 <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("missions.noMissionsDesc", lang)}</Text>
               </View>
@@ -538,29 +538,29 @@ export default function MissionsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
+  heading: { fontSize: 28, fontWeight: "700" },
   countBadge: { borderRadius: 12, minWidth: 24, height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  countText: { color: "#fff", fontSize: 12, fontFamily: "Inter_700Bold" },
+  countText: { color: "#fff", fontSize: 12, fontWeight: "700" },
   iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   card: { padding: 16, gap: 8 },
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   badges: { flexDirection: "row", gap: 6, flexWrap: "wrap", flex: 1 },
-  timeText: { fontSize: 13, fontFamily: "Inter_600SemiBold", textAlign: "right" },
-  dateText: { fontSize: 11, fontFamily: "Inter_400Regular", textAlign: "right" },
+  timeText: { fontSize: 13, fontWeight: "600", textAlign: "right" },
+  dateText: { fontSize: 11, fontWeight: "400", textAlign: "right" },
   priorityBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   priorityDot: { width: 6, height: 6, borderRadius: 3 },
-  priorityText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  priorityText: { fontSize: 11, fontWeight: "600" },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  statusBadgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
-  missionTitle: { fontSize: 16, fontFamily: "Inter_700Bold" },
-  missionDesc: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
+  statusBadgeText: { fontSize: 11, fontWeight: "600" },
+  missionTitle: { fontSize: 16, fontWeight: "700" },
+  missionDesc: { fontSize: 13, fontWeight: "400", lineHeight: 18 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  metaText: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  metaText: { fontSize: 12, fontWeight: "400" },
   actionRow: { flexDirection: "row", gap: 10, marginTop: 4 },
   acceptBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 11, borderRadius: 12 },
-  acceptBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  acceptBtnText: { fontSize: 14, fontWeight: "600", color: "#fff" },
   rejectBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 11, borderRadius: 12, borderWidth: 1, backgroundColor: "transparent" },
-  rejectBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  rejectBtnText: { fontSize: 14, fontWeight: "600" },
   documentBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -571,10 +571,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginTop: 4,
   },
-  documentBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  documentBtnText: { fontSize: 13, fontWeight: "600" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80, gap: 12 },
-  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
-  emptyDesc: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", paddingHorizontal: 40 },
+  emptyTitle: { fontSize: 18, fontWeight: "600" },
+  emptyDesc: { fontSize: 14, fontWeight: "400", textAlign: "center", paddingHorizontal: 40 },
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -583,18 +583,18 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderBottomWidth: 1,
   },
-  modalTitle: { fontSize: 17, fontFamily: "Inter_700Bold" },
-  modalCancel: { fontSize: 15, fontFamily: "Inter_400Regular" },
-  modalSubmit: { fontSize: 15, fontFamily: "Inter_700Bold" },
+  modalTitle: { fontSize: 17, fontWeight: "700" },
+  modalCancel: { fontSize: 15, fontWeight: "400" },
+  modalSubmit: { fontSize: 15, fontWeight: "700" },
   modalBody: { padding: 16, gap: 6, paddingBottom: 60 },
-  fieldLabel: { fontSize: 12, fontFamily: "Inter_600SemiBold", marginTop: 12, marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.5 },
+  fieldLabel: { fontSize: 12, fontWeight: "600", marginTop: 12, marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.5 },
   input: {
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    fontFamily: "Inter_400Regular",
+    fontWeight: "400",
   },
   textarea: { minHeight: 80, textAlignVertical: "top" },
   priorityRow: { flexDirection: "row", gap: 8, marginTop: 4 },
@@ -609,5 +609,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   priorityChipDot: { width: 8, height: 8, borderRadius: 4 },
-  priorityChipText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  priorityChipText: { fontSize: 13, fontWeight: "600" },
 });

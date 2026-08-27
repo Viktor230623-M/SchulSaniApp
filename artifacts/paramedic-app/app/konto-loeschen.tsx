@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -16,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
+import { Symbol } from "@/components/Symbol";
 import { useTopPad } from "@/hooks/useTopPad";
 import { t } from "@/constants/i18n";
 import { getTheme, withAlpha } from "@/constants/theme";
@@ -86,7 +86,7 @@ export default function KontoLoeschenScreen() {
 
             {!!error && (
               <View style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
-                <Ionicons name="alert-circle" size={16} color={theme.danger} />
+                <Symbol sf="exclamationmark.circle.fill" ion="alert-circle" size={16} color={theme.danger} />
                 <Text style={[styles.errorText, { color: theme.danger }]}>{error}</Text>
               </View>
             )}
@@ -118,18 +118,18 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: 24, alignItems: "center" },
   header: { alignItems: "center", gap: 8, marginBottom: 32 },
-  heading: { fontSize: 22, fontFamily: "Inter_700Bold", marginTop: 12, textAlign: "center" },
-  body: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", maxWidth: 320 },
+  heading: { fontSize: 22, fontWeight: "700", marginTop: 12, textAlign: "center" },
+  body: { fontSize: 14, fontWeight: "400", textAlign: "center", maxWidth: 320 },
   card: { width: "100%", maxWidth: 400, borderRadius: 20, padding: 24, borderWidth: 1, gap: 16, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 16, elevation: 4 },
   inputGroup: { width: "100%", gap: 6 },
-  label: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, fontFamily: "Inter_400Regular" },
+  label: { fontSize: 13, fontWeight: "500" },
+  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, fontWeight: "400" },
   errorBox: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 10 },
-  errorText: { fontSize: 13, fontFamily: "Inter_400Regular", flex: 1 },
+  errorText: { fontSize: 13, fontWeight: "400", flex: 1 },
   visibilityLink: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
-  visibilityText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  visibilityText: { fontSize: 13, fontWeight: "500" },
   confirmButton: { paddingVertical: 15, borderRadius: 12, alignItems: "center" },
-  confirmButtonText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  confirmButtonText: { fontSize: 16, fontWeight: "600", color: "#fff" },
   cancelLink: { marginTop: 20, minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
-  cancelText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  cancelText: { fontSize: 13, fontWeight: "500" },
 });

@@ -58,7 +58,7 @@ export default function SchulIdScreen() {
         value={id}
         onChangeText={setId}
         theme={theme}
-        icon="school-outline"
+        icon="school-outline" iconSf="graduationcap"
         autoComplete="username"
         onSubmitEditing={!loading ? submit : undefined}
       />

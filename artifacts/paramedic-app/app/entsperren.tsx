@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -14,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
+import { Symbol } from "@/components/Symbol";
 import { useTopPad } from "@/hooks/useTopPad";
 import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
@@ -89,7 +89,7 @@ export default function EntsperrenScreen() {
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View style={styles.iconRow}>
             <View style={[styles.iconBox, { backgroundColor: theme.tintLight }]}>
-              <Ionicons name="lock-closed-outline" size={22} color={theme.tint} />
+              <Symbol sf="lock" ion="lock-closed-outline" size={22} color={theme.tint} />
             </View>
             <View style={styles.copy}>
               <Text style={[styles.cardTitle, { color: theme.text }]}>
@@ -121,13 +121,13 @@ export default function EntsperrenScreen() {
               hitSlop={8}
               style={styles.secretToggle}
             >
-              <Ionicons name={showSecret ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
+              <Symbol sf={showSecret ? "eye.slash" : "eye"} ion={showSecret ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
             </Pressable>
           </View>
 
           {!!error && (
             <View style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
-              <Ionicons name="alert-circle" size={18} color={theme.danger} />
+              <Symbol sf="exclamationmark.circle.fill" ion="alert-circle" size={18} color={theme.danger} />
               <Text style={[styles.errorText, { color: theme.danger }]}>{error}</Text>
             </View>
           )}
@@ -144,7 +144,7 @@ export default function EntsperrenScreen() {
               <ActivityIndicator color="#fff" size="small" />
             ) : (
               <>
-                <Ionicons name="key-outline" size={18} color="#fff" />
+                <Symbol sf="key" ion="key-outline" size={18} color="#fff" />
                 <Text style={styles.unlockBtnText}>
                   {hasKeypair === false ? t("crypto.setupButton", lang) : t("crypto.unlockButton", lang)}
                 </Text>
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: 24, alignItems: "center" },
   header: { alignItems: "center", gap: 12, marginBottom: 32 },
-  title: { fontSize: 24, fontFamily: "Inter_700Bold" },
+  title: { fontSize: 24, fontWeight: "700" },
   card: {
     width: "100%",
     maxWidth: 400,
@@ -178,9 +178,9 @@ const styles = StyleSheet.create({
   iconRow: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   iconBox: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   copy: { flex: 1, gap: 4 },
-  cardTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  cardBody: { fontSize: 13, lineHeight: 19, fontFamily: "Inter_400Regular" },
-  fieldLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold", marginTop: 4 },
+  cardTitle: { fontSize: 16, fontWeight: "600" },
+  cardBody: { fontSize: 13, lineHeight: 19, fontWeight: "400" },
+  fieldLabel: { fontSize: 13, fontWeight: "600", marginTop: 4 },
   secretRow: {
     minHeight: 50,
     borderWidth: 1,
@@ -189,10 +189,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 14,
   },
-  secretInput: { flex: 1, fontSize: 16, fontFamily: "Inter_400Regular" },
+  secretInput: { flex: 1, fontSize: 16, fontWeight: "400" },
   secretToggle: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   errorBox: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 10 },
-  errorText: { flex: 1, fontSize: 13, lineHeight: 18, fontFamily: "Inter_400Regular" },
+  errorText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: "400" },
   unlockBtn: {
     minHeight: 52,
     borderRadius: 12,
@@ -201,5 +201,5 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
-  unlockBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  unlockBtnText: { fontSize: 16, fontWeight: "600", color: "#fff" },
 });

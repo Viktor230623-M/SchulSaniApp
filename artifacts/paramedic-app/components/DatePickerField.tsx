@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Symbol } from "@/components/Symbol";
 import React, { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "@/constants/i18n";
@@ -69,7 +69,7 @@ export function DatePickerField({ value, onChange, label }: Props) {
         {label && <Text style={[styles.label, { color: theme.textTertiary }]}>{label}</Text>}
         <View style={styles.fieldRow}>
           <Text style={[styles.fieldValue, { color: theme.text }]}>{formatDate(value)}</Text>
-          <Ionicons name="calendar-outline" size={18} color={theme.textTertiary} />
+          <Symbol sf="calendar" ion="calendar-outline" size={18} color={theme.textTertiary} />
         </View>
       </Pressable>
 
@@ -79,11 +79,11 @@ export function DatePickerField({ value, onChange, label }: Props) {
             {/* Header */}
             <View style={styles.header}>
               <Pressable onPress={prevMonth} style={styles.navBtn}>
-                <Ionicons name="chevron-back" size={20} color={theme.text} />
+                <Symbol sf="chevron.left" ion="chevron-back" size={20} color={theme.text} />
               </Pressable>
               <Text style={[styles.monthLabel, { color: theme.text }]}>{MONTHS[month]} {year}</Text>
               <Pressable testID="date-picker-next" onPress={nextMonth} style={styles.navBtn}>
-                <Ionicons name="chevron-forward" size={20} color={theme.text} />
+                <Symbol sf="chevron.right" ion="chevron-forward" size={20} color={theme.text} />
               </Pressable>
             </View>
 
@@ -114,7 +114,7 @@ export function DatePickerField({ value, onChange, label }: Props) {
                       <Text style={[
                         styles.cellText,
                         { color: isSelected ? "#fff" : isToday ? theme.tint : theme.text },
-                        isSelected && { fontFamily: "Inter_700Bold" },
+                        isSelected && { fontWeight: "700" },
                       ]}>
                         {day}
                       </Text>
@@ -136,19 +136,19 @@ export function DatePickerField({ value, onChange, label }: Props) {
 
 const styles = StyleSheet.create({
   field: { padding: 14, borderRadius: 12, borderWidth: 1 },
-  label: { fontSize: 12, fontFamily: "Inter_400Regular", marginBottom: 4 },
+  label: { fontSize: 12, fontWeight: "400", marginBottom: 4 },
   fieldRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  fieldValue: { fontSize: 16, fontFamily: "Inter_500Medium" },
+  fieldValue: { fontSize: 16, fontWeight: "500" },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center" },
   picker: { width: 320, borderRadius: 20, padding: 16, borderWidth: 1, gap: 12 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   navBtn: { padding: 8 },
-  monthLabel: { fontSize: 16, fontFamily: "Inter_700Bold" },
+  monthLabel: { fontSize: 16, fontWeight: "700" },
   grid: { flexDirection: "row", flexWrap: "wrap" },
-  dayHeader: { width: "14.28%", textAlign: "center", fontSize: 11, fontFamily: "Inter_600SemiBold", paddingBottom: 8 },
+  dayHeader: { width: "14.28%", textAlign: "center", fontSize: 11, fontWeight: "600", paddingBottom: 8 },
   cell: { width: "14.28%", aspectRatio: 1, alignItems: "center", justifyContent: "center" },
   dayCircle: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
-  cellText: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 34, includeFontPadding: false },
+  cellText: { fontSize: 14, fontWeight: "400", lineHeight: 34, includeFontPadding: false },
   cancelBtn: { paddingVertical: 12, borderRadius: 12, alignItems: "center", borderWidth: 1, marginTop: 4 },
-  cancelText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  cancelText: { fontSize: 14, fontWeight: "600" },
 });

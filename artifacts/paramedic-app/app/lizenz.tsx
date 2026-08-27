@@ -35,5 +35,5 @@ export default function LizenzScreen() {
 }
 
 const styles = StyleSheet.create({
-  email: { fontSize: 14, fontFamily: "Inter_500Medium", textAlign: "center" },
+  email: { fontSize: 14, fontWeight: "500", textAlign: "center" },
 });

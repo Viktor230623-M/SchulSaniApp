@@ -61,7 +61,7 @@ export default function SchulCodeScreen() {
             value={code}
             onChangeText={setCode}
             theme={theme}
-            icon="key-outline"
+            icon="key-outline" iconSf="key"
             autoComplete="username"
             onSubmitEditing={submit}
           />

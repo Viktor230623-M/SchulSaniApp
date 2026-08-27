@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import {
   ActivityIndicator,
@@ -14,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
+import { Symbol, type IoniconName, type SymbolName } from "@/components/Symbol";
 import { useTopPad } from "@/hooks/useTopPad";
 import { getTheme, withAlpha } from "@/constants/theme";
 import { APP_NAME } from "@/constants/appConfig";
@@ -60,6 +60,7 @@ export function AuthField({
   onChangeText,
   theme,
   icon,
+  iconSf,
   password = false,
   visible = false,
   onToggleVisibility,
@@ -72,7 +73,8 @@ export function AuthField({
   value: string;
   onChangeText: (value: string) => void;
   theme: AuthTheme;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IoniconName;
+  iconSf: SymbolName;
   password?: boolean;
   visible?: boolean;
   onToggleVisibility?: () => void;
@@ -87,7 +89,7 @@ export function AuthField({
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <View style={[styles.inputWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
-        <Ionicons name={icon} size={19} color={theme.textTertiary} />
+        <Symbol sf={iconSf} ion={icon} size={19} color={theme.textTertiary} />
         <TextInput
           value={value}
           onChangeText={onChangeText}
@@ -104,7 +106,7 @@ export function AuthField({
         />
         {password && onToggleVisibility && (
           <Pressable accessibilityRole="button" accessibilityLabel={visible ? t("auth.hidePassword", lang) : t("auth.showPassword", lang)} onPress={onToggleVisibility} style={styles.iconButton}>
-            <Ionicons name={visible ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
+            <Symbol sf={visible ? "eye.slash" : "eye"} ion={visible ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
           </Pressable>
         )}
       </View>
@@ -129,7 +131,7 @@ export function AuthButton({ label, loading, disabled, onPress, theme }: { label
 export function AuthMessage({ text, error, theme }: { text: string; error?: boolean; theme: AuthTheme }) {
   return (
     <View style={[styles.message, { backgroundColor: error ? withAlpha(theme.danger, 0.12) : withAlpha(theme.tint, 0.12) }]} accessibilityLiveRegion="polite">
-      <Ionicons name={error ? "alert-circle-outline" : "checkmark-circle-outline"} size={18} color={error ? theme.danger : theme.tint} />
+      <Symbol sf={error ? "exclamationmark.circle" : "checkmark.circle"} ion={error ? "alert-circle-outline" : "checkmark-circle-outline"} size={18} color={error ? theme.danger : theme.tint} />
       <Text style={[styles.messageText, { color: error ? theme.danger : theme.text }]}>{text}</Text>
     </View>
   );
@@ -147,19 +149,19 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { flexGrow: 1, paddingHorizontal: 24, alignItems: "center" },
   header: { width: "100%", maxWidth: 400, alignItems: "center", marginBottom: 24, gap: 8 },
-  brand: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginTop: 2 },
-  title: { fontSize: 24, lineHeight: 30, fontFamily: "Inter_700Bold", textAlign: "center", marginTop: 12 },
-  body: { maxWidth: 350, fontSize: 14, lineHeight: 21, fontFamily: "Inter_400Regular", textAlign: "center" },
+  brand: { fontSize: 14, fontWeight: "600", marginTop: 2 },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: "700", textAlign: "center", marginTop: 12 },
+  body: { maxWidth: 350, fontSize: 14, lineHeight: 21, fontWeight: "400", textAlign: "center" },
   card: { width: "100%", maxWidth: 400, padding: 22, gap: 16 },
   field: { gap: 7 },
-  label: { fontSize: 13, lineHeight: 18, fontFamily: "Inter_600SemiBold" },
+  label: { fontSize: 13, lineHeight: 18, fontWeight: "600" },
   inputWrap: { minHeight: 50, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 13, borderWidth: 1, paddingHorizontal: 13 },
-  input: { flex: 1, minHeight: 48, fontSize: 16, fontFamily: "Inter_400Regular" },
+  input: { flex: 1, minHeight: 48, fontSize: 16, fontWeight: "400" },
   iconButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", marginRight: -8 },
   button: { minHeight: 50, borderRadius: 14, alignItems: "center", justifyContent: "center", paddingHorizontal: 18 },
-  buttonText: { color: "#fff", fontSize: 16, fontFamily: "Inter_700Bold" },
+  buttonText: { color: "#fff", fontSize: 16, fontWeight: "700" },
   message: { flexDirection: "row", alignItems: "flex-start", gap: 9, padding: 13, borderRadius: 13 },
-  messageText: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: "Inter_400Regular" },
+  messageText: { flex: 1, fontSize: 13, lineHeight: 19, fontWeight: "400" },
   link: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
-  linkText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  linkText: { fontSize: 14, fontWeight: "600" },
 });

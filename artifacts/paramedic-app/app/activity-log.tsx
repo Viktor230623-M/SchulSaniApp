@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -15,17 +14,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
 import { GlassLoader } from "@/components/GlassLoader";
+import { Symbol, type IoniconName, type SymbolName } from "@/components/Symbol";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { MissionActivityLog } from "@/models";
 import ApiService from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
 
-const ACTION_CONFIG: Record<string, { icon: string; color: string }> = {
-  accepted: { icon: "checkmark-circle", color: "#22C55E" },
-  dismissed: { icon: "close-circle", color: "#EF4444" },
-  unanswered: { icon: "time", color: "#F97316" },
-  completed: { icon: "flag", color: "#3B82F6" },
+const ACTION_CONFIG: Record<string, { icon: IoniconName; sf: SymbolName; color: string }> = {
+  accepted: { icon: "checkmark-circle", sf: "checkmark.circle.fill", color: "#22C55E" },
+  dismissed: { icon: "close-circle", sf: "xmark.circle.fill", color: "#EF4444" },
+  unanswered: { icon: "time", sf: "clock.fill", color: "#F97316" },
+  completed: { icon: "flag", sf: "flag.fill", color: "#3B82F6" },
 };
 
 export default function ActivityLogScreen() {
@@ -144,7 +144,7 @@ export default function ActivityLogScreen() {
             }}
             style={styles.backButton}
           >
-            <Ionicons name="chevron-back" size={28} color={theme.text} />
+            <Symbol sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: theme.text }]}>
             {t("settings.activityLog", lang)}
@@ -153,7 +153,7 @@ export default function ActivityLogScreen() {
 
         {weekKeys.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Ionicons name="time-outline" size={52} color={theme.textTertiary} />
+            <Symbol sf="clock" ion="time-outline" size={52} color={theme.textTertiary} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
               {t("activityLog.noActivity", lang)}
             </Text>
@@ -178,8 +178,9 @@ export default function ActivityLogScreen() {
                 >
                   <Pressable onPress={() => toggleWeek(weekKey)} style={styles.cardHeader}>
                     <View style={styles.cardHeaderLeft}>
-                      <Ionicons
-                        name={isExpanded ? "chevron-down" : "chevron-forward"}
+                      <Symbol
+                        sf={isExpanded ? "chevron.down" : "chevron.right"}
+                        ion={isExpanded ? "chevron-down" : "chevron-forward"}
                         size={20}
                         color={theme.textSecondary}
                       />
@@ -212,8 +213,7 @@ export default function ActivityLogScreen() {
                                 { backgroundColor: actionConfig.color + "20" },
                               ]}
                             >
-                              <Ionicons
-                                name={actionConfig.icon as any}
+                              <Symbol sf={actionConfig.sf} ion={actionConfig.icon}
                                 size={16}
                                 color={actionConfig.color}
                               />
@@ -252,8 +252,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   backButton: { padding: 4, marginLeft: -4 },
-  headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold", flex: 1 },
-  totalText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  headerTitle: { fontSize: 28, fontWeight: "700", flex: 1 },
+  totalText: { fontSize: 14, fontWeight: "500" },
   emptyCard: {
     borderRadius: 16,
     borderWidth: 1,
@@ -261,8 +261,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
-  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
-  emptySubtitle: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center" },
+  emptyTitle: { fontSize: 18, fontWeight: "600" },
+  emptySubtitle: { fontSize: 14, fontWeight: "400", textAlign: "center" },
   card: {
     borderRadius: 16,
     borderWidth: 1,
@@ -280,9 +280,9 @@ const styles = StyleSheet.create({
     gap: 10,
     flex: 1,
   },
-  cardTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  cardTitle: { fontSize: 16, fontWeight: "600" },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  badgeText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  badgeText: { fontSize: 13, fontWeight: "700" },
   activitiesList: {
     paddingHorizontal: 16,
     paddingBottom: 8,
@@ -304,6 +304,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   activityInfo: { flex: 1, gap: 2 },
-  activityTitle: { fontSize: 14, fontFamily: "Inter_500Medium" },
-  activityMeta: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  activityTitle: { fontSize: 14, fontWeight: "500" },
+  activityMeta: { fontSize: 12, fontWeight: "400" },
 });

@@ -1,14 +1,7 @@
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-  useFonts,
-} from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -211,33 +204,13 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-  });
-
-  // Faengt den Fall ab, dass das Laden der Schriften weder erfolgreich endet
-  // noch mit einem Fehler abbricht (z.B. haengende Anfrage in einem
-  // Schulnetz). Ohne dieses Limit bliebe die App dauerhaft weiss: RootLayout
-  // gibt null zurueck und der weisse Splash-Screen wird nie ausgeblendet.
-  const [fontTimeout, setFontTimeout] = useState(false);
-
+  // Die App zeichnet mit der Systemschrift und laedt keine mit. Frueher hing
+  // der Splash-Screen an vier Inter-Schnitten, samt Zeitlimit fuer den Fall,
+  // dass das Laden in einem Schulnetz haengt. Ohne mitgelieferte Schrift gibt
+  // es weder das Warten noch den Notausgang.
   useEffect(() => {
-    const timer = setTimeout(() => setFontTimeout(true), 4000);
-    return () => clearTimeout(timer);
+    SplashScreen.hideAsync();
   }, []);
-
-  useEffect(() => {
-    if (fontsLoaded || fontError || fontTimeout) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, fontError, fontTimeout]);
-
-  // Erst nach dem Timeout mit System-Schrift rendern; sobald Inter nachgeladen
-  // ist, wechselt der Text automatisch (wie font-display: swap).
-  if (!fontsLoaded && !fontError && !fontTimeout) return null;
 
   return (
     <SafeAreaProvider>

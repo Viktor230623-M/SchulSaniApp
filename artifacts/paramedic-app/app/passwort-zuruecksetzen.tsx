@@ -43,8 +43,8 @@ export default function PasswortZuruecksetzenScreen() {
 
   return (
     <AuthShell theme={theme} title={t("auth.resetHeading", lang)} body={t("auth.resetBody", lang)}>
-      <AuthField label={t("auth.newPassword", lang)} value={password} onChangeText={setPassword} theme={theme} icon="lock-closed-outline" password visible={visible} onToggleVisibility={() => setVisible((v) => !v)} autoComplete="new-password" />
-      <AuthField label={t("auth.repeatPassword", lang)} value={repeat} onChangeText={setRepeat} theme={theme} icon="lock-closed-outline" password visible={visible} onToggleVisibility={() => setVisible((v) => !v)} onSubmitEditing={submit} autoComplete="new-password" />
+      <AuthField label={t("auth.newPassword", lang)} value={password} onChangeText={setPassword} theme={theme} icon="lock-closed-outline" iconSf="lock" password visible={visible} onToggleVisibility={() => setVisible((v) => !v)} autoComplete="new-password" />
+      <AuthField label={t("auth.repeatPassword", lang)} value={repeat} onChangeText={setRepeat} theme={theme} icon="lock-closed-outline" iconSf="lock" password visible={visible} onToggleVisibility={() => setVisible((v) => !v)} onSubmitEditing={submit} autoComplete="new-password" />
       <PasswordRequirements password={password} theme={theme} lang={lang} />
       {message ? <AuthMessage text={message} theme={theme} /> : null}
       {error ? <AuthMessage text={error} error theme={theme} /> : null}

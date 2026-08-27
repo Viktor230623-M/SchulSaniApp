@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -27,6 +26,7 @@ import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { DatePickerField } from "@/components/DatePickerField";
 import { appleCardStyle } from "@/components/AppleSurface";
+import { Symbol } from "@/components/Symbol";
 import { t } from "@/constants/i18n";
 import { zeitAnzeige, zeitZiffern, zeitZuHHMM } from "@/utils/zeit";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
@@ -55,10 +55,10 @@ function fmtMeetingWhen(item: NewsItem, lang: AppLanguage): string {
 
 function categoryConfig(cat: NewsItem["category"], tint: string, lang: AppLanguage) {
   return {
-    announcement: { label: t("news.catAnnouncement", lang), icon: "megaphone-outline" as const, color: "#3B82F6" },
-    training: { label: t("news.catTraining", lang), icon: "fitness-outline" as const, color: "#8B5CF6" },
-    update: { label: t("news.catUpdate", lang), icon: "refresh-outline" as const, color: tint },
-    alert: { label: t("news.catAlert", lang), icon: "alert-circle-outline" as const, color: "#EF4444" },
+    announcement: { label: t("news.catAnnouncement", lang), icon: "megaphone-outline" as const, sf: "megaphone" as const, color: "#3B82F6" },
+    training: { label: t("news.catTraining", lang), icon: "fitness-outline" as const, sf: "figure.run" as const, color: "#8B5CF6" },
+    update: { label: t("news.catUpdate", lang), icon: "refresh-outline" as const, sf: "arrow.clockwise" as const, color: tint },
+    alert: { label: t("news.catAlert", lang), icon: "alert-circle-outline" as const, sf: "exclamationmark.circle" as const, color: "#EF4444" },
   }[cat];
 }
 
@@ -132,7 +132,7 @@ function NewsCard({
     >
       <View style={styles.cardRow}>
         <View style={[styles.catBadge, { backgroundColor: withAlpha(cat.color, 0.14) }]}>
-          <Ionicons name={cat.icon} size={12} color={cat.color} />
+          <Symbol sf={cat.sf} ion={cat.icon} size={12} color={cat.color} />
           <Text style={[styles.catText, { color: cat.color }]}>{cat.label}</Text>
         </View>
         <StatusChip status={item.status} lang={lang} />
@@ -141,7 +141,7 @@ function NewsCard({
         )}
         {canDelete && (
           <Pressable onPress={handleDelete} hitSlop={8} style={styles.deleteIconBtn}>
-            <Ionicons name="trash-outline" size={15} color={theme.textTertiary} />
+            <Symbol sf="trash" ion="trash-outline" size={15} color={theme.textTertiary} />
           </Pressable>
         )}
       </View>
@@ -152,12 +152,12 @@ function NewsCard({
       {isMeeting && (
         <View style={[styles.meetingBox, { backgroundColor: withAlpha("#8B5CF6", 0.08), borderColor: "#8B5CF6" + "33" }]}>
           <View style={styles.meetingRow}>
-            <Ionicons name="calendar" size={15} color="#8B5CF6" />
+            <Symbol sf="calendar" ion="calendar" size={15} color="#8B5CF6" />
             <Text style={[styles.meetingText, { color: theme.text }]}>{fmtMeetingWhen(item, lang)}</Text>
           </View>
           {item.meetingLocation ? (
             <View style={styles.meetingRow}>
-              <Ionicons name="location-outline" size={15} color="#8B5CF6" />
+              <Symbol sf="location" ion="location-outline" size={15} color="#8B5CF6" />
               <Text style={[styles.meetingText, { color: theme.textSecondary }]}>{item.meetingLocation}</Text>
             </View>
           ) : null}
@@ -171,7 +171,7 @@ function NewsCard({
                   { backgroundColor: item.signedUp ? theme.backgroundTertiary : "#8B5CF6", borderColor: "#8B5CF6" },
                 ]}
               >
-                <Ionicons name={item.signedUp ? "checkmark-circle" : "person-add"} size={14} color={item.signedUp ? theme.text : "#fff"} />
+                <Symbol sf={item.signedUp ? "checkmark.circle.fill" : "person.badge.plus"} ion={item.signedUp ? "checkmark-circle" : "person-add"} size={14} color={item.signedUp ? theme.text : "#fff"} />
                 <Text style={[styles.meetingSignText, { color: item.signedUp ? theme.text : "#fff" }]}>
                   {item.signedUp ? t("news.meetingSignOut", lang) : t("news.meetingSignUp", lang)}
                 </Text>
@@ -185,7 +185,7 @@ function NewsCard({
                 <Text style={[styles.meetingCountText, { color: theme.textSecondary }]}>
                   {t("news.meetingParticipants", lang).replace("{n}", String(participants.length))}
                 </Text>
-                <Ionicons name={showParticipants ? "chevron-up" : "chevron-down"} size={13} color={theme.textTertiary} />
+                <Symbol sf={showParticipants ? "chevron.up" : "chevron.down"} ion={showParticipants ? "chevron-up" : "chevron-down"} size={13} color={theme.textTertiary} />
               </Pressable>
             </View>
           )}
@@ -195,7 +195,7 @@ function NewsCard({
               hitSlop={8}
               style={styles.meetingNotifyRow}
             >
-              <Ionicons name={item.meetingNotifyOnSignup ? "notifications" : "notifications-off-outline"} size={13} color={theme.textTertiary} />
+              <Symbol sf={item.meetingNotifyOnSignup ? "bell.fill" : "bell.slash"} ion={item.meetingNotifyOnSignup ? "notifications" : "notifications-off-outline"} size={13} color={theme.textTertiary} />
               <Text style={[styles.meetingNotifyText, { color: theme.textTertiary }]}>
                 {item.meetingNotifyOnSignup ? t("news.meetingNotifyOn", lang) : t("news.meetingNotifyOff", lang)}
               </Text>
@@ -216,7 +216,7 @@ function NewsCard({
           )}
           {meetingEnded && (
             <View style={styles.meetingEndedRow}>
-              <Ionicons name="time-outline" size={13} color={theme.textTertiary} />
+              <Symbol sf="clock" ion="time-outline" size={13} color={theme.textTertiary} />
               <Text style={[styles.meetingEndedText, { color: theme.textTertiary }]}>{t("news.meetingEnded", lang)}</Text>
             </View>
           )}
@@ -231,7 +231,7 @@ function NewsCard({
 
       {item.rejectionReason && (
         <View style={[styles.rejectionBox, { backgroundColor: withAlpha("#EF4444", 0.1) }]}>
-          <Ionicons name="alert-circle" size={13} color="#EF4444" />
+          <Symbol sf="exclamationmark.circle.fill" ion="alert-circle" size={13} color="#EF4444" />
           <Text style={styles.rejectionText}>
             {canModerate
               ? `${t("news.statusRejected", lang)}: ${item.rejectionReason}`
@@ -608,7 +608,7 @@ export default function NewsScreen() {
                       fallbackColor={theme.tint}
                       style={styles.iconBtn}
                     >
-                      <Ionicons name="add" size={20} color={glasAktiv ? theme.tint : "#fff"} />
+                      <Symbol sf="plus" ion="add" size={20} color={glasAktiv ? theme.tint : "#fff"} />
                     </GlassSurface>
                   </Pressable>
                 </>
@@ -662,7 +662,7 @@ export default function NewsScreen() {
         ListEmptyComponent={
           !newsLoading ? (
             <View style={styles.empty}>
-              <Ionicons name="newspaper-outline" size={52} color={theme.textTertiary} />
+              <Symbol sf="newspaper" ion="newspaper-outline" size={52} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("news.noNews", lang)}</Text>
             </View>
           ) : (
@@ -697,7 +697,7 @@ export default function NewsScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.newArticle", lang)}</Text>
             <Pressable onPress={() => setShowCreate(false)}>
-              <Ionicons name="close" size={24} color={theme.text} />
+              <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
@@ -725,7 +725,7 @@ export default function NewsScreen() {
               style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 120, textAlignVertical: "top" }]}
             />
             <View style={[styles.meetingToggleRow, { borderColor: isMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: isMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}>
-              <Ionicons name="calendar" size={18} color={isMeeting ? "#8B5CF6" : theme.textTertiary} />
+              <Symbol sf="calendar" ion="calendar" size={18} color={isMeeting ? "#8B5CF6" : theme.textTertiary} />
               <Text style={[styles.meetingToggleText, { color: isMeeting ? "#8B5CF6" : theme.text }]}>
                 {t("news.meetingToggle", lang)}
               </Text>
@@ -784,7 +784,7 @@ export default function NewsScreen() {
                   style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
                 />
                 <View style={styles.meetingNotifyToggle}>
-                  <Ionicons name={meetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={meetingNotify ? "#8B5CF6" : theme.textTertiary} />
+                  <Symbol sf={meetingNotify ? "bell.fill" : "bell.slash"} ion={meetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={meetingNotify ? "#8B5CF6" : theme.textTertiary} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.meetingToggleText, { color: meetingNotify ? "#8B5CF6" : theme.text }]}>{t("news.meetingNotify", lang)}</Text>
                     <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.meetingNotifyHint", lang)}</Text>
@@ -819,7 +819,7 @@ export default function NewsScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.rejectTitle", lang)}</Text>
             <Pressable onPress={() => setRejectNewsId(null)}>
-              <Ionicons name="close" size={24} color={theme.text} />
+              <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
@@ -849,7 +849,7 @@ export default function NewsScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.editTitle", lang)}</Text>
             <Pressable onPress={() => setEditItem(null)}>
-              <Ionicons name="close" size={24} color={theme.text} />
+              <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
@@ -877,7 +877,7 @@ export default function NewsScreen() {
               style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 120, textAlignVertical: "top" }]}
             />
             <View style={[styles.meetingToggleRow, { borderColor: editIsMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: editIsMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}>
-              <Ionicons name="calendar" size={18} color={editIsMeeting ? "#8B5CF6" : theme.textTertiary} />
+              <Symbol sf="calendar" ion="calendar" size={18} color={editIsMeeting ? "#8B5CF6" : theme.textTertiary} />
               <Text style={[styles.meetingToggleText, { color: editIsMeeting ? "#8B5CF6" : theme.text }]}>
                 {t("news.meetingToggle", lang)}
               </Text>
@@ -936,7 +936,7 @@ export default function NewsScreen() {
                   style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
                 />
                 <View style={styles.meetingNotifyToggle}>
-                  <Ionicons name={editMeetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={editMeetingNotify ? "#8B5CF6" : theme.textTertiary} />
+                  <Symbol sf={editMeetingNotify ? "bell.fill" : "bell.slash"} ion={editMeetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={editMeetingNotify ? "#8B5CF6" : theme.textTertiary} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.meetingToggleText, { color: editMeetingNotify ? "#8B5CF6" : theme.text }]}>{t("news.meetingNotify", lang)}</Text>
                     <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.meetingNotifyHint", lang)}</Text>
@@ -965,73 +965,73 @@ export default function NewsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
+  heading: { fontSize: 28, fontWeight: "700" },
+  unreadHint: { fontSize: 13, fontWeight: "400", marginTop: 2 },
   headerBtns: { flexDirection: "row", gap: 8 },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   markAllBtn: { paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
-  markAllText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  markAllText: { fontSize: 13, fontWeight: "500" },
   filterScroll: { marginBottom: 8 },
   filterPillWrap: { marginRight: 8 },
   filterPill: { paddingHorizontal: 14, paddingVertical: 7, alignItems: "center", justifyContent: "center", borderRadius: GLASS.chip.radius, overflow: "hidden" },
-  filterPillText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  filterPillText: { fontSize: 13, fontWeight: "500" },
   card: { padding: 14, gap: 8 },
   cardRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
   catBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  catText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  catText: { fontSize: 11, fontWeight: "600" },
   chip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  chipText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  chipText: { fontSize: 11, fontWeight: "600" },
   unreadDot: { width: 8, height: 8, borderRadius: 4 },
   deleteIconBtn: { marginLeft: "auto" as any, padding: 4 },
-  title: { fontSize: 16, fontFamily: "Inter_700Bold" },
-  summary: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
-  content: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 22, paddingTop: 8, borderTopWidth: 1, marginTop: 4 },
+  title: { fontSize: 16, fontWeight: "700" },
+  summary: { fontSize: 13, fontWeight: "400", lineHeight: 18 },
+  content: { fontSize: 14, fontWeight: "400", lineHeight: 22, paddingTop: 8, borderTopWidth: 1, marginTop: 4 },
   rejectionBox: { flexDirection: "row", alignItems: "center", gap: 6, padding: 8, borderRadius: 8 },
-  rejectionText: { fontSize: 12, fontFamily: "Inter_400Regular", color: "#EF4444", flex: 1 },
+  rejectionText: { fontSize: 12, fontWeight: "400", color: "#EF4444", flex: 1 },
   cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 },
-  author: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  author: { fontSize: 11, fontWeight: "400" },
   footerActions: { flexDirection: "row", gap: 6 },
   smallBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },
-  smallBtnText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  smallBtnText: { fontSize: 11, fontWeight: "600" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80, gap: 12 },
-  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
+  emptyTitle: { fontSize: 18, fontWeight: "600" },
   modal: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderBottomWidth: 1 },
-  modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
-  textIn: { padding: 14, borderRadius: 12, borderWidth: 1, fontSize: 15, fontFamily: "Inter_400Regular" },
-  hint: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  modalTitle: { fontSize: 18, fontWeight: "700" },
+  textIn: { padding: 14, borderRadius: 12, borderWidth: 1, fontSize: 15, fontWeight: "400" },
+  hint: { fontSize: 12, fontWeight: "400" },
   submitBtn: { paddingVertical: 15, borderRadius: 12, alignItems: "center" },
-  submitBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  submitBtnText: { fontSize: 16, fontWeight: "600", color: "#fff" },
   meetingToggleRow: {
     flexDirection: "row", alignItems: "center", gap: 10,
     padding: 14, borderRadius: 12, borderWidth: 1,
   },
-  meetingToggleText: { fontSize: 14, fontFamily: "Inter_600SemiBold", flex: 1 },
+  meetingToggleText: { fontSize: 14, fontWeight: "600", flex: 1 },
   meetingForm: { gap: 12 },
   timeRow: { flexDirection: "row", gap: 10 },
-  zeitFehler: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: -4 },
+  zeitFehler: { fontSize: 12, fontWeight: "400", marginTop: -4 },
   textInWrap: { flex: 1, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, borderRadius: 12, borderWidth: 1 },
-  meetingTimeLabel: { fontSize: 11, fontFamily: "Inter_400Regular", marginBottom: 2 },
-  textInNoBorder: { fontSize: 15, fontFamily: "Inter_500Medium", padding: 0 },
+  meetingTimeLabel: { fontSize: 11, fontWeight: "400", marginBottom: 2 },
+  textInNoBorder: { fontSize: 15, fontWeight: "500", padding: 0 },
   meetingNotifyToggle: {
     flexDirection: "row", alignItems: "center", gap: 10,
     paddingVertical: 4,
   },
   meetingBox: { borderWidth: 1, borderRadius: 12, padding: 10, gap: 6 },
   meetingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  meetingText: { fontSize: 13, fontFamily: "Inter_500Medium", flex: 1 },
+  meetingText: { fontSize: 13, fontWeight: "500", flex: 1 },
   meetingActions: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 2 },
   meetingSignBtn: {
     flexDirection: "row", alignItems: "center", gap: 6,
     paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1,
   },
-  meetingSignText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  meetingSignText: { fontSize: 13, fontWeight: "700" },
   meetingCountBtn: { flexDirection: "row", alignItems: "center", gap: 4, padding: 4 },
-  meetingCountText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  meetingCountText: { fontSize: 12, fontWeight: "500" },
   meetingNotifyRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 2 },
-  meetingNotifyText: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  meetingNotifyText: { fontSize: 11, fontWeight: "500" },
   participantList: { gap: 2, paddingTop: 2, borderTopWidth: 1, borderTopColor: "rgba(128,128,128,0.15)" },
-  participantText: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 17 },
+  participantText: { fontSize: 12, fontWeight: "400", lineHeight: 17 },
   meetingEndedRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  meetingEndedText: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  meetingEndedText: { fontSize: 11, fontWeight: "500" },
 });

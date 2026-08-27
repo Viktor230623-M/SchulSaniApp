@@ -1,10 +1,10 @@
 import { Stack, router } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
+import { Symbol } from "@/components/Symbol";
 import { useTopPad } from "@/hooks/useTopPad";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
@@ -33,7 +33,7 @@ export default function NotFoundScreen() {
               { backgroundColor: theme.tint, opacity: pressed ? 0.85 : 1 },
             ]}
           >
-            <Ionicons name="home-outline" size={18} color="#fff" />
+            <Symbol sf="house" ion="home-outline" size={18} color="#fff" />
             <Text style={styles.buttonText}>{t("common.backHome", lang)}</Text>
           </Pressable>
         </View>
@@ -46,8 +46,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 24 },
   inner: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, paddingBottom: 60 },
   iconBox: { width: 84, height: 84, borderRadius: 24, alignItems: "center", justifyContent: "center", marginBottom: 6 },
-  title: { fontSize: 22, fontFamily: "Inter_700Bold", textAlign: "center" },
-  body: { fontSize: 14, lineHeight: 21, fontFamily: "Inter_400Regular", textAlign: "center", maxWidth: 320 },
+  title: { fontSize: 22, fontWeight: "700", textAlign: "center" },
+  body: { fontSize: 14, lineHeight: 21, fontWeight: "400", textAlign: "center", maxWidth: 320 },
   button: {
     marginTop: 12,
     minHeight: 50,
@@ -58,5 +58,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  buttonText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  buttonText: { fontSize: 15, fontWeight: "600", color: "#fff" },
 });

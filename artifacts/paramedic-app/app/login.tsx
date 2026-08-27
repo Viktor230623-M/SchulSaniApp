@@ -18,6 +18,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
+import { Symbol } from "@/components/Symbol";
 import { useTopPad } from "@/hooks/useTopPad";
 import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
@@ -343,7 +344,7 @@ export default function LoginScreen() {
 
         {schoolsFailed && (
           <View style={[styles.noticeCard, { backgroundColor: theme.card, borderColor: theme.warning }]}>
-            <Ionicons name="warning-outline" size={18} color={theme.warning} />
+            <Symbol sf="exclamationmark.triangle" ion="warning-outline" size={18} color={theme.warning} />
             <Text style={[styles.noticeText, { color: theme.textSecondary }]}>
               {t("auth.providersLoadFailed", lang)}
             </Text>
@@ -352,7 +353,7 @@ export default function LoginScreen() {
 
         {providersFailed && !showSchoolPicker && (
           <View style={[styles.noticeCard, { backgroundColor: theme.card, borderColor: theme.warning }]}>
-            <Ionicons name="warning-outline" size={18} color={theme.warning} />
+            <Symbol sf="exclamationmark.triangle" ion="warning-outline" size={18} color={theme.warning} />
             <Text style={[styles.noticeText, { color: theme.textSecondary }]}>
               {t("auth.providersLoadFailed", lang)}
             </Text>
@@ -374,9 +375,9 @@ export default function LoginScreen() {
                   { borderColor: theme.inputBorder, backgroundColor: theme.inputBackground, opacity: pressed ? 0.8 : 1 },
                 ]}
               >
-                <Ionicons name="school-outline" size={20} color={theme.tint} />
+                <Symbol sf="graduationcap" ion="school-outline" size={20} color={theme.tint} />
                 <Text style={[styles.providerText, { color: theme.text }]}>{school.name}</Text>
-                <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />
+                <Symbol sf="chevron.right" ion="chevron-forward" size={18} color={theme.textTertiary} />
               </Pressable>
             ))}
           </View>
@@ -393,7 +394,7 @@ export default function LoginScreen() {
             }}
             style={styles.backRow}
           >
-            <Ionicons name="chevron-back" size={18} color={theme.tint} />
+            <Symbol sf="chevron.left" ion="chevron-back" size={18} color={theme.tint} />
             <Text style={[styles.backText, { color: theme.tint }]}>{t("auth.chooseSchool", lang)}</Text>
           </Pressable>
         )}
@@ -417,7 +418,7 @@ export default function LoginScreen() {
                 >
                   <Ionicons name={visual.icon} size={20} color={visual.color} />
                   <Text style={[styles.providerText, { color: theme.text }]}>{provider.displayName}</Text>
-                  <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />
+                  <Symbol sf="chevron.right" ion="chevron-forward" size={18} color={theme.textTertiary} />
                 </Pressable>
               );
             })}
@@ -433,7 +434,7 @@ export default function LoginScreen() {
                 onPress={() => setSelectedProvider(null)}
                 style={styles.backRow}
               >
-                <Ionicons name="chevron-back" size={18} color={theme.tint} />
+                <Symbol sf="chevron.left" ion="chevron-back" size={18} color={theme.tint} />
                 <Text style={[styles.backText, { color: theme.tint }]}>{t("auth.backToProviders", lang)}</Text>
               </Pressable>
             )}
@@ -482,7 +483,7 @@ export default function LoginScreen() {
                     style={[styles.localInput, styles.passwordInput, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.inputBackground }]}
                   />
                   <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? t("auth.hidePassword", lang) : t("auth.showPassword", lang)} onPress={() => setShowPassword((visible) => !visible)} style={styles.passwordToggle}>
-                    <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
+                    <Symbol sf={showPassword ? "eye.slash" : "eye"} ion={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
                   </Pressable>
                 </View>
                 <Pressable accessibilityRole="link" onPress={() => router.push("/passwort-vergessen")} style={styles.localLink}>
@@ -493,7 +494,7 @@ export default function LoginScreen() {
 
             {!!redirectError && (
               <View style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
-                <Ionicons name="alert-circle" size={18} color={theme.danger} />
+                <Symbol sf="exclamationmark.circle.fill" ion="alert-circle" size={18} color={theme.danger} />
                 <Text style={[styles.errorText, { color: theme.danger }]}>{redirectError}</Text>
               </View>
             )}
@@ -552,7 +553,7 @@ export default function LoginScreen() {
               disabled={resendState === "sending"}
               style={styles.footerLink}
             >
-              <Ionicons name="mail-unread-outline" size={17} color={theme.tint} />
+              <Symbol sf="envelope.badge" ion="mail-unread-outline" size={17} color={theme.tint} />
               <Text style={[styles.footerLinkText, { color: theme.tint, textDecorationLine: "underline" }]}>
                 {resendState === "sending" ? t("auth.redirecting", lang) : t("auth.resendVerification", lang)}
               </Text>
@@ -568,7 +569,7 @@ export default function LoginScreen() {
               onPress={() => router.push("/schul-id")}
               style={styles.footerLink}
             >
-              <Ionicons name="key-outline" size={17} color={theme.tint} />
+              <Symbol sf="key" ion="key-outline" size={17} color={theme.tint} />
               <Text style={[styles.footerLinkText, { color: theme.text, textDecorationLine: "underline" }]}>{t("auth.loginWithSchoolId", lang)}</Text>
             </Pressable>
           )}
@@ -578,7 +579,7 @@ export default function LoginScreen() {
             onPress={() => router.push("/lizenz")}
             style={styles.footerLink}
           >
-            <Ionicons name="help-circle-outline" size={17} color={theme.tint} />
+            <Symbol sf="questionmark.circle" ion="help-circle-outline" size={17} color={theme.tint} />
             <Text style={[styles.footerLinkText, { color: theme.text, textDecorationLine: "underline" }]}>{t("auth.schoolNotIncluded", lang)}</Text>
           </Pressable>
         </View>
@@ -591,8 +592,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: 24, alignItems: "center" },
   header: { alignItems: "center", gap: 8, marginBottom: 32 },
-  appName: { fontSize: 26, fontFamily: "Inter_700Bold", marginTop: 12 },
-  appSubtitle: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  appName: { fontSize: 26, fontWeight: "700", marginTop: 12 },
+  appSubtitle: { fontSize: 13, fontWeight: "400" },
   card: {
     width: "100%",
     maxWidth: 400,
@@ -618,9 +619,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 16,
   },
-  noticeText: { fontSize: 13, fontFamily: "Inter_400Regular", flex: 1 },
-  title: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  body: { fontSize: 13, lineHeight: 19, fontFamily: "Inter_400Regular" },
+  noticeText: { fontSize: 13, fontWeight: "400", flex: 1 },
+  title: { fontSize: 16, fontWeight: "600" },
+  body: { fontSize: 13, lineHeight: 19, fontWeight: "400" },
   providerRow: {
     minHeight: 52,
     flexDirection: "row",
@@ -630,27 +631,27 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
   },
-  providerText: { flex: 1, fontSize: 15, fontFamily: "Inter_500Medium" },
+  providerText: { flex: 1, fontSize: 15, fontWeight: "500" },
   backRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4 },
-  backText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  backText: { fontSize: 13, fontWeight: "500" },
   providerHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
   providerIcon: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   providerCopy: { flex: 1, gap: 4 },
   errorBox: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 10 },
-  errorText: { flex: 1, fontSize: 13, lineHeight: 18, fontFamily: "Inter_400Regular" },
+  errorText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: "400" },
   loginButton: { minHeight: 52, paddingHorizontal: 16, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   appleButton: { height: 52, width: "100%" },
   loadingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  loginButtonText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  loginButtonText: { fontSize: 16, fontWeight: "600", color: "#fff" },
   localFields: { gap: 10 },
-  fieldLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold", marginBottom: -4 },
-  localInput: { minHeight: 50, borderWidth: 1, borderRadius: 13, paddingHorizontal: 14, fontSize: 16, fontFamily: "Inter_400Regular" },
+  fieldLabel: { fontSize: 13, fontWeight: "600", marginBottom: -4 },
+  localInput: { minHeight: 50, borderWidth: 1, borderRadius: 13, paddingHorizontal: 14, fontSize: 16, fontWeight: "400" },
   passwordRow: { position: "relative", justifyContent: "center" },
   passwordInput: { paddingRight: 52 },
   passwordToggle: { position: "absolute", right: 4, minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   localLink: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
-  localLinkText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  localLinkText: { fontSize: 14, fontWeight: "600" },
   footer: { width: "100%", maxWidth: 400, alignItems: "center", gap: 2, marginTop: 8 },
   footerLink: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12 },
-  footerLinkText: { fontSize: 13, fontFamily: "Inter_600SemiBold", textAlign: "center" },
+  footerLinkText: { fontSize: 13, fontWeight: "600", textAlign: "center" },
 });

@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -6,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
+import { Symbol } from "@/components/Symbol";
 import { useTopPad } from "@/hooks/useTopPad";
 import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
@@ -52,8 +52,9 @@ export default function FreischaltungWartenScreen() {
         {/* Status-Karte — ruhig, informativ, kein Fehler */}
         <View style={[styles.card, appleCardStyle(theme)]}>
           <View style={[styles.iconRow, { backgroundColor: withAlpha(theme.tint, 0.08) }]}>
-            <Ionicons
-              name={istDunklesThema(theme.background) ? "moon-outline" : "time-outline"}
+            <Symbol
+              sf={istDunklesThema(theme.background) ? "moon" : "clock"}
+              ion={istDunklesThema(theme.background) ? "moon-outline" : "time-outline"}
               size={48}
               color={theme.tint}
             />
@@ -69,7 +70,7 @@ export default function FreischaltungWartenScreen() {
 
           {!viaOidc && email ? (
             <View style={[styles.hintRow, { backgroundColor: withAlpha(theme.tint, 0.06) }]}>
-              <Ionicons name="mail-outline" size={18} color={theme.textTertiary} />
+              <Symbol sf="envelope" ion="mail-outline" size={18} color={theme.textTertiary} />
               <Text style={[styles.hintText, { color: theme.textSecondary }]}>
                 {t("auth.approvalPendingEmailHint", lang).replace("{email}", email)}
               </Text>
@@ -78,7 +79,7 @@ export default function FreischaltungWartenScreen() {
 
           {viaOidc && (
             <View style={[styles.hintRow, { backgroundColor: withAlpha(theme.tint, 0.06) }]}>
-              <Ionicons name="checkmark-circle-outline" size={18} color={theme.tint} />
+              <Symbol sf="checkmark.circle" ion="checkmark-circle-outline" size={18} color={theme.tint} />
               <Text style={[styles.hintText, { color: theme.textSecondary }]}>
                 {t("auth.approvalPendingIdentityVerified", lang)}
               </Text>
@@ -106,13 +107,13 @@ const styles = StyleSheet.create({
   header: { alignItems: "center", gap: 8, marginBottom: 28 },
   schoolName: {
     fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
+    fontWeight: "600",
     marginTop: 4,
   },
   title: {
     fontSize: 22,
     lineHeight: 28,
-    fontFamily: "Inter_700Bold",
+    fontWeight: "700",
     textAlign: "center",
     maxWidth: 320,
   },
@@ -134,13 +135,13 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 18,
     lineHeight: 24,
-    fontFamily: "Inter_700Bold",
+    fontWeight: "700",
     textAlign: "center",
   },
   body: {
     fontSize: 14,
     lineHeight: 21,
-    fontFamily: "Inter_400Regular",
+    fontWeight: "400",
     textAlign: "center",
   },
   hintRow: {
@@ -156,12 +157,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     lineHeight: 19,
-    fontFamily: "Inter_400Regular",
+    fontWeight: "400",
   },
   backHint: {
     marginTop: 32,
     fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
+    fontWeight: "600",
     textDecorationLine: "underline",
   },
 });

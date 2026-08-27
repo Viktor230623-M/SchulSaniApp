@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 function formatName(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
 }
@@ -11,7 +12,6 @@ type ActivityFeedItem =
   | ({ type: "mission" } & Mission)
   | ({ type: "loa" } & LOARequest);
 
-import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
@@ -36,6 +36,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
 import { appleCardStyle } from "@/components/AppleSurface";
+import { Symbol } from "@/components/Symbol";
 import { useRoles } from "@/hooks/useRoles";
 import { t } from "@/constants/i18n";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
@@ -481,7 +482,7 @@ export default function SettingsScreen() {
           hitSlop={8}
           style={styles.backBtn}
         >
-          <Ionicons name="chevron-back" size={26} color={theme.tint} />
+          <Symbol sf="chevron.left" ion="chevron-back" size={26} color={theme.tint} />
         </Pressable>
         <Text style={[styles.heading, { color: theme.text }]}>{t("settings.title", lang)}</Text>
       </View>
@@ -498,7 +499,7 @@ export default function SettingsScreen() {
             </View>
           )}
           <View style={[styles.avatarEdit, { backgroundColor: theme.tint }]}>
-            <Feather name="camera" size={12} color="#fff" />
+            <Symbol sf="camera.fill" ion="camera" size={12} color="#fff" />
           </View>
         </Pressable>
 
@@ -528,7 +529,7 @@ export default function SettingsScreen() {
       >
         <View style={styles.sectionHeaderRow}>
           <View style={styles.adminHeaderLeft}>
-            <Ionicons name="key-outline" size={16} color={theme.tint} />
+            <Symbol sf="key" ion="key-outline" size={16} color={theme.tint} />
             <Text style={[styles.sectionTitle, { color: theme.text }]}>{t("settings.signInMethods", lang)}</Text>
           </View>
         </View>
@@ -564,8 +565,8 @@ export default function SettingsScreen() {
               accessibilityLabel={`${identity.displayName}, ${t("settings.linkedOn", lang).replace("{date}", new Date(identity.createdAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-US"))}`}
             >
               <View style={[styles.identityIcon, { backgroundColor: theme.tintLight }]}>
-                <Ionicons
-                  name="globe-outline"
+                <Symbol
+                  sf="globe" ion="globe-outline"
                   size={18}
                   color={theme.tint}
                   accessible={false}
@@ -592,11 +593,11 @@ export default function SettingsScreen() {
                   {removingIdentity === identity.id ? (
                     <ActivityIndicator size="small" color={theme.danger} />
                   ) : (
-                    <Ionicons name="trash-outline" size={18} color={theme.danger} />
+                    <Symbol sf="trash" ion="trash-outline" size={18} color={theme.danger} />
                   )}
                 </Pressable>
               ) : (
-                <Ionicons name="checkmark-circle" size={20} color={theme.success} />
+                <Symbol sf="checkmark.circle.fill" ion="checkmark-circle" size={20} color={theme.success} />
               )}
             </View>
           ))
@@ -635,7 +636,7 @@ export default function SettingsScreen() {
           <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
             {t("settings.activityLog", lang)}
           </Text>
-          <Ionicons name={showActivityLog ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
+          <Symbol sf={showActivityLog ? "chevron.up" : "chevron.down"} ion={showActivityLog ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
         </Pressable>
         {showActivityLog && (
           loadingActivityLog ? (
@@ -646,7 +647,7 @@ export default function SettingsScreen() {
             activityLogData.map((item, index) => (
               <View key={item.id || index} style={[styles.activityRow, { borderTopColor: theme.cardBorder }]}>
                 <View style={[styles.activityIcon, { backgroundColor: item.type === "mission" ? withAlpha("#DC2626", 0.14) : withAlpha("#2563EB", 0.14) }]}>
-                  <Ionicons name={item.type === "mission" ? "medical" : "calendar-outline"} size={14} color={item.type === "mission" ? "#DC2626" : "#2563EB"} />
+                  <Symbol sf={item.type === "mission" ? "cross.case.fill" : "calendar"} ion={item.type === "mission" ? "medical" : "calendar-outline"} size={14} color={item.type === "mission" ? "#DC2626" : "#2563EB"} />
                 </View>
                 <View style={styles.activityInfo}>
                   <Text style={[styles.activityTitle, { color: theme.text }]} numberOfLines={1}>
@@ -716,7 +717,7 @@ export default function SettingsScreen() {
             <View style={[styles.themePreview, { backgroundColor: th.color, borderColor: th.border }]} />
             <Text style={[styles.themeLabel, { color: theme.text }]}>{th.label}</Text>
             {themeKey === th.key && (
-              <Ionicons name="checkmark-circle" size={18} color={theme.tint} />
+              <Symbol sf="checkmark.circle.fill" ion="checkmark-circle" size={18} color={theme.tint} />
             )}
           </Pressable>
         ))}
@@ -755,7 +756,7 @@ export default function SettingsScreen() {
                 { backgroundColor: theme.tint, opacity: pressed ? 0.7 : 1 },
               ]}
             >
-              <Ionicons name="notifications-outline" size={16} color="#fff" />
+              <Symbol sf="bell" ion="notifications-outline" size={16} color="#fff" />
               <Text style={styles.approveBtnText}>{t("settings.notificationsEnable", lang)}</Text>
             </Pressable>
           )}
@@ -772,7 +773,7 @@ export default function SettingsScreen() {
               <View style={[styles.countBadge, { backgroundColor: theme.tintLight }]}>
                 <Text style={[styles.countText, { color: theme.tint }]}>{allUsers.length}</Text>
               </View>
-              <Ionicons name={showUsers ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
+              <Symbol sf={showUsers ? "chevron.up" : "chevron.down"} ion={showUsers ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
             </View>
           </Pressable>
           {showUsers && (
@@ -814,7 +815,7 @@ export default function SettingsScreen() {
             <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
               {t("settings.saniActivity", lang)}
             </Text>
-            <Ionicons name={showSaniActivity ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
+            <Symbol sf={showSaniActivity ? "chevron.up" : "chevron.down"} ion={showSaniActivity ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
           </Pressable>
           {showSaniActivity && (
             loadingSaniActivity ? (
@@ -859,10 +860,10 @@ export default function SettingsScreen() {
               style={styles.sectionHeaderRow}
             >
               <View style={styles.adminHeaderLeft}>
-                <Ionicons name="key-outline" size={13} color={theme.textTertiary} />
+                <Symbol sf="key" ion="key-outline" size={13} color={theme.textTertiary} />
                 <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>Rollen</Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={theme.textTertiary} />
+              <Symbol sf="chevron.right" ion="chevron-forward" size={16} color={theme.textTertiary} />
             </Pressable>
           )}
 
@@ -875,10 +876,10 @@ export default function SettingsScreen() {
               style={styles.sectionHeaderRow}
             >
               <View style={styles.adminHeaderLeft}>
-                <Ionicons name="archive-outline" size={13} color={theme.textTertiary} />
+                <Symbol sf="archivebox" ion="archive-outline" size={13} color={theme.textTertiary} />
                 <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("settings.dataExport", lang)}</Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={theme.textTertiary} />
+              <Symbol sf="chevron.right" ion="chevron-forward" size={16} color={theme.textTertiary} />
             </Pressable>
           )}
 
@@ -890,7 +891,7 @@ export default function SettingsScreen() {
             style={styles.sectionHeaderRow}
           >
             <View style={styles.adminHeaderLeft}>
-              <Ionicons name="shield-checkmark-outline" size={13} color={theme.textTertiary} />
+              <Symbol sf="checkmark.shield" ion="shield-checkmark-outline" size={13} color={theme.textTertiary} />
               <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("settings.userManagement", lang)}</Text>
             </View>
             <View style={styles.rowRight}>
@@ -899,7 +900,7 @@ export default function SettingsScreen() {
                   <Text style={styles.pendingCountText}>{pendingUsers.length}</Text>
                 </View>
               )}
-              <Ionicons name={showAdmin ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
+              <Symbol sf={showAdmin ? "chevron.up" : "chevron.down"} ion={showAdmin ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
             </View>
           </Pressable>
 
@@ -924,7 +925,7 @@ export default function SettingsScreen() {
               ) : pendingUsers.length === 0 ? (
                 <View style={styles.adminEmptyRow}>
                   <View style={styles.adminEmptyIcon}>
-                    <Ionicons name="checkmark-circle-outline" size={20} color="#16A34A" />
+                    <Symbol sf="checkmark.circle" ion="checkmark-circle-outline" size={20} color="#16A34A" />
                   </View>
                   <Text style={[styles.emptyText, { color: theme.textTertiary }]}>{t("settings.allAccountsApproved", lang)}</Text>
                 </View>
@@ -985,7 +986,7 @@ export default function SettingsScreen() {
                           <ActivityIndicator color="#fff" size="small" />
                         ) : (
                           <>
-                            <Ionicons name="checkmark-circle-outline" size={16} color="#fff" />
+                            <Symbol sf="checkmark.circle" ion="checkmark-circle-outline" size={16} color="#fff" />
                             <Text style={styles.approveBtnText}>{t("settings.approve", lang)}</Text>
                           </>
                         )}
@@ -1033,7 +1034,7 @@ export default function SettingsScreen() {
                               onPress={() => startCorrect(u)}
                               style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
                             >
-                              <Ionicons name="pencil-outline" size={16} color={theme.textSecondary} />
+                              <Symbol sf="pencil" ion="pencil-outline" size={16} color={theme.textSecondary} />
                             </Pressable>
                           )}
                           {canRemove ? (
@@ -1041,7 +1042,7 @@ export default function SettingsScreen() {
                               onPress={() => handleDeleteUser(u.id, formatFullName(u.firstName, u.lastName))}
                               style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
                             >
-                              <Ionicons name="trash-outline" size={16} color={theme.danger} />
+                              <Symbol sf="trash" ion="trash-outline" size={16} color={theme.danger} />
                             </Pressable>
                           ) : (
                             <View style={[styles.selfTag, { backgroundColor: theme.backgroundTertiary }]}>
@@ -1128,7 +1129,7 @@ export default function SettingsScreen() {
           { backgroundColor: withAlpha(theme.danger, 0.12), opacity: pressed ? 0.8 : 1 },
         ]}
       >
-        <Ionicons name="log-out-outline" size={20} color="#EF4444" />
+        <Symbol sf="rectangle.portrait.and.arrow.right" ion="log-out-outline" size={20} color="#EF4444" />
         <Text style={styles.logoutText}>{t("settings.logout", lang)}</Text>
       </Pressable>
 
@@ -1139,27 +1140,27 @@ export default function SettingsScreen() {
           { borderWidth: 1, borderColor: withAlpha(theme.danger, 0.35), opacity: pressed ? 0.8 : 1 },
         ]}
       >
-        <Ionicons name="trash-outline" size={20} color="#EF4444" />
+        <Symbol sf="trash" ion="trash-outline" size={20} color="#EF4444" />
         <Text style={styles.logoutText}>{t("settings.deleteAccount", lang)}</Text>
       </Pressable>
 
       {/* Datenverschluesselung — verstaendlich fuer alle, Details aufklappbar. */}
       <View style={[styles.privacySection, appleCardStyle(theme)]}>
         <View style={[styles.cryptoStatusRow, { backgroundColor: withAlpha("#16A34A", 0.12) }]}>
-          <Ionicons name="shield-checkmark" size={20} color="#16A34A" />
+          <Symbol sf="checkmark.shield.fill" ion="shield-checkmark" size={20} color="#16A34A" />
           <Text style={[styles.cryptoStatusText, { color: theme.text }]}>{t("crypto.settingsStatus", lang)}</Text>
         </View>
 
         <View style={styles.cryptoRow}>
-          <Ionicons name="phone-portrait-outline" size={18} color={theme.tint} />
+          <Symbol sf="iphone" ion="phone-portrait-outline" size={18} color={theme.tint} />
           <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWhat", lang)}</Text>
         </View>
         <View style={styles.cryptoRow}>
-          <Ionicons name="lock-closed-outline" size={18} color={theme.tint} />
+          <Symbol sf="lock" ion="lock-closed-outline" size={18} color={theme.tint} />
           <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWhen", lang)}</Text>
         </View>
         <View style={styles.cryptoRow}>
-          <Ionicons name="eye-off-outline" size={18} color={theme.tint} />
+          <Symbol sf="eye.slash" ion="eye-off-outline" size={18} color={theme.tint} />
           <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWho", lang)}</Text>
         </View>
 
@@ -1170,7 +1171,7 @@ export default function SettingsScreen() {
           style={styles.cryptoDetailsToggle}
         >
           <Text style={[styles.cryptoDetailsToggleText, { color: theme.tint }]}>{t("crypto.settingsDetailsTitle", lang)}</Text>
-          <Ionicons name={showCryptoDetails ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} />
+          <Symbol sf={showCryptoDetails ? "chevron.up" : "chevron.down"} ion={showCryptoDetails ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} />
         </Pressable>
         {showCryptoDetails && (
           <Text style={[styles.cryptoDetails, { color: theme.textTertiary }]}>{t("crypto.settingsDetails", lang)}</Text>
@@ -1182,7 +1183,7 @@ export default function SettingsScreen() {
             accessibilityRole="button"
             style={({ pressed }) => [styles.cryptoManageBtn, { borderColor: theme.tint, opacity: pressed ? 0.7 : 1 }]}
           >
-            <Ionicons name="key-outline" size={16} color={theme.tint} />
+            <Symbol sf="key" ion="key-outline" size={16} color={theme.tint} />
             <Text style={[styles.cryptoManageBtnText, { color: theme.tint }]}>{t("crypto.settingsManage", lang)}</Text>
           </Pressable>
         )}
@@ -1196,9 +1197,9 @@ export default function SettingsScreen() {
           accessibilityLabel={t("settings.privacyRequestHint", lang)}
           style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
         >
-          <Ionicons name="person-outline" size={20} color={theme.tint} />
+          <Symbol sf="person" ion="person-outline" size={20} color={theme.tint} />
           <Text style={[styles.privacyText, { color: theme.tint }]}>{t("settings.privacyRequest", lang)}</Text>
-          <Ionicons name="chevron-forward" size={16} color={theme.textTertiary} />
+          <Symbol sf="chevron.right" ion="chevron-forward" size={16} color={theme.textTertiary} />
         </Pressable>
         <Pressable
           onPress={() => Linking.openURL(PRIVACY_URL)}
@@ -1206,9 +1207,9 @@ export default function SettingsScreen() {
           accessibilityLabel={t("settings.privacyHint", lang)}
           style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
         >
-          <Ionicons name="shield-checkmark-outline" size={20} color={theme.tint} />
+          <Symbol sf="checkmark.shield" ion="shield-checkmark-outline" size={20} color={theme.tint} />
           <Text style={[styles.privacyText, { color: theme.tint }]}>{t("settings.privacy", lang)}</Text>
-          <Ionicons name="open-outline" size={16} color={theme.textTertiary} />
+          <Symbol sf="arrow.up.forward.square" ion="open-outline" size={16} color={theme.textTertiary} />
         </Pressable>
         <Pressable
           onPress={() => Linking.openURL(IMPRESSUM_URL)}
@@ -1216,9 +1217,9 @@ export default function SettingsScreen() {
           accessibilityLabel={t("settings.impressumHint", lang)}
           style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
         >
-          <Ionicons name="document-text-outline" size={20} color={theme.tint} />
+          <Symbol sf="doc.text" ion="document-text-outline" size={20} color={theme.tint} />
           <Text style={[styles.privacyText, { color: theme.tint }]}>{t("settings.impressum", lang)}</Text>
-          <Ionicons name="open-outline" size={16} color={theme.textTertiary} />
+          <Symbol sf="arrow.up.forward.square" ion="open-outline" size={16} color={theme.textTertiary} />
         </Pressable>
       </View>
 
@@ -1241,10 +1242,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  heading: { flexShrink: 1, fontSize: 28, fontFamily: "Inter_700Bold" },
+  heading: { flexShrink: 1, fontSize: 28, fontWeight: "700" },
   privacySection: { padding: 16, gap: 10 },
   privacyRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
-  privacyText: { flex: 1, fontSize: 15, fontFamily: "Inter_500Medium" },
+  privacyText: { flex: 1, fontSize: 15, fontWeight: "500" },
   cryptoStatusRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1252,9 +1253,9 @@ const styles = StyleSheet.create({
     padding: 13,
     borderRadius: 12,
   },
-  cryptoStatusText: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: "Inter_600SemiBold" },
+  cryptoStatusText: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "600" },
   cryptoRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 3 },
-  cryptoRowText: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: "Inter_400Regular" },
+  cryptoRowText: { flex: 1, fontSize: 13, lineHeight: 19, fontWeight: "400" },
   cryptoDetailsToggle: {
     flexDirection: "row",
     alignItems: "center",
@@ -1262,8 +1263,8 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignSelf: "flex-start",
   },
-  cryptoDetailsToggleText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  cryptoDetails: { fontSize: 12, lineHeight: 18, fontFamily: "Inter_400Regular", paddingTop: 2 },
+  cryptoDetailsToggleText: { fontSize: 13, fontWeight: "600" },
+  cryptoDetails: { fontSize: 12, lineHeight: 18, fontWeight: "400", paddingTop: 2 },
   cryptoManageBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -1274,81 +1275,81 @@ const styles = StyleSheet.create({
     minHeight: 44,
     marginTop: 4,
   },
-  cryptoManageBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  cryptoManageBtnText: { fontSize: 13, fontWeight: "600" },
   profileCard: { padding: 16, flexDirection: "row", alignItems: "flex-start", gap: 16 },
   avatarWrap: { position: "relative" },
   avatar: { width: 72, height: 72, borderRadius: 20 },
   avatarPlaceholder: { width: 72, height: 72, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  avatarInitials: { fontSize: 22, fontFamily: "Inter_700Bold" },
+  avatarInitials: { fontSize: 22, fontWeight: "700" },
   avatarEdit: { position: "absolute", bottom: -2, right: -2, width: 24, height: 24, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   profileInfo: { flex: 1, gap: 4 },
-  profileName: { fontSize: 18, fontFamily: "Inter_700Bold" },
-  profileEmail: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  rankLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 0.6, marginTop: 6 },
+  profileName: { fontSize: 18, fontWeight: "700" },
+  profileEmail: { fontSize: 13, fontWeight: "400" },
+  rankLabel: { fontSize: 11, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.6, marginTop: 6 },
   roleBadgeLarge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, borderWidth: 1, alignSelf: "flex-start" },
-  roleBadgeLargeText: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  roleBadgeLargeText: { fontSize: 14, fontWeight: "700" },
   section: { padding: 16, gap: 12 },
   sectionHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  sectionTitle: { fontSize: 12, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 0.8 },
+  sectionTitle: { fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.8 },
   rowRight: { flexDirection: "row", alignItems: "center", gap: 8 },
   countBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
-  countText: { fontSize: 12, fontFamily: "Inter_700Bold" },
+  countText: { fontSize: 12, fontWeight: "700" },
   langRow: { flexDirection: "row", gap: 10 },
   langBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12, borderRadius: 12 },
   langFlag: { fontSize: 20 },
-  langLabel: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  langLabel: { fontSize: 14, fontWeight: "600" },
   themeBtn: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 12 },
   themePreview: { width: 28, height: 28, borderRadius: 8, borderWidth: 1 },
-  themeLabel: { flex: 1, fontSize: 15, fontFamily: "Inter_500Medium" },
+  themeLabel: { flex: 1, fontSize: 15, fontWeight: "500" },
   adminHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 6 },
   pendingCountBadge: { backgroundColor: "#EF4444", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 },
-  pendingCountText: { fontSize: 11, fontFamily: "Inter_700Bold", color: "#fff" },
+  pendingCountText: { fontSize: 11, fontWeight: "700", color: "#fff" },
   adminSubHeader: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 12, borderTopWidth: 1 },
-  adminSubtitle: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  adminSubtitle: { fontSize: 13, fontWeight: "600" },
   amberCountBadge: { backgroundColor: withAlpha("#F59E0B", 0.16), paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 },
-  amberCountText: { fontSize: 11, fontFamily: "Inter_700Bold", color: "#D97706" },
+  amberCountText: { fontSize: 11, fontWeight: "700", color: "#D97706" },
   adminLoadingRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8 },
-  adminLoadingText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  adminLoadingText: { fontSize: 13, fontWeight: "400" },
   adminEmptyRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
   adminEmptyIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: withAlpha("#16A34A", 0.14), alignItems: "center", justifyContent: "center" },
   pendingCard: { borderRadius: 12, borderWidth: 1.5, padding: 12, gap: 10 },
   pendingStatusPill: { backgroundColor: withAlpha("#F59E0B", 0.16), paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: withAlpha("#F59E0B", 0.3) },
-  pendingStatusText: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
+  pendingStatusText: { fontSize: 10, fontWeight: "600" },
   adminCard: { borderRadius: 12, borderWidth: 1, padding: 12, gap: 10 },
   adminCardHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
   correctBox: { gap: 12, marginTop: 6, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   correctField: { gap: 5 },
-  correctLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 0.5 },
+  correctLabel: { fontSize: 11, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
   correctLabelRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  correctInput: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, fontFamily: "Inter_400Regular" },
+  correctInput: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, fontWeight: "400" },
   verifiedPill: { flexDirection: "row", alignItems: "center", gap: 3 },
-  verifiedText: { fontSize: 11, fontFamily: "Inter_500Medium" },
-  correctHint: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  verifiedText: { fontSize: 11, fontWeight: "500" },
+  correctHint: { fontSize: 11, fontWeight: "400" },
   editActions: { flexDirection: "row", gap: 10, justifyContent: "flex-end" },
   secondaryBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
-  secondaryBtnText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  secondaryBtnText: { fontSize: 13, fontWeight: "500" },
   primaryBtn: { borderRadius: 10, paddingHorizontal: 16, paddingVertical: 9, minWidth: 90, alignItems: "center" },
-  primaryBtnText: { color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  primaryBtnText: { color: "#fff", fontSize: 13, fontWeight: "600" },
   rolePicker: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
   roleChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1 },
-  roleChipText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  roleChipText: { fontSize: 12, fontWeight: "600" },
   approveBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 11, borderRadius: 10 },
-  approveBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  approveBtnText: { fontSize: 14, fontWeight: "600", color: "#fff" },
   deleteBtn: { width: 36, height: 36, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   selfTag: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  selfTagText: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  selfTagText: { fontSize: 11, fontWeight: "500" },
   userRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, borderTopWidth: 1 },
   userAvatar: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  userAvatarText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  userAvatarText: { fontSize: 13, fontWeight: "700" },
   userInfo: { flex: 1 },
-  userName: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  userEmail: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  userName: { fontSize: 14, fontWeight: "600" },
+  userEmail: { fontSize: 11, fontWeight: "400" },
   smallRoleBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  smallRoleText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  smallRoleText: { fontSize: 11, fontWeight: "600" },
   logoutBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 16, borderRadius: 14 },
-  logoutText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#EF4444" },
-  version: { textAlign: "center", fontSize: 12, fontFamily: "Inter_400Regular" },
-  emptyText: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center", paddingVertical: 8 },
+  logoutText: { fontSize: 16, fontWeight: "600", color: "#EF4444" },
+  version: { textAlign: "center", fontSize: 12, fontWeight: "400" },
+  emptyText: { fontSize: 13, fontWeight: "400", textAlign: "center", paddingVertical: 8 },
   activityRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, borderTopWidth: 1 },
   activityIcon: { width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   activityInfo: { flex: 1 },
@@ -1357,18 +1358,18 @@ const styles = StyleSheet.create({
   removeIdentityBtn: { width: 34, height: 34, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   identityInfo: { flex: 1, marginLeft: 10 },
   identityRetry: { alignSelf: "center", borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
-  identityRetryText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  identityRetryText: { fontSize: 13, fontWeight: "600" },
   linkProviderRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1 },
-  linkProviderText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  activityTitle: { fontSize: 14, fontFamily: "Inter_500Medium" },
-  activityDate: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
+  linkProviderText: { fontSize: 13, fontWeight: "600" },
+  activityTitle: { fontSize: 14, fontWeight: "500" },
+  activityDate: { fontSize: 11, fontWeight: "400", marginTop: 2 },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  statusText: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
+  statusText: { fontSize: 10, fontWeight: "600" },
   saniActivityRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, borderTopWidth: 1 },
   saniAvatar: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  saniAvatarText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  saniAvatarText: { fontSize: 13, fontWeight: "700" },
   saniInfo: { flex: 1 },
-  saniName: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  saniMission: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
-  saniTime: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  saniName: { fontSize: 14, fontWeight: "600" },
+  saniMission: { fontSize: 11, fontWeight: "400", marginTop: 2 },
+  saniTime: { fontSize: 12, fontWeight: "500" },
 });

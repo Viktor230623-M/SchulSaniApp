@@ -1,4 +1,3 @@
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -18,23 +17,25 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
+import { Symbol, type IoniconName, type SymbolName } from "@/components/Symbol";
 import { t } from "@/constants/i18n";
+import { WEIGHT } from "@/constants/tokens";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
 import type { AppLanguage, NotificationItem, NotificationType } from "@/models";
 import ApiService from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
 
 function notifConfig(type: NotificationType) {
-  const map: Record<string, { icon: React.ComponentProps<typeof Ionicons>["name"]; color: string }> = {
-    mission_assigned: { icon: "flash", color: "#3B82F6" },
-    mission_cancelled: { icon: "flash-off", color: "#EF4444" },
-    mission_completed: { icon: "checkmark-circle", color: "#22C55E" },
-    mission_created: { icon: "flash", color: "#3B82F6" },
-    status_changed: { icon: "shield-checkmark", color: "#22C55E" },
-    news: { icon: "newspaper", color: "#8B5CF6" },
-    loa_update: { icon: "calendar", color: "#CA8A04" },
-    reminder: { icon: "alarm", color: "#F97316" },
-    high_priority_alert: { icon: "warning", color: "#EF4444" },
+  const map: Record<string, { icon: IoniconName; sf: SymbolName; color: string }> = {
+    mission_assigned: { icon: "flash", sf: "bolt.fill", color: "#3B82F6" },
+    mission_cancelled: { icon: "flash-off", sf: "bolt.slash.fill", color: "#EF4444" },
+    mission_completed: { icon: "checkmark-circle", sf: "checkmark.circle.fill", color: "#22C55E" },
+    mission_created: { icon: "flash", sf: "bolt.fill", color: "#3B82F6" },
+    status_changed: { icon: "shield-checkmark", sf: "checkmark.shield.fill", color: "#22C55E" },
+    news: { icon: "newspaper", sf: "newspaper.fill", color: "#8B5CF6" },
+    loa_update: { icon: "calendar", sf: "calendar", color: "#CA8A04" },
+    reminder: { icon: "alarm", sf: "alarm.fill", color: "#F97316" },
+    high_priority_alert: { icon: "warning", sf: "exclamationmark.triangle.fill", color: "#EF4444" },
   };
   return map[type] ?? map["reminder"]!;
 }
@@ -55,7 +56,7 @@ function HighPriorityBanner({ items, theme, lang }: { items: NotificationItem[];
   return (
     <View style={[styles.hpSection, { backgroundColor: theme.danger + "20", borderColor: theme.danger + "40" }]}>
       <View style={styles.hpHeader}>
-        <Ionicons name="warning" size={16} color={theme.danger} />
+        <Symbol sf="exclamationmark.triangle.fill" ion="warning" size={16} color={theme.danger} />
         <Text style={[styles.hpTitle, { color: theme.danger }]}>{t("notifications.highPriority", lang)}</Text>
       </View>
       {items.map((n) => (
@@ -76,11 +77,11 @@ function NotifCard({ item, theme, lang }: { item: NotificationItem; theme: Theme
   return (
     <View style={[styles.card, appleCardStyle(theme), { borderColor: !item.isRead ? theme.tint + "44" : theme.cardBorder }]}>
       <View style={[styles.iconWrap, { backgroundColor: withAlpha(conf.color, 0.14) }]}>
-        <Ionicons name={conf.icon as any} size={20} color={conf.color} />
+        <Symbol sf={conf.sf} ion={conf.icon} size={20} color={conf.color} />
       </View>
       <View style={styles.cardContent}>
         <View style={styles.cardTop}>
-          <Text style={[styles.notifTitle, { color: theme.text, fontFamily: !item.isRead ? "Inter_700Bold" : "Inter_500Medium" }]} numberOfLines={1}>
+          <Text style={[styles.notifTitle, { color: theme.text, fontWeight: !item.isRead ? WEIGHT.bold : WEIGHT.medium }]} numberOfLines={1}>
             {item.title}
           </Text>
           <Text style={[styles.timeText, { color: theme.textTertiary }]}>{timeAgo(item.createdAt, lang)}</Text>
@@ -195,7 +196,7 @@ export default function NotificationsScreen() {
         ListEmptyComponent={
           !notificationsLoading ? (
             <View style={styles.empty}>
-              <MaterialCommunityIcons name="bell-outline" size={52} color={theme.textTertiary} />
+              <Symbol sf="bell" ion="notifications-outline" size={52} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("notifications.noNotifications", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("notifications.noNotificationsDesc", lang)}</Text>
             </View>
@@ -215,26 +216,26 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   markAllRow: { flexDirection: "row", justifyContent: "flex-end", marginTop: 10, marginBottom: 10 },
-  heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
+  heading: { fontSize: 28, fontWeight: "700" },
+  unreadHint: { fontSize: 13, fontWeight: "400", marginTop: 2 },
   markAllBtn: { paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
-  markAllText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  markAllText: { fontSize: 13, fontWeight: "500" },
   hpSection: { borderRadius: 14, padding: 14, marginBottom: 14, gap: 10, borderWidth: 1 },
   hpHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
-  hpTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  hpTitle: { fontSize: 13, fontWeight: "700" },
   hpCard: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   hpDot: { width: 8, height: 8, borderRadius: 4, marginTop: 5, flexShrink: 0 },
-  hpCardTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
-  hpCardBody: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 16, marginTop: 2 },
+  hpCardTitle: { fontSize: 13, fontWeight: "700" },
+  hpCardBody: { fontSize: 12, fontWeight: "400", lineHeight: 16, marginTop: 2 },
   card: { flexDirection: "row", padding: 14, gap: 12, alignItems: "center" },
   iconWrap: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   cardContent: { flex: 1, gap: 4 },
   cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
   notifTitle: { fontSize: 14, flex: 1 },
-  timeText: { fontSize: 11, fontFamily: "Inter_400Regular", flexShrink: 0 },
-  notifBody: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
+  timeText: { fontSize: 11, fontWeight: "400", flexShrink: 0 },
+  notifBody: { fontSize: 13, fontWeight: "400", lineHeight: 18 },
   unreadDot: { width: 8, height: 8, borderRadius: 4, alignSelf: "center", flexShrink: 0 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80, gap: 12 },
-  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
-  emptyDesc: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center" },
+  emptyTitle: { fontSize: 18, fontWeight: "600" },
+  emptyDesc: { fontSize: 14, fontWeight: "400", textAlign: "center" },
 });

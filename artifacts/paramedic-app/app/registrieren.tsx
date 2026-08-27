@@ -50,14 +50,14 @@ export default function RegistrierenScreen() {
 
   return (
     <AuthShell theme={theme} title={t("auth.registerHeading", lang)} body={t("auth.registerBody", lang)}>
-      <AuthField label={t("auth.email", lang)} value={email} onChangeText={setEmail} theme={theme} icon="mail-outline" keyboardType="email-address" autoComplete="email" />
-      <AuthField label={t("auth.usernameOptional", lang)} value={username} onChangeText={setUsername} theme={theme} icon="at-outline" autoComplete="username" />
-      <AuthField label={t("auth.firstNameOptional", lang)} value={firstName} onChangeText={setFirstName} theme={theme} icon="person-outline" autoComplete="name" />
-      <AuthField label={t("auth.lastNameOptional", lang)} value={lastName} onChangeText={setLastName} theme={theme} icon="person-outline" autoComplete="name" />
+      <AuthField label={t("auth.email", lang)} value={email} onChangeText={setEmail} theme={theme} icon="mail-outline" iconSf="envelope" keyboardType="email-address" autoComplete="email" />
+      <AuthField label={t("auth.usernameOptional", lang)} value={username} onChangeText={setUsername} theme={theme} icon="at-outline" iconSf="at" autoComplete="username" />
+      <AuthField label={t("auth.firstNameOptional", lang)} value={firstName} onChangeText={setFirstName} theme={theme} icon="person-outline" iconSf="person" autoComplete="name" />
+      <AuthField label={t("auth.lastNameOptional", lang)} value={lastName} onChangeText={setLastName} theme={theme} icon="person-outline" iconSf="person" autoComplete="name" />
       {joinCodeRequired && (
-        <AuthField label={t("auth.joinCodeLabel", lang)} value={joinCode} onChangeText={setJoinCode} theme={theme} icon="key-outline" autoComplete="username" />
+        <AuthField label={t("auth.joinCodeLabel", lang)} value={joinCode} onChangeText={setJoinCode} theme={theme} icon="key-outline" iconSf="key" autoComplete="username" />
       )}
-      <AuthField label={t("auth.password", lang)} value={password} onChangeText={setPassword} theme={theme} icon="lock-closed-outline" password visible={visible} onToggleVisibility={() => setVisible((v) => !v)} onSubmitEditing={submit} autoComplete="new-password" />
+      <AuthField label={t("auth.password", lang)} value={password} onChangeText={setPassword} theme={theme} icon="lock-closed-outline" iconSf="lock" password visible={visible} onToggleVisibility={() => setVisible((v) => !v)} onSubmitEditing={submit} autoComplete="new-password" />
       <PasswordRequirements password={password} context={{ email, username, firstName, lastName }} theme={theme} lang={lang} />
       {message ? <AuthMessage text={message} theme={theme} /> : null}
       {error ? <AuthMessage text={error} error theme={theme} /> : null}
@@ -72,5 +72,5 @@ export default function RegistrierenScreen() {
 
 const styles = StyleSheet.create({
   secondary: { minHeight: 44, alignItems: "center", justifyContent: "center" },
-  secondaryText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  secondaryText: { fontSize: 14, fontWeight: "600" },
 });

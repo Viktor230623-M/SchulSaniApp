@@ -28,7 +28,7 @@ export default function PasswortVergessenScreen() {
 
   return (
     <AuthShell theme={theme} title={t("auth.forgotHeading", lang)} body={t("auth.forgotBody", lang)}>
-      <AuthField label={t("auth.email", lang)} value={email} onChangeText={setEmail} theme={theme} icon="mail-outline" keyboardType="email-address" autoComplete="email" onSubmitEditing={submit} />
+      <AuthField label={t("auth.email", lang)} value={email} onChangeText={setEmail} theme={theme} icon="mail-outline" iconSf="envelope" keyboardType="email-address" autoComplete="email" onSubmitEditing={submit} />
       {message ? <AuthMessage text={message} theme={theme} /> : null}
       {error ? <AuthMessage text={error} error theme={theme} /> : null}
       <AuthButton label={t("auth.forgotButton", lang)} loading={loading} disabled={!email} onPress={submit} theme={theme} />

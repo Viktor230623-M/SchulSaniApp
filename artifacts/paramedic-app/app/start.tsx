@@ -1,9 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Linking, Pressable, StyleSheet, Text } from "react-native";
 
 import { AuthButton, AuthLink, AuthShell } from "@/components/AuthSurface";
+import { Symbol } from "@/components/Symbol";
 import { getTheme } from "@/constants/theme";
 import { t } from "@/constants/i18n";
 import { confirmAction, notify } from "@/lib/dialog";
@@ -78,7 +78,7 @@ export default function StartScreen() {
         onPress={call112}
         style={({ pressed }) => [styles.emergencyBtn, { borderColor: theme.danger, opacity: pressed ? 0.8 : 1 }]}
       >
-        <Ionicons name="call" size={18} color={theme.danger} />
+        <Symbol sf="phone.fill" ion="call" size={18} color={theme.danger} />
         <Text style={[styles.emergencyText, { color: theme.danger }]}>{t("emergency.call", lang)}</Text>
       </Pressable>
     </AuthShell>
@@ -95,5 +95,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  emergencyText: { fontSize: 16, fontFamily: "Inter_700Bold" },
+  emergencyText: { fontSize: 16, fontWeight: "700" },
 });

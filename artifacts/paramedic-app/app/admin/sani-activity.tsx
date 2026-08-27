@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -16,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTopPad } from "@/hooks/useTopPad";
 import { useRoles } from "@/hooks/useRoles";
 import { GlassLoader } from "@/components/GlassLoader";
+import { Symbol, type IoniconName, type SymbolName } from "@/components/Symbol";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { ActivitySummary, MissionActivityLog, User } from "@/models";
@@ -32,11 +32,11 @@ interface ActivityUser {
   lastActivityAt: string | null;
 }
 
-const ACTION_CONFIG: Record<string, { icon: string; color: string }> = {
-  accepted: { icon: "checkmark-circle", color: "#22C55E" },
-  dismissed: { icon: "close-circle", color: "#EF4444" },
-  unanswered: { icon: "time", color: "#F97316" },
-  completed: { icon: "flag", color: "#3B82F6" },
+const ACTION_CONFIG: Record<string, { icon: IoniconName; sf: SymbolName; color: string }> = {
+  accepted: { icon: "checkmark-circle", sf: "checkmark.circle.fill", color: "#22C55E" },
+  dismissed: { icon: "close-circle", sf: "xmark.circle.fill", color: "#EF4444" },
+  unanswered: { icon: "time", sf: "clock.fill", color: "#F97316" },
+  completed: { icon: "flag", sf: "flag.fill", color: "#3B82F6" },
 };
 
 export default function SaniActivityScreen() {
@@ -153,14 +153,14 @@ export default function SaniActivityScreen() {
               }}
               style={styles.backButton}
             >
-              <Ionicons name="chevron-back" size={28} color={theme.text} />
+              <Symbol sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
             </Pressable>
             <Text style={[styles.headerTitle, { color: theme.text }]}>
               {t("settings.saniActivity", lang)}
             </Text>
           </View>
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Ionicons name="lock-closed-outline" size={52} color={theme.danger} />
+            <Symbol sf="lock" ion="lock-closed-outline" size={52} color={theme.danger} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("common.accessDenied", lang)}</Text>
             <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
               {t("common.error", lang)}
@@ -203,7 +203,7 @@ export default function SaniActivityScreen() {
             }}
             style={styles.backButton}
           >
-            <Ionicons name="chevron-back" size={28} color={theme.text} />
+            <Symbol sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: theme.text }]}>
             {t("settings.saniActivity", lang)}
@@ -212,7 +212,7 @@ export default function SaniActivityScreen() {
 
         {users.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Ionicons name="people-outline" size={52} color={theme.textTertiary} />
+            <Symbol sf="person.2" ion="people-outline" size={52} color={theme.textTertiary} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
               {t("adminActivity.noUsers", lang)}
             </Text>
@@ -252,11 +252,12 @@ export default function SaniActivityScreen() {
                   </View>
                   <View style={styles.cardHeaderRight}>
                     <View style={[styles.statBadge, { backgroundColor: theme.tintLight }]}>
-                      <Ionicons name="document-text-outline" size={12} color={theme.tint} />
+                      <Symbol sf="doc.text" ion="document-text-outline" size={12} color={theme.tint} />
                       <Text style={[styles.statText, { color: theme.tint }]}>{activityUser.totalLogs}</Text>
                     </View>
-                    <Ionicons
-                      name={isExpanded ? "chevron-up" : "chevron-down"}
+                    <Symbol
+                      sf={isExpanded ? "chevron.up" : "chevron.down"}
+                      ion={isExpanded ? "chevron-up" : "chevron-down"}
                       size={18}
                       color={theme.textTertiary}
                     />
@@ -294,8 +295,7 @@ export default function SaniActivityScreen() {
                                   { backgroundColor: actionConfig.color + "20" },
                                 ]}
                               >
-                                <Ionicons
-                                  name={actionConfig.icon as any}
+                                <Symbol sf={actionConfig.sf} ion={actionConfig.icon}
                                   size={14}
                                   color={actionConfig.color}
                                 />
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   backButton: { padding: 4, marginLeft: -4 },
-  headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold", flex: 1 },
+  headerTitle: { fontSize: 28, fontWeight: "700", flex: 1 },
   emptyCard: {
     borderRadius: 16,
     borderWidth: 1,
@@ -345,8 +345,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
-  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
-  emptySubtitle: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center" },
+  emptyTitle: { fontSize: 18, fontWeight: "600" },
+  emptySubtitle: { fontSize: 14, fontWeight: "400", textAlign: "center" },
   card: {
     borderRadius: 16,
     borderWidth: 1,
@@ -374,11 +374,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  avatarText: { fontSize: 14, fontWeight: "700" },
   userInfo: { flex: 1, gap: 4 },
-  userName: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  userName: { fontSize: 15, fontWeight: "600" },
   roleBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, alignSelf: "flex-start" },
-  roleText: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  roleText: { fontSize: 11, fontWeight: "500" },
   cardHeaderRight: { flexDirection: "row", alignItems: "center", gap: 10 },
   statBadge: {
     flexDirection: "row",
@@ -388,12 +388,12 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     gap: 4,
   },
-  statText: { fontSize: 12, fontFamily: "Inter_700Bold" },
+  statText: { fontSize: 12, fontWeight: "700" },
   activitiesContainer: {
     borderTopWidth: 1,
   },
   noActivities: { padding: 20, alignItems: "center" },
-  noActivitiesText: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  noActivitiesText: { fontSize: 14, fontWeight: "400" },
   activitiesList: { paddingHorizontal: 14, paddingBottom: 10, gap: 2 },
   activityRow: {
     flexDirection: "row",
@@ -410,6 +410,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   activityInfo: { flex: 1, gap: 2 },
-  activityTitle: { fontSize: 14, fontFamily: "Inter_500Medium" },
-  activityMeta: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  activityTitle: { fontSize: 14, fontWeight: "500" },
+  activityMeta: { fontSize: 12, fontWeight: "400" },
 });

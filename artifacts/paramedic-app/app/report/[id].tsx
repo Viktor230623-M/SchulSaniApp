@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Sharing from "expo-sharing";
@@ -31,6 +30,7 @@ import type {
 import { CATEGORY_SUGGESTIONS, MEASURE_SUGGESTIONS } from "@/models";
 import ChipTextField from "@/components/ChipTextField";
 import BodyMap, { BODY_REGION_KEYS } from "@/components/BodyMap";
+import { Symbol } from "@/components/Symbol";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
 import {
@@ -634,7 +634,7 @@ export default function ReportScreen() {
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
             style={styles.backBtn}
           >
-            <Ionicons name="chevron-back" size={28} color={theme.text} />
+            <Symbol sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
             {displayTitle ? `${tReport("protocolPrefix")} ${displayTitle}` : tReport("walkinTitle")}
@@ -653,21 +653,22 @@ export default function ReportScreen() {
 
         {isLocked && (
           <View style={[styles.lockedBanner, { backgroundColor: "#22C55E15", borderColor: "#22C55E40" }]}>
-            <Ionicons name="lock-closed" size={14} color="#22C55E" />
+            <Symbol sf="lock.fill" ion="lock-closed" size={14} color="#22C55E" />
             <Text style={[styles.lockedText, { color: "#22C55E" }]}>{tReport("lockedNotice")}</Text>
           </View>
         )}
 
         {/* Disclaimer: keine medizinische Anleitung, Notruf-Hinweis */}
         <View style={[styles.disclaimerCard, { backgroundColor: theme.backgroundTertiary, borderColor: theme.cardBorder }]}>
-          <Ionicons name="medical" size={16} color={theme.tint} />
+          <Symbol sf="cross.case.fill" ion="medical" size={16} color={theme.tint} />
           <Text style={[styles.disclaimerText, { color: theme.textSecondary }]}>{tReport("disclaimer")}</Text>
         </View>
 
         {localDraftStatus && (
           <View style={[styles.disclaimerCard, { backgroundColor: localDraftStatus === "error" ? theme.danger + "14" : theme.tintLight, borderColor: theme.cardBorder }]}>
-            <Ionicons
-              name={localDraftStatus === "error" ? "alert-circle-outline" : "cloud-done-outline"}
+            <Symbol
+              sf={localDraftStatus === "error" ? "exclamationmark.circle" : "checkmark.icloud"}
+              ion={localDraftStatus === "error" ? "alert-circle-outline" : "cloud-done-outline"}
               size={16}
               color={localDraftStatus === "error" ? theme.danger : theme.tint}
             />
@@ -684,7 +685,7 @@ export default function ReportScreen() {
               onPress={handleSharePdf}
               style={[styles.actionBtn, { backgroundColor: theme.tint }]}
             >
-              <Ionicons name="share-outline" size={16} color="#fff" />
+              <Symbol sf="square.and.arrow.up" ion="share-outline" size={16} color="#fff" />
               <Text style={styles.actionBtnText}>{tReport("sharePdf")}</Text>
             </Pressable>
             {(isAuthor || isLeadership) && (
@@ -692,7 +693,7 @@ export default function ReportScreen() {
                 onPress={() => setShowAddendum(true)}
                 style={[styles.actionBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1 }]}
               >
-                <Ionicons name="add-circle-outline" size={16} color={theme.tint} />
+                <Symbol sf="plus.circle" ion="add-circle-outline" size={16} color={theme.tint} />
                 <Text style={[styles.actionBtnText, { color: theme.tint }]}>{tReport("addAddendum")}</Text>
               </Pressable>
             )}
@@ -765,7 +766,7 @@ export default function ReportScreen() {
                 }}
                 style={[styles.callBtn, { borderColor: theme.tint }]}
               >
-                <Ionicons name="call" size={16} color={theme.tint} />
+                <Symbol sf="phone.fill" ion="call" size={16} color={theme.tint} />
                 <Text style={[styles.callBtnText, { color: theme.tint }]}>{emergencyContactPhone.trim()}</Text>
               </Pressable>
             )}
@@ -871,7 +872,7 @@ export default function ReportScreen() {
             style={styles.collapsibleHeader}
           >
             <Text style={[styles.sectionLabelInline, { color: theme.tint }]}>{tReport("sectionVitals")}</Text>
-            <Ionicons name={vitalsExpanded ? "chevron-up" : "chevron-down"} size={18} color={theme.tint} />
+            <Symbol sf={vitalsExpanded ? "chevron.up" : "chevron.down"} ion={vitalsExpanded ? "chevron-up" : "chevron-down"} size={18} color={theme.tint} />
           </Pressable>
           {vitalsExpanded && (
             <View style={{ gap: 8 }}>
@@ -1028,7 +1029,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 4,
   },
-  callBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  callBtnText: { fontSize: 14, fontWeight: "600" },
   container: { flex: 1 },
   headerRow: {
     flexDirection: "row",
@@ -1037,9 +1038,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   backBtn: { padding: 4, marginLeft: -4 },
-  headerTitle: { fontSize: 20, fontFamily: "Inter_700Bold", flex: 1 },
+  headerTitle: { fontSize: 20, fontWeight: "700", flex: 1 },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  statusBadgeText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  statusBadgeText: { fontSize: 12, fontWeight: "600" },
   lockedBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -1049,7 +1050,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 4,
   },
-  lockedText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  lockedText: { fontSize: 13, fontWeight: "500" },
   disclaimerCard: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -1059,7 +1060,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 4,
   },
-  disclaimerText: { flex: 1, fontSize: 12, lineHeight: 17, fontFamily: "Inter_400Regular" },
+  disclaimerText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: "400" },
   actionRow: { flexDirection: "row", gap: 8, marginBottom: 8 },
   actionBtn: {
     flexDirection: "row",
@@ -1069,7 +1070,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
   },
-  actionBtnText: { color: "#fff", fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  actionBtnText: { color: "#fff", fontWeight: "600", fontSize: 13 },
   card: {
     borderRadius: 14,
     borderWidth: 1,
@@ -1079,7 +1080,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.8,
     paddingBottom: 8,
@@ -1088,7 +1089,7 @@ const styles = StyleSheet.create({
   },
   sectionLabelInline: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.8,
     flex: 1,
@@ -1099,27 +1100,27 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   fieldWrap: { gap: 4 },
-  fieldLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  fieldLabel: { fontSize: 12, fontWeight: "500" },
   input: {
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
-    fontFamily: "Inter_400Regular",
+    fontWeight: "400",
   },
   inputMulti: { minHeight: 80, textAlignVertical: "top" },
-  hintText: { fontSize: 12, lineHeight: 17, fontFamily: "Inter_400Regular" },
-  sigNum: { fontSize: 14, fontFamily: "Inter_700Bold", width: 22 },
+  hintText: { fontSize: 12, lineHeight: 17, fontWeight: "400" },
+  sigNum: { fontSize: 14, fontWeight: "700", width: 22 },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1 },
-  chipText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  chipText: { fontSize: 12, fontWeight: "500" },
   painRow: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
   painBtn: { width: 44, height: 44, borderRadius: 8, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  painBtnText: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  painBtnText: { fontSize: 14, fontWeight: "700" },
   addendumItem: { paddingTop: 8, borderTopWidth: 1, gap: 4 },
-  addendumMeta: { fontSize: 11, fontFamily: "Inter_400Regular" },
-  addendumBody: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
+  addendumMeta: { fontSize: 11, fontWeight: "400" },
+  addendumBody: { fontSize: 13, fontWeight: "400", lineHeight: 18 },
   rowBtns: { flexDirection: "row", gap: 8, justifyContent: "flex-end" },
   cancelBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, borderWidth: 1 },
   bottomBtns: { flexDirection: "row", gap: 10, marginTop: 4 },
@@ -1131,7 +1132,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  draftBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  draftBtnText: { fontSize: 15, fontWeight: "600" },
   submitBtn: {
     flex: 1,
     paddingVertical: 14,
@@ -1139,5 +1140,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  submitBtnText: { color: "#fff", fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  submitBtnText: { color: "#fff", fontSize: 15, fontWeight: "600" },
 });

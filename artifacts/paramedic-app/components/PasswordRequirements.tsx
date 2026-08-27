@@ -1,8 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import type { AuthTheme } from "@/components/AuthSurface";
+import { Symbol } from "@/components/Symbol";
 import { t } from "@/constants/i18n";
 import {
   PASSWORD_RULE_ORDER,
@@ -36,8 +36,9 @@ export function PasswordRequirements({ password, context, theme, lang }: Props) 
         const color = untouched ? theme.textTertiary : met ? theme.success : theme.textSecondary;
         return (
           <View key={key} style={styles.row} accessibilityRole="text">
-            <Ionicons
-              name={met ? "checkmark-circle" : "ellipse-outline"}
+            <Symbol
+              sf={met ? "checkmark.circle.fill" : "circle"}
+              ion={met ? "checkmark-circle" : "ellipse-outline"}
               size={15}
               color={color}
             />
@@ -52,5 +53,5 @@ export function PasswordRequirements({ password, context, theme, lang }: Props) 
 const styles = StyleSheet.create({
   list: { gap: 4, marginTop: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: 7 },
-  label: { fontSize: 12, fontFamily: "Inter_400Regular", flexShrink: 1 },
+  label: { fontSize: 12, fontWeight: "400", flexShrink: 1 },
 });

@@ -1,5 +1,4 @@
 import { BlurView } from "expo-blur";
-import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
 import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, {
@@ -56,7 +55,7 @@ export const LEISTE_PLATZ = Platform.OS === "web" ? HOEHE + 24 : 0;
 /** Kleinst- und groesstmoegliche Beschriftungsgroesse in der Leiste. */
 const MIN_LABEL_GROESSE = 7.5;
 const MAX_LABEL_GROESSE = 10;
-// Gemessene mittlere Zeichenbreite von Inter_600SemiBold (0.57-0.61em je
+// Gemessene mittlere Zeichenbreite der halbfetten Systemschrift (0.57-0.61em je
 // Zeichen) plus Puffer: schmal, damit lange Labels wie "Abwesenheit" auf
 // schmalen Geraeten nicht umkippen. adjustsFontSizeToFit schrumpft nur auf
 // iOS; hier rechnet jede Plattform selbst.
@@ -220,24 +219,12 @@ function Glasflaeche({
         </>
       )}
 
-      {/* Ueber dem nativen Glas nur eine leichte Toenung, damit das
-          Themengruen oder -blau durchscheint; Kanten und Glanz bringt der
-          Glass-Effekt selbst mit. */}
-      {/* Diagonaler heller Verlauf: der Specular-Schein, der das Material als
-          Glas lesbar macht statt als matte Scheibe. Ueber dem nativen Glas
-          bleibt er aus -- der Glass-Effekt bringt seinen eigenen Glanz mit. */}
-      {(
-        <LinearGradient
-          colors={
-            dunkel
-              ? ["rgba(255,255,255,0.10)", "rgba(255,255,255,0.02)", "rgba(255,255,255,0)"]
-              : ["rgba(255,255,255,0.20)", "rgba(255,255,255,0.05)", "rgba(255,255,255,0)"]
-          }
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0.7, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
-        />
-      )}
+      {/* Hier lag ein diagonaler weisser Verlauf als "Specular-Schein". Sein
+          eigener Kommentar sagte, ueber echtem Glas bleibe er aus — geschrieben
+          war die Bedingung nie, er lief immer mit. Ein aufgemalter Glanz, der
+          auf nichts reagiert, ist genau das, was eine Flaeche milchig statt
+          glaesern aussehen laesst. Den Schein bringt das Material selbst mit,
+          im Web der Weichzeichner mit Saettigung und die helle Oberkante. */}
 
       {children}
       </View>
@@ -402,6 +389,6 @@ const styles = StyleSheet.create({
     // Etwas Luft zwischen Symbol und Beschriftung -- ohne Abstand sitzen sie
     // aufeinander und die Leiste wirkt auf kleinem Raum gedraengt.
     marginTop: 2,
-    fontFamily: "Inter_600SemiBold",
+    fontWeight: "600",
   },
 });

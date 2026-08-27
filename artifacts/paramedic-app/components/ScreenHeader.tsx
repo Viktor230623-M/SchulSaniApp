@@ -1,9 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { GlassSurface } from "@/components/GlassSurface";
+import { Symbol } from "@/components/Symbol";
 import { t } from "@/constants/i18n";
 import type { AppLanguage } from "@/models";
 import type { ThemeColors } from "@/constants/theme";
@@ -47,7 +47,7 @@ export function ScreenHeader({ title, subtitle, actions, theme, lang, dunkel }: 
           accessibilityLabel={t("tabs.settings", lang)}
         >
           <GlassSurface variant="headerButton" theme={theme} dunkel={dunkel} style={styles.iconBtn}>
-            <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
+            <Symbol sf="gearshape" ion="settings-outline" size={20} color={theme.textSecondary} />
           </GlassSurface>
         </Pressable>
       </View>
@@ -58,7 +58,7 @@ export function ScreenHeader({ title, subtitle, actions, theme, lang, dunkel }: 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 12 },
   titleBlock: { flexShrink: 1, minWidth: 0 },
-  title: { fontSize: 28, fontFamily: "Inter_700Bold" },
+  title: { fontSize: 28, fontWeight: "700" },
   actions: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
 });
