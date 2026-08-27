@@ -1,10 +1,10 @@
-import { BlurView } from "expo-blur";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import React from "react";
-import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, View, type ColorValue, type StyleProp, type ViewStyle } from "react-native";
 
 import { GLASS, type GlassVariant } from "@/constants/glass";
-import { withAlpha, type ThemeColors } from "@/constants/theme";
+import type { ThemeColors } from "@/constants/theme";
+import { semantischeFarben } from "@/constants/tokens";
 import { useReduceTransparency } from "@/hooks/useReduceTransparency";
 
 /** True, sobald das System echtes Liquid Glass zeichnen kann (iOS 26+). */
@@ -17,19 +17,22 @@ interface Props {
   theme: ThemeColors;
   dunkel: boolean;
   /** Deckende Ersatzfarbe, wenn kein Glas gezeichnet werden darf. */
-  fallbackColor?: string;
+  fallbackColor?: ColorValue;
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 }
 
 /**
- * Eine Glasflaeche, drei Stufen.
+ * Eine Glasflaeche, zwei Stufen.
  *
- * iOS 26 zeichnet echtes Liquid Glass aus dem Inhalt dahinter. Auf aelterem
- * iOS gibt es das Material nicht, dort traegt ein Blur die Flaeche. Auf
- * Android, im Web und bei aktivierter Transparenzreduktion bleibt eine
- * deckende Flaeche — halbtransparente Views als Glas-Imitat sehen auf diesen
- * Plattformen falsch aus und kosten beim Scrollen mehr, als sie bringen.
+ * iOS 26 zeichnet echtes Liquid Glass aus dem Inhalt dahinter. Ueberall sonst
+ * steht eine deckende Flaeche in der Systemfarbe.
+ *
+ * Hier lag bis eben ein Nachbau fuer aelteres iOS: eine BlurView mit einer
+ * weissen Tint-Schicht und einem hellen Haarrand darueber. Genau diese
+ * Kombination laesst eine Flaeche milchig aussehen statt glaesern — echtes
+ * Glas holt seine Kante aus der Brechung, nicht aus einem aufgemalten Rand.
+ * Eine ehrliche deckende Flaeche ist besser als eine schlechte Nachahmung.
  *
  * Die Flaeche liegt hinter den Kindern, nicht um sie herum: der Aufrufer
  * bestimmt Groesse und Layout, hier kommt nur der Hintergrund dazu.
@@ -37,17 +40,20 @@ interface Props {
 export function GlassSurface({ variant, theme, dunkel, deckend: immerDeckend, fallbackColor, style, children }: Props) {
   const transparenzReduziert = useReduceTransparency();
   const token = GLASS[variant];
-  const deckend = fallbackColor ?? theme.backgroundTertiary;
 
   const flaeche = StyleSheet.flatten([
     StyleSheet.absoluteFillObject,
     { borderRadius: token.radius, overflow: "hidden" as const },
   ]);
 
-  if (immerDeckend || transparenzReduziert || Platform.OS === "web" || Platform.OS === "android") {
+  if (echtesGlas && !immerDeckend && !transparenzReduziert) {
     return (
       <View style={style}>
-        <View style={[flaeche, { backgroundColor: deckend }]} />
+        <GlassView
+          glassEffectStyle="regular"
+          colorScheme={dunkel ? "dark" : "light"}
+          style={flaeche}
+        />
         {children}
       </View>
     );
@@ -55,27 +61,9 @@ export function GlassSurface({ variant, theme, dunkel, deckend: immerDeckend, fa
 
   return (
     <View style={style}>
-      {echtesGlas ? (
-        <GlassView
-          glassEffectStyle="regular"
-          colorScheme={dunkel ? "dark" : "light"}
-          style={flaeche}
-        />
-      ) : (
-        <BlurView intensity={token.blur} tint={dunkel ? "dark" : "light"} style={flaeche}>
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                backgroundColor: withAlpha(dunkel ? "#FFFFFF" : "#FFFFFF", token.tint),
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: withAlpha("#FFFFFF", token.rand),
-                borderRadius: token.radius,
-              },
-            ]}
-          />
-        </BlurView>
-      )}
+      <View
+        style={[flaeche, { backgroundColor: fallbackColor ?? semantischeFarben(theme).backgroundSecondary }]}
+      />
       {children}
     </View>
   );
