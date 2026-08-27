@@ -17,7 +17,7 @@ import { Symbol } from "@/components/Symbol";
 import { useTopPad } from "@/hooks/useTopPad";
 import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
-import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
+import { getTheme, withAlpha } from "@/constants/theme";
 import ApiService, { ensureCryptoUnlocked } from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
 
@@ -71,8 +71,6 @@ export default function EntsperrenScreen() {
       setBusy(false);
     }
   }
-
-  const dunkel = istDunklesThema(theme.background);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>

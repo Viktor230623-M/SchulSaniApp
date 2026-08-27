@@ -1,6 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
-import { Text } from "react-native";
 import { AuthButton, AuthField, AuthLink, AuthMessage, AuthShell } from "@/components/AuthSurface";
 import { PasswordRequirements } from "@/components/PasswordRequirements";
 import { checkPassword, passwordRuleMessageKey } from "@/constants/passwordPolicy";

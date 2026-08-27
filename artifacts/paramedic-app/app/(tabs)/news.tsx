@@ -1,6 +1,5 @@
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -16,13 +15,11 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useListPadding, useScreenInsets } from "@/hooks/useScreenInsets";
+import { useListPadding } from "@/hooks/useScreenInsets";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { GlassSurface } from "@/components/GlassSurface";
 import { GLASS } from "@/constants/glass";
-import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { DatePickerField } from "@/components/DatePickerField";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -284,7 +281,6 @@ function NewsCard({
 }
 
 export default function NewsScreen() {
-  const insets = useSafeAreaInsets();
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
@@ -553,7 +549,6 @@ export default function NewsScreen() {
   const aktiverChipX = useRef(0);
 
   const listPadding = useListPadding();
-  const screenInsets = useScreenInsets();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>

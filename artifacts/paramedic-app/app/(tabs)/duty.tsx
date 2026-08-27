@@ -17,11 +17,9 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useListPadding } from "@/hooks/useScreenInsets";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { useRoles } from "@/hooks/useRoles";
 import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -274,7 +272,6 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
 }
 
 export default function DutyScreen() {
-  const insets = useSafeAreaInsets();
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);

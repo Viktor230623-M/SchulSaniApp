@@ -100,25 +100,6 @@ export default function SaniActivityScreen() {
     }
   };
 
-  const formatLastActivity = (timestamp: string) => {
-    if (!timestamp) return "-";
-    const date = new Date(timestamp);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return t("time.justNow", lang);
-    if (diffMins < 60) return `${diffMins} min`;
-    if (diffHours < 24) return `${diffHours} h`;
-    if (diffDays < 7) return `${diffDays}d`;
-
-    return date.toLocaleDateString(lang === "de" ? "de-DE" : "en-US", {
-      month: "short",
-      day: "numeric",
-    });
-  };
 
   const formatDate = (timestamp: string) => {
     if (!timestamp) return "-";

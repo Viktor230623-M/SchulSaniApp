@@ -39,7 +39,7 @@ import { appleCardStyle } from "@/components/AppleSurface";
 import { Symbol } from "@/components/Symbol";
 import { useRoles } from "@/hooks/useRoles";
 import { t } from "@/constants/i18n";
-import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
+import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
 import type { AppLanguage, AppTheme, User, Mission, LOARequest } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService, { type AuthIdentityInfo } from "@/services/ApiService";
@@ -61,7 +61,6 @@ export default function SettingsScreen() {
   const theme = getTheme(themeKey);
   const user = useAppStore((s) => s.user);
   const avatarUriMap = useAppStore((s) => s.avatarUriMap);
-  const setTheme = useAppStore((s) => s.setTheme);
   const setDefaultTheme = useAppStore((s) => s.setDefaultTheme);
   const setLanguage = useAppStore((s) => s.setLanguage);
   const setAvatarUri = useAppStore((s) => s.setAvatarUri);

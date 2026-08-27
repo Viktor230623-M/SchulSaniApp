@@ -10,11 +10,9 @@ import {
   Text,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useListPadding } from "@/hooks/useScreenInsets";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { Symbol, type IoniconName, type SymbolName } from "@/components/Symbol";
@@ -94,7 +92,6 @@ function NotifCard({ item, theme, lang }: { item: NotificationItem; theme: Theme
 }
 
 export default function NotificationsScreen() {
-  const insets = useSafeAreaInsets();
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);

@@ -11,7 +11,6 @@ import { getTheme, istDunklesThema } from "@/constants/theme";
 import { useAppStore } from "@/store/useAppStore";
 
 export default function TabLayout() {
-  const isIOS = Platform.OS === "ios";
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);

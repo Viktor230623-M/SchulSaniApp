@@ -13,18 +13,16 @@ import {
   View,
 } from "react-native";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useListPadding } from "@/hooks/useScreenInsets";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
 import { DatePickerField } from "@/components/DatePickerField";
 import { Symbol } from "@/components/Symbol";
-import type { LOARequest, LOAStatus } from "@/models";
-import { confirmAction, notify } from "@/lib/dialog";
+import type { LOAStatus } from "@/models";
+import { notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
 import { localized } from "@/utils/localize";
@@ -58,7 +56,6 @@ function StatusBadge({ status, lang }: { status: LOAStatus; lang: string }) {
 }
 
 export default function LOAScreen() {
-  const insets = useSafeAreaInsets();
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
