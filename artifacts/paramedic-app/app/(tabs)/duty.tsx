@@ -19,6 +19,8 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { useListPadding } from "@/hooks/useScreenInsets";
+import { useScrollKopf } from "@/hooks/useScrollKopf";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useRoles } from "@/hooks/useRoles";
 import { MedicalCross } from "@/components/MedicalCross";
@@ -176,7 +178,7 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
           <Text style={[styles.modalTitle, { color: theme.text }]}>
             {shift ? t("duty.rosterEditTitle", lang) : t("duty.rosterNewTitle", lang)}
           </Text>
-          <ScrollView
+          <KeyboardAwareScrollView
             style={{ maxHeight: 520 }}
             contentContainerStyle={{ gap: 12 }}
             keyboardShouldPersistTaps="handled"
@@ -261,7 +263,7 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
                 <Text style={[styles.modalDeleteText, { color: theme.danger }]}>{t("duty.rosterDelete", lang)}</Text>
               </Pressable>
             )}
-          </ScrollView>
+          </KeyboardAwareScrollView>
           <Pressable onPress={onClose} style={[styles.modalCancel, { borderColor: theme.cardBorder }]}>
             <Text style={[styles.modalCancelText, { color: theme.textSecondary }]}>{t("common.cancel", lang)}</Text>
           </Pressable>
@@ -419,6 +421,7 @@ export default function DutyScreen() {
   }
 
   const listPadding = useListPadding();
+  const { scrollHandler, kopfStil } = useScrollKopf();
 
   const byDay = new Map<string, Shift[]>();
   for (const s of shifts) {
@@ -456,31 +459,11 @@ export default function DutyScreen() {
           ...listPadding,
           gap: 16,
         }}
+        contentInsetAdjustmentBehavior="never"
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
       >
-        <ScreenHeader
-          title={t("duty.title", lang)}
-          theme={theme}
-          lang={lang}
-          dunkel={dunkel}
-          actions={
-            <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("emergency.call", lang)}
-            onPress={() => setEmergencyOpen(true)}
-            style={({ pressed }) => [
-              styles.emergencyBtn,
-              { borderColor: theme.danger, opacity: pressed ? 0.8 : 1 },
-            ]}
-          >
-            <AppIcon weight="bold" sf="phone.fill" ion="call" size={16} color={theme.danger} />
-            <Text style={[styles.emergencyText, { color: theme.danger }]}>{t("emergency.call", lang)}</Text>
-          </Pressable>
-            </>
-          }
-        />
-
         <View style={{ alignItems: "center", gap: 24 }}>
           <MedicalCross size={80} color={isOnDuty ? theme.tint : theme.textTertiary} animate={isOnDuty} />
 
@@ -725,6 +708,28 @@ export default function DutyScreen() {
         </View>
       </ScrollView>
 
+      <ScreenHeader
+        title={t("duty.title", lang)}
+        stil={kopfStil}
+        theme={theme}
+        lang={lang}
+        dunkel={dunkel}
+        actions={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("emergency.call", lang)}
+            onPress={() => setEmergencyOpen(true)}
+            style={({ pressed }) => [
+              styles.emergencyBtn,
+              { opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            <AppIcon weight="bold" sf="phone.fill" ion="call" size={16} color={theme.danger} />
+            <Text style={[styles.emergencyText, { color: theme.danger }]}>{t("emergency.call", lang)}</Text>
+          </Pressable>
+        }
+      />
+
       {modal && (
         <ShiftModal
           shift={modal.shift}
@@ -775,10 +780,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontWeight: "700" },
   emergencyBtn: {
-    minHeight: 40,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1.5,
+    minHeight: 44,
+    paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
