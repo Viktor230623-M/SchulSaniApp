@@ -27,7 +27,9 @@ platform :ios do
       git_url: "https://github.com/Viktor230623-M/SchulSaniApp.git",
       git_branch: "certificates",
       shallow_clone: true,
-      readonly: false
+      readonly: false,
+      keychain_name: "build.keychain",
+      keychain_password: "buildpass"
     )
     gym(
       scheme: ENV["IOS_SCHEME"],
