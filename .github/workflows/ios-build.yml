@@ -95,7 +95,7 @@ jobs:
         working-directory: artifacts/paramedic-app
         run: |
           echo "IOS_SCHEME=$(basename ios/*.xcworkspace .xcworkspace)" >> "$GITHUB_ENV"
-          echo "IOS_WORKSPACE=$(ls ios/*.xcworkspace)" >> "$GITHUB_ENV"
+          echo "IOS_WORKSPACE=$(find . -name '*.xcworkspace' -maxdepth 2 -type d | head -1)" >> "$GITHUB_ENV"
 
       # Der Login-Keychain des Runners ist gesperrt; match braucht eine
       # entsperrte Keychain, um Zertifikate abzulegen.
