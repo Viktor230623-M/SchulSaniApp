@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import type { AuthTheme } from "@/components/AuthSurface";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
 import {
   PASSWORD_RULE_ORDER,
@@ -36,7 +36,7 @@ export function PasswordRequirements({ password, context, theme, lang }: Props) 
         const color = untouched ? theme.textTertiary : met ? theme.success : theme.textSecondary;
         return (
           <View key={key} style={styles.row} accessibilityRole="text">
-            <Symbol
+            <AppIcon
               sf={met ? "checkmark.circle.fill" : "circle"}
               ion={met ? "checkmark-circle" : "ellipse-outline"}
               size={15}

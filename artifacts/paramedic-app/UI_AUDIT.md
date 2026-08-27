@@ -54,8 +54,10 @@ are already installed.
 `AppleSurface` (card style fn, 9 consumers), `AuthSurface` (8), `GlassLoader` (9),
 `MedicalCross` (10), `GlasTabLeiste` (web tab bar), `ScreenHeader` (5 tabs),
 `GlassSurface` (2), `BodyMap`, `ChipTextField`, `DatePickerField`,
-`PasswordRequirements`, `ErrorBoundary`, `ErrorFallback`, `AppGateScreen`,
-`KeyboardAwareScrollViewCompat`, **`WaveBackground` (0 consumers — dead)**.
+`PasswordRequirements`, `ErrorBoundary`, `ErrorFallback`, `AppGateScreen`.
+
+Dead on arrival, 0 consumers each: `WaveBackground`, `KeyboardAwareScrollViewCompat`,
+and outside `components/`, `context/AppContext.tsx` and `constants/colors.ts`.
 
 ---
 
@@ -208,6 +210,9 @@ sites, are both inside scroll content.
 - `components/WaveBackground.tsx` — 48 lines, **zero consumers**. Includes a
   hand-rolled `adjustColor()` hex-math helper and three decorative SVG wave paths
   (itself Rule 3 material, had it been reachable).
+- `context/AppContext.tsx` — 176 lines, zero references anywhere in the repo.
+- `constants/colors.ts` — 41 lines, never imported; duplicates `theme.ts`.
+- `components/KeyboardAwareScrollViewCompat.tsx` — 29 lines, zero consumers.
 - `expo-symbols` — declared, never imported.
 
 ### Rule 6, 7, 14 — **not found.** No colored left-border accent bars, no decorative
@@ -272,7 +277,9 @@ resolved unilaterally.
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | This document | done |
-| 1 | Foundation — color, type, spacing, radii, motion, haptics tokens; rip out Inter; drop `expo-linear-gradient`; Ionicons → SF Symbols | **runs now** |
+| 1a | Rip out Inter; drop `expo-linear-gradient`; Ionicons → SF Symbols | done |
+| 1b | Token module written (color, type, spacing, radii, motion, haptics) | written, **not adopted** |
+| 1c | Screens rewired onto the tokens | **GATED — moves layout, needs a simulator** |
 | 2 | Chrome and materials — native header, large titles, scroll edge effect | **GATED — no simulator** |
 | 3 | Gauntlet per surface, blind A/B | **GATED — no reference screenshots, no simulator** |
 | 4 §2 | Copy pass | **runs now** |

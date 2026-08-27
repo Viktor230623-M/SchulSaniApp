@@ -15,7 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import { useTopPad } from "@/hooks/useTopPad";
 import { t } from "@/constants/i18n";
 import { getTheme, withAlpha } from "@/constants/theme";
@@ -103,7 +103,7 @@ export default function NameBestaetigenScreen() {
 
             {!!error && (
               <View style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
-                <Symbol sf="exclamationmark.circle.fill" ion="alert-circle" size={16} color={theme.danger} />
+                <AppIcon sf="exclamationmark.circle.fill" ion="alert-circle" size={16} color={theme.danger} />
                 <Text style={[styles.errorText, { color: theme.danger }]}>{error}</Text>
               </View>
             )}

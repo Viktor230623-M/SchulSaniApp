@@ -3,7 +3,7 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { GlassSurface } from "@/components/GlassSurface";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
 import type { AppLanguage } from "@/models";
 import type { ThemeColors } from "@/constants/theme";
@@ -47,7 +47,7 @@ export function ScreenHeader({ title, subtitle, actions, theme, lang, dunkel }: 
           accessibilityLabel={t("tabs.settings", lang)}
         >
           <GlassSurface variant="headerButton" theme={theme} dunkel={dunkel} style={styles.iconBtn}>
-            <Symbol sf="gearshape" ion="settings-outline" size={20} color={theme.textSecondary} />
+            <AppIcon sf="gearshape" ion="settings-outline" size={20} color={theme.textSecondary} />
           </GlassSurface>
         </Pressable>
       </View>

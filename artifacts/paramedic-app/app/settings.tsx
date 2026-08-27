@@ -36,7 +36,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
 import { appleCardStyle } from "@/components/AppleSurface";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import { useRoles } from "@/hooks/useRoles";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
@@ -481,7 +481,7 @@ export default function SettingsScreen() {
           hitSlop={8}
           style={styles.backBtn}
         >
-          <Symbol sf="chevron.left" ion="chevron-back" size={26} color={theme.tint} />
+          <AppIcon sf="chevron.left" ion="chevron-back" size={26} color={theme.tint} />
         </Pressable>
         <Text style={[styles.heading, { color: theme.text }]}>{t("settings.title", lang)}</Text>
       </View>
@@ -498,7 +498,7 @@ export default function SettingsScreen() {
             </View>
           )}
           <View style={[styles.avatarEdit, { backgroundColor: theme.tint }]}>
-            <Symbol sf="camera.fill" ion="camera" size={12} color="#fff" />
+            <AppIcon sf="camera.fill" ion="camera" size={12} color="#fff" />
           </View>
         </Pressable>
 
@@ -528,7 +528,7 @@ export default function SettingsScreen() {
       >
         <View style={styles.sectionHeaderRow}>
           <View style={styles.adminHeaderLeft}>
-            <Symbol sf="key" ion="key-outline" size={16} color={theme.tint} />
+            <AppIcon sf="key" ion="key-outline" size={16} color={theme.tint} />
             <Text style={[styles.sectionTitle, { color: theme.text }]}>{t("settings.signInMethods", lang)}</Text>
           </View>
         </View>
@@ -564,7 +564,7 @@ export default function SettingsScreen() {
               accessibilityLabel={`${identity.displayName}, ${t("settings.linkedOn", lang).replace("{date}", new Date(identity.createdAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-US"))}`}
             >
               <View style={[styles.identityIcon, { backgroundColor: theme.tintLight }]}>
-                <Symbol
+                <AppIcon
                   sf="globe" ion="globe-outline"
                   size={18}
                   color={theme.tint}
@@ -592,11 +592,11 @@ export default function SettingsScreen() {
                   {removingIdentity === identity.id ? (
                     <ActivityIndicator size="small" color={theme.danger} />
                   ) : (
-                    <Symbol sf="trash" ion="trash-outline" size={18} color={theme.danger} />
+                    <AppIcon sf="trash" ion="trash-outline" size={18} color={theme.danger} />
                   )}
                 </Pressable>
               ) : (
-                <Symbol sf="checkmark.circle.fill" ion="checkmark-circle" size={20} color={theme.success} />
+                <AppIcon sf="checkmark.circle.fill" ion="checkmark-circle" size={20} color={theme.success} />
               )}
             </View>
           ))
@@ -635,7 +635,7 @@ export default function SettingsScreen() {
           <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
             {t("settings.activityLog", lang)}
           </Text>
-          <Symbol sf={showActivityLog ? "chevron.up" : "chevron.down"} ion={showActivityLog ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
+          <AppIcon sf={showActivityLog ? "chevron.up" : "chevron.down"} ion={showActivityLog ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
         </Pressable>
         {showActivityLog && (
           loadingActivityLog ? (
@@ -646,7 +646,7 @@ export default function SettingsScreen() {
             activityLogData.map((item, index) => (
               <View key={item.id || index} style={[styles.activityRow, { borderTopColor: theme.cardBorder }]}>
                 <View style={[styles.activityIcon, { backgroundColor: item.type === "mission" ? withAlpha("#DC2626", 0.14) : withAlpha("#2563EB", 0.14) }]}>
-                  <Symbol sf={item.type === "mission" ? "cross.case.fill" : "calendar"} ion={item.type === "mission" ? "medical" : "calendar-outline"} size={14} color={item.type === "mission" ? "#DC2626" : "#2563EB"} />
+                  <AppIcon sf={item.type === "mission" ? "cross.case.fill" : "calendar"} ion={item.type === "mission" ? "medical" : "calendar-outline"} size={14} color={item.type === "mission" ? "#DC2626" : "#2563EB"} />
                 </View>
                 <View style={styles.activityInfo}>
                   <Text style={[styles.activityTitle, { color: theme.text }]} numberOfLines={1}>
@@ -716,7 +716,7 @@ export default function SettingsScreen() {
             <View style={[styles.themePreview, { backgroundColor: th.color, borderColor: th.border }]} />
             <Text style={[styles.themeLabel, { color: theme.text }]}>{th.label}</Text>
             {themeKey === th.key && (
-              <Symbol sf="checkmark.circle.fill" ion="checkmark-circle" size={18} color={theme.tint} />
+              <AppIcon sf="checkmark.circle.fill" ion="checkmark-circle" size={18} color={theme.tint} />
             )}
           </Pressable>
         ))}
@@ -755,7 +755,7 @@ export default function SettingsScreen() {
                 { backgroundColor: theme.tint, opacity: pressed ? 0.7 : 1 },
               ]}
             >
-              <Symbol sf="bell" ion="notifications-outline" size={16} color="#fff" />
+              <AppIcon sf="bell" ion="notifications-outline" size={16} color="#fff" />
               <Text style={styles.approveBtnText}>{t("settings.notificationsEnable", lang)}</Text>
             </Pressable>
           )}
@@ -772,7 +772,7 @@ export default function SettingsScreen() {
               <View style={[styles.countBadge, { backgroundColor: theme.tintLight }]}>
                 <Text style={[styles.countText, { color: theme.tint }]}>{allUsers.length}</Text>
               </View>
-              <Symbol sf={showUsers ? "chevron.up" : "chevron.down"} ion={showUsers ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
+              <AppIcon sf={showUsers ? "chevron.up" : "chevron.down"} ion={showUsers ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
             </View>
           </Pressable>
           {showUsers && (
@@ -814,7 +814,7 @@ export default function SettingsScreen() {
             <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
               {t("settings.saniActivity", lang)}
             </Text>
-            <Symbol sf={showSaniActivity ? "chevron.up" : "chevron.down"} ion={showSaniActivity ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
+            <AppIcon sf={showSaniActivity ? "chevron.up" : "chevron.down"} ion={showSaniActivity ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
           </Pressable>
           {showSaniActivity && (
             loadingSaniActivity ? (
@@ -859,10 +859,10 @@ export default function SettingsScreen() {
               style={styles.sectionHeaderRow}
             >
               <View style={styles.adminHeaderLeft}>
-                <Symbol sf="key" ion="key-outline" size={13} color={theme.textTertiary} />
+                <AppIcon sf="key" ion="key-outline" size={13} color={theme.textTertiary} />
                 <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>Rollen</Text>
               </View>
-              <Symbol sf="chevron.right" ion="chevron-forward" size={16} color={theme.textTertiary} />
+              <AppIcon sf="chevron.right" ion="chevron-forward" size={16} color={theme.textTertiary} />
             </Pressable>
           )}
 
@@ -875,10 +875,10 @@ export default function SettingsScreen() {
               style={styles.sectionHeaderRow}
             >
               <View style={styles.adminHeaderLeft}>
-                <Symbol sf="archivebox" ion="archive-outline" size={13} color={theme.textTertiary} />
+                <AppIcon sf="archivebox" ion="archive-outline" size={13} color={theme.textTertiary} />
                 <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("settings.dataExport", lang)}</Text>
               </View>
-              <Symbol sf="chevron.right" ion="chevron-forward" size={16} color={theme.textTertiary} />
+              <AppIcon sf="chevron.right" ion="chevron-forward" size={16} color={theme.textTertiary} />
             </Pressable>
           )}
 
@@ -890,7 +890,7 @@ export default function SettingsScreen() {
             style={styles.sectionHeaderRow}
           >
             <View style={styles.adminHeaderLeft}>
-              <Symbol sf="checkmark.shield" ion="shield-checkmark-outline" size={13} color={theme.textTertiary} />
+              <AppIcon sf="checkmark.shield" ion="shield-checkmark-outline" size={13} color={theme.textTertiary} />
               <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("settings.userManagement", lang)}</Text>
             </View>
             <View style={styles.rowRight}>
@@ -899,7 +899,7 @@ export default function SettingsScreen() {
                   <Text style={styles.pendingCountText}>{pendingUsers.length}</Text>
                 </View>
               )}
-              <Symbol sf={showAdmin ? "chevron.up" : "chevron.down"} ion={showAdmin ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
+              <AppIcon sf={showAdmin ? "chevron.up" : "chevron.down"} ion={showAdmin ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
             </View>
           </Pressable>
 
@@ -924,7 +924,7 @@ export default function SettingsScreen() {
               ) : pendingUsers.length === 0 ? (
                 <View style={styles.adminEmptyRow}>
                   <View style={styles.adminEmptyIcon}>
-                    <Symbol sf="checkmark.circle" ion="checkmark-circle-outline" size={20} color="#16A34A" />
+                    <AppIcon sf="checkmark.circle" ion="checkmark-circle-outline" size={20} color="#16A34A" />
                   </View>
                   <Text style={[styles.emptyText, { color: theme.textTertiary }]}>{t("settings.allAccountsApproved", lang)}</Text>
                 </View>
@@ -985,7 +985,7 @@ export default function SettingsScreen() {
                           <ActivityIndicator color="#fff" size="small" />
                         ) : (
                           <>
-                            <Symbol sf="checkmark.circle" ion="checkmark-circle-outline" size={16} color="#fff" />
+                            <AppIcon sf="checkmark.circle" ion="checkmark-circle-outline" size={16} color="#fff" />
                             <Text style={styles.approveBtnText}>{t("settings.approve", lang)}</Text>
                           </>
                         )}
@@ -1033,7 +1033,7 @@ export default function SettingsScreen() {
                               onPress={() => startCorrect(u)}
                               style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
                             >
-                              <Symbol sf="pencil" ion="pencil-outline" size={16} color={theme.textSecondary} />
+                              <AppIcon sf="pencil" ion="pencil-outline" size={16} color={theme.textSecondary} />
                             </Pressable>
                           )}
                           {canRemove ? (
@@ -1041,7 +1041,7 @@ export default function SettingsScreen() {
                               onPress={() => handleDeleteUser(u.id, formatFullName(u.firstName, u.lastName))}
                               style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
                             >
-                              <Symbol sf="trash" ion="trash-outline" size={16} color={theme.danger} />
+                              <AppIcon sf="trash" ion="trash-outline" size={16} color={theme.danger} />
                             </Pressable>
                           ) : (
                             <View style={[styles.selfTag, { backgroundColor: theme.backgroundTertiary }]}>
@@ -1128,7 +1128,7 @@ export default function SettingsScreen() {
           { backgroundColor: withAlpha(theme.danger, 0.12), opacity: pressed ? 0.8 : 1 },
         ]}
       >
-        <Symbol sf="rectangle.portrait.and.arrow.right" ion="log-out-outline" size={20} color="#EF4444" />
+        <AppIcon sf="arrow.right.square" ion="log-out-outline" size={20} color="#EF4444" />
         <Text style={styles.logoutText}>{t("settings.logout", lang)}</Text>
       </Pressable>
 
@@ -1139,27 +1139,27 @@ export default function SettingsScreen() {
           { borderWidth: 1, borderColor: withAlpha(theme.danger, 0.35), opacity: pressed ? 0.8 : 1 },
         ]}
       >
-        <Symbol sf="trash" ion="trash-outline" size={20} color="#EF4444" />
+        <AppIcon sf="trash" ion="trash-outline" size={20} color="#EF4444" />
         <Text style={styles.logoutText}>{t("settings.deleteAccount", lang)}</Text>
       </Pressable>
 
       {/* Datenverschluesselung — verstaendlich fuer alle, Details aufklappbar. */}
       <View style={[styles.privacySection, appleCardStyle(theme)]}>
         <View style={[styles.cryptoStatusRow, { backgroundColor: withAlpha("#16A34A", 0.12) }]}>
-          <Symbol sf="checkmark.shield.fill" ion="shield-checkmark" size={20} color="#16A34A" />
+          <AppIcon sf="checkmark.shield.fill" ion="shield-checkmark" size={20} color="#16A34A" />
           <Text style={[styles.cryptoStatusText, { color: theme.text }]}>{t("crypto.settingsStatus", lang)}</Text>
         </View>
 
         <View style={styles.cryptoRow}>
-          <Symbol sf="iphone" ion="phone-portrait-outline" size={18} color={theme.tint} />
+          <AppIcon sf="iphone" ion="phone-portrait-outline" size={18} color={theme.tint} />
           <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWhat", lang)}</Text>
         </View>
         <View style={styles.cryptoRow}>
-          <Symbol sf="lock" ion="lock-closed-outline" size={18} color={theme.tint} />
+          <AppIcon sf="lock" ion="lock-closed-outline" size={18} color={theme.tint} />
           <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWhen", lang)}</Text>
         </View>
         <View style={styles.cryptoRow}>
-          <Symbol sf="eye.slash" ion="eye-off-outline" size={18} color={theme.tint} />
+          <AppIcon sf="eye.slash" ion="eye-off-outline" size={18} color={theme.tint} />
           <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWho", lang)}</Text>
         </View>
 
@@ -1170,7 +1170,7 @@ export default function SettingsScreen() {
           style={styles.cryptoDetailsToggle}
         >
           <Text style={[styles.cryptoDetailsToggleText, { color: theme.tint }]}>{t("crypto.settingsDetailsTitle", lang)}</Text>
-          <Symbol sf={showCryptoDetails ? "chevron.up" : "chevron.down"} ion={showCryptoDetails ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} />
+          <AppIcon sf={showCryptoDetails ? "chevron.up" : "chevron.down"} ion={showCryptoDetails ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} />
         </Pressable>
         {showCryptoDetails && (
           <Text style={[styles.cryptoDetails, { color: theme.textTertiary }]}>{t("crypto.settingsDetails", lang)}</Text>
@@ -1182,7 +1182,7 @@ export default function SettingsScreen() {
             accessibilityRole="button"
             style={({ pressed }) => [styles.cryptoManageBtn, { borderColor: theme.tint, opacity: pressed ? 0.7 : 1 }]}
           >
-            <Symbol sf="key" ion="key-outline" size={16} color={theme.tint} />
+            <AppIcon sf="key" ion="key-outline" size={16} color={theme.tint} />
             <Text style={[styles.cryptoManageBtnText, { color: theme.tint }]}>{t("crypto.settingsManage", lang)}</Text>
           </Pressable>
         )}
@@ -1196,9 +1196,9 @@ export default function SettingsScreen() {
           accessibilityLabel={t("settings.privacyRequestHint", lang)}
           style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
         >
-          <Symbol sf="person" ion="person-outline" size={20} color={theme.tint} />
+          <AppIcon sf="person" ion="person-outline" size={20} color={theme.tint} />
           <Text style={[styles.privacyText, { color: theme.tint }]}>{t("settings.privacyRequest", lang)}</Text>
-          <Symbol sf="chevron.right" ion="chevron-forward" size={16} color={theme.textTertiary} />
+          <AppIcon sf="chevron.right" ion="chevron-forward" size={16} color={theme.textTertiary} />
         </Pressable>
         <Pressable
           onPress={() => Linking.openURL(PRIVACY_URL)}
@@ -1206,9 +1206,9 @@ export default function SettingsScreen() {
           accessibilityLabel={t("settings.privacyHint", lang)}
           style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
         >
-          <Symbol sf="checkmark.shield" ion="shield-checkmark-outline" size={20} color={theme.tint} />
+          <AppIcon sf="checkmark.shield" ion="shield-checkmark-outline" size={20} color={theme.tint} />
           <Text style={[styles.privacyText, { color: theme.tint }]}>{t("settings.privacy", lang)}</Text>
-          <Symbol sf="arrow.up.forward.square" ion="open-outline" size={16} color={theme.textTertiary} />
+          <AppIcon sf="arrow.up.forward.square" ion="open-outline" size={16} color={theme.textTertiary} />
         </Pressable>
         <Pressable
           onPress={() => Linking.openURL(IMPRESSUM_URL)}
@@ -1216,9 +1216,9 @@ export default function SettingsScreen() {
           accessibilityLabel={t("settings.impressumHint", lang)}
           style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
         >
-          <Symbol sf="doc.text" ion="document-text-outline" size={20} color={theme.tint} />
+          <AppIcon sf="doc.text" ion="document-text-outline" size={20} color={theme.tint} />
           <Text style={[styles.privacyText, { color: theme.tint }]}>{t("settings.impressum", lang)}</Text>
-          <Symbol sf="arrow.up.forward.square" ion="open-outline" size={16} color={theme.textTertiary} />
+          <AppIcon sf="arrow.up.forward.square" ion="open-outline" size={16} color={theme.textTertiary} />
         </Pressable>
       </View>
 

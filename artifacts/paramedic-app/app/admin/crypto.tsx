@@ -1,4 +1,4 @@
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -112,7 +112,7 @@ export default function CryptoScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + topPad }]}>
         <Pressable onPress={() => router.back()} hitSlop={8} style={styles.backBtn}>
-          <Symbol sf="chevron.left" ion="chevron-back" size={26} color={theme.text} />
+          <AppIcon sf="chevron.left" ion="chevron-back" size={26} color={theme.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: theme.text }]}>{t("crypto.title", lang)}</Text>
       </View>
@@ -136,7 +136,7 @@ export default function CryptoScreen() {
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
                 <>
-                  <Symbol sf="key" ion="key-outline" size={16} color="#fff" />
+                  <AppIcon sf="key" ion="key-outline" size={16} color="#fff" />
                   <Text style={styles.primaryBtnText}>{t("crypto.dekCreate", lang)}</Text>
                 </>
               )}

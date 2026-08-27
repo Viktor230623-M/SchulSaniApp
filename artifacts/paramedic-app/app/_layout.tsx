@@ -62,6 +62,14 @@ function RootLayoutNav() {
   const cryptoLocked = useAppStore((s) => s.cryptoLocked);
   const profileConfirmedAt = user?.profileConfirmedAt;
   const { gate } = useAppGate();
+
+  // Der Splash-Screen bleibt, bis die Sitzung geprueft ist. Frueher hielt ihn
+  // das Nachladen der vier Inter-Schnitte so lange oben; ohne mitgelieferte
+  // Schrift muss die Bedingung ausgeschrieben werden, sonst blitzt zwischen
+  // Splash und Inhalt der Ladebildschirm auf.
+  useEffect(() => {
+    if (authStatus !== "loading" || gate.status !== "ok") SplashScreen.hideAsync();
+  }, [authStatus, gate.status]);
   const needsProfileConfirmation = authStatus === "authed" && profileConfirmedAt === null;
   const needsPasswordChange = authStatus === "authed" && user?.mustChangePassword === true;
 
@@ -142,9 +150,7 @@ function RootLayoutNav() {
 
   // Solange die Sitzung geprueft wird, weder Anwendung noch Anmeldung zeigen —
   // ein angemeldeter Nutzer soll dabei nicht kurz den Login-Bildschirm sehen.
-  // Der Splash-Screen ist zu diesem Zeitpunkt in aller Regel schon ausgeblendet
-  // (das haengt in RootLayout allein an fontsLoaded/fontError), hier lag deshalb
-  // bisher eine leere Flaeche.
+  // Der Splash-Screen liegt so lange darueber, siehe oben.
   if (authStatus === "loading") {
     return (
       <View style={[styles.laden, { backgroundColor: theme.background }]}>
@@ -204,14 +210,6 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
-  // Die App zeichnet mit der Systemschrift und laedt keine mit. Frueher hing
-  // der Splash-Screen an vier Inter-Schnitten, samt Zeitlimit fuer den Fall,
-  // dass das Laden in einem Schulnetz haengt. Ohne mitgelieferte Schrift gibt
-  // es weder das Warten noch den Notausgang.
-  useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
-
   return (
     <SafeAreaProvider>
       <ErrorBoundary onError={(error, stack) => recordCrash(error, stack)}>

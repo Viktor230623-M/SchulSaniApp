@@ -3,9 +3,9 @@ import type { TextStyle } from "react-native";
 /**
  * Die Textstufen von iOS bei der Standard-Textgroesse.
  *
- * Vorher lagen 17 Schriftgroessen im Code; die haeufigste war 13 (Apples
- * Fussnote), die Lesegroesse 17 kam genau einmal vor. Das ist die Skala einer
- * Webseite, nicht die einer iOS-App.
+ * Im Code stehen 18 Schriftgroessen; die haeufigste ist 13 (Apples Fussnote),
+ * die Lesegroesse 17 kommt genau einmal vor. Das ist die Skala einer Webseite,
+ * nicht die einer iOS-App. Die Bildschirme ziehen noch nicht von hier.
  *
  * Kein fontFamily und kein letterSpacing, beides mit Absicht: ohne Angabe
  * zeichnet iOS San Francisco, das ab 20pt selbst auf den enger gesetzten

@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTopPad } from "@/hooks/useTopPad";
 import { useRoles } from "@/hooks/useRoles";
 import { GlassLoader } from "@/components/GlassLoader";
-import { Symbol, type IoniconName, type SymbolName } from "@/components/Symbol";
+import { AppIcon, type IoniconName, type SymbolName } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { ActivitySummary, MissionActivityLog, User } from "@/models";
@@ -134,14 +134,14 @@ export default function SaniActivityScreen() {
               }}
               style={styles.backButton}
             >
-              <Symbol sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
+              <AppIcon sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
             </Pressable>
             <Text style={[styles.headerTitle, { color: theme.text }]}>
               {t("settings.saniActivity", lang)}
             </Text>
           </View>
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Symbol sf="lock" ion="lock-closed-outline" size={52} color={theme.danger} />
+            <AppIcon sf="lock" ion="lock-closed-outline" size={52} color={theme.danger} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("common.accessDenied", lang)}</Text>
             <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
               {t("common.error", lang)}
@@ -184,7 +184,7 @@ export default function SaniActivityScreen() {
             }}
             style={styles.backButton}
           >
-            <Symbol sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
+            <AppIcon sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: theme.text }]}>
             {t("settings.saniActivity", lang)}
@@ -193,7 +193,7 @@ export default function SaniActivityScreen() {
 
         {users.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Symbol sf="person.2" ion="people-outline" size={52} color={theme.textTertiary} />
+            <AppIcon sf="person.2" ion="people-outline" size={52} color={theme.textTertiary} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
               {t("adminActivity.noUsers", lang)}
             </Text>
@@ -233,10 +233,10 @@ export default function SaniActivityScreen() {
                   </View>
                   <View style={styles.cardHeaderRight}>
                     <View style={[styles.statBadge, { backgroundColor: theme.tintLight }]}>
-                      <Symbol sf="doc.text" ion="document-text-outline" size={12} color={theme.tint} />
+                      <AppIcon sf="doc.text" ion="document-text-outline" size={12} color={theme.tint} />
                       <Text style={[styles.statText, { color: theme.tint }]}>{activityUser.totalLogs}</Text>
                     </View>
-                    <Symbol
+                    <AppIcon
                       sf={isExpanded ? "chevron.up" : "chevron.down"}
                       ion={isExpanded ? "chevron-up" : "chevron-down"}
                       size={18}
@@ -276,7 +276,7 @@ export default function SaniActivityScreen() {
                                   { backgroundColor: actionConfig.color + "20" },
                                 ]}
                               >
-                                <Symbol sf={actionConfig.sf} ion={actionConfig.icon}
+                                <AppIcon sf={actionConfig.sf} ion={actionConfig.icon}
                                   size={14}
                                   color={actionConfig.color}
                                 />

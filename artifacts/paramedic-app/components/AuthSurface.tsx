@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
-import { Symbol, type IoniconName, type SymbolName } from "@/components/Symbol";
+import { AppIcon, type IoniconName, type SymbolName } from "@/components/AppIcon";
 import { useTopPad } from "@/hooks/useTopPad";
 import { getTheme, withAlpha } from "@/constants/theme";
 import { APP_NAME } from "@/constants/appConfig";
@@ -89,7 +89,7 @@ export function AuthField({
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <View style={[styles.inputWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
-        <Symbol sf={iconSf} ion={icon} size={19} color={theme.textTertiary} />
+        <AppIcon sf={iconSf} ion={icon} size={19} color={theme.textTertiary} />
         <TextInput
           value={value}
           onChangeText={onChangeText}
@@ -106,7 +106,7 @@ export function AuthField({
         />
         {password && onToggleVisibility && (
           <Pressable accessibilityRole="button" accessibilityLabel={visible ? t("auth.hidePassword", lang) : t("auth.showPassword", lang)} onPress={onToggleVisibility} style={styles.iconButton}>
-            <Symbol sf={visible ? "eye.slash" : "eye"} ion={visible ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
+            <AppIcon sf={visible ? "eye.slash" : "eye"} ion={visible ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
           </Pressable>
         )}
       </View>
@@ -131,7 +131,7 @@ export function AuthButton({ label, loading, disabled, onPress, theme }: { label
 export function AuthMessage({ text, error, theme }: { text: string; error?: boolean; theme: AuthTheme }) {
   return (
     <View style={[styles.message, { backgroundColor: error ? withAlpha(theme.danger, 0.12) : withAlpha(theme.tint, 0.12) }]} accessibilityLiveRegion="polite">
-      <Symbol sf={error ? "exclamationmark.circle" : "checkmark.circle"} ion={error ? "alert-circle-outline" : "checkmark-circle-outline"} size={18} color={error ? theme.danger : theme.tint} />
+      <AppIcon sf={error ? "exclamationmark.circle" : "checkmark.circle"} ion={error ? "alert-circle-outline" : "checkmark-circle-outline"} size={18} color={error ? theme.danger : theme.tint} />
       <Text style={[styles.messageText, { color: error ? theme.danger : theme.text }]}>{text}</Text>
     </View>
   );

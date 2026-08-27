@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { Linking, Pressable, StyleSheet, Text } from "react-native";
 
 import { AuthButton, AuthLink, AuthShell } from "@/components/AuthSurface";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import { getTheme } from "@/constants/theme";
 import { t } from "@/constants/i18n";
 import { confirmAction, notify } from "@/lib/dialog";
@@ -78,7 +78,7 @@ export default function StartScreen() {
         onPress={call112}
         style={({ pressed }) => [styles.emergencyBtn, { borderColor: theme.danger, opacity: pressed ? 0.8 : 1 }]}
       >
-        <Symbol sf="phone.fill" ion="call" size={18} color={theme.danger} />
+        <AppIcon sf="phone.fill" ion="call" size={18} color={theme.danger} />
         <Text style={[styles.emergencyText, { color: theme.danger }]}>{t("emergency.call", lang)}</Text>
       </Pressable>
     </AuthShell>

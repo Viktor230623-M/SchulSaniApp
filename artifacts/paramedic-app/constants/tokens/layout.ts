@@ -1,9 +1,10 @@
 /**
  * Abstaende und Radien.
  *
- * Vorher lagen rund 700 Zahlen fuer padding/margin/gap im Code, 285 davon
- * neben dem 4er-Raster, dazu 20 verschiedene Eckradien (darunter 13, 9, 5, 3,
- * 17, 26, 44).
+ * Im Code stehen rund 700 Zahlen fuer padding/margin/gap, 285 davon neben dem
+ * 4er-Raster, dazu 20 verschiedene Eckradien (darunter 13, 9, 5, 3, 17, 26,
+ * 44). Die Bildschirme ziehen noch nicht von hier — das Umstellen verschiebt
+ * Layout und braucht einen Simulator.
  */
 
 export const SPACE = {

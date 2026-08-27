@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import { useTopPad } from "@/hooks/useTopPad";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
@@ -33,7 +33,7 @@ export default function NotFoundScreen() {
               { backgroundColor: theme.tint, opacity: pressed ? 0.85 : 1 },
             ]}
           >
-            <Symbol sf="house" ion="home-outline" size={18} color="#fff" />
+            <AppIcon sf="house" ion="home-outline" size={18} color="#fff" />
             <Text style={styles.buttonText}>{t("common.backHome", lang)}</Text>
           </Pressable>
         </View>

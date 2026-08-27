@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
 import { GlassLoader } from "@/components/GlassLoader";
-import { Symbol, type IoniconName, type SymbolName } from "@/components/Symbol";
+import { AppIcon, type IoniconName, type SymbolName } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { MissionActivityLog } from "@/models";
@@ -143,7 +143,7 @@ export default function ActivityLogScreen() {
             }}
             style={styles.backButton}
           >
-            <Symbol sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
+            <AppIcon sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: theme.text }]}>
             {t("settings.activityLog", lang)}
@@ -152,7 +152,7 @@ export default function ActivityLogScreen() {
 
         {weekKeys.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Symbol sf="clock" ion="time-outline" size={52} color={theme.textTertiary} />
+            <AppIcon sf="clock" ion="time-outline" size={52} color={theme.textTertiary} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
               {t("activityLog.noActivity", lang)}
             </Text>
@@ -177,7 +177,7 @@ export default function ActivityLogScreen() {
                 >
                   <Pressable onPress={() => toggleWeek(weekKey)} style={styles.cardHeader}>
                     <View style={styles.cardHeaderLeft}>
-                      <Symbol
+                      <AppIcon
                         sf={isExpanded ? "chevron.down" : "chevron.right"}
                         ion={isExpanded ? "chevron-down" : "chevron-forward"}
                         size={20}
@@ -212,7 +212,7 @@ export default function ActivityLogScreen() {
                                 { backgroundColor: actionConfig.color + "20" },
                               ]}
                             >
-                              <Symbol sf={actionConfig.sf} ion={actionConfig.icon}
+                              <AppIcon sf={actionConfig.sf} ion={actionConfig.icon}
                                 size={16}
                                 color={actionConfig.color}
                               />

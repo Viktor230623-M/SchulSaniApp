@@ -1,5 +1,5 @@
 import { reloadAppAsync } from "expo";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import React, { useState } from "react";
 import {
   Modal,
@@ -73,7 +73,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
             },
           ]}
         >
-          <Symbol sf="exclamationmark.circle.fill" ion="alert-circle" size={20} color={theme.text} />
+          <AppIcon sf="exclamationmark.circle.fill" ion="alert-circle" size={20} color={theme.text} />
         </Pressable>
       ) : null}
 
@@ -139,7 +139,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
                     { opacity: pressed ? 0.6 : 1 },
                   ]}
                 >
-                  <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
+                  <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
                 </Pressable>
               </View>
 

@@ -236,7 +236,7 @@ const translations = {
       medium: "Mittel",
       low: "Niedrig",
       noMissions: "Keine Einsätze",
-      noMissionsDesc: "Neue Einsätze erscheinen hier, sobald die Leitstelle sie ausloest.",
+      noMissionsDesc: "Neue Einsätze erscheinen hier, sobald die Leitstelle sie auslöst.",
       loadError: "Einsätze konnten nicht geladen werden",
       loadErrorDesc: "Prüfe deine Internetverbindung und versuche es erneut. Im Ernstfall immer zuerst den Notruf 112 wählen.",
       createTitle: "Neuer Einsatz",

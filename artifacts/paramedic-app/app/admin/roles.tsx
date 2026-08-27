@@ -1,4 +1,4 @@
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -271,7 +271,7 @@ export default function RolesScreen() {
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
             style={styles.backBtn}
           >
-            <Symbol sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
+            <AppIcon sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: theme.text }]}>{t("settings.manageRoles", lang)}</Text>
         </View>
@@ -280,7 +280,7 @@ export default function RolesScreen() {
           <RoleSkeleton theme={theme} />
         ) : loadError ? (
           <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Symbol sf="icloud.slash" ion="cloud-offline-outline" size={40} color={theme.textTertiary} />
+            <AppIcon sf="icloud.slash" ion="cloud-offline-outline" size={40} color={theme.textTertiary} />
             <Text style={[styles.stateTitle, { color: theme.text }]}>{t("settings.rolesLoadError", lang)}</Text>
             <Pressable
               accessibilityRole="button"
@@ -288,13 +288,13 @@ export default function RolesScreen() {
               onPress={loadRoles}
               style={[styles.primaryBtn, { backgroundColor: theme.tint }]}
             >
-              <Symbol sf="arrow.clockwise" ion="refresh" size={16} color="#fff" />
+              <AppIcon sf="arrow.clockwise" ion="refresh" size={16} color="#fff" />
               <Text style={styles.primaryBtnText}>{t("common.retry", lang)}</Text>
             </Pressable>
           </View>
         ) : roles.length === 0 ? (
           <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Symbol sf="person.2" ion="people-outline" size={40} color={theme.textTertiary} />
+            <AppIcon sf="person.2" ion="people-outline" size={40} color={theme.textTertiary} />
             <Text style={[styles.stateTitle, { color: theme.text }]}>{t("settings.rolesEmpty", lang)}</Text>
             <Text style={[styles.stateBody, { color: theme.textSecondary }]}>{t("settings.rolesEmptyHint", lang)}</Text>
             <Pressable
@@ -303,7 +303,7 @@ export default function RolesScreen() {
               onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCreating(true); }}
               style={[styles.primaryBtn, { backgroundColor: theme.tint }]}
             >
-              <Symbol sf="plus" ion="add" size={16} color="#fff" />
+              <AppIcon sf="plus" ion="add" size={16} color="#fff" />
               <Text style={styles.primaryBtnText}>{t("settings.createRole", lang)}</Text>
             </Pressable>
           </View>
@@ -333,13 +333,13 @@ export default function RolesScreen() {
                         {roleDescription(role, lang)}
                       </Text>
                       <View style={styles.roleMetaRow}>
-                        <Symbol sf="person" ion="person-outline" size={13} color={theme.textTertiary} />
+                        <AppIcon sf="person" ion="person-outline" size={13} color={theme.textTertiary} />
                         <Text style={[styles.roleMeta, { color: theme.textTertiary }]}>
                           {role.userCount} {t("settings.userCount", lang)}
                         </Text>
                       </View>
                     </View>
-                    <Symbol sf={expanded ? "chevron.up" : "chevron.down"} ion={expanded ? "chevron-up" : "chevron-down"} size={18} color={theme.textTertiary} />
+                    <AppIcon sf={expanded ? "chevron.up" : "chevron.down"} ion={expanded ? "chevron-up" : "chevron-down"} size={18} color={theme.textTertiary} />
                   </Pressable>
 
                   <View style={styles.actionRow}>
@@ -349,7 +349,7 @@ export default function RolesScreen() {
                       onPress={() => startEdit(role)}
                       style={[styles.smallBtn, { borderColor: theme.cardBorder }]}
                     >
-                      <Symbol sf="pencil" ion="pencil-outline" size={15} color={theme.text} />
+                      <AppIcon sf="pencil" ion="pencil-outline" size={15} color={theme.text} />
                       <Text style={[styles.smallBtnText, { color: theme.text }]}>{t("common.edit", lang)}</Text>
                     </Pressable>
                     {!role.isSystem && (
@@ -364,7 +364,7 @@ export default function RolesScreen() {
                           <ActivityIndicator size="small" color={theme.danger} />
                         ) : (
                           <>
-                            <Symbol sf="trash" ion="trash-outline" size={15} color={theme.danger} />
+                            <AppIcon sf="trash" ion="trash-outline" size={15} color={theme.danger} />
                             <Text style={[styles.smallBtnText, { color: theme.danger }]}>{t("common.delete", lang)}</Text>
                           </>
                         )}
@@ -441,7 +441,7 @@ export default function RolesScreen() {
                                     disabled={locked}
                                     style={[styles.permRow, { opacity: locked ? 0.5 : 1 }]}
                                   >
-                                    <Symbol
+                                    <AppIcon
                                       sf={checked ? "checkmark.square.fill" : "square"}
                                       ion={checked ? "checkbox" : "square-outline"}
                                       size={22}
@@ -521,7 +521,7 @@ export default function RolesScreen() {
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCreating(true); }}
                 style={[styles.addBtn, { borderColor: theme.tint }]}
               >
-                <Symbol sf="plus" ion="add" size={18} color={theme.tint} />
+                <AppIcon sf="plus" ion="add" size={18} color={theme.tint} />
                 <Text style={[styles.addBtnText, { color: theme.tint }]}>{t("settings.createRole", lang)}</Text>
               </Pressable>
             )}

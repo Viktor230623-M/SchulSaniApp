@@ -30,7 +30,7 @@ import type {
 import { CATEGORY_SUGGESTIONS, MEASURE_SUGGESTIONS } from "@/models";
 import ChipTextField from "@/components/ChipTextField";
 import BodyMap, { BODY_REGION_KEYS } from "@/components/BodyMap";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
 import {
@@ -634,7 +634,7 @@ export default function ReportScreen() {
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
             style={styles.backBtn}
           >
-            <Symbol sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
+            <AppIcon sf="chevron.left" ion="chevron-back" size={28} color={theme.text} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
             {displayTitle ? `${tReport("protocolPrefix")} ${displayTitle}` : tReport("walkinTitle")}
@@ -653,20 +653,20 @@ export default function ReportScreen() {
 
         {isLocked && (
           <View style={[styles.lockedBanner, { backgroundColor: "#22C55E15", borderColor: "#22C55E40" }]}>
-            <Symbol sf="lock.fill" ion="lock-closed" size={14} color="#22C55E" />
+            <AppIcon sf="lock.fill" ion="lock-closed" size={14} color="#22C55E" />
             <Text style={[styles.lockedText, { color: "#22C55E" }]}>{tReport("lockedNotice")}</Text>
           </View>
         )}
 
         {/* Disclaimer: keine medizinische Anleitung, Notruf-Hinweis */}
         <View style={[styles.disclaimerCard, { backgroundColor: theme.backgroundTertiary, borderColor: theme.cardBorder }]}>
-          <Symbol sf="cross.case.fill" ion="medical" size={16} color={theme.tint} />
+          <AppIcon sf="cross.case.fill" ion="medical" size={16} color={theme.tint} />
           <Text style={[styles.disclaimerText, { color: theme.textSecondary }]}>{tReport("disclaimer")}</Text>
         </View>
 
         {localDraftStatus && (
           <View style={[styles.disclaimerCard, { backgroundColor: localDraftStatus === "error" ? theme.danger + "14" : theme.tintLight, borderColor: theme.cardBorder }]}>
-            <Symbol
+            <AppIcon
               sf={localDraftStatus === "error" ? "exclamationmark.circle" : "checkmark.icloud"}
               ion={localDraftStatus === "error" ? "alert-circle-outline" : "cloud-done-outline"}
               size={16}
@@ -685,7 +685,7 @@ export default function ReportScreen() {
               onPress={handleSharePdf}
               style={[styles.actionBtn, { backgroundColor: theme.tint }]}
             >
-              <Symbol sf="square.and.arrow.up" ion="share-outline" size={16} color="#fff" />
+              <AppIcon sf="square.and.arrow.up" ion="share-outline" size={16} color="#fff" />
               <Text style={styles.actionBtnText}>{tReport("sharePdf")}</Text>
             </Pressable>
             {(isAuthor || isLeadership) && (
@@ -693,7 +693,7 @@ export default function ReportScreen() {
                 onPress={() => setShowAddendum(true)}
                 style={[styles.actionBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1 }]}
               >
-                <Symbol sf="plus.circle" ion="add-circle-outline" size={16} color={theme.tint} />
+                <AppIcon sf="plus.circle" ion="add-circle-outline" size={16} color={theme.tint} />
                 <Text style={[styles.actionBtnText, { color: theme.tint }]}>{tReport("addAddendum")}</Text>
               </Pressable>
             )}
@@ -766,7 +766,7 @@ export default function ReportScreen() {
                 }}
                 style={[styles.callBtn, { borderColor: theme.tint }]}
               >
-                <Symbol sf="phone.fill" ion="call" size={16} color={theme.tint} />
+                <AppIcon sf="phone.fill" ion="call" size={16} color={theme.tint} />
                 <Text style={[styles.callBtnText, { color: theme.tint }]}>{emergencyContactPhone.trim()}</Text>
               </Pressable>
             )}
@@ -872,7 +872,7 @@ export default function ReportScreen() {
             style={styles.collapsibleHeader}
           >
             <Text style={[styles.sectionLabelInline, { color: theme.tint }]}>{tReport("sectionVitals")}</Text>
-            <Symbol sf={vitalsExpanded ? "chevron.up" : "chevron.down"} ion={vitalsExpanded ? "chevron-up" : "chevron-down"} size={18} color={theme.tint} />
+            <AppIcon sf={vitalsExpanded ? "chevron.up" : "chevron.down"} ion={vitalsExpanded ? "chevron-up" : "chevron-down"} size={18} color={theme.tint} />
           </Pressable>
           {vitalsExpanded && (
             <View style={{ gap: 8 }}>

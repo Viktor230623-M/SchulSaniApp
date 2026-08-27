@@ -14,8 +14,9 @@ interface Props {
   size: number;
   color: ColorValue;
   /**
-   * Strichstaerke. Sollte zum Gewicht des Textes daneben passen: ein Symbol in
-   * "regular" neben halbfetter Schrift liest sich duenn.
+   * Strichstaerke. Muss zum Gewicht des Textes daneben passen, sonst liest das
+   * Symbol duenn. Steht bis zum Durchgang ueber die Bildschirme ueberall auf
+   * dem Vorgabewert.
    */
   weight?: SymbolWeight;
   style?: StyleProp<ViewStyle>;
@@ -36,8 +37,14 @@ interface Props {
  * native View, Ionicons ist ein Schriftzeichen. Ohne gesetzte Groesse nehmen
  * beide unterschiedlich viel Platz, und jede Zeile, in der ein Symbol neben
  * Text sitzt, verschoebe sich beim Wechsel der Plattform.
+ *
+ * Falle: der fallback-Zweig von SymbolView greift nur, wenn es gar keine
+ * native View gibt — auf iOS also nie. Ein Name, den die iOS-Version nicht
+ * kennt, bleibt dort einfach leer. Das Ziel ist iOS 15.1, jeder hier
+ * eingesetzte Name muss also bis dahin zurueckreichen; der Compiler prueft
+ * die Schreibweise, nicht ab wann es das Symbol gibt.
  */
-export function Symbol({ sf, ion, size, color, weight = "regular", style, accessible }: Props) {
+export function AppIcon({ sf, ion, size, color, weight = "regular", style, accessible }: Props) {
   if (Platform.OS === "ios") {
     return (
       <SymbolView
@@ -47,7 +54,6 @@ export function Symbol({ sf, ion, size, color, weight = "regular", style, access
         weight={weight}
         resizeMode="scaleAspectFit"
         accessible={accessible}
-        fallback={<Ionicons name={ion} size={size} color={color as string} />}
         style={[{ width: size, height: size }, style]}
       />
     );

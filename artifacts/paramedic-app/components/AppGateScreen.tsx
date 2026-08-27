@@ -1,4 +1,4 @@
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import React from "react";
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -25,7 +25,7 @@ export function AppGateScreen({ gate }: { gate: Extract<AppGateState, { status: 
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <Symbol sf={cfg.sf} ion={cfg.icon} size={64} color={theme.tint} />
+      <AppIcon sf={cfg.sf} ion={cfg.icon} size={64} color={theme.tint} />
       <Text style={[styles.title, { color: theme.text }]}>{cfg.title}</Text>
       <Text style={[styles.desc, { color: theme.textSecondary }]}>{cfg.desc}</Text>
       {gate.status === "update" && (

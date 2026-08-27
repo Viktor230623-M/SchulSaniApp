@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import { useTopPad } from "@/hooks/useTopPad";
 import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
@@ -52,7 +52,7 @@ export default function FreischaltungWartenScreen() {
         {/* Status-Karte — ruhig, informativ, kein Fehler */}
         <View style={[styles.card, appleCardStyle(theme)]}>
           <View style={[styles.iconRow, { backgroundColor: withAlpha(theme.tint, 0.08) }]}>
-            <Symbol
+            <AppIcon
               sf={istDunklesThema(theme.background) ? "moon" : "clock"}
               ion={istDunklesThema(theme.background) ? "moon-outline" : "time-outline"}
               size={48}
@@ -70,7 +70,7 @@ export default function FreischaltungWartenScreen() {
 
           {!viaOidc && email ? (
             <View style={[styles.hintRow, { backgroundColor: withAlpha(theme.tint, 0.06) }]}>
-              <Symbol sf="envelope" ion="mail-outline" size={18} color={theme.textTertiary} />
+              <AppIcon sf="envelope" ion="mail-outline" size={18} color={theme.textTertiary} />
               <Text style={[styles.hintText, { color: theme.textSecondary }]}>
                 {t("auth.approvalPendingEmailHint", lang).replace("{email}", email)}
               </Text>
@@ -79,7 +79,7 @@ export default function FreischaltungWartenScreen() {
 
           {viaOidc && (
             <View style={[styles.hintRow, { backgroundColor: withAlpha(theme.tint, 0.06) }]}>
-              <Symbol sf="checkmark.circle" ion="checkmark-circle-outline" size={18} color={theme.tint} />
+              <AppIcon sf="checkmark.circle" ion="checkmark-circle-outline" size={18} color={theme.tint} />
               <Text style={[styles.hintText, { color: theme.textSecondary }]}>
                 {t("auth.approvalPendingIdentityVerified", lang)}
               </Text>

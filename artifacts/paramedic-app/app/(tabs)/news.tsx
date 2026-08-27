@@ -23,7 +23,7 @@ import { GLASS } from "@/constants/glass";
 import { GlassLoader } from "@/components/GlassLoader";
 import { DatePickerField } from "@/components/DatePickerField";
 import { appleCardStyle } from "@/components/AppleSurface";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
 import { zeitAnzeige, zeitZiffern, zeitZuHHMM } from "@/utils/zeit";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
@@ -129,7 +129,7 @@ function NewsCard({
     >
       <View style={styles.cardRow}>
         <View style={[styles.catBadge, { backgroundColor: withAlpha(cat.color, 0.14) }]}>
-          <Symbol sf={cat.sf} ion={cat.icon} size={12} color={cat.color} />
+          <AppIcon sf={cat.sf} ion={cat.icon} size={12} color={cat.color} />
           <Text style={[styles.catText, { color: cat.color }]}>{cat.label}</Text>
         </View>
         <StatusChip status={item.status} lang={lang} />
@@ -138,7 +138,7 @@ function NewsCard({
         )}
         {canDelete && (
           <Pressable onPress={handleDelete} hitSlop={8} style={styles.deleteIconBtn}>
-            <Symbol sf="trash" ion="trash-outline" size={15} color={theme.textTertiary} />
+            <AppIcon sf="trash" ion="trash-outline" size={15} color={theme.textTertiary} />
           </Pressable>
         )}
       </View>
@@ -149,12 +149,12 @@ function NewsCard({
       {isMeeting && (
         <View style={[styles.meetingBox, { backgroundColor: withAlpha("#8B5CF6", 0.08), borderColor: "#8B5CF6" + "33" }]}>
           <View style={styles.meetingRow}>
-            <Symbol sf="calendar" ion="calendar" size={15} color="#8B5CF6" />
+            <AppIcon sf="calendar" ion="calendar" size={15} color="#8B5CF6" />
             <Text style={[styles.meetingText, { color: theme.text }]}>{fmtMeetingWhen(item, lang)}</Text>
           </View>
           {item.meetingLocation ? (
             <View style={styles.meetingRow}>
-              <Symbol sf="location" ion="location-outline" size={15} color="#8B5CF6" />
+              <AppIcon sf="location" ion="location-outline" size={15} color="#8B5CF6" />
               <Text style={[styles.meetingText, { color: theme.textSecondary }]}>{item.meetingLocation}</Text>
             </View>
           ) : null}
@@ -168,7 +168,7 @@ function NewsCard({
                   { backgroundColor: item.signedUp ? theme.backgroundTertiary : "#8B5CF6", borderColor: "#8B5CF6" },
                 ]}
               >
-                <Symbol sf={item.signedUp ? "checkmark.circle.fill" : "person.badge.plus"} ion={item.signedUp ? "checkmark-circle" : "person-add"} size={14} color={item.signedUp ? theme.text : "#fff"} />
+                <AppIcon sf={item.signedUp ? "checkmark.circle.fill" : "person.badge.plus"} ion={item.signedUp ? "checkmark-circle" : "person-add"} size={14} color={item.signedUp ? theme.text : "#fff"} />
                 <Text style={[styles.meetingSignText, { color: item.signedUp ? theme.text : "#fff" }]}>
                   {item.signedUp ? t("news.meetingSignOut", lang) : t("news.meetingSignUp", lang)}
                 </Text>
@@ -182,7 +182,7 @@ function NewsCard({
                 <Text style={[styles.meetingCountText, { color: theme.textSecondary }]}>
                   {t("news.meetingParticipants", lang).replace("{n}", String(participants.length))}
                 </Text>
-                <Symbol sf={showParticipants ? "chevron.up" : "chevron.down"} ion={showParticipants ? "chevron-up" : "chevron-down"} size={13} color={theme.textTertiary} />
+                <AppIcon sf={showParticipants ? "chevron.up" : "chevron.down"} ion={showParticipants ? "chevron-up" : "chevron-down"} size={13} color={theme.textTertiary} />
               </Pressable>
             </View>
           )}
@@ -192,7 +192,7 @@ function NewsCard({
               hitSlop={8}
               style={styles.meetingNotifyRow}
             >
-              <Symbol sf={item.meetingNotifyOnSignup ? "bell.fill" : "bell.slash"} ion={item.meetingNotifyOnSignup ? "notifications" : "notifications-off-outline"} size={13} color={theme.textTertiary} />
+              <AppIcon sf={item.meetingNotifyOnSignup ? "bell.fill" : "bell.slash"} ion={item.meetingNotifyOnSignup ? "notifications" : "notifications-off-outline"} size={13} color={theme.textTertiary} />
               <Text style={[styles.meetingNotifyText, { color: theme.textTertiary }]}>
                 {item.meetingNotifyOnSignup ? t("news.meetingNotifyOn", lang) : t("news.meetingNotifyOff", lang)}
               </Text>
@@ -213,7 +213,7 @@ function NewsCard({
           )}
           {meetingEnded && (
             <View style={styles.meetingEndedRow}>
-              <Symbol sf="clock" ion="time-outline" size={13} color={theme.textTertiary} />
+              <AppIcon sf="clock" ion="time-outline" size={13} color={theme.textTertiary} />
               <Text style={[styles.meetingEndedText, { color: theme.textTertiary }]}>{t("news.meetingEnded", lang)}</Text>
             </View>
           )}
@@ -228,7 +228,7 @@ function NewsCard({
 
       {item.rejectionReason && (
         <View style={[styles.rejectionBox, { backgroundColor: withAlpha("#EF4444", 0.1) }]}>
-          <Symbol sf="exclamationmark.circle.fill" ion="alert-circle" size={13} color="#EF4444" />
+          <AppIcon sf="exclamationmark.circle.fill" ion="alert-circle" size={13} color="#EF4444" />
           <Text style={styles.rejectionText}>
             {canModerate
               ? `${t("news.statusRejected", lang)}: ${item.rejectionReason}`
@@ -603,7 +603,7 @@ export default function NewsScreen() {
                       fallbackColor={theme.tint}
                       style={styles.iconBtn}
                     >
-                      <Symbol sf="plus" ion="add" size={20} color={glasAktiv ? theme.tint : "#fff"} />
+                      <AppIcon sf="plus" ion="add" size={20} color={glasAktiv ? theme.tint : "#fff"} />
                     </GlassSurface>
                   </Pressable>
                 </>
@@ -657,7 +657,7 @@ export default function NewsScreen() {
         ListEmptyComponent={
           !newsLoading ? (
             <View style={styles.empty}>
-              <Symbol sf="newspaper" ion="newspaper-outline" size={52} color={theme.textTertiary} />
+              <AppIcon sf="newspaper" ion="newspaper-outline" size={52} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("news.noNews", lang)}</Text>
             </View>
           ) : (
@@ -692,7 +692,7 @@ export default function NewsScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.newArticle", lang)}</Text>
             <Pressable onPress={() => setShowCreate(false)}>
-              <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
+              <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
@@ -720,7 +720,7 @@ export default function NewsScreen() {
               style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 120, textAlignVertical: "top" }]}
             />
             <View style={[styles.meetingToggleRow, { borderColor: isMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: isMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}>
-              <Symbol sf="calendar" ion="calendar" size={18} color={isMeeting ? "#8B5CF6" : theme.textTertiary} />
+              <AppIcon sf="calendar" ion="calendar" size={18} color={isMeeting ? "#8B5CF6" : theme.textTertiary} />
               <Text style={[styles.meetingToggleText, { color: isMeeting ? "#8B5CF6" : theme.text }]}>
                 {t("news.meetingToggle", lang)}
               </Text>
@@ -779,7 +779,7 @@ export default function NewsScreen() {
                   style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
                 />
                 <View style={styles.meetingNotifyToggle}>
-                  <Symbol sf={meetingNotify ? "bell.fill" : "bell.slash"} ion={meetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={meetingNotify ? "#8B5CF6" : theme.textTertiary} />
+                  <AppIcon sf={meetingNotify ? "bell.fill" : "bell.slash"} ion={meetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={meetingNotify ? "#8B5CF6" : theme.textTertiary} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.meetingToggleText, { color: meetingNotify ? "#8B5CF6" : theme.text }]}>{t("news.meetingNotify", lang)}</Text>
                     <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.meetingNotifyHint", lang)}</Text>
@@ -814,7 +814,7 @@ export default function NewsScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.rejectTitle", lang)}</Text>
             <Pressable onPress={() => setRejectNewsId(null)}>
-              <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
+              <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
@@ -844,7 +844,7 @@ export default function NewsScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.editTitle", lang)}</Text>
             <Pressable onPress={() => setEditItem(null)}>
-              <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
+              <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
@@ -872,7 +872,7 @@ export default function NewsScreen() {
               style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 120, textAlignVertical: "top" }]}
             />
             <View style={[styles.meetingToggleRow, { borderColor: editIsMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: editIsMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}>
-              <Symbol sf="calendar" ion="calendar" size={18} color={editIsMeeting ? "#8B5CF6" : theme.textTertiary} />
+              <AppIcon sf="calendar" ion="calendar" size={18} color={editIsMeeting ? "#8B5CF6" : theme.textTertiary} />
               <Text style={[styles.meetingToggleText, { color: editIsMeeting ? "#8B5CF6" : theme.text }]}>
                 {t("news.meetingToggle", lang)}
               </Text>
@@ -931,7 +931,7 @@ export default function NewsScreen() {
                   style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
                 />
                 <View style={styles.meetingNotifyToggle}>
-                  <Symbol sf={editMeetingNotify ? "bell.fill" : "bell.slash"} ion={editMeetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={editMeetingNotify ? "#8B5CF6" : theme.textTertiary} />
+                  <AppIcon sf={editMeetingNotify ? "bell.fill" : "bell.slash"} ion={editMeetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={editMeetingNotify ? "#8B5CF6" : theme.textTertiary} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.meetingToggleText, { color: editMeetingNotify ? "#8B5CF6" : theme.text }]}>{t("news.meetingNotify", lang)}</Text>
                     <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.meetingNotifyHint", lang)}</Text>

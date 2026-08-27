@@ -20,7 +20,7 @@ import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
 import { DatePickerField } from "@/components/DatePickerField";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import type { LOAStatus } from "@/models";
 import { notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
@@ -205,7 +205,7 @@ export default function LOAScreen() {
                     onPress={() => setShowCreate(true)}
                     style={[styles.iconBtn, { backgroundColor: theme.tint }]}
                   >
-                    <Symbol sf="plus" ion="add" size={20} color="#fff" />
+                    <AppIcon sf="plus" ion="add" size={20} color="#fff" />
                   </Pressable>
                 ) : null
               }
@@ -240,7 +240,7 @@ export default function LOAScreen() {
         ListEmptyComponent={
           !loading ? (
             <View style={styles.empty}>
-              <Symbol sf="calendar" ion="calendar-outline" size={52} color={theme.textTertiary} />
+              <AppIcon sf="calendar" ion="calendar-outline" size={52} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("loa.noRequests", lang)}</Text>
             </View>
           ) : (
@@ -297,7 +297,7 @@ export default function LOAScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.modalTitle", lang)}</Text>
             <Pressable onPress={() => setShowCreate(false)}>
-              <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
+              <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
@@ -337,7 +337,7 @@ export default function LOAScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.rejectTitle", lang)}</Text>
             <Pressable onPress={() => setRejectId(null)}>
-              <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
+              <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <View style={{ padding: 20, gap: 14 }}>
@@ -366,7 +366,7 @@ export default function LOAScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.appealModalTitle", lang)}</Text>
             <Pressable onPress={() => setAppealId(null)}>
-              <Symbol sf="xmark" ion="close" size={24} color={theme.text} />
+              <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
           <View style={{ padding: 20, gap: 14 }}>

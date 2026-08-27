@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import { useTopPad } from "@/hooks/useTopPad";
 import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
@@ -87,7 +87,7 @@ export default function EntsperrenScreen() {
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View style={styles.iconRow}>
             <View style={[styles.iconBox, { backgroundColor: theme.tintLight }]}>
-              <Symbol sf="lock" ion="lock-closed-outline" size={22} color={theme.tint} />
+              <AppIcon sf="lock" ion="lock-closed-outline" size={22} color={theme.tint} />
             </View>
             <View style={styles.copy}>
               <Text style={[styles.cardTitle, { color: theme.text }]}>
@@ -119,13 +119,13 @@ export default function EntsperrenScreen() {
               hitSlop={8}
               style={styles.secretToggle}
             >
-              <Symbol sf={showSecret ? "eye.slash" : "eye"} ion={showSecret ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
+              <AppIcon sf={showSecret ? "eye.slash" : "eye"} ion={showSecret ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
             </Pressable>
           </View>
 
           {!!error && (
             <View style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
-              <Symbol sf="exclamationmark.circle.fill" ion="alert-circle" size={18} color={theme.danger} />
+              <AppIcon sf="exclamationmark.circle.fill" ion="alert-circle" size={18} color={theme.danger} />
               <Text style={[styles.errorText, { color: theme.danger }]}>{error}</Text>
             </View>
           )}
@@ -142,7 +142,7 @@ export default function EntsperrenScreen() {
               <ActivityIndicator color="#fff" size="small" />
             ) : (
               <>
-                <Symbol sf="key" ion="key-outline" size={18} color="#fff" />
+                <AppIcon sf="key" ion="key-outline" size={18} color="#fff" />
                 <Text style={styles.unlockBtnText}>
                   {hasKeypair === false ? t("crypto.setupButton", lang) : t("crypto.unlockButton", lang)}
                 </Text>

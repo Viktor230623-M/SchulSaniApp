@@ -15,7 +15,7 @@ import { useListPadding } from "@/hooks/useScreenInsets";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
-import { Symbol, type IoniconName, type SymbolName } from "@/components/Symbol";
+import { AppIcon, type IoniconName, type SymbolName } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
 import { WEIGHT } from "@/constants/tokens";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
@@ -54,7 +54,7 @@ function HighPriorityBanner({ items, theme, lang }: { items: NotificationItem[];
   return (
     <View style={[styles.hpSection, { backgroundColor: theme.danger + "20", borderColor: theme.danger + "40" }]}>
       <View style={styles.hpHeader}>
-        <Symbol sf="exclamationmark.triangle.fill" ion="warning" size={16} color={theme.danger} />
+        <AppIcon sf="exclamationmark.triangle.fill" ion="warning" size={16} color={theme.danger} />
         <Text style={[styles.hpTitle, { color: theme.danger }]}>{t("notifications.highPriority", lang)}</Text>
       </View>
       {items.map((n) => (
@@ -75,7 +75,7 @@ function NotifCard({ item, theme, lang }: { item: NotificationItem; theme: Theme
   return (
     <View style={[styles.card, appleCardStyle(theme), { borderColor: !item.isRead ? theme.tint + "44" : theme.cardBorder }]}>
       <View style={[styles.iconWrap, { backgroundColor: withAlpha(conf.color, 0.14) }]}>
-        <Symbol sf={conf.sf} ion={conf.icon} size={20} color={conf.color} />
+        <AppIcon sf={conf.sf} ion={conf.icon} size={20} color={conf.color} />
       </View>
       <View style={styles.cardContent}>
         <View style={styles.cardTop}>
@@ -193,7 +193,7 @@ export default function NotificationsScreen() {
         ListEmptyComponent={
           !notificationsLoading ? (
             <View style={styles.empty}>
-              <Symbol sf="bell" ion="notifications-outline" size={52} color={theme.textTertiary} />
+              <AppIcon sf="bell" ion="notifications-outline" size={52} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("notifications.noNotifications", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("notifications.noNotificationsDesc", lang)}</Text>
             </View>

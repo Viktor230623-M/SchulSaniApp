@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
 import { PasswordRequirements } from "@/components/PasswordRequirements";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import { checkPassword, passwordRuleMessageKey } from "@/constants/passwordPolicy";
 import { useTopPad } from "@/hooks/useTopPad";
 import { t } from "@/constants/i18n";
@@ -94,7 +94,7 @@ export default function PasswortWechselnScreen() {
 
             {!!error && (
               <View style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
-                <Symbol sf="exclamationmark.circle.fill" ion="alert-circle" size={16} color={theme.danger} />
+                <AppIcon sf="exclamationmark.circle.fill" ion="alert-circle" size={16} color={theme.danger} />
                 <Text style={[styles.errorText, { color: theme.danger }]}>{error}</Text>
               </View>
             )}

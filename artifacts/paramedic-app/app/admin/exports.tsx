@@ -1,4 +1,4 @@
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import * as Haptics from "expo-haptics";
 import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
@@ -147,7 +147,7 @@ export default function ExportsScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + topPad }]}>
         <Pressable onPress={() => router.back()} hitSlop={8} style={styles.backBtn}>
-          <Symbol sf="chevron.left" ion="chevron-back" size={26} color={theme.text} />
+          <AppIcon sf="chevron.left" ion="chevron-back" size={26} color={theme.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: theme.text }]}>{t("settings.dataExport", lang)}</Text>
       </View>
@@ -180,7 +180,7 @@ export default function ExportsScreen() {
 
         {/* Warnung */}
         <View style={[styles.warnCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <Symbol sf="exclamationmark.triangle" ion="warning-outline" size={20} color={theme.warning ?? theme.tint} />
+          <AppIcon sf="exclamationmark.triangle" ion="warning-outline" size={20} color={theme.warning ?? theme.tint} />
           <Text style={[styles.warnText, { color: theme.textSecondary }]}>{t("settings.exportWarnDelete", lang)}</Text>
         </View>
 
@@ -194,7 +194,7 @@ export default function ExportsScreen() {
             <ActivityIndicator color="#fff" />
           ) : (
             <>
-              <Symbol sf="arrow.down.circle" ion="download-outline" size={18} color="#fff" />
+              <AppIcon sf="arrow.down.circle" ion="download-outline" size={18} color="#fff" />
               <Text style={styles.createBtnText}>{t("settings.exportNow", lang)}</Text>
             </>
           )}
@@ -239,7 +239,7 @@ export default function ExportsScreen() {
                       <ActivityIndicator color="#fff" size="small" />
                     ) : (
                       <>
-                        <Symbol sf="arrow.down" ion="arrow-down" size={16} color="#fff" />
+                        <AppIcon sf="arrow.down" ion="arrow-down" size={16} color="#fff" />
                         <Text style={styles.downloadBtnText}>{t("settings.exportDownload", lang)}</Text>
                       </>
                     )}

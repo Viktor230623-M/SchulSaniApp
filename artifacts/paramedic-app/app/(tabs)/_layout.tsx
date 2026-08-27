@@ -5,7 +5,7 @@ import React from "react";
 import { DynamicColorIOS, Platform } from "react-native";
 
 import { GlasTabLeiste } from "@/components/GlasTabLeiste";
-import { Symbol } from "@/components/Symbol";
+import { AppIcon } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import { useAppStore } from "@/store/useAppStore";
@@ -44,7 +44,7 @@ export default function TabLayout() {
           options={{
             title: t("tabs.news", lang),
             tabBarLabel: t("tabs.newsShort", lang),
-            tabBarIcon: ({ color }) => <Symbol sf="newspaper" ion="newspaper-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => <AppIcon sf="newspaper" ion="newspaper-outline" size={22} color={color} />,
           }}
         />
         <Tabs.Screen
@@ -52,7 +52,7 @@ export default function TabLayout() {
           options={{
             title: t("tabs.loa", lang),
             tabBarLabel: t("tabs.loaShort", lang),
-            tabBarIcon: ({ color }) => <Symbol sf="calendar" ion="calendar-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => <AppIcon sf="calendar" ion="calendar-outline" size={22} color={color} />,
           }}
         />
         <Tabs.Screen
@@ -61,7 +61,7 @@ export default function TabLayout() {
             title: t("tabs.duty", lang),
             tabBarLabel: t("tabs.dutyShort", lang),
             tabBarIcon: ({ color }) => (
-              <Symbol sf="cross.case.fill" ion="medkit-outline" size={22} color={color} />
+              <AppIcon sf="cross.case.fill" ion="medkit-outline" size={22} color={color} />
             ),
           }}
         />
@@ -70,7 +70,7 @@ export default function TabLayout() {
           options={{
             title: t("tabs.missions", lang),
             tabBarLabel: t("tabs.missionsShort", lang),
-            tabBarIcon: ({ color }) => <Symbol sf="bolt" ion="flash-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => <AppIcon sf="bolt" ion="flash-outline" size={22} color={color} />,
           }}
         />
         <Tabs.Screen
@@ -79,7 +79,7 @@ export default function TabLayout() {
             title: t("tabs.notifications", lang),
             tabBarLabel: t("tabs.notificationsShort", lang),
             tabBarIcon: ({ color }) => (
-              <Symbol sf="bell" ion="notifications-outline" size={22} color={color} />
+              <AppIcon sf="bell" ion="notifications-outline" size={22} color={color} />
             ),
           }}
         />
