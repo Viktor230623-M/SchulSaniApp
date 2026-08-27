@@ -45,6 +45,24 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # CocoaPods und DerivedData ueberleben den Build: nur geaenderter
+      # Code wird neu kompiliert, der naechste Lauf ist deutlich schneller.
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: artifacts/paramedic-app/ios/Pods
+          key: pods-${{ hashFiles('artifacts/paramedic-app/ios/Podfile.lock') }}
+          restore-keys: |
+            pods-
+
+      - name: Cache DerivedData
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData
+          key: deriveddata-${{ hashFiles('artifacts/paramedic-app/package.json', 'artifacts/paramedic-app/ios/Podfile.lock') }}
+          restore-keys: |
+            deriveddata-
+
       - name: Install fastlane
         working-directory: artifacts/paramedic-app
         run: BUNDLE_GEMFILE=fastlane/Gemfile bundle install
