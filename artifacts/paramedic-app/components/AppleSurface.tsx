@@ -2,16 +2,18 @@ import type { ViewStyle } from "react-native";
 
 import type { ThemeColors } from "@/constants/theme";
 
+/**
+ * Die Flaeche, auf der ein Block Inhalt steht.
+ *
+ * Weder Rand noch Schatten: beides zusammen auf derselben Flaeche ist das
+ * sicherste Zeichen dafuer, dass eine Karte aus dem Web stammt. Apples
+ * gruppierte Listen setzen sich allein durch den Farbwert vom Hintergrund ab,
+ * und die Themen halten diesen Abstand — im hellen Thema #FFFFFF auf #F7F7F9,
+ * im dunklen #1B1B1F auf #111113.
+ */
 export function appleCardStyle(theme: ThemeColors): ViewStyle {
   return {
     backgroundColor: theme.card,
-    borderColor: theme.cardBorder,
-    borderWidth: 1,
     borderRadius: 20,
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    elevation: 2,
   };
 }
