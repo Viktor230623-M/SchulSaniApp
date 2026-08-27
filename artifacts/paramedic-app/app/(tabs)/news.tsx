@@ -1,11 +1,9 @@
-import { isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Modal,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -17,6 +15,8 @@ import {
 } from "react-native";
 
 import { useListPadding } from "@/hooks/useScreenInsets";
+import { useScrollKopf } from "@/hooks/useScrollKopf";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { GlassSurface } from "@/components/GlassSurface";
 import { GLASS } from "@/constants/glass";
@@ -284,10 +284,7 @@ export default function NewsScreen() {
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
-  // Echter Liquid-Glass-Effekt (UIGlassEffect) gibt es nur auf iOS mit
-  // Dev-/Store-Build; ueberall sonst bleibt der einfache Farbkreis.
   const dunkel = istDunklesThema(theme.background);
-  const glasAktiv = Platform.OS === "ios" && isLiquidGlassAvailable();
   const user = useAppStore((s) => s.user);
   const { news, newsLoading, setNews, setNewsLoading, updateNewsItem, addNewsItem, removeNewsItem } = useAppStore();
 
@@ -549,6 +546,7 @@ export default function NewsScreen() {
   const aktiverChipX = useRef(0);
 
   const listPadding = useListPadding();
+  const { scrollHandler, kopfStil } = useScrollKopf();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -560,55 +558,28 @@ export default function NewsScreen() {
           gap: 10,
           flexGrow: 1,
         }}
+        contentInsetAdjustmentBehavior="never"
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         ListHeaderComponent={
           <View>
-            <ScreenHeader
-              title={t("news.title", lang)}
-              theme={theme}
-              lang={lang}
-              dunkel={dunkel}
-              subtitle={
-                unread > 0 ? (
-                  <Text style={[styles.unreadHint, { color: theme.tint }]}>
-                    {unread} {t("news.unread", lang)}
-                  </Text>
-                ) : null
-              }
-              actions={
-                <>
-                  {unread > 0 && (
-                    <Pressable
-                      onPress={handleMarkAllRead}
-                      disabled={markingAll}
-                      style={[styles.markAllBtn, { backgroundColor: theme.tintLight, borderColor: theme.tint + "44", opacity: markingAll ? 0.6 : 1 }]}
-                    >
-                      {markingAll
-                        ? <ActivityIndicator size="small" color={theme.tintDark} />
-                        : <Text style={[styles.markAllText, { color: theme.tintDark }]}>{t("news.markAllRead", lang)}</Text>
-                      }
-                    </Pressable>
-                  )}
-                  {/* Gleiche Flaeche wie das Zahnrad daneben. Vorher trug der
-                      Knopf sein eigenes GlassView und stand als fast weisser
-                      Block neben einem grauen Knopf. */}
-                  <Pressable
-                    testID="news-add"
-                    onPress={() => setShowCreate(true)}
-                    accessibilityLabel={t("news.newArticle", lang)}
-                  >
-                    <GlassSurface
-                      variant="headerButton"
-                      theme={theme}
-                      dunkel={dunkel}
-                      fallbackColor={theme.tint}
-                      style={styles.iconBtn}
-                    >
-                      <AppIcon sf="plus" ion="add" size={20} color={glasAktiv ? theme.tint : "#fff"} />
-                    </GlassSurface>
-                  </Pressable>
-                </>
-              }
-            />
+            {unread > 0 && (
+              <View style={styles.unreadRow}>
+                <Text style={[styles.unreadHint, { color: theme.tint }]}>
+                  {unread} {t("news.unread", lang)}
+                </Text>
+                <Pressable
+                  onPress={handleMarkAllRead}
+                  disabled={markingAll}
+                  style={[styles.markAllBtn, { backgroundColor: theme.tintLight, borderColor: theme.tint + "44", opacity: markingAll ? 0.6 : 1 }]}
+                >
+                  {markingAll
+                    ? <ActivityIndicator size="small" color={theme.tintDark} />
+                    : <Text style={[styles.markAllText, { color: theme.tintDark }]}>{t("news.markAllRead", lang)}</Text>
+                  }
+                </Pressable>
+              </View>
+            )}
 
             {/* Die Reihe zieht sich ueber die volle Breite, damit die Chips beim
                 Scrollen unter dem Seitenrand durchlaufen statt an einer Kante
@@ -643,6 +614,7 @@ export default function NewsScreen() {
                       deckend={filter === f}
                       fallbackColor={filter === f ? theme.tint : theme.backgroundTertiary}
                       style={styles.filterPill}
+                      rand
                     >
                       <Text style={[styles.filterPillText, { color: filter === f ? "#fff" : theme.textSecondary }]}>
                         {label}
@@ -664,7 +636,7 @@ export default function NewsScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} progressViewOffset={listPadding.paddingTop} />}
         renderItem={({ item }) => (
           <NewsCard
             item={item}
@@ -686,6 +658,27 @@ export default function NewsScreen() {
         showsVerticalScrollIndicator={false}
       />
 
+      <ScreenHeader
+        title={t("news.title", lang)}
+        stil={kopfStil}
+        theme={theme}
+        lang={lang}
+        dunkel={dunkel}
+        actions={
+          <Pressable
+            testID="news-add"
+            onPress={() => setShowCreate(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t("news.newArticle", lang)}
+            hitSlop={8}
+          >
+            <View style={styles.iconBtn}>
+              <AppIcon sf="plus" ion="add" size={20} color={theme.tint} />
+            </View>
+          </Pressable>
+        }
+      />
+
       {/* Create Modal */}
       <Modal visible={showCreate} animationType="slide" presentationStyle="formSheet">
         <View style={[styles.modal, { backgroundColor: theme.background }]}>
@@ -695,7 +688,7 @@ export default function NewsScreen() {
               <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
+          <KeyboardAwareScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
             <TextInput
               value={newTitle}
               onChangeText={setNewTitle}
@@ -804,7 +797,7 @@ export default function NewsScreen() {
             >
               {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>{t("news.submit", lang)}</Text>}
             </Pressable>
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </View>
       </Modal>
 
@@ -817,7 +810,7 @@ export default function NewsScreen() {
               <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
+          <KeyboardAwareScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
             <TextInput
               value={rejectNewsReason}
               onChangeText={setRejectNewsReason}
@@ -834,7 +827,7 @@ export default function NewsScreen() {
             >
               <Text style={styles.submitBtnText}>{t("news.reject", lang)}</Text>
             </Pressable>
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </View>
       </Modal>
 
@@ -847,7 +840,7 @@ export default function NewsScreen() {
               <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
+          <KeyboardAwareScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
             <TextInput
               value={editTitle}
               onChangeText={setEditTitle}
@@ -951,7 +944,7 @@ export default function NewsScreen() {
             <Pressable onPress={handleEditSubmit} disabled={editSubmitting} style={[styles.submitBtn, { backgroundColor: "#8B5CF6" }]}>
               {editSubmitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>{t("news.resubmit", lang)}</Text>}
             </Pressable>
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </View>
       </Modal>
     </View>
@@ -961,7 +954,8 @@ export default function NewsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontWeight: "700" },
-  unreadHint: { fontSize: 13, fontWeight: "400", marginTop: 2 },
+  unreadHint: { fontSize: 13, fontWeight: "400" },
+  unreadRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 },
   headerBtns: { flexDirection: "row", gap: 8 },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   markAllBtn: { paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
