@@ -6,15 +6,17 @@ import {
   Modal,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from "react-native-reanimated";
 import { useListPadding } from "@/hooks/useScreenInsets";
+import { useScrollKopf } from "@/hooks/useScrollKopf";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { GlassSurface } from "@/components/GlassSurface";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
@@ -181,6 +183,7 @@ export default function LOAScreen() {
   const showModerationActions = canModerate && tab === "all";
 
   const listPadding = useListPadding();
+  const { scrollHandler, kopfStil } = useScrollKopf();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -192,28 +195,19 @@ export default function LOAScreen() {
           gap: 10,
           flexGrow: 1,
         }}
+        contentInsetAdjustmentBehavior="never"
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         ListHeaderComponent={
           <View style={{ gap: 12, marginBottom: 4 }}>
-            <ScreenHeader
-              title={t("loa.title", lang)}
-              theme={theme}
-              lang={lang}
-              dunkel={dunkel}
-              actions={
-                canCreate ? (
-                  <Pressable
-                    onPress={() => setShowCreate(true)}
-                    style={[styles.iconBtn, { backgroundColor: theme.tint }]}
-                  >
-                    <AppIcon weight="semibold" sf="plus" ion="add" size={20} color="#fff" />
-                  </Pressable>
-                ) : null
-              }
-            />
             {canModerate && (
-              <View
-                style={[styles.segmentRow, { backgroundColor: theme.backgroundTertiary }]}
+              <GlassSurface
+                variant="segment"
+                theme={theme}
+                dunkel={dunkel}
+                style={styles.segmentRow}
                 onLayout={(e) => setSegmentWidth(e.nativeEvent.layout.width)}
+                rand
               >
                 {segmentWidth > 0 && (
                   <Animated.View
@@ -233,7 +227,7 @@ export default function LOAScreen() {
                     )}
                   </Text>
                 </Pressable>
-              </View>
+              </GlassSurface>
             )}
           </View>
         }
@@ -247,7 +241,7 @@ export default function LOAScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} progressViewOffset={listPadding.paddingTop} />}
         renderItem={({ item }) => (
           <View style={[styles.card, appleCardStyle(theme)]}>
             <View style={styles.cardRow}>
@@ -291,6 +285,27 @@ export default function LOAScreen() {
         )}
       />
 
+      <ScreenHeader
+        title={t("loa.title", lang)}
+        stil={kopfStil}
+        theme={theme}
+        lang={lang}
+        dunkel={dunkel}
+        actions={
+          canCreate ? (
+            <Pressable
+              onPress={() => setShowCreate(true)}
+              accessibilityRole="button"
+              accessibilityLabel={t("loa.newRequest", lang)}
+              hitSlop={8}
+              style={styles.iconBtn}
+            >
+              <AppIcon weight="semibold" sf="plus" ion="add" size={20} color={theme.tint} />
+            </Pressable>
+          ) : null
+        }
+      />
+
       {/* Create Modal */}
       <Modal visible={showCreate} animationType="slide" presentationStyle="formSheet">
         <View style={[styles.modal, { backgroundColor: theme.background }]}>
@@ -300,7 +315,7 @@ export default function LOAScreen() {
               <AppIcon weight="semibold" sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
+          <KeyboardAwareScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
             <DatePickerField
               value={fromDate}
               onChange={setFromDate}
@@ -327,7 +342,7 @@ export default function LOAScreen() {
             >
               {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>{t("loa.submit", lang)}</Text>}
             </Pressable>
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </View>
       </Modal>
 
@@ -340,7 +355,7 @@ export default function LOAScreen() {
               <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
-          <View style={{ padding: 20, gap: 14 }}>
+          <KeyboardAwareScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
             <TextInput
               value={rejectReason}
               onChangeText={setRejectReason}
@@ -356,7 +371,7 @@ export default function LOAScreen() {
             >
               <Text style={styles.submitBtnText}>{t("loa.reject", lang)}</Text>
             </Pressable>
-          </View>
+          </KeyboardAwareScrollView>
         </View>
       </Modal>
 
@@ -369,7 +384,7 @@ export default function LOAScreen() {
               <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
-          <View style={{ padding: 20, gap: 14 }}>
+          <KeyboardAwareScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
             <TextInput
               value={appealText}
               onChangeText={setAppealText}
@@ -385,7 +400,7 @@ export default function LOAScreen() {
             >
               <Text style={styles.submitBtnText}>{t("loa.appealSubmit", lang)}</Text>
             </Pressable>
-          </View>
+          </KeyboardAwareScrollView>
         </View>
       </Modal>
     </View>
@@ -408,7 +423,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", gap: 8, marginTop: 8 },
   btn: { flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, alignItems: "center" },
   btnText: { fontSize: 13, fontWeight: "600" },
-  segmentRow: { flexDirection: "row", borderRadius: 12, padding: 3 },
+  segmentRow: { flexDirection: "row", padding: 3 },
   segmentPill: { position: "absolute", top: 3, bottom: 3, left: 3, borderRadius: 10 },
   segmentBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center", zIndex: 1 },
   segmentText: { fontSize: 13, fontWeight: "600" },
