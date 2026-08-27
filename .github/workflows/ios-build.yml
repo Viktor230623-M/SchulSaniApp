@@ -1,0 +1,89 @@
+name: iOS TestFlight
+
+# Manueller Trigger: GitHub → Actions → iOS TestFlight → Run workflow.
+# build_number muss hoeher sein als die letzte Nummer auf TestFlight.
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Build-Nummer (hoeher als die letzte auf TestFlight)"
+        required: true
+        type: string
+
+# Nur ein Build gleichzeitig; ein laufender Build wird nicht abgebrochen.
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-latest
+    env:
+      EXPO_PUBLIC_APP_NAME: SchulSaniApp
+      EXPO_PUBLIC_SCHOOL_NAME: Gymnasium Blankenese
+      EXPO_PUBLIC_THEME_COLOR: "#22C55E"
+      EXPO_PUBLIC_DOMAIN: schulsaniapp.com
+      APP_BUNDLE_ID: com.schulsaniapp.app
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.14.0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.5.0
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install fastlane
+        working-directory: artifacts/paramedic-app
+        run: BUNDLE_GEMFILE=fastlane/Gemfile bundle install
+
+      - name: Decode App Store Connect key
+        env:
+          ASC_API_KEY_B64: ${{ secrets.ASC_API_KEY_B64 }}
+        run: echo "$ASC_API_KEY_B64" | base64 --decode > /tmp/AuthKey.p8
+
+      - name: Set build number
+        working-directory: artifacts/paramedic-app
+        run: |
+          node -e "
+            const fs = require('fs');
+            const p = 'app.json';
+            const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+            j.expo.ios.buildNumber = '${{ github.event.inputs.build_number }}';
+            fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
+          "
+
+      - name: Prebuild
+        working-directory: artifacts/paramedic-app
+        run: npx expo prebuild --platform ios --non-interactive
+
+      - name: Install pods
+        working-directory: artifacts/paramedic-app
+        run: npx pod-install
+
+      - name: Detect scheme
+        working-directory: artifacts/paramedic-app
+        run: echo "IOS_SCHEME=$(basename ios/*.xcworkspace .xcworkspace)" >> "$GITHUB_ENV"
+
+      # match legt die Zertifikate im `certificates`-Branch dieses Repos ab;
+      # der GITHUB_TOKEN darf dorthin pushen.
+      - name: Match auth for certificate repo
+        run: echo "MATCH_GIT_BASIC_AUTHORIZATION=$(printf 'x-access-token:%s' '${{ secrets.GITHUB_TOKEN }}' | base64)" >> "$GITHUB_ENV"
+
+      - name: Build and upload to TestFlight
+        working-directory: artifacts/paramedic-app
+        env:
+          APP_STORE_CONNECT_API_KEY_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_KEY_PATH: /tmp/AuthKey.p8
+        run: BUNDLE_GEMFILE=fastlane/Gemfile bundle exec fastlane beta

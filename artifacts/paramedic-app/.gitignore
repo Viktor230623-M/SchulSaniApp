@@ -20,6 +20,11 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+# fastlane (Build-Outputs; Fastfile und Gemfile sind committet)
+fastlane/build/
+fastlane/.fastlane/
+fastlane/report.xml
+
 # Metro
 .metro-health-check*
 

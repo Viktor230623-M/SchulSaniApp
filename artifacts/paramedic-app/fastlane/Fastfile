@@ -1,0 +1,35 @@
+# TestFlight-Build aus GitHub Actions (iOS).
+#
+# Erwartet als Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_API_KEY_B64,
+# MATCH_PASSWORD. Der App Store Connect Key ist derselbe, den eas.json fuer
+# den EAS-Submit nutzt (~/.schulsani-apple/AuthKey_4TCC7QHB62.p8).
+#
+# match legt Zertifikat und Provisioning-Profil im `certificates`-Branch
+# dieses Repos ab: der erste Lauf erzeugt beides, spaetere Laeufe verwenden
+# es, bis es ablaeuft.
+
+default_platform(:ios)
+
+platform :ios do
+  desc "Build und Upload an TestFlight"
+  lane :beta do
+    match(
+      type: "appstore",
+      app_identifier: "com.schulsaniapp.app",
+      git_url: "https://github.com/Viktor230623-M/SchulSaniApp.git",
+      git_branch: "certificates",
+      shallow_clone: true,
+      readonly: false
+    )
+    gym(
+      scheme: ENV["IOS_SCHEME"],
+      directory: "ios",
+      export_method: "app-store",
+      clean: true
+    )
+    pilot(
+      skip_waiting_for_build_processing: true,
+      uses_non_exempt_encryption: false
+    )
+  end
+end
