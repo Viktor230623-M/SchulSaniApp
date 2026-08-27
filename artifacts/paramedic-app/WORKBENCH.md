@@ -1,39 +1,67 @@
 # WORKBENCH.md
 
-Live state of the Apple-grade UI refactor. Branch `ui/apple-grade`.
+Stand des UI-Umbaus. Branch `ui/apple-grade`.
 
-**Mode: SPEC** — no Xcode, no simulator, no screenshots. Nothing in this run has been
-seen running. Every claim below is a code-level claim.
+**SPEC-MODUS** — kein Xcode, kein Simulator, keine Screenshots. Nichts davon ist
+laufend gesehen worden. Jede Aussage hier ist eine Aussage ueber Code.
 
-## Current
+## Aktuell
 
 | | |
 |---|---|
-| Phase | 0 complete → starting 1 |
-| Surface | foundation (not a screen) |
-| Round | — |
-| Last critic verdict | none yet |
-| tsc | green (baseline) |
+| Phase | 0, 1 und 4 §2/§3 fertig |
+| Runde | — (kein Blindvergleich moeglich) |
+| Kritik | ein Durchgang, Spec-Modus, frischer Kontext |
+| typecheck | gruen, workspace-weit |
 
-## Log
+## Verlauf
 
-### Phase 0 — Audit · done
-`UI_AUDIT.md` written. Headline finding: the milky bar is not a bar. `headerShown: false`
-on all 30+ screens; `ScreenHeader` is mounted inside `ListHeaderComponent` and scrolls
-with the content, so nothing ever passes under its glass button. Cause is placement, not
-the `expo-glass-effect` integration, which is correctly guarded.
+### Phase 0 — Bestandsaufnahme
+`UI_AUDIT.md`. Kernbefund: die milchige Kopfzeile ist keine Kopfzeile.
+`headerShown: false` auf allen 30+ Bildschirmen, `ScreenHeader` haengt in
+`ListHeaderComponent` und scrollt mit. Hinter dem Glasknopf bewegt sich nie
+etwas — das ist der Grund, nicht die Anbindung von expo-glass-effect, die
+korrekt abgesichert ist.
 
-Other HIGH findings: 316 `Inter_*` refs (Rule 10), iOS Body 17pt used exactly once out
-of 17 distinct sizes (Rule 12), 285 off-grid spacing literals (Rule 13).
+### Phase 1 — Grundlage
+`constants/tokens/` angelegt: Schriftstufen (iOS-Skala auf Systemschrift),
+Abstaende, Radien mit konzentrischer Regel, Federn nach Apples Werten,
+haptische Zuordnung, semantische Farben ueber `PlatformColor`.
 
-## Blocked
+Inter raus: 317 Verweise in 32 Dateien auf `fontWeight` umgestellt, Paket
+entfernt, Splash-Screen haengt nicht mehr am Nachladen von Schriften.
 
-- **Phase 2** (chrome/materials) — needs a booted iOS 26 simulator to verify glass over
-  scrolling content. No Xcode installed.
-- **Phase 3** (gauntlet) — needs both the Apple reference set and screenshots of our
-  build. Neither is obtainable here.
+Icons: `components/Symbol.tsx` zeichnet auf iOS SF Symbols, sonst Ionicons.
+163 Stellen umgestellt, dazu vier Feather-Icons. Ionicons bleibt nur fuer die
+Marken-Logos (Google, Microsoft, Apple) — dafuer gibt es keine SF Symbols.
 
-## Next
+`expo-linear-gradient` entfernt: der einzige Einsatz war ein aufgemalter
+weisser Glanz auf der Web-Tableiste, dessen eigener Kommentar behauptete, er
+bleibe ueber echtem Glas aus. Die Bedingung stand nie im Code.
 
-Phase 1, sequential, single owner: color → type → spacing/radii → motion/haptics →
-tokens module.
+### Phase 4 §3 — toter Code
+`WaveBackground`, `AppContext`, `constants/colors`,
+`KeyboardAwareScrollViewCompat` — repoweit keine Referenz, auch nicht in Tests.
+Dazu 24 ungenutzte Importe und zwei nie aufgerufene Formatierer.
+
+### Phase 4 §2 — Text
+Acht leere Bildschirme sagten unter der Ueberschrift nur noch einmal, dass
+nichts da ist. Jetzt sagen sie, was als naechstes passiert. Der Rest des
+Katalogs ist fachlich und direkt geschrieben; keine SaaS-Floskeln gefunden.
+
+## Blockiert
+
+- **Phase 2** (Chrome, Materialien): braucht einen laufenden iOS-26-Simulator.
+  Ohne ihn laesst sich Glas ueber scrollendem Inhalt nicht pruefen.
+- **Phase 3** (Gauntlet, Blindvergleich): braucht beide Screenshot-Saetze.
+
+## Offen
+
+- `constants/tokens/` steht, aber die Bildschirme ziehen ihre Werte noch nicht
+  daraus. Das Umstellen der 285 rasterfremden Abstaende und 17 Schriftgroessen
+  aendert sichtbar Layout und gehoert deshalb hinter einen Simulator.
+- `ThemeColors` bleibt hex-basiert. `PlatformColor` liefert ein Objekt, kein
+  `string`; `withAlpha()` und Stellen wie `theme.tint + "44"` braechen still.
+  Der Umbau haengt an Phase 2.
+- 163 Icon-Stellen sind nie gelaufen. `SymbolView` ist eine native View, wo
+  vorher ein Schriftzeichen stand — das groesste ungepruefte Risiko dieses Laufs.
