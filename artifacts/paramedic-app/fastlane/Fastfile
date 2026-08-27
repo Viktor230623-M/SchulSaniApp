@@ -13,6 +13,14 @@ default_platform(:ios)
 platform :ios do
   desc "Build und Upload an TestFlight"
   lane :beta do
+    # Liest APP_STORE_CONNECT_API_KEY_KEY_ID / _ISSUER_ID / _KEY_FILEPATH
+    # und stellt den Key fuer match + pilot in den Lane-Context.
+    app_store_connect_api_key(
+      key_id: ENV["APP_STORE_CONNECT_API_KEY_KEY_ID"],
+      issuer_id: ENV["APP_STORE_CONNECT_API_KEY_ISSUER_ID"],
+      key_filepath: ENV["APP_STORE_CONNECT_API_KEY_KEY_FILEPATH"]
+    )
+
     match(
       type: "appstore",
       app_identifier: "com.schulsaniapp.app",
