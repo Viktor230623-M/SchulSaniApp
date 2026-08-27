@@ -17,6 +17,7 @@ import {
 } from "react-native";
 
 import { useListPadding } from "@/hooks/useScreenInsets";
+import { useScrollKopf } from "@/hooks/useScrollKopf";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -412,6 +413,7 @@ export default function MissionsScreen() {
   }
 
   const listPadding = useListPadding();
+  const { scrollHandler, kopfStil } = useScrollKopf();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -423,50 +425,9 @@ export default function MissionsScreen() {
           gap: 12,
           flexGrow: 1,
         }}
-        ListHeaderComponent={
-          <ScreenHeader
-            title={t("missions.title", lang)}
-            theme={theme}
-            lang={lang}
-            dunkel={dunkel}
-            subtitle={
-              <View style={[styles.countBadge, { backgroundColor: theme.tint }]}>
-                <Text style={styles.countText}>{missions.length}</Text>
-              </View>
-            }
-            actions={
-              <>
-              <Pressable
-                testID="missions-doc-btn"
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  router.push("/report");
-                }}
-                style={({ pressed }) => [
-                  styles.iconBtn,
-                  { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1, opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <AppIcon weight="bold" sf="doc.text" ion="document-text-outline" size={20} color={theme.tint} />
-              </Pressable>
-              {canCreate && (
-                <Pressable
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    setCreateOpen(true);
-                  }}
-                  style={({ pressed }) => [
-                    styles.iconBtn,
-                    { backgroundColor: theme.tint, opacity: pressed ? 0.8 : 1 },
-                  ]}
-                >
-                  <AppIcon weight="semibold" sf="plus" ion="add" size={20} color="#fff" />
-                </Pressable>
-              )}
-              </>
-            }
-          />
-        }
+        contentInsetAdjustmentBehavior="never"
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         ListEmptyComponent={
           !missionsLoading ? (
             loadError ? (
@@ -495,7 +456,7 @@ export default function MissionsScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} progressViewOffset={listPadding.paddingTop} />}
         renderItem={({ item }) => (
           <MissionCard
             mission={item}
@@ -522,6 +483,43 @@ export default function MissionsScreen() {
         showsVerticalScrollIndicator={false}
       />
 
+      <ScreenHeader
+        title={t("missions.title", lang)}
+        stil={kopfStil}
+        theme={theme}
+        lang={lang}
+        dunkel={dunkel}
+        actions={
+          <>
+            <Pressable
+              testID="missions-doc-btn"
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push("/report");
+              }}
+              hitSlop={8}
+            >
+              <View style={styles.iconBtn}>
+                <AppIcon weight="bold" sf="doc.text" ion="document-text-outline" size={20} color={theme.tint} />
+              </View>
+            </Pressable>
+            {canCreate && (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  setCreateOpen(true);
+                }}
+                hitSlop={8}
+              >
+                <View style={styles.iconBtn}>
+                  <AppIcon weight="semibold" sf="plus" ion="add" size={20} color={theme.tint} />
+                </View>
+              </Pressable>
+            )}
+          </>
+        }
+      />
+
       <CreateMissionModal
         visible={createOpen}
         onClose={() => setCreateOpen(false)}
@@ -536,8 +534,6 @@ export default function MissionsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontWeight: "700" },
-  countBadge: { borderRadius: 12, minWidth: 24, height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  countText: { color: "#fff", fontSize: 12, fontWeight: "700" },
   iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   card: { padding: 16, gap: 8 },
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
