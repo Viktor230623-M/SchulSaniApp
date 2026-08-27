@@ -112,17 +112,45 @@ leere Flaeche — der `fallback`-Zweig greift auf iOS nie. Einmal auf einem
 
 ## Nicht angefangen
 
-- **Phase 2** — Kopfzeile. `headerShown: false` steht auf allen Bildschirmen
-  (24 Stack-Deklarationen, inkl. der frueher vergessenen `activity-log` und
-  `privacy-request`); `ScreenHeader` haengt weiter in `ListHeaderComponent`
-  (news:565, missions:427, notifications:163, loa:197) bzw. als erstes Kind
-  des ScrollView (duty:461) und scrollt mit. Der Weg steht in `UI_AUDIT.md`
-  §C: `headerLargeTitle`, `headerTransparent`, `headerBlurEffect`, Inhalt
-  darunter durchscrollen lassen. Danach faellt `ScreenHeader` weg — nicht
-  aber alle Glasflaechen: `GlassSurface` steht an drei Stellen (Zahnrad in
-  ScreenHeader, Plus-Knopf in news, Filter-Chips in news ×4). Nur das
-  Zahnrad stirbt mit dem Header; Plus-Knopf und Chips liegen unabhaengig
-  davon im Scroll-Inhalt.
+- ~~**Phase 2** — Kopfzeile~~ — **erledigt**, auf anderem Weg als geplant: der
+  nativen Header kann react-native-screens auf iOS 26/27 nicht glaesern
+  zeichnen (Discussion #4021) und grosse Titel rendern dort gar nicht
+  (Issue #3100, Apple-UiKit-Bug) — `headerBlurEffect` und `headerLargeTitle`
+  sind auf dem Zielgeraet (iOS 27 beta) tot. `ScreenHeader` liegt als letztes
+  Kind absolut ueber der Liste, **ohne eigenen Balken**: grosser Titel
+  (`TYPE.title1`, 28/700) und Aktions-Bubbles schweben ueber dem Inhalt, der
+  darunter durchscrollt (Glas bricht, was sich bewegt — ein Balken mit harter
+  Kante war der falsche Weg, das war das Feedback zu Build 13). Der Inhalt
+  scrollt unter dem Kopf durch: `useListPadding` setzt oben
+  `top + NAV_BAR_HEIGHT + SPACE.md` (NAV_BAR_HEIGHT 56 fuer den grossen
+  Titel), alle fuenf Listen stehen auf `contentInsetAdjustmentBehavior="never"`,
+  die RefreshControl-Spinner bekommen `progressViewOffset={listPadding.paddingTop}`.
+  Glasflaechen: Aktions-Knoepfe (news +, missions doc+create, loa +, duty
+  Notruf, Zahnrad) als `headerButton`-Bubbles, das Loa-Segment-Control als
+  `segment`-Bubble, die Notif-Karten-Icons als `headerButton`-Bubbles; die
+  News-Filter-Chips hatten schon Glas. `subtitle` ist aus `ScreenHeader`
+  geflogen; Unread-Hinweis und „Alle gelesen“ sind Content-Zeilen (news,
+  notifications), der Missions-Zaehler ist ersatzlos weg (redundant zur
+  Liste). **A/B entschieden**: die grosse Bubble (Build 15) hat gegen die
+  einzelnen Bubbles (Build 14) gewonnen; die Verzweigung in ScreenHeader ist
+  entfernt, `barGroup` ist der einzige Weg.
+
+  Feedback zu Build 14/15 → drei Nachbesserungen im Stand fuer Build 16:
+  - **Kopf gleitet beim Scrollen aus dem Bild** (`hooks/useScrollKopf.ts`):
+    beim Scrollen nach unten fade + translateY nach oben, beim Scrollen nach
+    oben kommt er zurueck, am oberen Ende immer sichtbar. Loest das Overlay
+    (Inhalt lief scharf durch Titel und Knoepfe) ohne Glasbalken.
+  - **`rand`-Prop an `GlassSurface`**: feiner 1px-Rand in `theme.cardBorder`
+    um die Bubbles — echtes Glas hat auf hellem Hintergrund keinen Umriss,
+    die Knoepfe wirkten shell-los (auf allen hellen Themes: light, red, teal,
+    sunset, amethyst …). Gesetzt an Bar-Bubbles, Chips, Segment, Notif-Icons.
+  - **`KeyboardAwareScrollView`** (react-native-keyboard-controller, ist mit
+    dem KeyboardProvider im Root-Layout schon installiert) statt ScrollView in
+    den Formular-Modals (news create/reject/edit, loa create/reject/appeal,
+    duty ShiftModal): die Tastatur ueberlagert das fokussierte Feld nicht
+    mehr, das Feld scrollt automatisch in den sichtbaren Bereich.
+
+  Kein nativer Header, keine Per-Tab-Stacks, Routen unveraendert.
 - **Phase 3** — Gauntlet mit Blindvergleich. Braucht beide Screenshot-Saetze.
 - **Die Tokens anschliessen.** `TYPE`, `SPACE`, `RADIUS`, `innererRadius`, die
   Federn, `haptik` und `semantischeFarben` haben zusammen drei Verbraucher.
@@ -196,6 +224,28 @@ holt seine Kante aus der Brechung, nicht aus einem aufgemalten Rand. Eine
 ehrliche deckende Flaeche ist besser als eine schlechte Nachahmung. `blur`,
 `tint` und `rand` sind damit aus `constants/glass.ts` gefallen.
 
+### Kopfzeile ist Glas-Leiste, kein nativer Header
+
+react-native-screens kann auf iOS 26/27 in Stack-Headern kein echtes Glas
+zeichnen (Discussion #4021) — der Header ist dort entweder komplett
+transparent ohne Kontrast (Issue #3782) oder flach deckend; `headerBlurEffect`
+hat keine Wirkung. Grosse Titel rendern auf iOS 26/27 gar nicht (Issue #3100,
+Apple-UiKit-Bug). Der native Weg ist auf dem Zielgeraet (iOS 27 beta) tot.
+Deshalb ist `ScreenHeader` eine App-eigene feste Leiste: absolut ueber der
+Liste, `GlassSurface variant="bar"`, der Inhalt scrollt darunter durch.
+Dieselbe Philosophie wie die native Tab-Leiste unten: Glas macht der Inhalt
+dahinter sichtbar, nicht ein Rand. Bewusste Konsequenzen:
+
+- Titel 17/600 (`TYPE.headline`) statt 28er: Standard-Nav-Bar, kein Platz
+  fuer Subtitle.
+- Knoepfe sind nackte Glyphen auf 44er-Flaeche: Glas im Glas wuerde die
+  Kante verwischen.
+- Die Leiste faengt Beruehrungen ab — kein Scrollstart aus dem
+  Titelbereich, wie bei einer echten Nav-Bar.
+- Listen stehen auf `contentInsetAdjustmentBehavior="never"` mit Padding
+  `top + NAV_BAR_HEIGHT + SPACE.md`; die RefreshControl-Spinner brauchen
+  deshalb `progressViewOffset`, sonst verschwinden sie hinter der Leiste.
+
 ### Die Komponente heisst `AppIcon`, nicht `Symbol`
 
 `Symbol` verdeckte den eingebauten JS-Namen in 28 Modulen. Nichts benutzt dort
@@ -244,3 +294,25 @@ zurueckreichen.
 Google, Microsoft und Apple als Anmeldewege in `login.tsx` und `settings.tsx`.
 SF Symbols enthaelt keine fremden Markenzeichen. Ueberall sonst traegt Ionicons
 nur noch Android und Web, innerhalb von `AppIcon`.
+
+## Build-Weg: GitHub Actions statt EAS
+
+EAS Build hat das iOS-Kontingent des Free-Plans verbraucht (15 iOS-Builds im
+Monat). Die App baut seitdem ueber GitHub Actions auf macOS-Runnern
+(`.github/workflows/ios-build.yml`): `expo prebuild` → `pod install` →
+fastlane (match → gym → pilot). Das EAS-Kontingent ist damit nur noch fuer
+Android relevant.
+
+Einmalige Einrichtung (Secrets auf GitHub, Repo `Viktor230623-M/SchulSaniApp`):
+
+- `ASC_KEY_ID` = `4TCC7QHB62`
+- `ASC_ISSUER_ID` = `81a14544-b102-4294-ae9f-8c9b85c3f317`
+- `ASC_API_KEY_B64` = `base64 -i ~/.schulsani-apple/AuthKey_4TCC7QHB62.p8`
+- `MATCH_PASSWORD` = selbst gewaehltes Passwort fuer die Zertifikate
+
+Trigger: GitHub → Actions → iOS TestFlight → Run workflow, `build_number`
+hoher als die letzte Nummer auf TestFlight. match legt Zertifikat und
+Provisioning-Profil beim ersten Lauf im `certificates`-Branch des Repos an
+(ASC-Key ist derselbe wie beim EAS-Submit). Der Workflow baut den Stand des
+Branches — uncommittete Aenderungen sind also VOR dem Build zu committen,
+anders als bei EAS, das lokal packt.
