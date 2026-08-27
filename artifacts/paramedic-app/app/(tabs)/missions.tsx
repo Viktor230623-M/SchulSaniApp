@@ -370,6 +370,7 @@ export default function MissionsScreen() {
   const themeKey = useAppStore((s) => s.theme);
   const user = useAppStore((s) => s.user);
   const theme = getTheme(themeKey);
+  const dunkel = istDunklesThema(theme.background);
   const {
     missions,
     missionsLoading,
@@ -430,6 +431,7 @@ export default function MissionsScreen() {
             title={t("missions.title", lang)}
             theme={theme}
             lang={lang}
+            dunkel={dunkel}
             subtitle={
               <View style={[styles.countBadge, { backgroundColor: theme.tint }]}>
                 <Text style={styles.countText}>{missions.length}</Text>

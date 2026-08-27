@@ -62,6 +62,7 @@ export default function LOAScreen() {
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
+  const dunkel = istDunklesThema(theme.background);
   const user = useAppStore((s) => s.user);
   const { loaRequests, setLOARequests, addLOA, updateLOA } = useAppStore();
 
@@ -200,6 +201,7 @@ export default function LOAScreen() {
               title={t("loa.title", lang)}
               theme={theme}
               lang={lang}
+              dunkel={dunkel}
               actions={
                 canCreate ? (
                   <Pressable

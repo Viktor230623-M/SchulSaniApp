@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { GlassSurface } from "@/components/GlassSurface";
 import { t } from "@/constants/i18n";
 import type { AppLanguage } from "@/models";
 import type { ThemeColors } from "@/constants/theme";
@@ -15,6 +16,7 @@ interface Props {
   actions?: React.ReactNode;
   theme: ThemeColors;
   lang: AppLanguage;
+  dunkel: boolean;
 }
 
 /**
@@ -27,7 +29,7 @@ interface Props {
  * langer Titel — oder eine grosse Dynamic-Type-Stufe — die Knoepfe aus dem
  * Bildschirm, weil space-between in React Native nichts von sich aus staucht.
  */
-export function ScreenHeader({ title, subtitle, actions, theme, lang }: Props) {
+export function ScreenHeader({ title, subtitle, actions, theme, lang, dunkel }: Props) {
   return (
     <View style={styles.row}>
       <View style={styles.titleBlock}>
@@ -43,9 +45,10 @@ export function ScreenHeader({ title, subtitle, actions, theme, lang }: Props) {
           onPress={() => router.push("/settings")}
           accessibilityRole="button"
           accessibilityLabel={t("tabs.settings", lang)}
-          style={[styles.iconBtn, { backgroundColor: theme.backgroundTertiary }]}
         >
-          <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
+          <GlassSurface variant="headerButton" theme={theme} dunkel={dunkel} style={styles.iconBtn}>
+            <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
+          </GlassSurface>
         </Pressable>
       </View>
     </View>
@@ -57,12 +60,5 @@ const styles = StyleSheet.create({
   titleBlock: { flexShrink: 1, minWidth: 0 },
   title: { fontSize: 28, fontFamily: "Inter_700Bold" },
   actions: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
-  iconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
+  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
 });
