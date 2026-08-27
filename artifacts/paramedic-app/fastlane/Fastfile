@@ -33,7 +33,7 @@ platform :ios do
     )
     gym(
       scheme: ENV["IOS_SCHEME"],
-      directory: "ios",
+      workspace: Dir["ios/*.xcworkspace"].first,
       export_method: "app-store",
       clean: true
     )
