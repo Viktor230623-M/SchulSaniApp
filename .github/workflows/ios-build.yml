@@ -18,6 +18,8 @@ concurrency:
 jobs:
   build:
     runs-on: macos-latest
+    permissions:
+      contents: write # match pusht Zertifikate in den certificates-Branch
     env:
       EXPO_PUBLIC_APP_NAME: SchulSaniApp
       EXPO_PUBLIC_SCHOOL_NAME: Gymnasium Blankenese
@@ -85,5 +87,5 @@ jobs:
         env:
           APP_STORE_CONNECT_API_KEY_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          APP_STORE_CONNECT_API_KEY_KEY_PATH: /tmp/AuthKey.p8
+          APP_STORE_CONNECT_API_KEY_KEY_FILEPATH: /tmp/AuthKey.p8
         run: BUNDLE_GEMFILE=fastlane/Gemfile bundle exec fastlane beta
