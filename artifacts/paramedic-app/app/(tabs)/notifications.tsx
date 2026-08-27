@@ -12,13 +12,15 @@ import {
 } from "react-native";
 
 import { useListPadding } from "@/hooks/useScreenInsets";
+import { useScrollKopf } from "@/hooks/useScrollKopf";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { GlassSurface } from "@/components/GlassSurface";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { AppIcon, type IoniconName, type SymbolName } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
 import { WEIGHT } from "@/constants/tokens";
-import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
+import { getTheme, type ThemeColors, istDunklesThema } from "@/constants/theme";
 import type { AppLanguage, NotificationItem, NotificationType } from "@/models";
 import ApiService from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
@@ -70,13 +72,13 @@ function HighPriorityBanner({ items, theme, lang }: { items: NotificationItem[];
   );
 }
 
-function NotifCard({ item, theme, lang }: { item: NotificationItem; theme: ThemeColors; lang: AppLanguage }) {
+function NotifCard({ item, theme, lang, dunkel }: { item: NotificationItem; theme: ThemeColors; lang: AppLanguage; dunkel: boolean }) {
   const conf = notifConfig(item.type);
   return (
     <View style={[styles.card, appleCardStyle(theme), { borderColor: !item.isRead ? theme.tint + "44" : theme.cardBorder }]}>
-      <View style={[styles.iconWrap, { backgroundColor: withAlpha(conf.color, 0.14) }]}>
+      <GlassSurface variant="headerButton" theme={theme} dunkel={dunkel} style={styles.iconWrap} rand>
         <AppIcon sf={conf.sf} ion={conf.icon} size={20} color={conf.color} />
-      </View>
+      </GlassSurface>
       <View style={styles.cardContent}>
         <View style={styles.cardTop}>
           <Text style={[styles.notifTitle, { color: theme.text, fontWeight: !item.isRead ? WEIGHT.bold : WEIGHT.medium }]} numberOfLines={1}>
@@ -140,6 +142,7 @@ export default function NotificationsScreen() {
   const normal = safeNotifications.filter((n) => n.priority !== "high");
   const unread = safeNotifications.filter((n) => !n.isRead && n.userId === user?.id).length;
   const listPadding = useListPadding();
+  const { scrollHandler, kopfStil } = useScrollKopf();
 
   return (
     <ErrorBoundary>
@@ -152,6 +155,9 @@ export default function NotificationsScreen() {
           gap: 8,
           flexGrow: 1,
         }}
+        contentInsetAdjustmentBehavior="never"
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         ListHeaderComponent={
           <View>
             {loadError && (
@@ -160,21 +166,11 @@ export default function NotificationsScreen() {
                 <Pressable onPress={load}><Text style={{ color: theme.danger, textDecorationLine: "underline" }}>{t("common.retry", lang)}</Text></Pressable>
               </View>
             )}
-            <ScreenHeader
-              title={t("notifications.title", lang)}
-              theme={theme}
-              lang={lang}
-              dunkel={dunkel}
-              subtitle={
-                unread > 0 ? (
-                  <Text style={[styles.unreadHint, { color: theme.tint }]}>
-                    {unread} {t("notifications.unread", lang)}
-                  </Text>
-                ) : null
-              }
-            />
             {unread > 0 && (
-              <View style={styles.markAllRow}>
+              <View style={styles.unreadRow}>
+                <Text style={[styles.unreadHint, { color: theme.tint }]}>
+                  {unread} {t("notifications.unread", lang)}
+                </Text>
                 <Pressable
                   onPress={handleMarkAllRead}
                   disabled={markingAll}
@@ -201,9 +197,17 @@ export default function NotificationsScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
-        renderItem={({ item }) => <NotifCard item={item} theme={theme} lang={lang} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} progressViewOffset={listPadding.paddingTop} />}
+        renderItem={({ item }) => <NotifCard item={item} theme={theme} lang={lang} dunkel={dunkel} />}
         showsVerticalScrollIndicator={false}
+      />
+
+      <ScreenHeader
+        title={t("notifications.title", lang)}
+        stil={kopfStil}
+        theme={theme}
+        lang={lang}
+        dunkel={dunkel}
       />
     </View>
     </ErrorBoundary>
@@ -212,9 +216,9 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  markAllRow: { flexDirection: "row", justifyContent: "flex-end", marginTop: 10, marginBottom: 10 },
+  unreadRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 },
   heading: { fontSize: 28, fontWeight: "700" },
-  unreadHint: { fontSize: 13, fontWeight: "400", marginTop: 2 },
+  unreadHint: { fontSize: 13, fontWeight: "400" },
   markAllBtn: { paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
   markAllText: { fontSize: 13, fontWeight: "500" },
   hpSection: { borderRadius: 14, padding: 14, marginBottom: 14, gap: 10, borderWidth: 1 },
@@ -225,7 +229,7 @@ const styles = StyleSheet.create({
   hpCardTitle: { fontSize: 13, fontWeight: "700" },
   hpCardBody: { fontSize: 12, fontWeight: "400", lineHeight: 16, marginTop: 2 },
   card: { flexDirection: "row", padding: 14, gap: 12, alignItems: "center" },
-  iconWrap: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  iconWrap: { width: 44, height: 44, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   cardContent: { flex: 1, gap: 4 },
   cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
   notifTitle: { fontSize: 14, flex: 1 },
