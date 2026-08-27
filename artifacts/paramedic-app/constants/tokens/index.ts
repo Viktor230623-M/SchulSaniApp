@@ -18,6 +18,6 @@ export { haptik } from "./haptics";
 export {
   semantischeFarben,
   systemFarbenVerfuegbar,
-  TRENNER_EINZUG,
+  trennerEinzug,
   type SemanticColors,
 } from "./colors";

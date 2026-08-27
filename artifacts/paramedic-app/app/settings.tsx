@@ -37,6 +37,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTopPad } from "@/hooks/useTopPad";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { AppIcon } from "@/components/AppIcon";
+import { Trenner } from "@/components/Trenner";
+import { trennerEinzug } from "@/constants/tokens";
 import { useRoles } from "@/hooks/useRoles";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
@@ -644,7 +646,8 @@ export default function SettingsScreen() {
             <Text style={[styles.emptyText, { color: theme.textTertiary }]}>{t("activityLog.noActivity", lang)}</Text>
           ) : (
             activityLogData.map((item, index) => (
-              <View key={item.id || index} style={[styles.activityRow, { borderTopColor: theme.cardBorder }]}>
+              <View key={item.id || index} style={styles.activityRow}>
+                <Trenner farbe={theme.cardBorder} einzug={trennerEinzug(28, 10)} />
                 <View style={[styles.activityIcon, { backgroundColor: item.type === "mission" ? withAlpha("#DC2626", 0.14) : withAlpha("#2563EB", 0.14) }]}>
                   <AppIcon weight="medium" sf={item.type === "mission" ? "cross.case.fill" : "calendar"} ion={item.type === "mission" ? "medical" : "calendar-outline"} size={14} color={item.type === "mission" ? "#DC2626" : "#2563EB"} />
                 </View>
@@ -782,7 +785,8 @@ export default function SettingsScreen() {
               allUsers.map((u) => {
                 const cfg = roles.colors(u.role);
                 return (
-                  <View key={u.id} style={[styles.userRow, { borderTopColor: theme.cardBorder }]}>
+                  <View key={u.id} style={styles.userRow}>
+                    <Trenner farbe={theme.cardBorder} einzug={trennerEinzug(36, 10)} />
                     <View style={[styles.userAvatar, { backgroundColor: cfg.bg }]}>
                       <Text style={[styles.userAvatarText, { color: cfg.text }]}>
                         {formatName(u.firstName || "")[0]}{formatName(u.lastName || "")[0]}
@@ -1337,7 +1341,7 @@ const styles = StyleSheet.create({
   deleteBtn: { width: 36, height: 36, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   selfTag: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   selfTagText: { fontSize: 11, fontWeight: "500" },
-  userRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, borderTopWidth: 1 },
+  userRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12 },
   userAvatar: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   userAvatarText: { fontSize: 13, fontWeight: "700" },
   userInfo: { flex: 1 },
@@ -1349,7 +1353,7 @@ const styles = StyleSheet.create({
   logoutText: { fontSize: 16, fontWeight: "600", color: "#EF4444" },
   version: { textAlign: "center", fontSize: 12, fontWeight: "400" },
   emptyText: { fontSize: 13, fontWeight: "400", textAlign: "center", paddingVertical: 8 },
-  activityRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, borderTopWidth: 1 },
+  activityRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12 },
   activityIcon: { width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   activityInfo: { flex: 1 },
   identityRow: { flexDirection: "row", alignItems: "center", paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth },

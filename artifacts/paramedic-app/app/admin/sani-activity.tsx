@@ -16,6 +16,8 @@ import { useTopPad } from "@/hooks/useTopPad";
 import { useRoles } from "@/hooks/useRoles";
 import { GlassLoader } from "@/components/GlassLoader";
 import { AppIcon, type IoniconName, type SymbolName } from "@/components/AppIcon";
+import { Trenner } from "@/components/Trenner";
+import { trennerEinzug } from "@/constants/tokens";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { ActivitySummary, MissionActivityLog, User } from "@/models";
@@ -262,14 +264,14 @@ export default function SaniActivityScreen() {
                             ACTION_CONFIG[activity.action] || ACTION_CONFIG.unanswered;
 
                           return (
-                            <View
-                              key={activity.id}
-                              style={[
-                                styles.activityRow,
-                                { borderBottomColor: theme.cardBorder },
-                                index === userActivities.length - 1 && { borderBottomWidth: 0 },
-                              ]}
-                            >
+                            <View key={activity.id} style={styles.activityRow}>
+                              {index < userActivities.length - 1 && (
+                                <Trenner
+                                  farbe={theme.cardBorder}
+                                  einzug={trennerEinzug(28, 10)}
+                                  unten
+                                />
+                              )}
                               <View
                                 style={[
                                   styles.activityIcon,
@@ -380,7 +382,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 10,
-    borderBottomWidth: 1,
     gap: 10,
   },
   activityIcon: {

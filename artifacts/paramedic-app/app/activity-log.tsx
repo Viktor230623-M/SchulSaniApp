@@ -14,6 +14,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTopPad } from "@/hooks/useTopPad";
 import { GlassLoader } from "@/components/GlassLoader";
 import { AppIcon, type IoniconName, type SymbolName } from "@/components/AppIcon";
+import { Trenner } from "@/components/Trenner";
+import { trennerEinzug } from "@/constants/tokens";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { MissionActivityLog } from "@/models";
@@ -198,14 +200,14 @@ export default function ActivityLogScreen() {
                         const actionConfig = ACTION_CONFIG[activity.action] || ACTION_CONFIG.unanswered;
 
                         return (
-                          <View
-                            key={activity.id}
-                            style={[
-                              styles.activityRow,
-                              { borderBottomColor: theme.cardBorder },
-                              index === weekActivities.length - 1 && { borderBottomWidth: 0 },
-                            ]}
-                          >
+                          <View key={activity.id} style={styles.activityRow}>
+                            {index < weekActivities.length - 1 && (
+                              <Trenner
+                                farbe={theme.cardBorder}
+                                einzug={trennerEinzug(32, 12)}
+                                unten
+                              />
+                            )}
                             <View
                               style={[
                                 styles.activityIcon,
@@ -292,7 +294,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 10,
-    borderBottomWidth: 1,
     gap: 12,
   },
   activityIcon: {

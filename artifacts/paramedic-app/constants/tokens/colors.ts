@@ -70,9 +70,10 @@ export function semantischeFarben(theme: ThemeColors): SemanticColors {
 }
 
 /**
- * Ein Trennstrich, wie ihn eine gruppierte Liste zieht: haarfein und erst dort
- * beginnend, wo der Text beginnt — nicht ueber die ganze Breite. Der volle
- * Strich ist eines der verlaesslichsten Zeichen dafuer, dass eine Liste
- * nachgebaut und nicht vom System ist.
+ * Wo der Trennstrich einer Listenzeile beginnt: hinter dem fuehrenden Element,
+ * auf Hoehe des Textes. Eine feste Zahl waere hier falsch — der Einzug haengt
+ * an der Breite des Symbols oder Avatars und dessen Abstand zum Text.
  */
-export const TRENNER_EINZUG = 16;
+export function trennerEinzug(fuehrendeBreite: number, abstand: number): number {
+  return fuehrendeBreite + abstand;
+}
