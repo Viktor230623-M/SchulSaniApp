@@ -28,7 +28,7 @@ import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { DatePickerField } from "@/components/DatePickerField";
 import { t } from "@/constants/i18n";
-import { getTheme } from "@/constants/theme";
+import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { AppLanguage, Shift, User } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
@@ -278,6 +278,7 @@ export default function DutyScreen() {
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
+  const dunkel = istDunklesThema(theme.background);
   const user = useAppStore((s) => s.user);
   const dutyStatus = useAppStore((s) => s.dutyStatus);
   const dutyLoading = useAppStore((s) => s.dutyLoading);
@@ -464,6 +465,7 @@ export default function DutyScreen() {
           title={t("duty.title", lang)}
           theme={theme}
           lang={lang}
+          dunkel={dunkel}
           actions={
             <>
           <Pressable

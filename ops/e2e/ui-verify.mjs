@@ -410,7 +410,11 @@ async function runMobileFlow(browser) {
         chipBreite: cr?.width ?? null,
         scrollerLinks: sr?.left ?? null,
         scrollLeft: scroller?.scrollLeft ?? null,
-        chipRadius: chip ? getComputedStyle(chip).borderTopLeftRadius : null,
+        // Die Rundung sitzt auf der gezeichneten Flaeche im Chip, nicht auf
+        // dem Druckbereich darum.
+        chipRadius: chip?.firstElementChild
+          ? getComputedStyle(chip.firstElementChild).borderTopLeftRadius
+          : null,
       };
     });
 

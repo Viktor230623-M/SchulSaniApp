@@ -14,7 +14,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const SEITENRAND = 10;
 const HOEHE = 64;
 import { istDunklesThema, withAlpha, type ThemeColors } from "@/constants/theme";
-import { LiquidGlassView, nativeGlassAvailable } from "@/modules/liquid-glass/src/LiquidGlassView";
 
 // `@react-navigation/bottom-tabs` haengt nur mittelbar ueber expo-router im
 // Baum und laesst sich aus diesem Paket nicht aufloesen. Die Form, die
@@ -146,8 +145,10 @@ function Glasflaeche({
   innerStyle?: any;
   children: React.ReactNode;
 }) {
-  const nativ = Platform.OS === "ios" && nativeGlassAvailable;
-  const weichzeichner = !nativ && (Platform.OS === "ios" || Platform.OS === "web");
+  // Diese Leiste rendert nur noch im Web — iOS und Android bekommen die
+  // native Tab-Leiste vom System. Der frueher hier eingehaengte eigene
+  // Glas-View ist damit weggefallen.
+  const weichzeichner = Platform.OS === "ios" || Platform.OS === "web";
 
   // Zwei Schichten: aussen traegt die Flaeche den Schatten, innen wird das
   // Material an den Ecken beschnitten. Haette die aeussere Schicht overflow
@@ -178,20 +179,11 @@ function Glasflaeche({
             borderTopColor: dunkel ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.55)",
             // Ohne Weichzeichner traegt die Farbe allein und muss deutlich
             // dichter sein, sonst wird die Leiste vor hellem Inhalt unlesbar.
-            backgroundColor: weichzeichner || nativ ? "transparent" : withAlpha(theme.card, 0.86),
+            backgroundColor: weichzeichner ? "transparent" : withAlpha(theme.card, 0.86),
           },
           innerStyle,
         ]}
       >
-      {nativ && (
-        <LiquidGlassView
-          cornerRadius={radius}
-          dark={dunkel}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
-      )}
-
       {weichzeichner && (
         <>
           {Platform.OS === "web" ? (
@@ -231,20 +223,10 @@ function Glasflaeche({
       {/* Ueber dem nativen Glas nur eine leichte Toenung, damit das
           Themengruen oder -blau durchscheint; Kanten und Glanz bringt der
           Glass-Effekt selbst mit. */}
-      {nativ && (
-        <View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            { borderRadius: radius, backgroundColor: withAlpha(theme.card, 0.35) },
-          ]}
-        />
-      )}
-
       {/* Diagonaler heller Verlauf: der Specular-Schein, der das Material als
           Glas lesbar macht statt als matte Scheibe. Ueber dem nativen Glas
           bleibt er aus -- der Glass-Effekt bringt seinen eigenen Glanz mit. */}
-      {!nativ && (
+      {(
         <LinearGradient
           colors={
             dunkel

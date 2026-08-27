@@ -97,6 +97,7 @@ export default function NotificationsScreen() {
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
+  const dunkel = istDunklesThema(theme.background);
   const { notifications, notificationsLoading, setNotifications, setNotificationsLoading, markAllNotificationsRead } = useAppStore();
   const [refreshing, setRefreshing] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
@@ -165,6 +166,7 @@ export default function NotificationsScreen() {
               title={t("notifications.title", lang)}
               theme={theme}
               lang={lang}
+              dunkel={dunkel}
               subtitle={
                 unread > 0 ? (
                   <Text style={[styles.unreadHint, { color: theme.tint }]}>
