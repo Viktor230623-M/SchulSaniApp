@@ -2,6 +2,14 @@
 
 Phase 0 of the Apple-grade UI refactor. UI layer only; no behavior changes.
 
+> **Stand: Phase-0-Snapshot.** Der Umbau hat seither einiges ueberholt (Inter
+> raus, SF Symbols statt Ionicons, Karten ohne Rand und Schatten, deckender
+> Glas-Fallback). Wo Audit und `WORKBENCH.md` sich widersprechen, gilt die
+> Uebergabe. Zwei Zahlen hier sind auch im Moment falsch: Es sind drei
+> `GlassSurface`-Stellen, nicht zwei, und `headerShown: false` stand nur auf
+> 22 Bildschirmen — `activity-log` und `privacy-request` haben es inzwischen
+> nachbekommen.
+
 **Mode: SPEC.** No Xcode is installed on this machine (Command Line Tools 14.3.1 only,
 no `simctl`, no simulator, no iOS 26 runtime). Every finding below comes from reading
 code, not from looking at pixels. Phases 2 and 3 of the master prompt are gated and
@@ -70,8 +78,11 @@ there is no bar.**
 
 ### The evidence
 
-`app/_layout.tsx` sets `headerShown: false` on every screen in the stack — 30+
-declarations, no exceptions. `app/(tabs)/_layout.tsx` sets `headerShown: false` on the
+`app/_layout.tsx` sets `headerShown: false` on every screen in the stack — 24
+declarations, no exceptions. (`activity-log` and `privacy-request` were the
+two exceptions at audit time; both got the option in a later commit. Each
+already draws its own back button and top padding, so the native header that
+defaulted on was duplication.) `app/(tabs)/_layout.tsx` sets `headerShown: false` on the
 tabs navigator too, with the comment *"Kein globaler Header: jeder Bildschirm haelt oben
 mit useTopPad() selbst Abstand."* There is not one native navigation bar in the app.
 
@@ -125,8 +136,10 @@ does not exist.
 Replace `ScreenHeader` with the native stack header: `headerLargeTitle: true`,
 `headerTransparent: true`, `headerBlurEffect`, and let content scroll beneath it. That
 buys the large-title collapse, the scroll edge effect, and real material for free, and
-deletes `ScreenHeader` and both `GlassSurface` call sites. It cannot be verified without
-a simulator, so it stays out of this run.
+deletes `ScreenHeader` — its gear is one of three `GlassSurface` sites; the news add
+button (`news.tsx:599`) and the filter chips (`news.tsx:639`, four instances) are
+separate scroll content and survive. It cannot be verified without a simulator, so it
+stays out of this run.
 
 ---
 
@@ -202,8 +215,9 @@ app.
 
 ### Rule 11 — glassmorphism on content · **HIGH**
 
-See section C. `ScreenHeader.tsx:49` and `news.tsx`, the only two `GlassSurface` call
-sites, are both inside scroll content.
+See section C. `ScreenHeader.tsx:49` (gear), `news.tsx:599` (add button) and
+`news.tsx:639` (filter chips, four instances) — all three `GlassSurface` sites are
+inside scroll content.
 
 ### Rule 18 — dead code · **MED**
 

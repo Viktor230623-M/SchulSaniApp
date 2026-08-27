@@ -112,11 +112,17 @@ leere Flaeche — der `fallback`-Zweig greift auf iOS nie. Einmal auf einem
 
 ## Nicht angefangen
 
-- **Phase 2** — Kopfzeile. `headerShown: false` steht auf allen 30+
-  Bildschirmen; `ScreenHeader` haengt weiter in `ListHeaderComponent` und
-  scrollt mit. Der Weg steht in `UI_AUDIT.md` §C: `headerLargeTitle`,
-  `headerTransparent`, `headerBlurEffect`, Inhalt darunter durchscrollen
-  lassen. Danach fallen `ScreenHeader` und beide `GlassSurface`-Stellen weg.
+- **Phase 2** — Kopfzeile. `headerShown: false` steht auf allen Bildschirmen
+  (24 Stack-Deklarationen, inkl. der frueher vergessenen `activity-log` und
+  `privacy-request`); `ScreenHeader` haengt weiter in `ListHeaderComponent`
+  (news:565, missions:427, notifications:163, loa:197) bzw. als erstes Kind
+  des ScrollView (duty:461) und scrollt mit. Der Weg steht in `UI_AUDIT.md`
+  §C: `headerLargeTitle`, `headerTransparent`, `headerBlurEffect`, Inhalt
+  darunter durchscrollen lassen. Danach faellt `ScreenHeader` weg — nicht
+  aber alle Glasflaechen: `GlassSurface` steht an drei Stellen (Zahnrad in
+  ScreenHeader, Plus-Knopf in news, Filter-Chips in news ×4). Nur das
+  Zahnrad stirbt mit dem Header; Plus-Knopf und Chips liegen unabhaengig
+  davon im Scroll-Inhalt.
 - **Phase 3** — Gauntlet mit Blindvergleich. Braucht beide Screenshot-Saetze.
 - **Die Tokens anschliessen.** `TYPE`, `SPACE`, `RADIUS`, `innererRadius`, die
   Federn, `haptik` und `semantischeFarben` haben zusammen drei Verbraucher.
@@ -194,6 +200,37 @@ ehrliche deckende Flaeche ist besser als eine schlechte Nachahmung. `blur`,
 
 `Symbol` verdeckte den eingebauten JS-Namen in 28 Modulen. Nichts benutzt dort
 heute `Symbol.iterator`, es kompilierte — aber es lag als Mine herum.
+
+### `headerShown: false` gilt jetzt auch fuer `activity-log` und `privacy-request`
+
+Beide waren die einzigen Bildschirme ohne Deklaration — native-stack zeigt
+dann standardmaessig einen Header. Er stand also ueber einem Bildschirm, der
+mit `useTopPad()` selbst Abstand haelt: doppelter Abstand oben, und die
+Standardfarbe weiss in jedem Thema. Beide haben einen eigenen Zurueck-Knopf
+(`router.back()`), der native Header war nur Duplikat. Seit der Korrektur
+stimmt die Aussage „die App hat keine Navigations-Chrome bis auf die
+Tab-Leiste" wirklich.
+
+### `calendar.badge.clock` bleibt der LoA-Tab, bewusst ohne Paar
+
+Die anderen vier Tabs wechseln zwischen Outline und Fill. Fuer `calendar`
+gibt es aber kein `.fill` — SF Symbols kennt nur `calendar`, `calendar.circle.fill`
+und die Badge-Varianten. Ein Paar gaebe es nur mit anderer Glyphe. Apple
+laesst Symbole ohne Fill-Variante in der Tab-Leiste unverwechselt und traegt
+den aktiven Zustand ueber die Tint-Farbe, wie `magnifyingglass` in den
+eigenen Bars. Verfuegbarkeit: `calendar.badge.clock` ist SF Symbols 2.0,
+iOS 14 — innerhalb des 15.1-Ziels (nachgeschlagen in
+`sf-symbols-typescript`, die Typunion ist versioniert). Die fruehere Zeile
+in dieser Uebergabe, alle Tabs traegten ein default/selected-Paar, ist um
+diese Ausnahme zu ergaenzen.
+
+### Der Zurueck-Pfeil in `privacy-request` ist kein Textzeichen mehr
+
+Ein `‹` als Back-Glyph ist genau der Web-Baustein-Tell, den der Umbau
+entfernt. Der Unicode-Sweep der UI_AUDIT hat typografische Zeichen nicht
+erfasst — geprueft wurde auf Emoji, nicht auf „irgendein Sonderzeichen als
+Icon". Seit dem Fix zeichnet auch dieser Knopf `AppIcon chevron.left`, wie
+in `settings` und `activity-log`.
 
 ### `fallback` an `SymbolView` ist entfernt
 
