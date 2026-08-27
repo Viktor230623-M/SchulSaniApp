@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { appleCardStyle } from "@/components/AppleSurface";
+import { AppIcon } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
 import type { AppLanguage } from "@/models";
@@ -127,7 +128,7 @@ export default function PrivacyRequestScreen() {
           hitSlop={8}
           style={styles.backButton}
         >
-          <Text style={[styles.backText, { color: theme.tint }]}>‹</Text>
+          <AppIcon weight="bold" sf="chevron.left" ion="chevron-back" size={26} color={theme.tint} />
         </Pressable>
         <Text style={[styles.title, { color: theme.text }]}>{t("privacyRequests.title", lang)}</Text>
       </View>
@@ -255,7 +256,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: "row", alignItems: "center", gap: 10 },
   backButton: { width: 44, height: 44, justifyContent: "center" },
-  backText: { fontSize: 38, lineHeight: 38 },
   title: { fontSize: 28, fontWeight: "700" },
   card: { padding: 16, gap: 12 },
   intro: { fontSize: 15, lineHeight: 22 },
