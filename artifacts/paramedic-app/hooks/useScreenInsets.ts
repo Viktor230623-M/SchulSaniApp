@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
+import { NAV_BAR_HEIGHT, SPACE } from "@/constants/tokens";
 
 /**
  * Abstaende zu den Bildschirmraendern.
@@ -35,8 +36,11 @@ export function useScreenInsets(): ScreenInsets {
 }
 
 /**
- * Das contentContainerStyle-Padding, das alle Tab-Listen teilen. Lag vorher
- * fuenfmal wortgleich im Code, jeweils mit hart gesetzten 16 zur Seite.
+ * Das contentContainerStyle-Padding, das alle Tab-Listen teilen. Oben setzt es
+ * die Inhalte unter die feste Kopfzeile (ScreenHeader haengt ueber der Liste),
+ * damit Inhalt unter dem Glas durchscrollt; die Listen sind deshalb auf
+ * `contentInsetAdjustmentBehavior="never"` gestellt, damit das System oben
+ * nichts zusaetzlich einrueckt.
  */
 export function useListPadding(): {
   paddingTop: number;
@@ -46,7 +50,7 @@ export function useListPadding(): {
 } {
   const { top, left, right, bottom } = useScreenInsets();
   return {
-    paddingTop: top + 20,
+    paddingTop: top + NAV_BAR_HEIGHT + SPACE.md,
     paddingBottom: bottom + LEISTE_PLATZ,
     paddingLeft: SEITENRAND + left,
     paddingRight: SEITENRAND + right,

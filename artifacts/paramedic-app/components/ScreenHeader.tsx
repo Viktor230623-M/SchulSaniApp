@@ -1,64 +1,97 @@
 import { router } from "expo-router";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { GlassSurface } from "@/components/GlassSurface";
 import { AppIcon } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
+import { NAV_BAR_HEIGHT, TAP_TARGET, TYPE } from "@/constants/tokens";
+import { SEITENRAND, useScreenInsets } from "@/hooks/useScreenInsets";
+import type { KopfStil } from "@/hooks/useScrollKopf";
 import type { AppLanguage } from "@/models";
 import type { ThemeColors } from "@/constants/theme";
 
 interface Props {
   title: string;
-  /** Zweite Zeile unter dem Titel, z. B. "3 ungelesen". */
-  subtitle?: React.ReactNode;
   /** Bildschirmeigene Knoepfe, links vom Zahnrad. */
   actions?: React.ReactNode;
+  /** Animierter Stil aus `useScrollKopf`: gleitet beim Scrollen aus dem Bild. */
+  stil?: KopfStil;
   theme: ThemeColors;
   lang: AppLanguage;
   dunkel: boolean;
 }
 
 /**
- * Kopfzeile der Tab-Bildschirme.
+ * Kopfbereich der Tab-Bildschirme.
  *
- * Traegt das Zahnrad in jedem Tab: die Einstellungen hingen vorher allein am
- * News-Tab, wer auf "Dienst" stand, musste erst zurueck wechseln.
+ * Liegt als letztes Kind absolut ueber der Liste, ohne eigenen Balken: grosser
+ * Titel und Aktions-Bubbles schweben ueber dem Inhalt. Beim Scrollen gleitet
+ * der Kopf mit einem Fade nach oben aus dem Bild (useScrollKopf), sonst liefe
+ * der Inhalt scharf durch Titel und Knoepfe.
  *
- * Der Titelblock schrumpft, die Knopfreihe nicht. Ohne dieses Paar schob ein
- * langer Titel — oder eine grosse Dynamic-Type-Stufe — die Knoepfe aus dem
- * Bildschirm, weil space-between in React Native nichts von sich aus staucht.
+ * Das Zahnrad traegt jeder Tab: die Einstellungen hingen vorher allein am
+ * News-Tab, wer auf „Dienst“ stand, musste erst zurueck wechseln.
  */
-export function ScreenHeader({ title, subtitle, actions, theme, lang, dunkel }: Props) {
+
+export function ScreenHeader({ title, actions, stil, theme, lang, dunkel }: Props) {
+  const { top } = useScreenInsets();
+  const aktionen = (
+    <>
+      {actions}
+      <Pressable
+        testID="header-settings"
+        onPress={() => router.push("/settings")}
+        accessibilityRole="button"
+        accessibilityLabel={t("tabs.settings", lang)}
+        hitSlop={8}
+      >
+        <View style={styles.iconBtn}>
+          <AppIcon weight="bold" sf="gearshape" ion="settings-outline" size={20} color={theme.textSecondary} />
+        </View>
+      </Pressable>
+    </>
+  );
+
   return (
-    <View style={styles.row}>
-      <View style={styles.titleBlock}>
-        <Text style={[styles.title, { color: theme.text }]} numberOfLines={1} ellipsizeMode="tail">
+    <Animated.View style={[styles.kopf, { paddingTop: top, height: top + NAV_BAR_HEIGHT }, stil]}>
+      <View style={styles.row}>
+        <Text
+          style={[styles.title, { color: theme.text }]}
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          accessibilityRole="header"
+        >
           {title}
         </Text>
-        {subtitle}
+        <GlassSurface variant="barGroup" theme={theme} dunkel={dunkel} style={styles.group} rand>
+          <View style={styles.actions}>{aktionen}</View>
+        </GlassSurface>
       </View>
-      <View style={styles.actions}>
-        {actions}
-        <Pressable
-          testID="header-settings"
-          onPress={() => router.push("/settings")}
-          accessibilityRole="button"
-          accessibilityLabel={t("tabs.settings", lang)}
-        >
-          <GlassSurface variant="headerButton" theme={theme} dunkel={dunkel} style={styles.iconBtn}>
-            <AppIcon weight="bold" sf="gearshape" ion="settings-outline" size={20} color={theme.textSecondary} />
-          </GlassSurface>
-        </Pressable>
-      </View>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 12 },
-  titleBlock: { flexShrink: 1, minWidth: 0 },
-  title: { fontSize: 28, fontWeight: "700" },
+  kopf: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+  },
+  row: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: 8,
+    paddingHorizontal: SEITENRAND,
+    paddingBottom: 6,
+  },
+  title: { fontSize: TYPE.title1.fontSize, fontWeight: TYPE.title1.fontWeight, lineHeight: TYPE.title1.lineHeight },
   actions: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
-  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  group: { paddingHorizontal: 8, paddingVertical: 6 },
+  iconBtn: { width: TAP_TARGET, height: TAP_TARGET, alignItems: "center", justifyContent: "center" },
 });

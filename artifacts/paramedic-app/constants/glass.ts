@@ -4,15 +4,17 @@
  * Nur noch der Radius: Blur, Tint und Randstaerke trugen den Nachbau fuer
  * aelteres iOS, den GlassSurface nicht mehr zeichnet.
  */
-export type GlassVariant = "headerButton" | "chip" | "sheet" | "empty";
+export type GlassVariant = "headerButton" | "chip" | "sheet" | "empty" | "segment" | "barGroup";
 
 export interface GlassToken {
   radius: number;
 }
 
 export const GLASS: Record<GlassVariant, GlassToken> = {
-  headerButton: { radius: 12 },
+  headerButton: { radius: 14 },
   chip: { radius: 20 },
   sheet: { radius: 24 },
   empty: { radius: 20 },
+  segment: { radius: 12 },
+  barGroup: { radius: 22 },
 };

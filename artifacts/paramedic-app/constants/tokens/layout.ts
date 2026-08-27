@@ -22,6 +22,9 @@ export const SCREEN_MARGIN = 16;
 /** Kleinste Flaeche, die ein Finger sicher trifft. */
 export const TAP_TARGET = 44;
 
+/** Hoehe des Kopfbereichs ueber den Tab-Listen: grosser Titel + Aktionen. */
+export const NAV_BAR_HEIGHT = 56;
+
 export const RADIUS = {
   sm: 6,
   md: 10,

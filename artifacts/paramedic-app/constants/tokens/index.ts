@@ -5,7 +5,7 @@
  * Abstaende, Radien, Federn und die Zuordnung der haptischen Rueckmeldungen.
  */
 export { TYPE, WEIGHT, betont, type TypeStyle } from "./typography";
-export { SPACE, SCREEN_MARGIN, TAP_TARGET, RADIUS, innererRadius } from "./layout";
+export { SPACE, SCREEN_MARGIN, TAP_TARGET, NAV_BAR_HEIGHT, RADIUS, innererRadius } from "./layout";
 export {
   SPRING_STANDARD,
   SPRING_SCHWUNG,
