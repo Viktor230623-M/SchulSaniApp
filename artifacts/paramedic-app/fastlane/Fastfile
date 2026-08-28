@@ -42,17 +42,18 @@ platform :ios do
     # schreiben und gym ohne Signing-Zusaetze fahren.
     update_code_signing_settings(
       use_automatic_signing: false,
-      app_identifier: "com.schulsaniapp.app",
+      bundle_identifier: "com.schulsaniapp.app",
       team_id: "PD68P8HD55",
       profile_name: "match AppStore com.schulsaniapp.app",
       targets: ["SchulSaniApp"]
     )
 
+    # Ohne clean:true greift der DerivedData-Cache des Workflows --
+    # Folge-Builds kompilieren nur noch den geaenderten Code.
     gym(
       scheme: ENV["IOS_SCHEME"],
       workspace: ENV["IOS_WORKSPACE"],
-      export_method: "app-store",
-      clean: true
+      export_method: "app-store"
     )
     pilot(
       skip_waiting_for_build_processing: true,
