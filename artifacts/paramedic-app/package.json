@@ -18,9 +18,9 @@
     "@expo/ngrok": "^4.1.0",
     "@types/react": "~19.1.10",
     "@types/react-dom": "~19.1.7",
-  "babel-plugin-react-compiler": "^19.0.0-beta-e993439-20250117",
-  "babel-preset-expo": "~54.0.12",
-  "eas-cli": "^22.2.0",
+    "babel-plugin-react-compiler": "^19.0.0-beta-e993439-20250117",
+    "babel-preset-expo": "~54.0.12",
+    "eas-cli": "^22.2.0",
     "typescript": "~5.9.2"
   },
   "dependencies": {
