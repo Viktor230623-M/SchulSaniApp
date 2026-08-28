@@ -33,8 +33,8 @@ platform :ios do
     )
     # Frueh und deutlich scheitern, wenn match keine Identity abgelegt
     # hat -- sonst braucht das erst 40 Sekunden xcodebuild.
-    ids = sh("security", "find-identity", "-v", "-p", "codesigning")
-    count = ids[/^(\d+) valid identit/, 1].to_i
+    ids = sh("security", "find-identity", "-v", "-p", "codesigning", "#{Dir.home}/Library/Keychains/build.keychain-db")
+    count = ids[/(\d+) valid identit/, 1].to_i
     UI.user_error!("build.keychain enthaelt #{count} Signing-Identitites") if count.zero?
 
     # Das Archiv selbst braucht festes Signing: export_options wirken nur
