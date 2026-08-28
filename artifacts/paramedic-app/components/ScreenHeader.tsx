@@ -1,7 +1,6 @@
 import { router } from "expo-router";
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import Animated from "react-native-reanimated";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { GlassSurface } from "@/components/GlassSurface";
 import { AppIcon } from "@/components/AppIcon";

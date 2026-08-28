@@ -103,9 +103,11 @@ export default function TabLayout() {
   return (
     <ThemeProvider value={dunkel ? DarkTheme : DefaultTheme}>
       <NativeTabs
-        // Minimiert die Leiste beim RunterScrollen (iOS 26) — sie kommt beim
-        // Hochscrollen oder Tab-Wechsel zurueck. Android ignoriert die Option.
-        minimizeBehavior="onScrollDown"
+        // Die Leiste bleibt immer aufgeklappt. Das Minimieren beim Scrollen
+        // (iOS 26) beobachtet die Scroll-Views nativ und hat beim Ziehen an
+        // den Tabs Abstuerze verursacht; "never" schaltet das ab. Android
+        // ignoriert die Option.
+        minimizeBehavior="never"
         tintColor={theme.tabBarActive}
         labelStyle={{ color: labelFarbe }}
       >

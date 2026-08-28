@@ -1,16 +1,16 @@
-import { type ViewStyle } from "react-native";
+import { useRef } from "react";
 import {
-  useAnimatedScrollHandler,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+  Animated,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ViewStyle,
+} from "react-native";
 
 import { NAV_BAR_HEIGHT } from "@/constants/tokens";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
 
 /** Stil des Kopfbereichs, den die Screens an ScreenHeader durchreichen. */
-export type KopfStil = ReturnType<typeof useAnimatedStyle<ViewStyle>>;
+export type KopfStil = Animated.WithAnimatedObject<ViewStyle>;
 
 /**
  * Kopfbereich beim Scrollen wegbewegen.
@@ -22,25 +22,42 @@ export type KopfStil = ReturnType<typeof useAnimatedStyle<ViewStyle>>;
  */
 export function useScrollKopf() {
   const { top } = useScreenInsets();
-  const letzterY = useSharedValue(0);
-  const sichtbar = useSharedValue(true);
+  const sichtbar = useRef(new Animated.Value(1)).current;
+  const istSichtbar = useRef(true);
+  const letzterY = useRef(0);
 
-  const scrollHandler = useAnimatedScrollHandler((e) => {
-    const y = e.contentOffset.y;
+  const scrollHandler = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    let ziel = istSichtbar.current;
     if (y <= 0) {
-      sichtbar.value = true;
+      ziel = true;
     } else {
-      const delta = y - letzterY.value;
-      if (delta > 1) sichtbar.value = false;
-      else if (delta < -1) sichtbar.value = true;
+      const delta = y - letzterY.current;
+      if (delta > 1) ziel = false;
+      else if (delta < -1) ziel = true;
     }
-    letzterY.value = y;
-  });
+    letzterY.current = y;
+    if (ziel !== istSichtbar.current) {
+      istSichtbar.current = ziel;
+      Animated.timing(sichtbar, {
+        toValue: ziel ? 1 : 0,
+        duration: 180,
+        useNativeDriver: true,
+      }).start();
+    }
+  };
 
-  const kopfStil = useAnimatedStyle<ViewStyle>(() => ({
-    opacity: withTiming(sichtbar.value ? 1 : 0, { duration: 180 }),
-    transform: [{ translateY: withTiming(sichtbar.value ? 0 : -(top + NAV_BAR_HEIGHT), { duration: 180 }) }],
-  }));
+  const kopfStil: KopfStil = {
+    opacity: sichtbar.interpolate({ inputRange: [0, 1], outputRange: [0, 1] }),
+    transform: [
+      {
+        translateY: sichtbar.interpolate({
+          inputRange: [0, 1],
+          outputRange: [-(top + NAV_BAR_HEIGHT), 0],
+        }),
+      },
+    ],
+  };
 
   return { scrollHandler, kopfStil };
 }
