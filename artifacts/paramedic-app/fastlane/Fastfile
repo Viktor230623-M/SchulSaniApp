@@ -36,7 +36,7 @@ platform :ios do
       workspace: ENV["IOS_WORKSPACE"],
       export_method: "app-store",
       export_team_id: "PD68P8HD55",
-      xcargs: "DEVELOPMENT_TEAM=PD68P8HD55 CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER=match AppStore com.schulsaniapp.app",
+      xcargs: "DEVELOPMENT_TEAM=PD68P8HD55 CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER=[[match AppStore com.schulsaniapp.app]]",
       clean: true
     )
     pilot(
