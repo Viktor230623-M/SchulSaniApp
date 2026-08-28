@@ -41,6 +41,7 @@ platform :ios do
     # auf den Export, xcargs auf den Build. Deshalb direkt ins pbxproj
     # schreiben und gym ohne Signing-Zusaetze fahren.
     update_code_signing_settings(
+      path: ENV["IOS_WORKSPACE"].sub(/\.xcworkspace\z/, ".xcodeproj"),
       use_automatic_signing: false,
       bundle_identifier: "com.schulsaniapp.app",
       team_id: "PD68P8HD55",
