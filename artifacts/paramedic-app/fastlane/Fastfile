@@ -35,6 +35,8 @@ platform :ios do
       scheme: ENV["IOS_SCHEME"],
       workspace: ENV["IOS_WORKSPACE"],
       export_method: "app-store",
+      export_team_id: "PD68P8HD55",
+      xcargs: "DEVELOPMENT_TEAM=PD68P8HD55",
       clean: true
     )
     pilot(
