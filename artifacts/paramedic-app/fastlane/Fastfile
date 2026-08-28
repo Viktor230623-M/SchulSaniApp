@@ -31,15 +31,27 @@ platform :ios do
       keychain_name: "build.keychain",
       keychain_password: "buildpass"
     )
+    # Frueh und deutlich scheitern, wenn match keine Identity abgelegt
+    # hat -- sonst braucht das erst 40 Sekunden xcodebuild.
+    ids = sh("security", "find-identity", "-v", "-p", "codesigning")
+    count = ids[/^(\d+) valid identit/, 1].to_i
+    UI.user_error!("build.keychain enthaelt #{count} Signing-Identitites") if count.zero?
+
+    # Das Archiv selbst braucht festes Signing: export_options wirken nur
+    # auf den Export, xcargs auf den Build. Deshalb direkt ins pbxproj
+    # schreiben und gym ohne Signing-Zusaetze fahren.
+    update_code_signing_settings(
+      use_automatic_signing: false,
+      app_identifier: "com.schulsaniapp.app",
+      team_id: "PD68P8HD55",
+      profile_name: "match AppStore com.schulsaniapp.app",
+      targets: ["SchulSaniApp"]
+    )
+
     gym(
       scheme: ENV["IOS_SCHEME"],
       workspace: ENV["IOS_WORKSPACE"],
       export_method: "app-store",
-      export_team_id: "PD68P8HD55",
-      export_options: {
-        provisioningProfiles: { "com.schulsaniapp.app" => "match AppStore com.schulsaniapp.app" }
-      },
-      xcargs: "DEVELOPMENT_TEAM=PD68P8HD55 CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates",
       clean: true
     )
     pilot(
