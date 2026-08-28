@@ -14,6 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
+      "teamId": "PD68P8HD55",
       "buildNumber": "4",
       "entitlements": {
         "aps-environment": "development"
