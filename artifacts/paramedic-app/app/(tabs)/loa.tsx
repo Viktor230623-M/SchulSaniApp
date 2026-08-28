@@ -12,7 +12,12 @@ import {
   View,
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from "react-native-reanimated";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  Easing,
+} from "react-native-reanimated";
 import { useListPadding } from "@/hooks/useScreenInsets";
 import { useScrollKopf } from "@/hooks/useScrollKopf";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -51,8 +56,12 @@ function StatusBadge({ status, lang }: { status: LOAStatus; lang: string }) {
     appealed: { key: "loa.appealed", color: "#8B5CF6" },
   }[status];
   return (
-    <View style={[styles.badge, { backgroundColor: withAlpha(cfg.color, 0.14) }]}>
-      <Text style={[styles.badgeText, { color: cfg.color }]}>{t(cfg.key, lang as any)}</Text>
+    <View
+      style={[styles.badge, { backgroundColor: withAlpha(cfg.color, 0.14) }]}
+    >
+      <Text style={[styles.badgeText, { color: cfg.color }]}>
+        {t(cfg.key, lang as any)}
+      </Text>
     </View>
   );
 }
@@ -83,7 +92,13 @@ export default function LOAScreen() {
   const canModerate = has("loa.moderate");
   // Keine Berechtigung im Katalog deckt diese Ausnahme exakt ab — Lehrkraft
   // hat serverseitig loa.create, darf hier aber bewusst nicht anlegen.
-  const canCreate = ["sanitaeter", "sanitaeter_leitung", "sanitaeter_leitung_admin", "admin", "owner"].includes(user?.role ?? "");
+  const canCreate = [
+    "sanitaeter",
+    "sanitaeter_leitung",
+    "sanitaeter_leitung_admin",
+    "admin",
+    "owner",
+  ].includes(user?.role ?? "");
   const [tab, setTab] = useState<"mine" | "all">("mine");
   const [segmentWidth, setSegmentWidth] = useState(0);
   const tabAnim = useSharedValue(0);
@@ -94,11 +109,16 @@ export default function LOAScreen() {
 
   function switchTab(newTab: "mine" | "all") {
     setTab(newTab);
-    tabAnim.value = withTiming(newTab === "all" ? 1 : 0, { duration: 300, easing: Easing.out(Easing.cubic) });
+    tabAnim.value = withTiming(newTab === "all" ? 1 : 0, {
+      duration: 300,
+      easing: Easing.out(Easing.cubic),
+    });
     Haptics.selectionAsync().catch(() => {});
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
 
   async function load() {
     setLoading(true);
@@ -130,7 +150,10 @@ export default function LOAScreen() {
         reason,
       });
       if (has("loa.self_approve")) {
-        const approved = await ApiService.approveLOA(req.id, t("loa.autoApproved", lang));
+        const approved = await ApiService.approveLOA(
+          req.id,
+          t("loa.autoApproved", lang),
+        );
         addLOA(approved);
       } else {
         addLOA(req);
@@ -142,7 +165,8 @@ export default function LOAScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      const message = err instanceof Error ? err.message : t("loa.createError", lang);
+      const message =
+        err instanceof Error ? err.message : t("loa.createError", lang);
       notify(t("common.error", lang), message);
     } finally {
       setSubmitting(false);
@@ -178,8 +202,8 @@ export default function LOAScreen() {
   const visible = !canModerate
     ? ownRequests
     : tab === "mine"
-    ? ownRequests
-    : othersRequests;
+      ? ownRequests
+      : othersRequests;
   const showModerationActions = canModerate && tab === "all";
 
   const listPadding = useListPadding();
@@ -211,19 +235,50 @@ export default function LOAScreen() {
               >
                 {segmentWidth > 0 && (
                   <Animated.View
-                    style={[styles.segmentPill, { backgroundColor: theme.tint, width: pillWidth }, pillStyle]}
+                    style={[
+                      styles.segmentPill,
+                      { backgroundColor: theme.tint, width: pillWidth },
+                      pillStyle,
+                    ]}
                   />
                 )}
-                <Pressable onPress={() => switchTab("mine")} style={styles.segmentBtn}>
-                  <Text style={[styles.segmentText, { color: tab === "mine" ? "#fff" : theme.textSecondary }]}>
+                <Pressable
+                  onPress={() => switchTab("mine")}
+                  style={styles.segmentBtn}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      { color: tab === "mine" ? "#fff" : theme.textSecondary },
+                    ]}
+                  >
                     {t("loa.myRequests", lang)}
                   </Text>
                 </Pressable>
-                <Pressable onPress={() => switchTab("all")} style={styles.segmentBtn}>
-                  <Text style={[styles.segmentText, { color: tab === "all" ? "#fff" : theme.textSecondary }]}>
+                <Pressable
+                  onPress={() => switchTab("all")}
+                  style={styles.segmentBtn}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      { color: tab === "all" ? "#fff" : theme.textSecondary },
+                    ]}
+                  >
                     {t("loa.allRequests", lang)}
-                    {othersRequests.filter((r) => r.status === "pending").length > 0 && (
-                      <Text style={{ color: tab === "all" ? "#fff" : theme.tint }}>{" "}({othersRequests.filter((r) => r.status === "pending").length})</Text>
+                    {othersRequests.filter((r) => r.status === "pending")
+                      .length > 0 && (
+                      <Text
+                        style={{ color: tab === "all" ? "#fff" : theme.tint }}
+                      >
+                        {" "}
+                        (
+                        {
+                          othersRequests.filter((r) => r.status === "pending")
+                            .length
+                        }
+                        )
+                      </Text>
                     )}
                   </Text>
                 </Pressable>
@@ -234,51 +289,118 @@ export default function LOAScreen() {
         ListEmptyComponent={
           !loading ? (
             <View style={styles.empty}>
-              <AppIcon weight="semibold" sf="calendar" ion="calendar-outline" size={52} color={theme.textTertiary} />
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("loa.noRequests", lang)}</Text>
+              <AppIcon
+                weight="semibold"
+                sf="calendar"
+                ion="calendar-outline"
+                size={52}
+                color={theme.textTertiary}
+              />
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                {t("loa.noRequests", lang)}
+              </Text>
             </View>
           ) : (
-            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
+            <View style={{ marginTop: 60, alignItems: "center" }}>
+              <GlassLoader
+                size={140}
+                color={theme.tint}
+                dark={istDunklesThema(theme.background)}
+              />
+            </View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} progressViewOffset={listPadding.paddingTop} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.tint}
+            progressViewOffset={listPadding.paddingTop}
+          />
+        }
         renderItem={({ item }) => (
           <View style={[styles.card, appleCardStyle(theme)]}>
             <View style={styles.cardRow}>
-              <Text style={[styles.name, { color: theme.text }]}>{item.userName}</Text>
+              <Text style={[styles.name, { color: theme.text }]}>
+                {item.userName}
+              </Text>
               <StatusBadge status={item.status} lang={lang} />
             </View>
             <Text style={[styles.dates, { color: theme.textSecondary }]}>
-              {formatDisplayDate(item.fromDate)} – {formatDisplayDate(item.toDate)}
+              {formatDisplayDate(item.fromDate)} –{" "}
+              {formatDisplayDate(item.toDate)}
             </Text>
-            <Text style={[styles.reason, { color: theme.text }]}>{localized(item, "reason", lang, item.reason)}</Text>
+            <Text style={[styles.reason, { color: theme.text }]}>
+              {localized(item, "reason", lang, item.reason)}
+            </Text>
             {item.adminNote && (
-              <View style={[styles.noteBox, { backgroundColor: theme.backgroundTertiary }]}>
-                <Text style={[styles.noteText, { color: theme.textSecondary }]}>{item.adminNote}</Text>
+              <View
+                style={[
+                  styles.noteBox,
+                  { backgroundColor: theme.backgroundTertiary },
+                ]}
+              >
+                <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+                  {item.adminNote}
+                </Text>
               </View>
             )}
             {showModerationActions && item.status === "pending" && (
               <View style={styles.actions}>
                 <Pressable
-                  onPress={() => { setRejectId(item.id); }}
-                  style={[styles.btn, { borderColor: theme.danger }]}
+                  onPress={() => {
+                    setRejectId(item.id);
+                  }}
+                  style={({ pressed }) => [
+                    styles.btnWrap,
+                    { opacity: pressed ? 0.85 : 1 },
+                  ]}
                 >
-                  <Text style={[styles.btnText, { color: theme.danger }]}>{t("loa.reject", lang)}</Text>
+                  <GlassSurface
+                    variant="segment"
+                    theme={theme}
+                    dunkel={dunkel}
+                    rand
+                    style={styles.btn}
+                  >
+                    <Text style={[styles.btnText, { color: theme.danger }]}>
+                      {t("loa.reject", lang)}
+                    </Text>
+                  </GlassSurface>
                 </Pressable>
                 <Pressable
                   onPress={() => handleApprove(item.id)}
-                  style={[styles.btn, { backgroundColor: theme.tint, borderColor: theme.tint }]}
+                  style={[
+                    styles.btnWrap,
+                    styles.btnFilled,
+                    { backgroundColor: theme.tint },
+                  ]}
                 >
-                  <Text style={[styles.btnText, { color: "#fff" }]}>{t("loa.approve", lang)}</Text>
+                  <Text style={[styles.btnText, { color: "#fff" }]}>
+                    {t("loa.approve", lang)}
+                  </Text>
                 </Pressable>
               </View>
             )}
             {item.userId === user?.id && item.status === "rejected" && (
               <Pressable
                 onPress={() => setAppealId(item.id)}
-                style={[styles.btn, { borderColor: "#8B5CF6", marginTop: 8 }]}
+                style={({ pressed }) => [
+                  styles.btnWrap,
+                  { marginTop: 8, opacity: pressed ? 0.85 : 1 },
+                ]}
               >
-                <Text style={[styles.btnText, { color: "#8B5CF6" }]}>{t("loa.appeal", lang)}</Text>
+                <GlassSurface
+                  variant="segment"
+                  theme={theme}
+                  dunkel={dunkel}
+                  rand
+                  style={styles.btn}
+                >
+                  <Text style={[styles.btnText, { color: "#8B5CF6" }]}>
+                    {t("loa.appeal", lang)}
+                  </Text>
+                </GlassSurface>
               </Pressable>
             )}
           </View>
@@ -300,22 +422,47 @@ export default function LOAScreen() {
               hitSlop={8}
               style={styles.iconBtn}
             >
-              <AppIcon weight="semibold" sf="plus" ion="add" size={20} color={theme.tint} />
+              <AppIcon
+                weight="semibold"
+                sf="plus"
+                ion="add"
+                size={20}
+                color={theme.tint}
+              />
             </Pressable>
           ) : null
         }
       />
 
       {/* Create Modal */}
-      <Modal visible={showCreate} animationType="slide" presentationStyle="formSheet">
+      <Modal
+        visible={showCreate}
+        animationType="slide"
+        presentationStyle="formSheet"
+      >
         <View style={[styles.modal, { backgroundColor: theme.background }]}>
-          <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.modalTitle", lang)}</Text>
+          <View
+            style={[
+              styles.modalHeader,
+              { borderBottomColor: theme.cardBorder },
+            ]}
+          >
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              {t("loa.modalTitle", lang)}
+            </Text>
             <Pressable onPress={() => setShowCreate(false)}>
-              <AppIcon weight="semibold" sf="xmark" ion="close" size={24} color={theme.text} />
+              <AppIcon
+                weight="semibold"
+                sf="xmark"
+                ion="close"
+                size={24}
+                color={theme.text}
+              />
             </Pressable>
           </View>
-          <KeyboardAwareScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
+          <KeyboardAwareScrollView
+            contentContainerStyle={{ padding: 20, gap: 14 }}
+          >
             <DatePickerField
               value={fromDate}
               onChange={setFromDate}
@@ -333,29 +480,57 @@ export default function LOAScreen() {
               placeholderTextColor={theme.textTertiary}
               multiline
               numberOfLines={4}
-              style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 100, textAlignVertical: "top" }]}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.inputBackground,
+                  borderColor: theme.inputBorder,
+                  color: theme.text,
+                  height: 100,
+                  textAlignVertical: "top",
+                },
+              ]}
             />
             <Pressable
               onPress={handleCreate}
               disabled={submitting}
               style={[styles.submitBtn, { backgroundColor: theme.tint }]}
             >
-              {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>{t("loa.submit", lang)}</Text>}
+              {submitting ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.submitBtnText}>
+                  {t("loa.submit", lang)}
+                </Text>
+              )}
             </Pressable>
           </KeyboardAwareScrollView>
         </View>
       </Modal>
 
       {/* Reject Modal */}
-      <Modal visible={!!rejectId} animationType="slide" presentationStyle="formSheet">
+      <Modal
+        visible={!!rejectId}
+        animationType="slide"
+        presentationStyle="formSheet"
+      >
         <View style={[styles.modal, { backgroundColor: theme.background }]}>
-          <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.rejectTitle", lang)}</Text>
+          <View
+            style={[
+              styles.modalHeader,
+              { borderBottomColor: theme.cardBorder },
+            ]}
+          >
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              {t("loa.rejectTitle", lang)}
+            </Text>
             <Pressable onPress={() => setRejectId(null)}>
               <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
-          <KeyboardAwareScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
+          <KeyboardAwareScrollView
+            contentContainerStyle={{ padding: 20, gap: 14 }}
+          >
             <TextInput
               value={rejectReason}
               onChangeText={setRejectReason}
@@ -363,7 +538,16 @@ export default function LOAScreen() {
               placeholderTextColor={theme.textTertiary}
               multiline
               numberOfLines={4}
-              style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 100, textAlignVertical: "top" }]}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.inputBackground,
+                  borderColor: theme.inputBorder,
+                  color: theme.text,
+                  height: 100,
+                  textAlignVertical: "top",
+                },
+              ]}
             />
             <Pressable
               onPress={() => rejectId && handleReject(rejectId)}
@@ -376,15 +560,28 @@ export default function LOAScreen() {
       </Modal>
 
       {/* Appeal Modal */}
-      <Modal visible={!!appealId} animationType="slide" presentationStyle="formSheet">
+      <Modal
+        visible={!!appealId}
+        animationType="slide"
+        presentationStyle="formSheet"
+      >
         <View style={[styles.modal, { backgroundColor: theme.background }]}>
-          <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.appealModalTitle", lang)}</Text>
+          <View
+            style={[
+              styles.modalHeader,
+              { borderBottomColor: theme.cardBorder },
+            ]}
+          >
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              {t("loa.appealModalTitle", lang)}
+            </Text>
             <Pressable onPress={() => setAppealId(null)}>
               <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
-          <KeyboardAwareScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
+          <KeyboardAwareScrollView
+            contentContainerStyle={{ padding: 20, gap: 14 }}
+          >
             <TextInput
               value={appealText}
               onChangeText={setAppealText}
@@ -392,13 +589,24 @@ export default function LOAScreen() {
               placeholderTextColor={theme.textTertiary}
               multiline
               numberOfLines={4}
-              style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 100, textAlignVertical: "top" }]}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.inputBackground,
+                  borderColor: theme.inputBorder,
+                  color: theme.text,
+                  height: 100,
+                  textAlignVertical: "top",
+                },
+              ]}
             />
             <Pressable
               onPress={() => appealId && handleAppeal(appealId)}
               style={[styles.submitBtn, { backgroundColor: "#8B5CF6" }]}
             >
-              <Text style={styles.submitBtnText}>{t("loa.appealSubmit", lang)}</Text>
+              <Text style={styles.submitBtnText}>
+                {t("loa.appealSubmit", lang)}
+              </Text>
             </Pressable>
           </KeyboardAwareScrollView>
         </View>
@@ -410,9 +618,19 @@ export default function LOAScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontWeight: "700" },
-  iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  iconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   card: { padding: 14, gap: 8 },
-  cardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  cardRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   name: { fontSize: 16, fontWeight: "600" },
   dates: { fontSize: 13, fontWeight: "400" },
   reason: { fontSize: 14, fontWeight: "400" },
@@ -421,18 +639,50 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   badgeText: { fontSize: 11, fontWeight: "600" },
   actions: { flexDirection: "row", gap: 8, marginTop: 8 },
-  btn: { flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, alignItems: "center" },
+  btnWrap: { flex: 1, borderRadius: 12, overflow: "hidden" },
+  btn: { paddingVertical: 12, alignItems: "center" },
+  btnFilled: { paddingVertical: 12, alignItems: "center" },
   btnText: { fontSize: 13, fontWeight: "600" },
   segmentRow: { flexDirection: "row", padding: 3 },
-  segmentPill: { position: "absolute", top: 3, bottom: 3, left: 3, borderRadius: 10 },
-  segmentBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center", zIndex: 1 },
+  segmentPill: {
+    position: "absolute",
+    top: 3,
+    bottom: 3,
+    left: 3,
+    borderRadius: 10,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 10,
+    alignItems: "center",
+    zIndex: 1,
+  },
   segmentText: { fontSize: 13, fontWeight: "600" },
-  empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80, gap: 12 },
+  empty: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: 80,
+    gap: 12,
+  },
   emptyTitle: { fontSize: 18, fontWeight: "600" },
   modal: { flex: 1 },
-  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderBottomWidth: 1 },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 20,
+    borderBottomWidth: 1,
+  },
   modalTitle: { fontSize: 18, fontWeight: "700" },
-  input: { padding: 14, borderRadius: 12, borderWidth: 1, fontSize: 16, fontWeight: "400" },
+  input: {
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    fontSize: 16,
+    fontWeight: "400",
+  },
   submitBtn: { paddingVertical: 15, borderRadius: 12, alignItems: "center" },
   submitBtnText: { fontSize: 16, fontWeight: "600", color: "#fff" },
 });

@@ -17,8 +17,9 @@ export type KopfStil = Animated.WithAnimatedObject<ViewStyle>;
  *
  * Der Kopf (Titel + Aktionen) schwebt ueber der Liste; ohne Rueckzug liefe der
  * Inhalt scharf durch die Titel. Deshalb: beim Scrollen nach unten gleitet er
- * mit einem Fade nach oben aus dem Bild, beim Scrollen nach oben kommt er
- * zurueck, und am oberen Ende ist er immer da.
+ * mit einem Fade nach oben aus dem Bild, beim Scrollen nach oben springt er
+ * zurueck — ein weicher Rueckweg klebte den Kopf kurz ueber dem Inhalt, der
+ * unter ihm durchlaeuft. Am oberen Ende ist er immer da.
  */
 export function useScrollKopf() {
   const { top } = useScreenInsets();
@@ -39,11 +40,17 @@ export function useScrollKopf() {
     letzterY.current = y;
     if (ziel !== istSichtbar.current) {
       istSichtbar.current = ziel;
-      Animated.timing(sichtbar, {
-        toValue: ziel ? 1 : 0,
-        duration: 180,
-        useNativeDriver: true,
-      }).start();
+      if (ziel) {
+        // Zurueckspringen statt zurueckgleiten: beim Hochscrollen klebt der
+        // Kopf sonst kurz ueber dem Inhalt, der unter ihm durchlaeuft.
+        sichtbar.setValue(1);
+      } else {
+        Animated.timing(sichtbar, {
+          toValue: 0,
+          duration: 150,
+          useNativeDriver: true,
+        }).start();
+      }
     }
   };
 
