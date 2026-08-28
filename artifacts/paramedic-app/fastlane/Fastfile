@@ -39,7 +39,7 @@ platform :ios do
       export_options: {
         provisioningProfiles: { "com.schulsaniapp.app" => "match AppStore com.schulsaniapp.app" }
       },
-      xcargs: "DEVELOPMENT_TEAM=PD68P8HD55 CODE_SIGN_STYLE=Automatic",
+      xcargs: "DEVELOPMENT_TEAM=PD68P8HD55 CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates",
       clean: true
     )
     pilot(
