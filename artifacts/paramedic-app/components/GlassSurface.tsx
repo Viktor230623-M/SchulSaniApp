@@ -29,6 +29,8 @@ interface Props {
   /** Feiner Rand als sichtbarer Shell — echtes Glas braucht auf hellem
       Hintergrund eine gezeichnete Kante, sonst wirkt die Flaeche ohne Umriss. */
   rand?: boolean;
+  /** Getoentes Glas (z. B. Warnflaechen in Gefahrenfarbe). */
+  tint?: string;
   style?: StyleProp<ViewStyle>;
   onLayout?: (e: LayoutChangeEvent) => void;
   children?: React.ReactNode;
@@ -49,7 +51,18 @@ interface Props {
  * Die Flaeche liegt hinter den Kindern, nicht um sie herum: der Aufrufer
  * bestimmt Groesse und Layout, hier kommt nur der Hintergrund dazu.
  */
-export function GlassSurface({ variant, theme, dunkel, deckend: immerDeckend, fallbackColor, rand, style, onLayout, children }: Props) {
+export function GlassSurface({
+  variant,
+  theme,
+  dunkel,
+  deckend: immerDeckend,
+  fallbackColor,
+  rand,
+  tint,
+  style,
+  onLayout,
+  children,
+}: Props) {
   const transparenzReduziert = useReduceTransparency();
   const token = GLASS[variant];
 
@@ -64,6 +77,7 @@ export function GlassSurface({ variant, theme, dunkel, deckend: immerDeckend, fa
       <View style={style} onLayout={onLayout}>
         <GlassView
           glassEffectStyle="regular"
+          tintColor={tint}
           colorScheme={dunkel ? "dark" : "light"}
           style={flaeche}
         />
@@ -75,7 +89,13 @@ export function GlassSurface({ variant, theme, dunkel, deckend: immerDeckend, fa
   return (
     <View style={style} onLayout={onLayout}>
       <View
-        style={[flaeche, { backgroundColor: fallbackColor ?? semantischeFarben(theme).backgroundSecondary }]}
+        style={[
+          flaeche,
+          {
+            backgroundColor:
+              fallbackColor ?? semantischeFarben(theme).backgroundSecondary,
+          },
+        ]}
       />
       {children}
     </View>

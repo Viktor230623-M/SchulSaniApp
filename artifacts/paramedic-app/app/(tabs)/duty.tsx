@@ -25,7 +25,6 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { GlassSurface } from "@/components/GlassSurface";
 import { useRoles } from "@/hooks/useRoles";
 import { MedicalCross } from "@/components/MedicalCross";
-import { appleCardStyle } from "@/components/AppleSurface";
 import { DatePickerField } from "@/components/DatePickerField";
 import { AppIcon } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
@@ -87,6 +86,7 @@ interface ShiftModalProps {
   paramedics: User[];
   lang: AppLanguage;
   theme: ReturnType<typeof getTheme>;
+  dunkel: boolean;
   onClose: () => void;
   onSaved: () => void;
   onDeleted: () => void;
@@ -98,6 +98,7 @@ function ShiftModal({
   paramedics,
   lang,
   theme,
+  dunkel,
   onClose,
   onSaved,
   onDeleted,
@@ -202,11 +203,11 @@ function ShiftModal({
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.modalBackdrop}>
-        <View
-          style={[
-            styles.modalCard,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
-          ]}
+        <GlassSurface
+          variant="sheet"
+          theme={theme}
+          dunkel={dunkel}
+          style={styles.modalCard}
         >
           <Text style={[styles.modalTitle, { color: theme.text }]}>
             {shift
@@ -394,7 +395,7 @@ function ShiftModal({
               {t("common.cancel", lang)}
             </Text>
           </Pressable>
-        </View>
+        </GlassSurface>
       </View>
     </Modal>
   );
@@ -704,7 +705,12 @@ export default function DutyScreen() {
           </Text>
         </View>
 
-        <View style={[styles.section, appleCardStyle(theme)]}>
+        <GlassSurface
+          variant="card"
+          theme={theme}
+          dunkel={dunkel}
+          style={styles.section}
+        >
           <View style={styles.rosterHeader}>
             <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
               {t("duty.rosterTitle", lang)}
@@ -1106,9 +1112,14 @@ export default function DutyScreen() {
               </View>
             ))
           )}
-        </View>
+        </GlassSurface>
 
-        <View style={[styles.section, appleCardStyle(theme)]}>
+        <GlassSurface
+          variant="card"
+          theme={theme}
+          dunkel={dunkel}
+          style={styles.section}
+        >
           <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
             {t("duty.whoIsOnDuty", lang)}
           </Text>
@@ -1147,9 +1158,14 @@ export default function DutyScreen() {
               </View>
             ))
           )}
-        </View>
+        </GlassSurface>
 
-        <View style={[styles.section, appleCardStyle(theme)]}>
+        <GlassSurface
+          variant="card"
+          theme={theme}
+          dunkel={dunkel}
+          style={styles.section}
+        >
           <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
             {t("duty.notes", lang)}
           </Text>
@@ -1170,7 +1186,7 @@ export default function DutyScreen() {
               </Text>
             </View>
           ))}
-        </View>
+        </GlassSurface>
       </ScrollView>
 
       <ScreenHeader
@@ -1210,6 +1226,7 @@ export default function DutyScreen() {
           paramedics={paramedics}
           lang={lang}
           theme={theme}
+          dunkel={dunkel}
           onClose={() => setModal(null)}
           onSaved={() => {
             setModal(null);
@@ -1230,11 +1247,11 @@ export default function DutyScreen() {
           onRequestClose={() => setEmergencyOpen(false)}
         >
           <View style={styles.modalBackdrop}>
-            <View
-              style={[
-                styles.emergencyCard,
-                { backgroundColor: theme.card, borderColor: theme.danger },
-              ]}
+            <GlassSurface
+              variant="sheet"
+              theme={theme}
+              dunkel={dunkel}
+              style={styles.emergencyCard}
             >
               <View
                 style={[
@@ -1295,7 +1312,7 @@ export default function DutyScreen() {
                   {t("emergency.cancel", lang)}
                 </Text>
               </Pressable>
-            </View>
+            </GlassSurface>
           </View>
         </Modal>
       )}

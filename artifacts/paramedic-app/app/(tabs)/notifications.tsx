@@ -16,7 +16,6 @@ import { useScrollKopf } from "@/hooks/useScrollKopf";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { GlassSurface } from "@/components/GlassSurface";
 import { GlassLoader } from "@/components/GlassLoader";
-import { appleCardStyle } from "@/components/AppleSurface";
 import {
   AppIcon,
   type IoniconName,
@@ -136,12 +135,11 @@ function NotifCard({
 }) {
   const conf = notifConfig(item.type);
   return (
-    <View
-      style={[
-        styles.card,
-        appleCardStyle(theme),
-        { borderColor: !item.isRead ? theme.tint + "44" : theme.cardBorder },
-      ]}
+    <GlassSurface
+      variant="card"
+      theme={theme}
+      dunkel={dunkel}
+      style={styles.card}
     >
       <GlassSurface
         variant="headerButton"
@@ -180,7 +178,7 @@ function NotifCard({
       {!item.isRead && (
         <View style={[styles.unreadDot, { backgroundColor: theme.tint }]} />
       )}
-    </View>
+    </GlassSurface>
   );
 }
 

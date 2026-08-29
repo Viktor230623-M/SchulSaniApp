@@ -23,7 +23,6 @@ import { useScrollKopf } from "@/hooks/useScrollKopf";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { GlassSurface } from "@/components/GlassSurface";
 import { GlassLoader } from "@/components/GlassLoader";
-import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
 import { DatePickerField } from "@/components/DatePickerField";
@@ -319,7 +318,12 @@ export default function LOAScreen() {
           />
         }
         renderItem={({ item }) => (
-          <View style={[styles.card, appleCardStyle(theme)]}>
+          <GlassSurface
+            variant="card"
+            theme={theme}
+            dunkel={dunkel}
+            style={styles.card}
+          >
             <View style={styles.cardRow}>
               <Text style={[styles.name, { color: theme.text }]}>
                 {item.userName}
@@ -403,7 +407,7 @@ export default function LOAScreen() {
                 </GlassSurface>
               </Pressable>
             )}
-          </View>
+          </GlassSurface>
         )}
       />
 

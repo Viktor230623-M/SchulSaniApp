@@ -21,7 +21,6 @@ import { useScrollKopf } from "@/hooks/useScrollKopf";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { GlassSurface } from "@/components/GlassSurface";
 import { GlassLoader } from "@/components/GlassLoader";
-import { appleCardStyle } from "@/components/AppleSurface";
 import { AppIcon } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
 import {
@@ -170,7 +169,12 @@ function MissionCard({
   }
 
   return (
-    <View style={[styles.card, appleCardStyle(theme)]}>
+    <GlassSurface
+      variant="card"
+      theme={theme}
+      dunkel={dunkel}
+      style={styles.card}
+    >
       <View style={styles.cardHeader}>
         <View style={styles.badges}>
           <PriorityBadge priority={mission.priority} lang={lang} />
@@ -324,7 +328,7 @@ function MissionCard({
             </GlassSurface>
           </Pressable>
         )}
-    </View>
+    </GlassSurface>
   );
 }
 

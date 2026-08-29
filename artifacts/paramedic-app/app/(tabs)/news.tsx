@@ -180,310 +180,292 @@ function NewsCard({
     <Pressable
       onPress={() => setExpanded(!expanded)}
       style={({ pressed }) => [
-        styles.card,
-        appleCardStyle(theme),
-        {
-          borderColor: item.isRead ? theme.cardBorder : theme.tint + "55",
-          opacity: pressed ? 0.96 : 1,
-        },
+        styles.cardWrap,
+        { opacity: pressed ? 0.96 : 1 },
       ]}
     >
-      <View style={styles.cardRow}>
-        <View
-          style={[
-            styles.catBadge,
-            { backgroundColor: withAlpha(cat.color, 0.14) },
-          ]}
-        >
-          <AppIcon
-            weight="semibold"
-            sf={cat.sf}
-            ion={cat.icon}
-            size={12}
-            color={cat.color}
-          />
-          <Text style={[styles.catText, { color: cat.color }]}>
-            {cat.label}
-          </Text>
-        </View>
-        <StatusChip status={item.status} lang={lang} />
-        {!item.isRead && item.status === "approved" && (
-          <View style={[styles.unreadDot, { backgroundColor: theme.tint }]} />
-        )}
-        {canDelete && (
-          <Pressable
-            onPress={handleDelete}
-            hitSlop={8}
-            style={styles.deleteIconBtn}
+      <GlassSurface
+        variant="card"
+        theme={theme}
+        dunkel={dunkel}
+        style={styles.card}
+      >
+        <View style={styles.cardRow}>
+          <View
+            style={[
+              styles.catBadge,
+              { backgroundColor: withAlpha(cat.color, 0.14) },
+            ]}
           >
             <AppIcon
-              weight="bold"
-              sf="trash"
-              ion="trash-outline"
-              size={15}
-              color={theme.textTertiary}
+              weight="semibold"
+              sf={cat.sf}
+              ion={cat.icon}
+              size={12}
+              color={cat.color}
             />
-          </Pressable>
-        )}
-      </View>
-
-      <Text style={[styles.title, { color: theme.text }]}>
-        {localized(item, "title", lang, item.title)}
-      </Text>
-      <Text style={[styles.summary, { color: theme.textSecondary }]}>
-        {localized(item, "summary", lang, item.summary)}
-      </Text>
-
-      {isMeeting && (
-        <View
-          style={[
-            styles.meetingBox,
-            {
-              backgroundColor: withAlpha("#8B5CF6", 0.08),
-              borderColor: "#8B5CF6" + "33",
-            },
-          ]}
-        >
-          <View style={styles.meetingRow}>
-            <AppIcon
-              weight="medium"
-              sf="calendar"
-              ion="calendar"
-              size={15}
-              color="#8B5CF6"
-            />
-            <Text style={[styles.meetingText, { color: theme.text }]}>
-              {fmtMeetingWhen(item, lang)}
+            <Text style={[styles.catText, { color: cat.color }]}>
+              {cat.label}
             </Text>
           </View>
-          {item.meetingLocation ? (
+          <StatusChip status={item.status} lang={lang} />
+          {!item.isRead && item.status === "approved" && (
+            <View style={[styles.unreadDot, { backgroundColor: theme.tint }]} />
+          )}
+          {canDelete && (
+            <Pressable
+              onPress={handleDelete}
+              hitSlop={8}
+              style={styles.deleteIconBtn}
+            >
+              <AppIcon
+                weight="bold"
+                sf="trash"
+                ion="trash-outline"
+                size={15}
+                color={theme.textTertiary}
+              />
+            </Pressable>
+          )}
+        </View>
+
+        <Text style={[styles.title, { color: theme.text }]}>
+          {localized(item, "title", lang, item.title)}
+        </Text>
+        <Text style={[styles.summary, { color: theme.textSecondary }]}>
+          {localized(item, "summary", lang, item.summary)}
+        </Text>
+
+        {isMeeting && (
+          <GlassSurface
+            variant="chip"
+            theme={theme}
+            dunkel={dunkel}
+            tint={"#8B5CF622"}
+            rand
+            style={styles.meetingBox}
+          >
             <View style={styles.meetingRow}>
               <AppIcon
                 weight="medium"
-                sf="location"
-                ion="location-outline"
+                sf="calendar"
+                ion="calendar"
                 size={15}
                 color="#8B5CF6"
               />
-              <Text
-                style={[styles.meetingText, { color: theme.textSecondary }]}
-              >
-                {item.meetingLocation}
+              <Text style={[styles.meetingText, { color: theme.text }]}>
+                {fmtMeetingWhen(item, lang)}
               </Text>
             </View>
-          ) : null}
-          {item.status === "approved" && !meetingEnded && (
-            <View style={styles.meetingActions}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  item.signedUp ? onUnsign(item.id) : onSignup(item.id)
-                }
-                style={[
-                  styles.meetingSignBtn,
-                  {
-                    backgroundColor: item.signedUp
-                      ? theme.backgroundTertiary
-                      : "#8B5CF6",
-                    borderColor: "#8B5CF6",
-                  },
-                ]}
-              >
-                <AppIcon
-                  weight="bold"
-                  sf={
-                    item.signedUp
-                      ? "checkmark.circle.fill"
-                      : "person.badge.plus"
-                  }
-                  ion={item.signedUp ? "checkmark-circle" : "person-add"}
-                  size={14}
-                  color={item.signedUp ? theme.text : "#fff"}
-                />
-                <Text
-                  style={[
-                    styles.meetingSignText,
-                    { color: item.signedUp ? theme.text : "#fff" },
-                  ]}
-                >
-                  {item.signedUp
-                    ? t("news.meetingSignOut", lang)
-                    : t("news.meetingSignUp", lang)}
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setShowParticipants(!showParticipants)}
-                hitSlop={8}
-                style={styles.meetingCountBtn}
-              >
-                <Text
-                  style={[
-                    styles.meetingCountText,
-                    { color: theme.textSecondary },
-                  ]}
-                >
-                  {t("news.meetingParticipants", lang).replace(
-                    "{n}",
-                    String(participants.length),
-                  )}
-                </Text>
+            {item.meetingLocation ? (
+              <View style={styles.meetingRow}>
                 <AppIcon
                   weight="medium"
-                  sf={showParticipants ? "chevron.up" : "chevron.down"}
-                  ion={showParticipants ? "chevron-up" : "chevron-down"}
-                  size={13}
-                  color={theme.textTertiary}
+                  sf="location"
+                  ion="location-outline"
+                  size={15}
+                  color="#8B5CF6"
                 />
-              </Pressable>
-            </View>
-          )}
-          {isOwner && item.status === "approved" && (
-            <Pressable
-              onPress={() =>
-                onToggleNotify(item.id, !item.meetingNotifyOnSignup)
-              }
-              hitSlop={8}
-              style={styles.meetingNotifyRow}
-            >
-              <AppIcon
-                weight="medium"
-                sf={item.meetingNotifyOnSignup ? "bell.fill" : "bell.slash"}
-                ion={
-                  item.meetingNotifyOnSignup
-                    ? "notifications"
-                    : "notifications-off-outline"
-                }
-                size={13}
-                color={theme.textTertiary}
-              />
-              <Text
-                style={[
-                  styles.meetingNotifyText,
-                  { color: theme.textTertiary },
-                ]}
-              >
-                {item.meetingNotifyOnSignup
-                  ? t("news.meetingNotifyOn", lang)
-                  : t("news.meetingNotifyOff", lang)}
-              </Text>
-            </Pressable>
-          )}
-          {showParticipants && (
-            <View style={styles.participantList}>
-              {participants.length === 0 ? (
                 <Text
+                  style={[styles.meetingText, { color: theme.textSecondary }]}
+                >
+                  {item.meetingLocation}
+                </Text>
+              </View>
+            ) : null}
+            {item.status === "approved" && !meetingEnded && (
+              <View style={styles.meetingActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    item.signedUp ? onUnsign(item.id) : onSignup(item.id)
+                  }
                   style={[
-                    styles.participantText,
-                    { color: theme.textTertiary },
+                    styles.meetingSignBtn,
+                    {
+                      backgroundColor: item.signedUp
+                        ? theme.backgroundTertiary
+                        : "#8B5CF6",
+                      borderColor: "#8B5CF6",
+                    },
                   ]}
                 >
-                  {t("news.noParticipants", lang)}
-                </Text>
-              ) : (
-                participants.map((p) => (
+                  <AppIcon
+                    weight="bold"
+                    sf={
+                      item.signedUp
+                        ? "checkmark.circle.fill"
+                        : "person.badge.plus"
+                    }
+                    ion={item.signedUp ? "checkmark-circle" : "person-add"}
+                    size={14}
+                    color={item.signedUp ? theme.text : "#fff"}
+                  />
                   <Text
-                    key={p.userId}
                     style={[
-                      styles.participantText,
+                      styles.meetingSignText,
+                      { color: item.signedUp ? theme.text : "#fff" },
+                    ]}
+                  >
+                    {item.signedUp
+                      ? t("news.meetingSignOut", lang)
+                      : t("news.meetingSignUp", lang)}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setShowParticipants(!showParticipants)}
+                  hitSlop={8}
+                  style={styles.meetingCountBtn}
+                >
+                  <Text
+                    style={[
+                      styles.meetingCountText,
                       { color: theme.textSecondary },
                     ]}
                   >
-                    {p.userId === userId
-                      ? `${p.name} ${t("news.meetingYou", lang)}`
-                      : p.name}
+                    {t("news.meetingParticipants", lang).replace(
+                      "{n}",
+                      String(participants.length),
+                    )}
                   </Text>
-                ))
-              )}
-            </View>
-          )}
-          {meetingEnded && (
-            <View style={styles.meetingEndedRow}>
-              <AppIcon
-                weight="medium"
-                sf="clock"
-                ion="time-outline"
-                size={13}
-                color={theme.textTertiary}
-              />
-              <Text
-                style={[styles.meetingEndedText, { color: theme.textTertiary }]}
-              >
-                {t("news.meetingEnded", lang)}
-              </Text>
-            </View>
-          )}
-        </View>
-      )}
-
-      {expanded && (
-        <Text
-          style={[
-            styles.content,
-            { color: theme.text, borderTopColor: theme.cardBorder },
-          ]}
-        >
-          {localized(item, "content", lang, item.content)}
-        </Text>
-      )}
-
-      {item.rejectionReason && (
-        <View
-          style={[
-            styles.rejectionBox,
-            { backgroundColor: withAlpha("#EF4444", 0.1) },
-          ]}
-        >
-          <AppIcon
-            sf="exclamationmark.circle.fill"
-            ion="alert-circle"
-            size={13}
-            color="#EF4444"
-          />
-          <Text style={styles.rejectionText}>
-            {canModerate
-              ? `${t("news.statusRejected", lang)}: ${item.rejectionReason}`
-              : `${t("news.rejectedAuthorPrefix", lang)}: ${item.rejectionReason} – ${t("news.rejectedAuthorHint", lang)}`}
-          </Text>
-        </View>
-      )}
-
-      <View style={styles.cardFooter}>
-        <Text style={[styles.author, { color: theme.textTertiary }]}>
-          {item.author} ·{" "}
-          {new Date(item.publishedAt).toLocaleDateString(
-            lang === "de" ? "de-DE" : "en-GB",
-          )}
-        </Text>
-        <View style={styles.footerActions}>
-          {item.status === "approved" && !item.isRead && (
-            <Pressable
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                onMarkRead(item.id);
-              }}
-              style={({ pressed }) => [
-                styles.smallBtnWrap,
-                { opacity: pressed ? 0.85 : 1 },
-              ]}
-            >
-              <GlassSurface
-                variant="segment"
-                theme={theme}
-                dunkel={dunkel}
-                rand
-                style={styles.smallBtn}
-              >
-                <Text style={[styles.smallBtnText, { color: theme.tint }]}>
-                  {t("news.markRead", lang)}
-                </Text>
-              </GlassSurface>
-            </Pressable>
-          )}
-          {canModerate && item.status === "pending" && (
-            <>
+                  <AppIcon
+                    weight="medium"
+                    sf={showParticipants ? "chevron.up" : "chevron.down"}
+                    ion={showParticipants ? "chevron-up" : "chevron-down"}
+                    size={13}
+                    color={theme.textTertiary}
+                  />
+                </Pressable>
+              </View>
+            )}
+            {isOwner && item.status === "approved" && (
               <Pressable
-                onPress={() => onReject(item.id)}
+                onPress={() =>
+                  onToggleNotify(item.id, !item.meetingNotifyOnSignup)
+                }
+                hitSlop={8}
+                style={styles.meetingNotifyRow}
+              >
+                <AppIcon
+                  weight="medium"
+                  sf={item.meetingNotifyOnSignup ? "bell.fill" : "bell.slash"}
+                  ion={
+                    item.meetingNotifyOnSignup
+                      ? "notifications"
+                      : "notifications-off-outline"
+                  }
+                  size={13}
+                  color={theme.textTertiary}
+                />
+                <Text
+                  style={[
+                    styles.meetingNotifyText,
+                    { color: theme.textTertiary },
+                  ]}
+                >
+                  {item.meetingNotifyOnSignup
+                    ? t("news.meetingNotifyOn", lang)
+                    : t("news.meetingNotifyOff", lang)}
+                </Text>
+              </Pressable>
+            )}
+            {showParticipants && (
+              <View style={styles.participantList}>
+                {participants.length === 0 ? (
+                  <Text
+                    style={[
+                      styles.participantText,
+                      { color: theme.textTertiary },
+                    ]}
+                  >
+                    {t("news.noParticipants", lang)}
+                  </Text>
+                ) : (
+                  participants.map((p) => (
+                    <Text
+                      key={p.userId}
+                      style={[
+                        styles.participantText,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      {p.userId === userId
+                        ? `${p.name} ${t("news.meetingYou", lang)}`
+                        : p.name}
+                    </Text>
+                  ))
+                )}
+              </View>
+            )}
+            {meetingEnded && (
+              <View style={styles.meetingEndedRow}>
+                <AppIcon
+                  weight="medium"
+                  sf="clock"
+                  ion="time-outline"
+                  size={13}
+                  color={theme.textTertiary}
+                />
+                <Text
+                  style={[
+                    styles.meetingEndedText,
+                    { color: theme.textTertiary },
+                  ]}
+                >
+                  {t("news.meetingEnded", lang)}
+                </Text>
+              </View>
+            )}
+          </GlassSurface>
+        )}
+
+        {expanded && (
+          <Text
+            style={[
+              styles.content,
+              { color: theme.text, borderTopColor: theme.cardBorder },
+            ]}
+          >
+            {localized(item, "content", lang, item.content)}
+          </Text>
+        )}
+
+        {item.rejectionReason && (
+          <View
+            style={[
+              styles.rejectionBox,
+              { backgroundColor: withAlpha("#EF4444", 0.1) },
+            ]}
+          >
+            <AppIcon
+              sf="exclamationmark.circle.fill"
+              ion="alert-circle"
+              size={13}
+              color="#EF4444"
+            />
+            <Text style={styles.rejectionText}>
+              {canModerate
+                ? `${t("news.statusRejected", lang)}: ${item.rejectionReason}`
+                : `${t("news.rejectedAuthorPrefix", lang)}: ${item.rejectionReason} – ${t("news.rejectedAuthorHint", lang)}`}
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.cardFooter}>
+          <Text style={[styles.author, { color: theme.textTertiary }]}>
+            {item.author} ·{" "}
+            {new Date(item.publishedAt).toLocaleDateString(
+              lang === "de" ? "de-DE" : "en-GB",
+            )}
+          </Text>
+          <View style={styles.footerActions}>
+            {item.status === "approved" && !item.isRead && (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  onMarkRead(item.id);
+                }}
                 style={({ pressed }) => [
                   styles.smallBtnWrap,
                   { opacity: pressed ? 0.85 : 1 },
@@ -496,44 +478,72 @@ function NewsCard({
                   rand
                   style={styles.smallBtn}
                 >
-                  <Text style={[styles.smallBtnText, { color: theme.danger }]}>
-                    {t("news.reject", lang)}
+                  <Text style={[styles.smallBtnText, { color: theme.tint }]}>
+                    {t("news.markRead", lang)}
                   </Text>
                 </GlassSurface>
               </Pressable>
+            )}
+            {canModerate && item.status === "pending" && (
+              <>
+                <Pressable
+                  onPress={() => onReject(item.id)}
+                  style={({ pressed }) => [
+                    styles.smallBtnWrap,
+                    { opacity: pressed ? 0.85 : 1 },
+                  ]}
+                >
+                  <GlassSurface
+                    variant="segment"
+                    theme={theme}
+                    dunkel={dunkel}
+                    rand
+                    style={styles.smallBtn}
+                  >
+                    <Text
+                      style={[styles.smallBtnText, { color: theme.danger }]}
+                    >
+                      {t("news.reject", lang)}
+                    </Text>
+                  </GlassSurface>
+                </Pressable>
+                <Pressable
+                  onPress={() => onApprove(item.id)}
+                  style={[
+                    styles.smallBtnFilled,
+                    { backgroundColor: theme.tint },
+                  ]}
+                >
+                  <Text style={[styles.smallBtnText, { color: "#fff" }]}>
+                    {t("news.approve", lang)}
+                  </Text>
+                </Pressable>
+              </>
+            )}
+            {isOwner && item.status === "rejected" && (
               <Pressable
-                onPress={() => onApprove(item.id)}
-                style={[styles.smallBtnFilled, { backgroundColor: theme.tint }]}
+                onPress={() => onEdit(item)}
+                style={({ pressed }) => [
+                  styles.smallBtnWrap,
+                  { opacity: pressed ? 0.85 : 1 },
+                ]}
               >
-                <Text style={[styles.smallBtnText, { color: "#fff" }]}>
-                  {t("news.approve", lang)}
-                </Text>
+                <GlassSurface
+                  variant="segment"
+                  theme={theme}
+                  dunkel={dunkel}
+                  rand
+                  style={styles.smallBtn}
+                >
+                  <Text style={[styles.smallBtnText, { color: "#8B5CF6" }]}>
+                    {t("common.edit", lang)}
+                  </Text>
+                </GlassSurface>
               </Pressable>
-            </>
-          )}
-          {isOwner && item.status === "rejected" && (
-            <Pressable
-              onPress={() => onEdit(item)}
-              style={({ pressed }) => [
-                styles.smallBtnWrap,
-                { opacity: pressed ? 0.85 : 1 },
-              ]}
-            >
-              <GlassSurface
-                variant="segment"
-                theme={theme}
-                dunkel={dunkel}
-                rand
-                style={styles.smallBtn}
-              >
-                <Text style={[styles.smallBtnText, { color: "#8B5CF6" }]}>
-                  {t("common.edit", lang)}
-                </Text>
-              </GlassSurface>
-            </Pressable>
-          )}
+            )}
+          </View>
         </View>
-      </View>
+      </GlassSurface>
     </Pressable>
   );
 }
@@ -876,7 +886,7 @@ export default function NewsScreen() {
         keyExtractor={(n) => n.id}
         contentContainerStyle={{
           ...listPadding,
-          gap: 10,
+          gap: 0,
           flexGrow: 1,
         }}
         contentInsetAdjustmentBehavior="never"
@@ -1676,6 +1686,7 @@ const styles = StyleSheet.create({
   },
   filterPillText: { fontSize: 13, fontWeight: "500" },
   card: { padding: 14, gap: 8 },
+  cardWrap: { marginBottom: 12 },
   cardRow: {
     flexDirection: "row",
     alignItems: "center",

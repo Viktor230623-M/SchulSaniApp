@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import {
   Animated,
+  Easing,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ViewStyle,
@@ -17,9 +18,9 @@ export type KopfStil = Animated.WithAnimatedObject<ViewStyle>;
  *
  * Der Kopf (Titel + Aktionen) schwebt ueber der Liste; ohne Rueckzug liefe der
  * Inhalt scharf durch die Titel. Deshalb: beim Scrollen nach unten gleitet er
- * mit einem Fade nach oben aus dem Bild, beim Scrollen nach oben springt er
- * zurueck — ein weicher Rueckweg klebte den Kopf kurz ueber dem Inhalt, der
- * unter ihm durchlaeuft. Am oberen Ende ist er immer da.
+ * weich nach oben aus dem Bild, beim Scrollen nach oben springt er mit einem
+ * kurzen Fade zurueck — ein laengerer Rueckweg klebte den Kopf kurz ueber dem
+ * Inhalt, der unter ihm durchlaeuft. Am oberen Ende ist er immer da.
  */
 export function useScrollKopf() {
   const { top } = useScreenInsets();
@@ -42,12 +43,19 @@ export function useScrollKopf() {
       istSichtbar.current = ziel;
       if (ziel) {
         // Zurueckspringen statt zurueckgleiten: beim Hochscrollen klebt der
-        // Kopf sonst kurz ueber dem Inhalt, der unter ihm durchlaeuft.
-        sichtbar.setValue(1);
+        // Kopf sonst kurz ueber dem Inhalt, der unter ihm durchlaeuft. Der
+        // kurze Fade nimmt dem Sprung die Haerte.
+        Animated.timing(sichtbar, {
+          toValue: 1,
+          duration: 90,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }).start();
       } else {
         Animated.timing(sichtbar, {
           toValue: 0,
-          duration: 150,
+          duration: 220,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }).start();
       }
