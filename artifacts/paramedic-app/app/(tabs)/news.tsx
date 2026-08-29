@@ -22,7 +22,6 @@ import { GlassSurface } from "@/components/GlassSurface";
 import { GLASS } from "@/constants/glass";
 import { GlassLoader } from "@/components/GlassLoader";
 import { DatePickerField } from "@/components/DatePickerField";
-import { appleCardStyle } from "@/components/AppleSurface";
 import { AppIcon } from "@/components/AppIcon";
 import { t } from "@/constants/i18n";
 import { zeitAnzeige, zeitZiffern, zeitZuHHMM } from "@/utils/zeit";

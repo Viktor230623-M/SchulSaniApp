@@ -35,8 +35,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
-import { appleCardStyle } from "@/components/AppleSurface";
 import { AppIcon } from "@/components/AppIcon";
+import { GlassSurface } from "@/components/GlassSurface";
 import { Trenner } from "@/components/Trenner";
 import { trennerEinzug } from "@/constants/tokens";
 import { useRoles } from "@/hooks/useRoles";
@@ -61,6 +61,7 @@ export default function SettingsScreen() {
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
+  const dunkel = istDunklesThema(theme.background);
   const user = useAppStore((s) => s.user);
   const avatarUriMap = useAppStore((s) => s.avatarUriMap);
   const setDefaultTheme = useAppStore((s) => s.setDefaultTheme);
@@ -488,7 +489,7 @@ export default function SettingsScreen() {
         <Text style={[styles.heading, { color: theme.text }]}>{t("settings.title", lang)}</Text>
       </View>
 
-      <View style={[styles.profileCard, appleCardStyle(theme)]}>
+      <GlassSurface variant="card" theme={theme} dunkel={dunkel} style={styles.profileCard}>
         <Pressable onPress={handlePickImage} style={styles.avatarWrap}>
           {avatarUri ? (
             <Image source={{ uri: avatarUri }} style={styles.avatar} />
@@ -521,13 +522,9 @@ export default function SettingsScreen() {
             />
           )}
         </View>
-      </View>
+      </GlassSurface>
 
-      <View
-        style={[styles.section, appleCardStyle(theme)]}
-        accessibilityRole="summary"
-        accessibilityLabel={t("settings.signInMethods", lang)}
-      >
+      <GlassSurface variant="card" theme={theme} dunkel={dunkel} style={styles.section}>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.adminHeaderLeft}>
             <AppIcon weight="semibold" sf="key" ion="key-outline" size={16} color={theme.tint} />
@@ -627,9 +624,9 @@ export default function SettingsScreen() {
             </Pressable>
           );
         })}
-      </View>
+      </GlassSurface>
 
-      <View style={[styles.section, appleCardStyle(theme)]}>
+      <GlassSurface variant="card" theme={theme} dunkel={dunkel} style={styles.section}>
         <Pressable onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           setShowActivityLog(!showActivityLog);
@@ -668,9 +665,9 @@ export default function SettingsScreen() {
             ))
           )
         )}
-      </View>
+      </GlassSurface>
 
-      <View style={[styles.section, appleCardStyle(theme)]}>
+      <GlassSurface variant="card" theme={theme} dunkel={dunkel} style={styles.section}>
         <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
           {t("settings.language", lang)}
         </Text>
@@ -694,9 +691,9 @@ export default function SettingsScreen() {
             </Pressable>
           ))}
         </View>
-      </View>
+      </GlassSurface>
 
-      <View style={[styles.section, appleCardStyle(theme)]}>
+      <GlassSurface variant="card" theme={theme} dunkel={dunkel} style={styles.section}>
         <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
           {t("settings.theme", lang)}
         </Text>
@@ -723,10 +720,10 @@ export default function SettingsScreen() {
             )}
           </Pressable>
         ))}
-      </View>
+      </GlassSurface>
 
       {pushState !== "unsupported" && (
-        <View style={[styles.section, appleCardStyle(theme)]}>
+        <GlassSurface variant="card" theme={theme} dunkel={dunkel} style={styles.section}>
           <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
             {t("settings.notifications", lang)}
           </Text>
@@ -762,11 +759,11 @@ export default function SettingsScreen() {
               <Text style={styles.approveBtnText}>{t("settings.notificationsEnable", lang)}</Text>
             </Pressable>
           )}
-        </View>
+        </GlassSurface>
       )}
 
       {canSeeAllUsers && (
-        <View style={[styles.section, appleCardStyle(theme)]}>
+        <GlassSurface variant="card" theme={theme} dunkel={dunkel} style={styles.section}>
           <Pressable onPress={() => setShowUsers(!showUsers)} style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
               {t("settings.allUsers", lang)}
@@ -806,11 +803,11 @@ export default function SettingsScreen() {
               })
             )
           )}
-        </View>
+        </GlassSurface>
       )}
 
       {canSeeAllUsers && (
-        <View style={[styles.section, appleCardStyle(theme)]}>
+        <GlassSurface variant="card" theme={theme} dunkel={dunkel} style={styles.section}>
           <Pressable onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             setShowSaniActivity(!showSaniActivity);
@@ -848,11 +845,11 @@ export default function SettingsScreen() {
               ))
             )
           )}
-        </View>
+        </GlassSurface>
       )}
 
       {canManageRoles && (
-        <View style={[styles.section, appleCardStyle(theme)]}>
+        <GlassSurface variant="card" theme={theme} dunkel={dunkel} style={styles.section}>
           {/* ── Section Header (collapsible) ── */}
           {canManageRoleCatalog && (
             <Pressable
@@ -1122,7 +1119,7 @@ export default function SettingsScreen() {
               )}
             </>
           )}
-        </View>
+        </GlassSurface>
       )}
 
       <Pressable
@@ -1148,7 +1145,7 @@ export default function SettingsScreen() {
       </Pressable>
 
       {/* Datenverschluesselung — verstaendlich fuer alle, Details aufklappbar. */}
-      <View style={[styles.privacySection, appleCardStyle(theme)]}>
+      <GlassSurface variant="card" theme={theme} dunkel={dunkel} style={styles.privacySection}>
         <View style={[styles.cryptoStatusRow, { backgroundColor: withAlpha("#16A34A", 0.12) }]}>
           <AppIcon weight="semibold" sf="checkmark.shield.fill" ion="shield-checkmark" size={20} color="#16A34A" />
           <Text style={[styles.cryptoStatusText, { color: theme.text }]}>{t("crypto.settingsStatus", lang)}</Text>
@@ -1190,9 +1187,9 @@ export default function SettingsScreen() {
             <Text style={[styles.cryptoManageBtnText, { color: theme.tint }]}>{t("crypto.settingsManage", lang)}</Text>
           </Pressable>
         )}
-      </View>
+      </GlassSurface>
 
-      <View style={[styles.privacySection, appleCardStyle(theme)]}>
+      <GlassSurface variant="card" theme={theme} dunkel={dunkel} style={styles.privacySection}>
         <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("settings.legal", lang)}</Text>
         <Pressable
           onPress={() => router.push("/privacy-request")}
@@ -1224,7 +1221,7 @@ export default function SettingsScreen() {
           <Text style={[styles.privacyText, { color: theme.tint }]}>{t("settings.impressum", lang)}</Text>
           <AppIcon sf="arrow.up.forward.square" ion="open-outline" size={16} color={theme.textTertiary} />
         </Pressable>
-      </View>
+      </GlassSurface>
 
       <Text style={[styles.version, { color: theme.textTertiary }]}>
         {t("settings.version", lang)} {Constants.expoConfig?.version ?? "2.0.0"} · {SCHOOL_NAME}
