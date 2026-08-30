@@ -369,21 +369,26 @@ export default function SettingsScreen() {
 
   async function handlePickImage() {
     if (!user) return;
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      notify(t("settings.photoPermissionTitle", lang), t("settings.photoPermissionMessage", lang));
-      return;
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== "granted") {
+        notify(t("settings.photoPermissionTitle", lang), t("settings.photoPermissionMessage", lang));
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setAvatarUri(user.id, result.assets[0].uri);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+    } catch {
+      // Picker-Abbruch oder fehlende Berechtigung: kein Fehlerdialog noetig,
+      // das Profilbild bleibt unveraendert.
     }
-     const result = await ImagePicker.launchImageLibraryAsync({
-       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-       allowsEditing: true,
-       aspect: [1, 1],
-       quality: 0.8,
-     });
-     if (!result.canceled && result.assets && result.assets.length > 0) {
-       setAvatarUri(user.id, result.assets[0].uri);
-       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-     }
   }
 
   async function handleLogout() {
