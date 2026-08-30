@@ -85,11 +85,14 @@ export async function sendApns(deviceToken: string, payload: ApnsPushPayload): P
     return "error";
   }
 
+  // Zeitkritische Einsaetze (high) koennen den Fokus-Modus durchbrechen und
+  // mit dem Alarm-Sound auch im Stumm-Modus auf sich aufmerksam machen.
+  const isHigh = payload.priority === "high";
   const body = JSON.stringify({
     aps: {
       alert: { title: payload.title },
       sound: payload.sound ?? "default",
-      ...(payload.priority === "high" ? { "content-available": 1 } : {}),
+      ...(isHigh ? { "content-available": 1, "interruption-level": "time-sensitive" } : {}),
     },
     ...payload.data,
   });
