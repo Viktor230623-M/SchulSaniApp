@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
@@ -521,8 +521,15 @@ export default function DutyScreen() {
     }
   }
 
+  // Zustaendliches Lock allein reicht nicht: bei schnellem Doppel-Tap sieht
+  // der zweite Aufruf im selben React-Batch noch `dutyLoading === false` und
+  // toggelt erneut. Der umkehrende Effekt (on -> off) waere dann falsch, das
+  // Ref sperrt synchron, bevor der Zustand ueberhaupt render-string ist.
+  const toggleLock = useRef(false);
+
   async function handleToggle() {
-    if (dutyLoading) return;
+    if (dutyLoading || toggleLock.current) return;
+    toggleLock.current = true;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     scale.value = withSpring(0.93, {}, () => {
       scale.value = withSpring(1);
@@ -548,6 +555,7 @@ export default function DutyScreen() {
       notify(t("common.error", lang), message);
     } finally {
       setDutyLoading(false);
+      toggleLock.current = false;
     }
   }
 
