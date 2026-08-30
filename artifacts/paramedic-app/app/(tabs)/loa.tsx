@@ -174,26 +174,47 @@ export default function LOAScreen() {
 
   async function handleApprove(id: string) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const updated = await ApiService.approveLOA(id);
-    updateLOA(id, updated);
+    try {
+      const updated = await ApiService.approveLOA(id);
+      updateLOA(id, updated);
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("loa.createError", lang),
+      );
+    }
   }
 
   async function handleReject(id: string) {
     if (!rejectReason.trim()) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const updated = await ApiService.rejectLOA(id, rejectReason);
-    updateLOA(id, updated);
-    setRejectId(null);
-    setRejectReason("");
+    try {
+      const updated = await ApiService.rejectLOA(id, rejectReason);
+      updateLOA(id, updated);
+      setRejectId(null);
+      setRejectReason("");
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("loa.createError", lang),
+      );
+    }
   }
 
   async function handleAppeal(id: string) {
     if (!appealText.trim()) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const updated = await ApiService.appealLOA(id, appealText);
-    updateLOA(id, updated);
-    setAppealId(null);
-    setAppealText("");
+    try {
+      const updated = await ApiService.appealLOA(id, appealText);
+      updateLOA(id, updated);
+      setAppealId(null);
+      setAppealText("");
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("loa.createError", lang),
+      );
+    }
   }
 
   const ownRequests = loaRequests.filter((r) => r.userId === user?.id);
@@ -349,7 +370,8 @@ export default function LOAScreen() {
                 </Text>
               </View>
             )}
-            {showModerationActions && item.status === "pending" && (
+            {(showModerationActions &&
+              (item.status === "pending" || item.status === "appealed")) && (
               <View style={styles.actions}>
                 <Pressable
                   onPress={() => {

@@ -115,7 +115,10 @@ router.post("/:id/accept", requireAuth, async (req: AuthRequest, res) => {
   const [existing] = await db.select().from(missionsTable).where(and(eq(missionsTable.id, req.params.id as string), eq(missionsTable.schoolId, schoolId)));
   if (!existing) { res.status(404).json({ error: "Not found" }); return; }
   if (existing.status !== "pending") { res.status(400).json({ error: "Mission is not pending" }); return; }
-  const [m] = await db.update(missionsTable).set({ status: "accepted", assignedParamedicId: req.user!.userId }).where(and(eq(missionsTable.id, req.params.id as string), eq(missionsTable.schoolId, schoolId))).returning();
+  // Status in der WHERE-Klausel: zwei gleichzeitige Accepts (TOCTOU) darf nur
+  // einer gewinnen, der andere bekommt die 400 statt still zu ueberschreiben.
+  const [m] = await db.update(missionsTable).set({ status: "accepted", assignedParamedicId: req.user!.userId }).where(and(eq(missionsTable.id, req.params.id as string), eq(missionsTable.schoolId, schoolId), eq(missionsTable.status, "pending"))).returning();
+  if (!m) { res.status(400).json({ error: "Mission is not pending" }); return; }
   
   notifyUser(existing.requestedBy ?? "unknown", {
     schoolId,
@@ -175,8 +178,8 @@ router.post("/:id/complete", requireAuth, async (req: AuthRequest, res) => {
     return;
   }
 
-  const [m] = await db.update(missionsTable).set({ status: "completed", notes }).where(and(eq(missionsTable.id, req.params.id as string), eq(missionsTable.schoolId, schoolId))).returning();
-  if (!m) { res.status(404).json({ error: "Not found" }); return; }
+  const [m] = await db.update(missionsTable).set({ status: "completed", notes }).where(and(eq(missionsTable.id, req.params.id as string), eq(missionsTable.schoolId, schoolId), eq(missionsTable.status, "accepted"))).returning();
+  if (!m) { res.status(400).json({ error: "Mission is not active" }); return; }
   
   notifyUser(m.assignedParamedicId ?? "unknown", {
     schoolId,
