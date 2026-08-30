@@ -638,8 +638,12 @@ export default function NewsScreen() {
   }
 
   async function handleMarkRead(id: string) {
-    await ApiService.markNewsRead(id);
-    updateNewsItem(id, { isRead: true });
+    try {
+      await ApiService.markNewsRead(id);
+      updateNewsItem(id, { isRead: true });
+    } catch {
+      // Gelesen-Markierung ist Best-Effort: der naechste Reload holt den Zustand.
+    }
   }
 
   async function handleMarkAllRead() {
@@ -648,6 +652,11 @@ export default function NewsScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       await ApiService.markAllNewsRead();
       news.forEach((n) => updateNewsItem(n.id, { isRead: true }));
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("common.error", lang),
+      );
     } finally {
       setMarkingAll(false);
     }
@@ -655,8 +664,15 @@ export default function NewsScreen() {
 
   async function handleApprove(id: string) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await ApiService.approveNews(id);
-    updateNewsItem(id, { status: "approved" });
+    try {
+      await ApiService.approveNews(id);
+      updateNewsItem(id, { status: "approved" });
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("common.error", lang),
+      );
+    }
   }
 
   function handleReject(id: string) {
@@ -688,8 +704,15 @@ export default function NewsScreen() {
 
   async function handleDelete(id: string) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await ApiService.deleteNews(id);
-    removeNewsItem(id);
+    try {
+      await ApiService.deleteNews(id);
+      removeNewsItem(id);
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("common.error", lang),
+      );
+    }
   }
 
   function handleEdit(item: NewsItem) {
@@ -740,16 +763,24 @@ export default function NewsScreen() {
           meetingEndAt: null as string | null,
           meetingLocation: null as string | null,
         };
-    const updated = await ApiService.editNews(editItem.id, {
-      title: editTitle,
-      summary: editSummary || editContent.substring(0, 80) + "...",
-      content: editContent,
-      ...meeting,
-    });
-    updateNewsItem(editItem.id, updated);
-    setEditItem(null);
-    setEditSubmitting(false);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    try {
+      const updated = await ApiService.editNews(editItem.id, {
+        title: editTitle,
+        summary: editSummary || editContent.substring(0, 80) + "...",
+        content: editContent,
+        ...meeting,
+      });
+      updateNewsItem(editItem.id, updated);
+      setEditItem(null);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("common.error", lang),
+      );
+    } finally {
+      setEditSubmitting(false);
+    }
   }
 
   async function handleCreate() {
@@ -759,29 +790,37 @@ export default function NewsScreen() {
       return;
     }
     setSubmitting(true);
-    const item = await ApiService.createNews({
-      title: newTitle,
-      summary: newSummary || newContent.substring(0, 80) + "...",
-      content: newContent,
-      category: "announcement",
-      author: user
-        ? `${user.firstName} ${user.lastName}`
-        : t("common.unknown", lang),
-      authorId: user?.id ?? "",
-      ...buildMeetingPayload(),
-    });
-    addNewsItem(item);
-    setNewTitle("");
-    setNewSummary("");
-    setNewContent("");
-    setIsMeeting(false);
-    setMeetingLocation("");
-    setMeetingStartTime("1500");
-    setMeetingEndTime("");
-    setMeetingNotify(false);
-    setSubmitting(false);
-    setShowCreate(false);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    try {
+      const item = await ApiService.createNews({
+        title: newTitle,
+        summary: newSummary || newContent.substring(0, 80) + "...",
+        content: newContent,
+        category: "announcement",
+        author: user
+          ? `${user.firstName} ${user.lastName}`
+          : t("common.unknown", lang),
+        authorId: user?.id ?? "",
+        ...buildMeetingPayload(),
+      });
+      addNewsItem(item);
+      setNewTitle("");
+      setNewSummary("");
+      setNewContent("");
+      setIsMeeting(false);
+      setMeetingLocation("");
+      setMeetingStartTime("1500");
+      setMeetingEndTime("");
+      setMeetingNotify(false);
+      setShowCreate(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("common.error", lang),
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleSignup(id: string) {
