@@ -66,7 +66,11 @@ export default function EntsperrenScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace("/(tabs)/news");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("crypto.unlockFailed", lang));
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : t("crypto.unlockFailed", lang),
+      );
     } finally {
       setBusy(false);
     }

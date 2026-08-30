@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -10,6 +11,13 @@ import {
   Text,
   View,
 } from "react-native";
+import {
+  GestureHandlerRootView,
+  Swipeable,
+} from "react-native-gesture-handler";
+import {
+  Ionicons,
+} from "@expo/vector-icons";
 
 import { useListPadding } from "@/hooks/useScreenInsets";
 import { useScrollKopf } from "@/hooks/useScrollKopf";
@@ -127,20 +135,37 @@ function NotifCard({
   theme,
   lang,
   dunkel,
+  onDelete,
 }: {
   item: NotificationItem;
   theme: ThemeColors;
   lang: AppLanguage;
   dunkel: boolean;
+  onDelete: (id: string) => void;
 }) {
   const conf = notifConfig(item.type);
-  return (
-    <GlassSurface
-      variant="card"
-      theme={theme}
-      dunkel={dunkel}
-      style={styles.card}
+  const renderRightActions = () => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t("notifications.delete", lang)}
+      onPress={() => onDelete(item.id)}
+      style={({ pressed }) => [
+        styles.deleteAction,
+        { backgroundColor: theme.danger, opacity: pressed ? 0.8 : 1 },
+      ]}
     >
+      <Ionicons name="trash-outline" size={20} color="#FFFFFF" />
+      <Text style={styles.deleteActionText}>{t("notifications.delete", lang)}</Text>
+    </Pressable>
+  );
+  return (
+    <Swipeable renderRightActions={renderRightActions} overshootRight={false}>
+      <GlassSurface
+        variant="card"
+        theme={theme}
+        dunkel={dunkel}
+        style={styles.card}
+      >
       <GlassSurface
         variant="headerButton"
         theme={theme}
@@ -179,6 +204,7 @@ function NotifCard({
         <View style={[styles.unreadDot, { backgroundColor: theme.tint }]} />
       )}
     </GlassSurface>
+    </Swipeable>
   );
 }
 
@@ -193,9 +219,11 @@ export default function NotificationsScreen() {
     setNotifications,
     setNotificationsLoading,
     markAllNotificationsRead,
+    removeNotifications,
   } = useAppStore();
   const [refreshing, setRefreshing] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     load();
@@ -237,8 +265,52 @@ export default function NotificationsScreen() {
     }
   }
 
+  // Loeschen passiert serverseitig zuerst; die UI-Liste wird erst bei Erfolg
+  // aktualisiert, damit bei einem Fehler nichts verschwindet, das noch da ist.
+  async function handleDelete(ids: string[]) {
+    if (ids.length === 0 || deleting) return;
+    setDeleting(true);
+    try {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {}
+    try {
+      await ApiService.deleteNotifications(ids);
+      removeNotifications(ids);
+    } catch (err) {
+      Alert.alert(
+        t("notifications.deleteFailedTitle", lang),
+        err instanceof Error ? err.message : t("notifications.deleteFailed", lang),
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function confirmDeleteAll() {
+    if (safeIds.length === 0) return;
+    Alert.alert(
+      t("notifications.deleteAllTitle", lang),
+      t("notifications.deleteAllBody", lang),
+      [
+        { text: t("common.cancel", lang), style: "cancel" },
+        {
+          text: t("notifications.delete", lang),
+          style: "destructive",
+          onPress: () => {
+            void handleDelete(safeIds);
+          },
+        },
+      ],
+    );
+  }
+
   const user = useAppStore((s) => s.user);
   const safeNotifications = Array.isArray(notifications) ? notifications : [];
+  // Loeschbar ist nur, was dem Nutzer gehoert — Meldungen aus dem
+  // High-Priority-Banner (fremde) bleiben vom Bulk-Delete ausgenommen.
+  const safeIds = safeNotifications
+    .filter((n) => n.userId === user?.id)
+    .map((n) => n.id);
   const highPriority = safeNotifications.filter(
     (n) => n.priority === "high" && !n.isRead,
   );
@@ -251,7 +323,7 @@ export default function NotificationsScreen() {
 
   return (
     <ErrorBoundary>
-      <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <GestureHandlerRootView style={[styles.container, { backgroundColor: theme.background }]}>
         <FlatList
           data={normal}
           keyExtractor={(n) => n.id}
@@ -327,6 +399,42 @@ export default function NotificationsScreen() {
                   </Pressable>
                 </View>
               )}
+              {safeIds.length > 0 && (
+                <View style={styles.unreadRow}>
+                  <Text style={[styles.unreadHint, { color: theme.textTertiary }]}>
+                    {safeIds.length} {t("notifications.total", lang)}
+                  </Text>
+                  <Pressable
+                    onPress={confirmDeleteAll}
+                    disabled={deleting}
+                    style={({ pressed }) => [
+                      styles.markAllWrap,
+                      { opacity: deleting ? 0.6 : pressed ? 0.85 : 1 },
+                    ]}
+                  >
+                    <GlassSurface
+                      variant="segment"
+                      theme={theme}
+                      dunkel={dunkel}
+                      rand
+                      style={styles.markAllBtn}
+                    >
+                      {deleting ? (
+                        <ActivityIndicator size="small" color={theme.danger} />
+                      ) : (
+                        <Text
+                          style={[
+                            styles.markAllText,
+                            { color: theme.danger },
+                          ]}
+                        >
+                          {t("notifications.deleteAll", lang)}
+                        </Text>
+                      )}
+                    </GlassSurface>
+                  </Pressable>
+                </View>
+              )}
               <HighPriorityBanner
                 items={highPriority}
                 theme={theme}
@@ -372,7 +480,15 @@ export default function NotificationsScreen() {
             />
           }
           renderItem={({ item }) => (
-            <NotifCard item={item} theme={theme} lang={lang} dunkel={dunkel} />
+            <NotifCard
+              item={item}
+              theme={theme}
+              lang={lang}
+              dunkel={dunkel}
+              onDelete={(id) => {
+                void handleDelete([id]);
+              }}
+            />
           )}
           showsVerticalScrollIndicator={false}
         />
@@ -384,7 +500,7 @@ export default function NotificationsScreen() {
           lang={lang}
           dunkel={dunkel}
         />
-      </View>
+      </GestureHandlerRootView>
     </ErrorBoundary>
   );
 }
@@ -408,6 +524,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   markAllText: { fontSize: 13, fontWeight: "500" },
+  deleteAction: {
+    width: 96,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    borderRadius: 14,
+    marginLeft: 8,
+    marginBottom: 8,
+  },
+  deleteActionText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
   hpSection: {
     borderRadius: 14,
     padding: 14,

@@ -94,6 +94,14 @@ export class UnlockRequiredError extends Error {
   }
 }
 
+/** Passwort/Entsperr-Code passt nicht zum hinterlegten Schluesselmaterial. */
+export class UnlockError extends Error {
+  constructor() {
+    super("Entsperr-Code oder Passwort ist falsch.");
+    this.name = "UnlockError";
+  }
+}
+
 // --- Ende-zu-Ende-Verschluesselung -----------------------------------------
 // Der Server sieht nur Chiffrat. Der schulweite Datenschluessel (DEK) wird
 // hier mit dem eigenen privaten Schluessel geoeffnet und pro Version gecacht;
@@ -335,7 +343,15 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
       throw new Error("Schluesselmaterial ist unvollstaendig.");
     }
     const kek = await keyManager.deriveKey(secret, data.saltEnc);
-    const privateKey = await keyManager.decryptWithKey(data.encryptedPrivateKey, kek);
+    let privateKey: Uint8Array;
+    try {
+      privateKey = await keyManager.decryptWithKey(data.encryptedPrivateKey, kek);
+    } catch {
+      // libsodium wirft hier intern ("decryption failed") -- das ist fuer
+      // Nutzer unlesbar. Falsches Passwort und beschaedigtes Chiffrat
+      // unterscheiden wir bewusst nicht (kein Orakel).
+      throw new UnlockError();
+    }
     keyManager.setCryptoSession({
       kek,
       keypair: { publicKey: fromBase64(data.publicKey), privateKey },
@@ -1134,6 +1150,22 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Benachrichtigungen konnten nicht als gelesen markiert werden");
     }
+  },
+
+  /** Loescht eigene Meldungen; der Server bestätigt mit der Anzahl. */
+  async deleteNotifications(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const resp = await apiFetch(`${API_BASE}/notifications/delete`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ ids }),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Benachrichtigungen konnten nicht geloescht werden");
+    }
+    const data = await resp.json().catch(() => ({}));
+    return typeof data.deleted === "number" ? data.deleted : ids.length;
   },
 
   async getDutyStatus(): Promise<DutyStatus> {

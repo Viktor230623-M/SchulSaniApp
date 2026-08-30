@@ -80,6 +80,7 @@ interface AppState {
   setNotifications: (notifs: NotificationItem[]) => void;
   setNotificationsLoading: (loading: boolean) => void;
   markAllNotificationsRead: () => void;
+  removeNotifications: (ids: string[]) => void;
 
   avatarUriMap: Record<string, string>;
   setAvatarUri: (userId: string, uri: string | null) => void;
@@ -184,6 +185,11 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           notifications: s.notifications.map((n) => ({ ...n, isRead: true })),
         })),
+      removeNotifications: (ids) =>
+        set((s) => {
+          const gone = new Set(ids);
+          return { notifications: s.notifications.filter((n) => !gone.has(n.id)) };
+        }),
 
       avatarUriMap: {},
       setAvatarUri: (userId, uri) =>

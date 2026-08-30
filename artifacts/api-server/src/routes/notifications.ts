@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, notificationsTable } from "@workspace/db";
 import { requireAuth, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { saveDeviceToken, removeDeviceToken } from "../services/notifications";
@@ -18,6 +18,10 @@ const unregisterDeviceBody = z.object({
   token: z.string().min(1).max(4096),
 });
 
+const deleteNotificationBody = z.object({
+  ids: z.array(z.string().min(1).max(128)).min(1).max(100),
+});
+
 router.get("/", requireAuth, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);
@@ -33,6 +37,25 @@ router.post("/read-all", requireAuth, async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
   await db.update(notificationsTable).set({ isRead: true }).where(and(eq(notificationsTable.userId, userId), eq(notificationsTable.schoolId, schoolId)));
   res.json({ ok: true });
+});
+
+// POST /delete — eigene Meldungen loeschen. Bulk via ids-Array, damit die
+// App "Alle loeschen" und Einzellöschung ueber denselben Weg abwickeln kann.
+// notifications.view_all macht eine Gruppe NICHT loeschbar: Verwalter sehen
+// fremde Meldungen, aber Loeschen bleibt Sache des Adressaten.
+router.post("/delete", requireAuth, validate({ body: deleteNotificationBody }), async (req: AuthRequest, res) => {
+  const { userId } = req.user!;
+  const schoolId = schoolIdOf(req);
+  const { ids } = req.body as { ids: string[] };
+  const deleted = await db
+    .delete(notificationsTable)
+    .where(and(
+      eq(notificationsTable.userId, userId),
+      eq(notificationsTable.schoolId, schoolId),
+      inArray(notificationsTable.id, ids),
+    ))
+    .returning({ id: notificationsTable.id });
+  res.json({ ok: true, deleted: deleted.length });
 });
 
 router.post("/register-device", requireAuth, validate({ body: registerDeviceBody }), async (req: AuthRequest, res) => {
