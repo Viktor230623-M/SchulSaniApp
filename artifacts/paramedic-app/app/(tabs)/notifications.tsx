@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import {
   ActivityIndicator,
@@ -33,6 +33,7 @@ import { t } from "@/constants/i18n";
 import { WEIGHT } from "@/constants/tokens";
 import { getTheme, type ThemeColors, istDunklesThema } from "@/constants/theme";
 import type { AppLanguage, NotificationItem, NotificationType } from "@/models";
+import { notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
 
@@ -141,14 +142,23 @@ function NotifCard({
   theme: ThemeColors;
   lang: AppLanguage;
   dunkel: boolean;
-  onDelete: (id: string) => void;
+  onDelete: (id: string) => Promise<boolean>;
 }) {
   const conf = notifConfig(item.type);
+  const swipeRef = useRef<Swipeable>(null);
+
+  // Apple-Verhalten: der volle Wisch loescht direkt, ein Teilwisch zeigt den
+  // Button. Bei Fehlschlag schwingt die Karte zurueck statt offen zu bleiben.
+  async function deleteItem() {
+    const ok = await onDelete(item.id);
+    if (!ok) swipeRef.current?.close();
+  }
+
   const renderRightActions = () => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t("notifications.delete", lang)}
-      onPress={() => onDelete(item.id)}
+      onPress={() => void deleteItem()}
       style={({ pressed }) => [
         styles.deleteAction,
         { backgroundColor: theme.danger, opacity: pressed ? 0.8 : 1 },
@@ -159,7 +169,14 @@ function NotifCard({
     </Pressable>
   );
   return (
-    <Swipeable renderRightActions={renderRightActions} overshootRight={false}>
+    <Swipeable
+      ref={swipeRef}
+      renderRightActions={renderRightActions}
+      overshootRight={false}
+      onSwipeableOpen={(direction) => {
+        if (direction === "right") void deleteItem();
+      }}
+    >
       <GlassSurface
         variant="card"
         theme={theme}
@@ -267,8 +284,9 @@ export default function NotificationsScreen() {
 
   // Loeschen passiert serverseitig zuerst; die UI-Liste wird erst bei Erfolg
   // aktualisiert, damit bei einem Fehler nichts verschwindet, das noch da ist.
-  async function handleDelete(ids: string[]) {
-    if (ids.length === 0 || deleting) return;
+  // Rueckgabe true nur bei Erfolg — die Swipe-Karte schwingt sonst zurueck.
+  async function handleDelete(ids: string[]): Promise<boolean> {
+    if (ids.length === 0 || deleting) return false;
     setDeleting(true);
     try {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -276,11 +294,13 @@ export default function NotificationsScreen() {
     try {
       await ApiService.deleteNotifications(ids);
       removeNotifications(ids);
-    } catch (err) {
-      Alert.alert(
+      return true;
+    } catch {
+      notify(
         t("notifications.deleteFailedTitle", lang),
-        err instanceof Error ? err.message : t("notifications.deleteFailed", lang),
+        t("notifications.deleteFailed", lang),
       );
+      return false;
     } finally {
       setDeleting(false);
     }
@@ -485,9 +505,7 @@ export default function NotificationsScreen() {
               theme={theme}
               lang={lang}
               dunkel={dunkel}
-              onDelete={(id) => {
-                void handleDelete([id]);
-              }}
+              onDelete={(id) => handleDelete([id])}
             />
           )}
           showsVerticalScrollIndicator={false}
@@ -525,13 +543,12 @@ const styles = StyleSheet.create({
   },
   markAllText: { fontSize: 13, fontWeight: "500" },
   deleteAction: {
-    width: 96,
+    width: 88,
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
     borderRadius: 14,
     marginLeft: 8,
-    marginBottom: 8,
   },
   deleteActionText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
   hpSection: {
