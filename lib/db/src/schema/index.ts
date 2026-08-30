@@ -288,6 +288,40 @@ export const newsReadsTable = pgTable("news_reads", {
   index("news_reads_news_idx").on(t.newsId),
 ]);
 
+// Meldungen zu News-Beitraegen (App Store Guideline 1.2): ein Nutzer meldet
+// einen Beitrag mit Begruendung, das Mod-Team arbeitet die Meldung ab. Ein
+// Nutzer meldet denselben Beitrag nur einmal (unique newsId+reporterId).
+export const newsReportStatusEnum = pgEnum("news_report_status", ["open", "resolved"]);
+export const newsReportActionEnum = pgEnum("news_report_action", ["none", "news_rejected"]);
+export const newsReportsTable = pgTable("news_reports", {
+  id: text("id").primaryKey(),
+  schoolId: text("school_id").notNull(),
+  newsId: text("news_id").notNull(),
+  reporterId: text("reporter_id").notNull(),
+  reason: text("reason").notNull(),
+  status: newsReportStatusEnum("status").notNull().default("open"),
+  resolvedById: text("resolved_by_id"),
+  resolvedAction: newsReportActionEnum("resolved_action"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  resolvedAt: timestamp("resolved_at"),
+}, (t) => [
+  unique("news_reports_news_reporter_key").on(t.newsId, t.reporterId),
+  index("news_reports_school_status_idx").on(t.schoolId, t.status),
+]);
+
+// Sperren zwischen Nutzern derselben Schule. Ein Block entfernt Beitraege des
+// blockierten Autors nur aus der eigenen Liste; andere sehen sie weiter.
+export const userBlocksTable = pgTable("user_blocks", {
+  id: text("id").primaryKey(),
+  schoolId: text("school_id").notNull(),
+  blockerId: text("blocker_id").notNull(),
+  blockedId: text("blocked_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  unique("user_blocks_blocker_blocked_key").on(t.blockerId, t.blockedId),
+  index("user_blocks_blocker_idx").on(t.blockerId),
+]);
+
 // Mission dismissals (replaces dismissed-missions.json)
 export const missionDismissalsTable = pgTable("mission_dismissals", {
   id: text("id").primaryKey(),
@@ -589,6 +623,10 @@ export type MissionDismissal = typeof missionDismissalsTable.$inferSelect;
 export type NewMissionDismissal = typeof missionDismissalsTable.$inferInsert;
 export type NewsRead = typeof newsReadsTable.$inferSelect;
 export type NewNewsRead = typeof newsReadsTable.$inferInsert;
+export type NewsReport = typeof newsReportsTable.$inferSelect;
+export type NewNewsReport = typeof newsReportsTable.$inferInsert;
+export type UserBlock = typeof userBlocksTable.$inferSelect;
+export type NewUserBlock = typeof userBlocksTable.$inferInsert;
 export type IncidentReport = typeof incidentReportsTable.$inferSelect;
 export type NewIncidentReport = typeof incidentReportsTable.$inferInsert;
 export type ReportAccessLog = typeof reportAccessLogTable.$inferSelect;

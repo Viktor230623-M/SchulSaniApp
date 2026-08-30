@@ -1,6 +1,7 @@
 import type {
   ActivityLog,
   ActivitySummary,
+  BlockedUserItem,
   DutyStatus,
   IncidentReport,
   LOARequest,
@@ -8,6 +9,7 @@ import type {
   MissionActivityLog,
   MissionPriority,
   NewsItem,
+  NewsReportItem,
   NotificationItem,
   RoleInfo,
   Shift,
@@ -952,6 +954,58 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Nachrichten konnten nicht als gelesen markiert werden");
     }
+  },
+
+  async reportNews(id: string, reason: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/news/${id}/report`, { method: "POST", headers: headers(), body: JSON.stringify({ reason }) });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Beitrag konnte nicht gemeldet werden");
+    }
+  },
+
+  async getNewsReports(): Promise<NewsReportItem[]> {
+    const resp = await apiFetch(`${API_BASE}/news/reports`, { headers: headers() });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Meldungen konnten nicht geladen werden");
+    }
+    return resp.json();
+  },
+
+  async resolveNewsReport(reportId: string, action: "none" | "news_rejected"): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/news/reports/${reportId}/resolve`, {
+      method: "POST", headers: headers(), body: JSON.stringify({ action }),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Meldung konnte nicht abgearbeitet werden");
+    }
+  },
+
+  async blockUser(id: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/users/${id}/block`, { method: "POST", headers: headers() });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Nutzer konnte nicht gesperrt werden");
+    }
+  },
+
+  async unblockUser(id: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/users/${id}/block`, { method: "DELETE", headers: headers() });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Sperre konnte nicht aufgehoben werden");
+    }
+  },
+
+  async getBlockedUsers(): Promise<BlockedUserItem[]> {
+    const resp = await apiFetch(`${API_BASE}/users/blocked`, { headers: headers() });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Blockierte Nutzer konnten nicht geladen werden");
+    }
+    return resp.json();
   },
 
   async getMissions(): Promise<Mission[]> {

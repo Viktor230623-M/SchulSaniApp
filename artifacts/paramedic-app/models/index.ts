@@ -105,6 +105,28 @@ export interface NewsItem {
   signedUp?: boolean;
 }
 
+/** Meldung zu einem News-Beitrag (GET /news/reports — Queue fuer Mods). */
+export interface NewsReportItem {
+  id: string;
+  newsId: string;
+  reason: string;
+  status: "open" | "resolved";
+  resolvedAction: "none" | "news_rejected" | null;
+  createdAt: string;
+  resolvedAt: string | null;
+  newsTitle: string | null;
+  newsAuthor: string | null;
+  newsStatus: string | null;
+  reporter: string | null;
+}
+
+/** Zeile aus GET /users/blocked — eigene Sperren mit Anzeigename. */
+export interface BlockedUserItem {
+  userId: string;
+  name: string;
+  blockedAt: string;
+}
+
 export type NotificationType =
   | "mission_assigned"
   | "mission_cancelled"

@@ -31,7 +31,7 @@ import {
   istDunklesThema,
   withAlpha,
 } from "@/constants/theme";
-import type { AppLanguage, NewsItem, NewsStatus } from "@/models";
+import type { AppLanguage, NewsItem, NewsReportItem, NewsStatus } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
@@ -128,6 +128,7 @@ interface NewsCardProps {
   onSignup: (id: string) => void;
   onUnsign: (id: string) => void;
   onToggleNotify: (id: string, enabled: boolean) => void;
+  onReport: (id: string) => void;
   theme: ThemeColors;
   lang: AppLanguage;
   dunkel: boolean;
@@ -146,6 +147,7 @@ function NewsCard({
   onSignup,
   onUnsign,
   onToggleNotify,
+  onReport,
   theme,
   lang,
   dunkel,
@@ -154,6 +156,7 @@ function NewsCard({
   const [showParticipants, setShowParticipants] = useState(false);
   const cat = categoryConfig(item.category, theme.tint, lang);
   const canDelete = isOwner || canModerate;
+  const canReport = item.status === "approved" && item.authorId !== userId;
   const isMeeting = !!item.meetingAt;
   const meetingEnds = item.meetingEndAt
     ? new Date(item.meetingEndAt)
@@ -459,6 +462,27 @@ function NewsCard({
             )}
           </Text>
           <View style={styles.footerActions}>
+            {canReport && (
+              <Pressable
+                onPress={() => onReport(item.id)}
+                style={({ pressed }) => [
+                  styles.smallBtnWrap,
+                  { opacity: pressed ? 0.85 : 1 },
+                ]}
+              >
+                <GlassSurface
+                  variant="segment"
+                  theme={theme}
+                  dunkel={dunkel}
+                  rand
+                  style={styles.smallBtn}
+                >
+                  <Text style={[styles.smallBtnText, { color: theme.textTertiary }]}>
+                    {t("news.report", lang)}
+                  </Text>
+                </GlassSurface>
+              </Pressable>
+            )}
             {item.status === "approved" && !item.isRead && (
               <Pressable
                 onPress={() => {
@@ -578,6 +602,14 @@ export default function NewsScreen() {
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [rejectNewsId, setRejectNewsId] = useState<string | null>(null);
   const [rejectNewsReason, setRejectNewsReason] = useState("");
+  // Melden (Guideline 1.2) + Report-Queue fuer Mods
+  const [reportNewsId, setReportNewsId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState("");
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [showReports, setShowReports] = useState(false);
+  const [newsReports, setNewsReports] = useState<NewsReportItem[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
   // Meeting (create)
   const [isMeeting, setIsMeeting] = useState(false);
   const [meetingDate, setMeetingDate] = useState<Date>(new Date());
@@ -594,6 +626,7 @@ export default function NewsScreen() {
   const [editMeetingNotify, setEditMeetingNotify] = useState(false);
 
   const canModerate = has("news.moderate");
+  const canReportView = has("news.report_view");
 
   function dateWithTime(d: Date, ziffern: string): Date {
     const [h, m] = (zeitZuHHMM(ziffern) ?? "00:00").split(":").map(Number);
@@ -678,6 +711,88 @@ export default function NewsScreen() {
   function handleReject(id: string) {
     setRejectNewsId(id);
     setRejectNewsReason("");
+  }
+
+  function handleReport(id: string) {
+    setReportNewsId(id);
+    setReportReason("");
+  }
+
+  async function handleReportSubmit() {
+    if (!reportNewsId || !reportReason.trim() || reportSubmitting) return;
+    setReportSubmitting(true);
+    try {
+      await ApiService.reportNews(reportNewsId, reportReason.trim());
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      notify(t("news.reportSuccess", lang));
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("news.report", lang),
+      );
+    } finally {
+      setReportSubmitting(false);
+      setReportNewsId(null);
+      setReportReason("");
+    }
+  }
+
+  async function openReports() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowReports(true);
+    setReportsLoading(true);
+    try {
+      setNewsReports(await ApiService.getNewsReports());
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("common.error", lang),
+      );
+    } finally {
+      setReportsLoading(false);
+    }
+  }
+
+  async function resolveReport(reportId: string, action: "none" | "news_rejected") {
+    const eintrag = newsReports.find((r) => r.id === reportId);
+    if (action === "news_rejected") {
+      const ok = await confirmAction({
+        title: t("news.reportsResolveRemove", lang),
+        message: eintrag?.newsTitle ?? t("news.reportsNoNews", lang),
+        confirmLabel: t("news.reportsResolveRemove", lang),
+        cancelLabel: t("common.cancel", lang),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    setResolvingId(reportId);
+    try {
+      await ApiService.resolveNewsReport(reportId, action);
+      setNewsReports((liste) =>
+        liste.map((r) =>
+          r.id === reportId
+            ? { ...r, status: "resolved" as const, resolvedAction: action }
+            : r,
+        ),
+      );
+      if (action === "news_rejected" && eintrag) {
+        updateNewsItem(eintrag.newsId, {
+          status: "rejected",
+          rejectionReason: eintrag.reason,
+        });
+        notify(t("news.reportsResolveRemoveDone", lang));
+      } else {
+        notify(t("news.reportsResolveKeepDone", lang));
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("common.error", lang),
+      );
+    } finally {
+      setResolvingId(null);
+    }
   }
 
   async function handleRejectSubmit() {
@@ -1086,6 +1201,7 @@ export default function NewsScreen() {
             onSignup={handleSignup}
             onUnsign={handleUnsign}
             onToggleNotify={handleToggleNotify}
+            onReport={handleReport}
             theme={theme}
             lang={lang}
             dunkel={dunkel}
@@ -1101,17 +1217,32 @@ export default function NewsScreen() {
         lang={lang}
         dunkel={dunkel}
         actions={
-          <Pressable
-            testID="news-add"
-            onPress={() => setShowCreate(true)}
-            accessibilityRole="button"
-            accessibilityLabel={t("news.newArticle", lang)}
-            hitSlop={8}
-          >
-            <View style={styles.iconBtn}>
-              <AppIcon sf="plus" ion="add" size={20} color={theme.tint} />
-            </View>
-          </Pressable>
+          <>
+            {canReportView && (
+              <Pressable
+                testID="news-reports"
+                onPress={openReports}
+                accessibilityRole="button"
+                accessibilityLabel={t("news.reportsTitle", lang)}
+                hitSlop={8}
+              >
+                <View style={styles.iconBtn}>
+                  <AppIcon sf="flag" ion="flag-outline" size={20} color={theme.tint} />
+                </View>
+              </Pressable>
+            )}
+            <Pressable
+              testID="news-add"
+              onPress={() => setShowCreate(true)}
+              accessibilityRole="button"
+              accessibilityLabel={t("news.newArticle", lang)}
+              hitSlop={8}
+            >
+              <View style={styles.iconBtn}>
+                <AppIcon sf="plus" ion="add" size={20} color={theme.tint} />
+              </View>
+            </Pressable>
+          </>
         }
       />
 
@@ -1370,6 +1501,184 @@ export default function NewsScreen() {
               )}
             </Pressable>
           </KeyboardAwareScrollView>
+        </View>
+      </Modal>
+
+      {/* Report Modal (Melden) */}
+      <Modal
+        visible={!!reportNewsId}
+        animationType="slide"
+        presentationStyle="formSheet"
+      >
+        <View style={[styles.modal, { backgroundColor: theme.background }]}>
+          <View
+            style={[
+              styles.modalHeader,
+              { borderBottomColor: theme.cardBorder },
+            ]}
+          >
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              {t("news.reportTitle", lang)}
+            </Text>
+            <Pressable onPress={() => setReportNewsId(null)}>
+              <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+          <KeyboardAwareScrollView
+            contentContainerStyle={{ padding: 20, gap: 14 }}
+            keyboardShouldPersistTaps="handled"
+          >
+            <TextInput
+              value={reportReason}
+              onChangeText={setReportReason}
+              placeholder={t("news.reportReasonPlaceholder", lang)}
+              placeholderTextColor={theme.textTertiary}
+              maxLength={500}
+              multiline
+              numberOfLines={4}
+              style={[
+                styles.textIn,
+                {
+                  backgroundColor: theme.inputBackground,
+                  borderColor: theme.inputBorder,
+                  color: theme.text,
+                  height: 120,
+                  textAlignVertical: "top",
+                },
+              ]}
+            />
+            <Pressable
+              onPress={handleReportSubmit}
+              disabled={!reportReason.trim() || reportSubmitting}
+              style={[styles.submitBtn, { backgroundColor: theme.tint }]}>
+              {reportSubmitting ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.submitBtnText}>
+                  {t("news.reportSubmit", lang)}
+                </Text>
+              )}
+            </Pressable>
+          </KeyboardAwareScrollView>
+        </View>
+      </Modal>
+
+      {/* Report-Queue (Mods) */}
+      <Modal
+        visible={showReports}
+        animationType="slide"
+        presentationStyle="formSheet"
+      >
+        <View style={[styles.modal, { backgroundColor: theme.background }]}>
+          <View
+            style={[
+              styles.modalHeader,
+              { borderBottomColor: theme.cardBorder },
+            ]}
+          >
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              {t("news.reportsTitle", lang)}
+            </Text>
+            <Pressable onPress={() => setShowReports(false)}>
+              <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+          {reportsLoading ? (
+            <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+              <GlassLoader size={120} color={theme.tint} dark={istDunklesThema(theme.background)} />
+            </View>
+          ) : (
+            <FlatList
+              data={newsReports}
+              keyExtractor={(r) => r.id}
+              contentContainerStyle={{ padding: 20, gap: 12 }}
+              keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={
+                <Text style={[styles.reportsEmpty, { color: theme.textTertiary }]}>
+                  {t("news.reportsEmpty", lang)}
+                </Text>
+              }
+              renderItem={({ item }) => (
+                <View
+                  style={[
+                    styles.reportsRow,
+                    { borderBottomColor: theme.cardBorder },
+                  ]}
+                >
+                  <View style={styles.reportsHeadRow}>
+                    <Text
+                      style={[styles.reportsTitle, { color: theme.text }]
+                      }
+                      numberOfLines={1}
+                    >
+                      {item.newsTitle ?? t("news.reportsNoNews", lang)}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.reportsState,
+                        {
+                          color:
+                            item.status === "open" ? "#F97316" : theme.textTertiary,
+                        },
+                      ]}
+                    >
+                      {item.status === "open"
+                        ? t("news.reportsOpen", lang)
+                        : t("news.reportsResolved", lang)}
+                    </Text>
+                  </View>
+                  <Text style={[styles.reportsReason, { color: theme.text }]}>
+                    {item.reason}
+                  </Text>
+                  <Text style={[styles.reportsMeta, { color: theme.textTertiary }]}>
+                    {item.reporter
+                      ? t("news.reportsFrom", lang).replace("{name}", item.reporter)
+                      : ""}{' '}· {new Date(item.createdAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB")}
+                  </Text>
+                  {item.status === "open" && (
+                    <View style={styles.resolveRow}>
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={resolvingId === item.id}
+                        onPress={() => resolveReport(item.id, "none")}
+                        style={({ pressed }) => [
+                          styles.resolveBtn,
+                          {
+                            backgroundColor: theme.backgroundTertiary,
+                            opacity: pressed ? 0.85 : 1,
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.resolveBtnText, { color: theme.text }]}>
+                          {t("news.reportsResolveKeep", lang)}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={resolvingId === item.id}
+                        onPress={() => resolveReport(item.id, "news_rejected")}
+                        style={({ pressed }) => [
+                          styles.resolveBtn,
+                          {
+                            backgroundColor: withAlpha("#EF4444", 0.14),
+                            opacity: pressed ? 0.85 : 1,
+                          },
+                        ]}
+                      >
+                        {resolvingId === item.id ? (
+                          <ActivityIndicator size="small" color="#EF4444" />
+                        ) : (
+                          <Text style={[styles.resolveBtnText, { color: "#EF4444" }]}>
+                            {t("news.reportsResolveRemove", lang)}
+                          </Text>
+                        )}
+                      </Pressable>
+                    </View>
+                  )}
+                </View>
+              )}
+            />
+          )}
         </View>
       </Modal>
 
@@ -1877,4 +2186,20 @@ const styles = StyleSheet.create({
   participantText: { fontSize: 12, fontWeight: "400", lineHeight: 17 },
   meetingEndedRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   meetingEndedText: { fontSize: 11, fontWeight: "500" },
+  reportsRow: { paddingVertical: 12, gap: 6, borderBottomWidth: 1 },
+  reportsHeadRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  reportsTitle: { flex: 1, fontSize: 15, fontWeight: "600" },
+  reportsState: { fontSize: 12, fontWeight: "600" },
+  reportsReason: { fontSize: 13, lineHeight: 19 },
+  reportsMeta: { fontSize: 12 },
+  reportsEmpty: { fontSize: 14, textAlign: "center", paddingTop: 40 },
+  resolveRow: { flexDirection: "row", gap: 10, marginTop: 4 },
+  resolveBtn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  resolveBtnText: { fontSize: 14, fontWeight: "600" },
 });

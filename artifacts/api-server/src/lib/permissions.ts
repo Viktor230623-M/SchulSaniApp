@@ -18,6 +18,7 @@ export const PERMISSIONS = [
   { key: "users.correct_profile", description: "Einen falsch eingegebenen Namen oder eine falsche E-Mail-Adresse korrigieren", essential: false, hiddenFromUi: false },
   { key: "news.moderate", description: "Nachrichten freigeben oder ablehnen", essential: false, hiddenFromUi: false },
   { key: "news.publish_direct", description: "Nachrichten ohne Freigabe direkt veroeffentlichen", essential: false, hiddenFromUi: false },
+  { key: "news.report_view", description: "Gemeldete Beitraege einsehen und abarbeiten", essential: false, hiddenFromUi: false },
   { key: "loa.create", description: "Einen eigenen Abwesenheitsantrag stellen", essential: false, hiddenFromUi: false },
   { key: "loa.moderate", description: "Abwesenheitsantraege genehmigen oder ablehnen", essential: false, hiddenFromUi: false },
   { key: "loa.self_approve", description: "Den eigenen Abwesenheitsantrag selbst genehmigen", essential: false, hiddenFromUi: false },
@@ -46,7 +47,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, readonly PermissionKey[]> 
   owner: PERMISSIONS.map((p) => p.key),
   admin: [
     "users.read_all", "users.read_pending", "users.approve", "users.assign_role", "users.delete", "users.correct_profile",
-    "news.moderate", "news.publish_direct", "loa.create", "loa.moderate",
+    "news.moderate", "news.publish_direct", "news.report_view", "loa.create", "loa.moderate",
     "missions.create", "missions.moderate", "missions.view_all",
     "activity.view", "notifications.view_all",
     "reports.read_all", "reports.see_patient_info", "roster.manage",
@@ -67,6 +68,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, readonly PermissionKey[]> 
   teacher: [
     "users.read_all",
     "news.moderate",
+    "news.report_view",
     "loa.create", "loa.moderate",
     "missions.create", "missions.moderate", "missions.view_all",
     "activity.view",

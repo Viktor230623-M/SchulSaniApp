@@ -23,7 +23,9 @@ import type { Href } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  FlatList,
   Image,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -42,7 +44,7 @@ import { trennerEinzug } from "@/constants/tokens";
 import { useRoles } from "@/hooks/useRoles";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
-import type { AppLanguage, AppTheme, User, Mission, LOARequest } from "@/models";
+import type { AppLanguage, AppTheme, User, Mission, LOARequest, BlockedUserItem } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService, { type AuthIdentityInfo } from "@/services/ApiService";
 import { enableWebPush, webPushState } from "@/services/WebPushService";
@@ -58,6 +60,10 @@ function RoleBadgeLarge({ label, bg, text }: { label: string; bg: string; text: 
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  const [showBlocked, setShowBlocked] = useState(false);
+  const [blockedUsers, setBlockedUsers] = useState<BlockedUserItem[]>([]);
+  const [blockedLoading, setBlockedLoading] = useState(false);
+  const [unblockingId, setUnblockingId] = useState<string | null>(null);
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
@@ -120,6 +126,46 @@ export default function SettingsScreen() {
   useEffect(() => {
     webPushState().then(setPushState);
   }, []);
+
+  async function openBlocked() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowBlocked(true);
+    setBlockedLoading(true);
+    try {
+      setBlockedUsers(await ApiService.getBlockedUsers());
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("common.error", lang),
+      );
+    } finally {
+      setBlockedLoading(false);
+    }
+  }
+
+  async function unblockBlocked(id: string, name: string) {
+    const ok = await confirmAction({
+      title: t("settings.blockedUnblock", lang),
+      message: name,
+      confirmLabel: t("settings.blockedUnblock", lang),
+      cancelLabel: t("common.cancel", lang),
+    });
+    if (!ok) return;
+    setUnblockingId(id);
+    try {
+      await ApiService.unblockUser(id);
+      setBlockedUsers((liste) => liste.filter((b) => b.userId !== id));
+      notify(t("settings.blockedUnblockDone", lang));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("common.error", lang),
+      );
+    } finally {
+      setUnblockingId(null);
+    }
+  }
 
   async function loadIdentities() {
     if (!user) return;
@@ -470,6 +516,7 @@ export default function SettingsScreen() {
   };
 
   return (
+    <>
     <ScrollView
       style={[styles.container, { backgroundColor: theme.background }]}
       contentContainerStyle={{
@@ -1197,6 +1244,16 @@ export default function SettingsScreen() {
       <GlassSurface variant="card" theme={theme} dunkel={dunkel} style={styles.privacySection}>
         <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("settings.legal", lang)}</Text>
         <Pressable
+          onPress={openBlocked}
+          accessibilityRole="button"
+          accessibilityLabel={t("settings.blockedUsers", lang)}
+          style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
+        >
+          <AppIcon weight="medium" sf="slash.circle" ion="ban-outline" size={20} color={theme.tint} />
+          <Text style={[styles.privacyText, { color: theme.tint }]}>{t("settings.blockedUsers", lang)}</Text>
+          <AppIcon weight="medium" sf="chevron.right" ion="chevron-forward" size={16} color={theme.textTertiary} />
+        </Pressable>
+        <Pressable
           onPress={() => router.push("/privacy-request")}
           accessibilityRole="button"
           accessibilityLabel={t("settings.privacyRequestHint", lang)}
@@ -1232,6 +1289,71 @@ export default function SettingsScreen() {
         {t("settings.version", lang)} {Constants.expoConfig?.version ?? "2.0.0"} · {SCHOOL_NAME}
       </Text>
     </ScrollView>
+
+    {/* Blockierte Nutzer */}
+    <Modal
+      visible={showBlocked}
+      animationType="slide"
+      presentationStyle="formSheet"
+    >
+      <View style={[styles.blockedModal, { backgroundColor: theme.background }]}>
+        <View style={[styles.blockedHeader, { borderBottomColor: theme.cardBorder }]}>
+          <Text style={[styles.blockedTitle, { color: theme.text }]}>
+            {t("settings.blockedUsersTitle", lang)}
+          </Text>
+          <Pressable onPress={() => setShowBlocked(false)}>
+            <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
+          </Pressable>
+        </View>
+        <Text style={[styles.blockedHint, { color: theme.textTertiary }]}>
+          {t("settings.blockedUsersHint", lang)}
+        </Text>
+        {blockedLoading ? (
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+            <ActivityIndicator color={theme.tint} />
+          </View>
+        ) : (
+          <FlatList
+            data={blockedUsers}
+            keyExtractor={(b) => b.userId}
+            contentContainerStyle={{ padding: 20, gap: 10 }}
+            ListEmptyComponent={
+              <Text style={[styles.blockedEmpty, { color: theme.textTertiary }]}>
+                {t("settings.blockedUsersEmpty", lang)}
+              </Text>
+            }
+            renderItem={({ item }) => (
+              <View style={[styles.blockedRow, { backgroundColor: theme.backgroundTertiary }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.blockedName, { color: theme.text }]}>{item.name}</Text>
+                  <Text style={[styles.blockedDate, { color: theme.textTertiary }]}>
+                    {new Date(item.blockedAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB")}
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={unblockingId === item.userId}
+                  onPress={() => unblockBlocked(item.userId, item.name)}
+                  style={({ pressed }) => [
+                    styles.blockedBtn,
+                    { opacity: pressed ? 0.85 : 1 },
+                  ]}
+                >
+                  {unblockingId === item.userId ? (
+                    <ActivityIndicator size="small" color={theme.tint} />
+                  ) : (
+                    <Text style={[styles.blockedBtnText, { color: theme.tint }]}>
+                      {t("settings.blockedUnblock", lang)}
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
+            )}
+          />
+        )}
+      </View>
+    </Modal>
+    </>
   );
 }
 
@@ -1251,6 +1373,35 @@ const styles = StyleSheet.create({
   privacySection: { padding: 16, gap: 10 },
   privacyRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
   privacyText: { flex: 1, fontSize: 15, fontWeight: "500" },
+  blockedModal: { flex: 1 },
+  blockedHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  blockedTitle: { fontSize: 18, fontWeight: "700" },
+  blockedHint: { paddingHorizontal: 20, paddingTop: 12, fontSize: 12, lineHeight: 18 },
+  blockedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 14,
+    borderRadius: 12,
+  },
+  blockedName: { fontSize: 15, fontWeight: "600" },
+  blockedDate: { fontSize: 12, marginTop: 2 },
+  blockedBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(128,128,128,0.2)",
+  },
+  blockedBtnText: { fontSize: 13, fontWeight: "600" },
+  blockedEmpty: { fontSize: 14, textAlign: "center", paddingTop: 40 },
   cryptoStatusRow: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,6 +1,7 @@
 import { Router } from "express";
+import { randomUUID } from "crypto";
 import { and, eq } from "drizzle-orm";
-import { db, deviceTokensTable, usersTable, type UserRole } from "@workspace/db";
+import { db, deviceTokensTable, userBlocksTable, usersTable, type UserRole } from "@workspace/db";
 import { requireAuth, requirePermission, schoolIdOf, invalidateUserCache, type AuthRequest } from "../middlewares/auth";
 import { assertAdminReachable, LockoutError } from "../lib/rolePermissions";
 import { logRoleChangeTx } from "../lib/roleChangeLog";
@@ -47,6 +48,61 @@ router.get("/pending", requireAuth, requirePermission("users.read_pending"), asy
   const schoolId = schoolIdOf(req);
   const users = await db.select().from(usersTable).where(and(eq(usersTable.isApproved, false), eq(usersTable.schoolId, schoolId)));
   res.json(users.map(safeUser));
+});
+
+// Eigene Sperren (Guideline 1.2, Block-Funktion). Geloeschte Konten fallen aus
+// dem Join heraus — eine Sperre auf ein totes Konto ist wirkungslos und braucht
+// hier nicht mehr angezeigt zu werden.
+router.get("/blocked", requireAuth, async (req: AuthRequest, res) => {
+  const { userId } = req.user!;
+  const schoolId = schoolIdOf(req);
+  const rows = await db
+    .select({
+      userId: usersTable.id,
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+      blockedAt: userBlocksTable.createdAt,
+    })
+    .from(userBlocksTable)
+    .innerJoin(usersTable, eq(userBlocksTable.blockedId, usersTable.id))
+    .where(and(eq(userBlocksTable.blockerId, userId), eq(userBlocksTable.schoolId, schoolId)));
+  res.json(rows.map((r) => ({
+    userId: r.userId,
+    name: `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim(),
+    blockedAt: r.blockedAt,
+  })));
+});
+
+// POST /:id/block — Nutzer sperren. Idempotent: eine bestehende Sperre bleibt
+// ohne Fehler bestehen.
+router.post("/:id/block", requireAuth, async (req: AuthRequest, res) => {
+  const { userId } = req.user!;
+  const schoolId = schoolIdOf(req);
+  const target = req.params["id"] as string;
+  if (target === userId) { res.status(400).json({ error: "Du kannst dich nicht selbst sperren." }); return; }
+  const [blockedUser] = await db.select({ id: usersTable.id }).from(usersTable)
+    .where(and(eq(usersTable.id, target), eq(usersTable.schoolId, schoolId), eq(usersTable.isApproved, true)));
+  if (!blockedUser) { res.status(404).json({ error: "Not found" }); return; }
+  await db.insert(userBlocksTable).values({
+    id: randomUUID(),
+    schoolId,
+    blockerId: userId,
+    blockedId: target,
+    createdAt: new Date(),
+  }).onConflictDoNothing({ target: [userBlocksTable.blockerId, userBlocksTable.blockedId] });
+  res.json({ ok: true });
+});
+
+// DELETE /:id/block — Sperre aufheben, ebenfalls idempotent.
+router.delete("/:id/block", requireAuth, async (req: AuthRequest, res) => {
+  const { userId } = req.user!;
+  const schoolId = schoolIdOf(req);
+  await db.delete(userBlocksTable).where(and(
+    eq(userBlocksTable.blockerId, userId),
+    eq(userBlocksTable.blockedId, req.params["id"] as string),
+    eq(userBlocksTable.schoolId, schoolId),
+  ));
+  res.json({ ok: true });
 });
 
 router.get("/:id", requireAuth, async (req: AuthRequest, res) => {

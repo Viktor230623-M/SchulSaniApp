@@ -83,6 +83,8 @@ vi.mock("@workspace/db", async () => {
     usersTable: createMockTable("users"),
     newsTable: createMockTable("news"),
     newsReadsTable: createMockTable("news_reads"),
+    newsReportsTable: createMockTable("news_reports"),
+    userBlocksTable: createMockTable("user_blocks"),
     loaTable: createMockTable("loa"),
     missionsTable: createMockTable("missions"),
     statusTable: createMockTable("status"),

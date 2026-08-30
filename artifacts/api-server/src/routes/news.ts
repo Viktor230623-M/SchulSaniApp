@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { Router, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { and, desc, eq } from "drizzle-orm";
-import { db, newsTable, newsReadsTable, usersTable } from "@workspace/db";
+import { db, newsReportsTable, newsTable, newsReadsTable, userBlocksTable, usersTable } from "@workspace/db";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { notifySanitaeters, notifyUser } from "../services/notifications";
 import { translateToLanguages } from "../services/translator";
@@ -19,6 +19,33 @@ const meetingSignupLimiter = rateLimit({
   max: 30,
   message: { error: "Zu viele Anmeldungs-Aenderungen, bitte kurz warten." },
 });
+
+// Meldungen landen in der Queue der Mods; das Limit drosselt Massenmeldungen,
+// ohne legitime Hinweise zu behindern.
+const reportLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  message: { error: "Zu viele Meldungen, bitte spaeter erneut." },
+});
+
+const newsReportBody = z.object({
+  reason: z.string().min(1).max(500),
+});
+
+const reportResolveBody = z.object({
+  action: z.enum(["none", "news_rejected"]),
+});
+
+// Autoren, deren Beitraege der Nutzer selbst nicht sehen will (Guideline 1.2:
+// Block-Funktion auf Nutzerseite). Ein Set, das in GET /news herausgefiltert
+// wird — andere Nutzer sehen die Beitraege weiter.
+async function blockedAuthorIds(userId: string, schoolId: string): Promise<Set<string>> {
+  const rows = await db
+    .select({ blockedId: userBlocksTable.blockedId })
+    .from(userBlocksTable)
+    .where(and(eq(userBlocksTable.blockerId, userId), eq(userBlocksTable.schoolId, schoolId)));
+  return new Set(rows.map((r) => r.blockedId));
+}
 
 const newsCreateBody = z.object({
   title: z.string().min(1).max(200),
@@ -62,8 +89,10 @@ router.get("/", requireAuth, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);
   const canModerate = (req.user!.permissions ?? []).includes("news.moderate");
+  const blocked = await blockedAuthorIds(userId, schoolId);
   const items = await db.select().from(newsTable).where(eq(newsTable.schoolId, schoolId)).orderBy(desc(newsTable.publishedAt));
   const filtered = items.filter((n) => {
+    if (blocked.has(n.authorId)) return false;
     if (canModerate) return true;
     if (n.status === "rejected") return false;
     return n.status === "approved" || n.authorId === userId;
@@ -168,6 +197,84 @@ router.post("/:id/reject", requireAuth, requirePermission("news.moderate"), asyn
   const [item] = await db.update(newsTable).set({ status: "rejected", rejectionReason: reason }).where(and(eq(newsTable.id, req.params.id as string), eq(newsTable.schoolId, schoolId))).returning();
   if (!item) { res.status(404).json({ error: "Not found" }); return; }
   res.json(item);
+});
+
+// POST /:id/report — Beitrag melden (Guideline 1.2). Nur veroeffentlichte,
+// fremde Beitraege; ein Nutzer meldet denselben Beitrag nur einmal.
+router.post("/:id/report", requireAuth, reportLimiter, validate({ body: newsReportBody }), async (req: AuthRequest, res) => {
+  const { userId } = req.user!;
+  const schoolId = schoolIdOf(req);
+  const [item] = await db.select().from(newsTable).where(and(eq(newsTable.id, req.params.id as string), eq(newsTable.schoolId, schoolId)));
+  if (!item) { res.status(404).json({ error: "Not found" }); return; }
+  if (item.authorId === userId) { res.status(400).json({ error: "Eigene Beitraege koennen nicht gemeldet werden." }); return; }
+  if (item.status !== "approved") { res.status(400).json({ error: "Nur veroeffentlichte Beitraege koennen gemeldet werden." }); return; }
+  const inserted = await db.insert(newsReportsTable).values({
+    id: randomUUID(),
+    schoolId,
+    newsId: item.id,
+    reporterId: userId,
+    reason: (req.body as { reason: string }).reason.trim(),
+    status: "open" as const,
+    createdAt: new Date(),
+  }).onConflictDoNothing({ target: [newsReportsTable.newsId, newsReportsTable.reporterId] }).returning();
+  if (inserted.length === 0) { res.status(409).json({ error: "Du hast diesen Beitrag bereits gemeldet." }); return; }
+  res.status(201).json(inserted[0]);
+});
+
+// GET /reports — Meldungs-Queue fuer das Mod-Team. Geloeschte Beitraege stehen
+// ohne Titel drin (left join), die Meldung selbst bleibt abarbeitbar.
+router.get("/reports", requireAuth, requirePermission("news.report_view"), async (req: AuthRequest, res) => {
+  const schoolId = schoolIdOf(req);
+  const rows = await db
+    .select({
+      id: newsReportsTable.id,
+      newsId: newsReportsTable.newsId,
+      reason: newsReportsTable.reason,
+      status: newsReportsTable.status,
+      resolvedAction: newsReportsTable.resolvedAction,
+      createdAt: newsReportsTable.createdAt,
+      resolvedAt: newsReportsTable.resolvedAt,
+      newsTitle: newsTable.title,
+      newsAuthor: newsTable.author,
+      newsStatus: newsTable.status,
+      reporterFirstName: usersTable.firstName,
+      reporterLastName: usersTable.lastName,
+    })
+    .from(newsReportsTable)
+    .leftJoin(newsTable, eq(newsReportsTable.newsId, newsTable.id))
+    .leftJoin(usersTable, eq(newsReportsTable.reporterId, usersTable.id))
+    .where(eq(newsReportsTable.schoolId, schoolId))
+    .orderBy(desc(newsReportsTable.createdAt))
+    .limit(200);
+  res.json(rows.map((r) => ({
+    ...r,
+    reporter: `${r.reporterFirstName ?? ""} ${r.reporterLastName ?? ""}`.trim() || null,
+    reporterFirstName: undefined,
+    reporterLastName: undefined,
+  })));
+});
+
+// POST /reports/:id/resolve — Meldung abarbeiten. "news_rejected" entfernt den
+// Beitrag (gleicher Effekt wie das manuelle Ablehnen durch ein Mod), "none"
+// belaesst ihn.
+router.post("/reports/:id/resolve", requireAuth, requirePermission("news.report_view"), validate({ body: reportResolveBody }), async (req: AuthRequest, res) => {
+  const { userId } = req.user!;
+  const schoolId = schoolIdOf(req);
+  const action = (req.body as { action: "none" | "news_rejected" }).action;
+  const [report] = await db.select().from(newsReportsTable).where(and(eq(newsReportsTable.id, req.params.id as string), eq(newsReportsTable.schoolId, schoolId)));
+  if (!report) { res.status(404).json({ error: "Not found" }); return; }
+  if (report.status === "resolved") { res.status(409).json({ error: "Meldung ist bereits abgearbeitet." }); return; }
+  if (action === "news_rejected") {
+    await db.update(newsTable).set({ status: "rejected", rejectionReason: report.reason })
+      .where(and(eq(newsTable.id, report.newsId), eq(newsTable.schoolId, schoolId)));
+  }
+  const [updated] = await db.update(newsReportsTable).set({
+    status: "resolved",
+    resolvedById: userId,
+    resolvedAction: action,
+    resolvedAt: new Date(),
+  }).where(eq(newsReportsTable.id, report.id)).returning();
+  res.json(updated);
 });
 
 async function loadMeetingItem(req: AuthRequest, res: Response) {
