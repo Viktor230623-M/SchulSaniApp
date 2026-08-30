@@ -17,8 +17,7 @@
       "teamId": "PD68P8HD55",
       "buildNumber": "4",
       "entitlements": {
-        "aps-environment": "development",
-        "com.apple.developer.usernotifications.time-sensitive": true
+        "aps-environment": "development"
       },
       "infoPlist": {
         "UIBackgroundModes": [
