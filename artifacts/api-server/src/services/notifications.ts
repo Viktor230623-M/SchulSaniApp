@@ -1,6 +1,15 @@
 import { randomUUID } from "crypto";
 import { eq, and, inArray } from "drizzle-orm";
-import { db, notificationsTable, deviceTokensTable, usersTable, dutyTable, type Notification, type NewNotification, type DeviceToken } from "@workspace/db";
+import {
+  db,
+  notificationsTable,
+  deviceTokensTable,
+  usersTable,
+  dutyTable,
+  type Notification,
+  type NewNotification,
+  type DeviceToken,
+} from "@workspace/db";
 import { sendWebPush } from "../lib/webPush";
 import { sendFcm } from "../lib/push/fcm";
 import { sendApns } from "../lib/push/apns";
@@ -15,7 +24,8 @@ export type NotificationType =
   | "news"
   | "loa_update"
   | "reminder"
-  | "high_priority_alert";
+  | "high_priority_alert"
+  | "chat";
 
 function uid(): string {
   return randomUUID();
@@ -33,9 +43,18 @@ export async function createNotification(data: {
   const [recipient] = await db
     .select({ id: usersTable.id })
     .from(usersTable)
-    .where(and(eq(usersTable.id, data.userId), eq(usersTable.schoolId, data.schoolId), eq(usersTable.isApproved, true)))
+    .where(
+      and(
+        eq(usersTable.id, data.userId),
+        eq(usersTable.schoolId, data.schoolId),
+        eq(usersTable.isApproved, true),
+      ),
+    )
     .limit(1);
-  if (!recipient) throw new Error("Notification recipient is outside the school or not approved");
+  if (!recipient)
+    throw new Error(
+      "Notification recipient is outside the school or not approved",
+    );
 
   const notification: NewNotification = {
     id: uid(),
@@ -50,47 +69,64 @@ export async function createNotification(data: {
     createdAt: new Date(),
   };
 
-  const [created] = await db.insert(notificationsTable).values(notification).returning();
-  
+  const [created] = await db
+    .insert(notificationsTable)
+    .values(notification)
+    .returning();
+
   await sendPushNotification(created);
-  
+
   return created;
 }
 
-export async function createNotificationForMultipleUsers(userIds: string[], data: {
-  schoolId: string;
-  type: NotificationType;
-  title: string;
-  body: string;
-  priority?: "normal" | "high";
-  relatedId?: string;
-}): Promise<Notification[]> {
+export async function createNotificationForMultipleUsers(
+  userIds: string[],
+  data: {
+    schoolId: string;
+    type: NotificationType;
+    title: string;
+    body: string;
+    priority?: "normal" | "high";
+    relatedId?: string;
+  },
+): Promise<Notification[]> {
   const recipients = await db
     .select({ id: usersTable.id })
     .from(usersTable)
-    .where(and(eq(usersTable.schoolId, data.schoolId), eq(usersTable.isApproved, true), inArray(usersTable.id, userIds)));
+    .where(
+      and(
+        eq(usersTable.schoolId, data.schoolId),
+        eq(usersTable.isApproved, true),
+        inArray(usersTable.id, userIds),
+      ),
+    );
   const allowedIds = new Set(recipients.map((user) => user.id));
-  const notifications: NewNotification[] = userIds.filter((userId) => allowedIds.has(userId)).map((userId) => ({
-    id: uid(),
-    schoolId: data.schoolId,
-    userId,
-    type: data.type,
-    title: data.title,
-    body: data.body,
-    priority: data.priority ?? "normal",
-    relatedId: data.relatedId ?? null,
-    isRead: false,
-    createdAt: new Date(),
-  }));
+  const notifications: NewNotification[] = userIds
+    .filter((userId) => allowedIds.has(userId))
+    .map((userId) => ({
+      id: uid(),
+      schoolId: data.schoolId,
+      userId,
+      type: data.type,
+      title: data.title,
+      body: data.body,
+      priority: data.priority ?? "normal",
+      relatedId: data.relatedId ?? null,
+      isRead: false,
+      createdAt: new Date(),
+    }));
 
   if (notifications.length === 0) return [];
 
-  const created = await db.insert(notificationsTable).values(notifications).returning();
+  const created = await db
+    .insert(notificationsTable)
+    .values(notifications)
+    .returning();
 
   for (const notification of created) {
     sendPushNotification(notification).catch(console.error);
   }
-  
+
   return created;
 }
 
@@ -105,18 +141,28 @@ export async function notifySanitaeters(data: {
   // Empfaengerkreis kommt aus derselben Rechteermittlung wie ueberall sonst
   // (lib/rolePermissions.ts), nicht aus einer zweiten, fest verdrahteten Liste.
   const allUsers = await db
-    .select({ id: usersTable.id, role: usersTable.role, schoolId: usersTable.schoolId })
+    .select({
+      id: usersTable.id,
+      role: usersTable.role,
+      schoolId: usersTable.schoolId,
+    })
     .from(usersTable)
     .where(eq(usersTable.schoolId, data.schoolId));
 
-  const schoolIds = Array.from(new Set(allUsers.map((u) => u.schoolId ?? null)));
+  const schoolIds = Array.from(
+    new Set(allUsers.map((u) => u.schoolId ?? null)),
+  );
   const rolePermsBySchool = new Map<string | null, Record<string, string[]>>();
   for (const schoolId of schoolIds) {
     rolePermsBySchool.set(schoolId, await loadRolePermissions(schoolId));
   }
 
   const userIds = allUsers
-    .filter((u) => (rolePermsBySchool.get(u.schoolId ?? null)?.[u.role] ?? []).includes("missions.receive_alerts"))
+    .filter((u) =>
+      (rolePermsBySchool.get(u.schoolId ?? null)?.[u.role] ?? []).includes(
+        "missions.receive_alerts",
+      ),
+    )
     .map((u) => u.id);
 
   if (userIds.length === 0) {
@@ -138,7 +184,12 @@ export async function notifyOnDutyUsers(data: {
   const onDuty = await db
     .select({ id: dutyTable.userId })
     .from(dutyTable)
-    .where(and(eq(dutyTable.status, "on_duty"), eq(dutyTable.schoolId, data.schoolId)));
+    .where(
+      and(
+        eq(dutyTable.status, "on_duty"),
+        eq(dutyTable.schoolId, data.schoolId),
+      ),
+    );
 
   const userIds = onDuty.map((u) => u.id);
 
@@ -151,14 +202,17 @@ export async function notifyOnDutyUsers(data: {
   return { notifications, recipientCount: userIds.length };
 }
 
-export async function notifyUser(userId: string, data: {
-  schoolId: string;
-  type: NotificationType;
-  title: string;
-  body: string;
-  priority?: "normal" | "high";
-  relatedId?: string;
-}): Promise<Notification | null> {
+export async function notifyUser(
+  userId: string,
+  data: {
+    schoolId: string;
+    type: NotificationType;
+    title: string;
+    body: string;
+    priority?: "normal" | "high";
+    relatedId?: string;
+  },
+): Promise<Notification | null> {
   try {
     const notification = await createNotification({
       userId,
@@ -176,7 +230,12 @@ async function sendPushNotification(notification: Notification): Promise<void> {
     const tokens = await db
       .select()
       .from(deviceTokensTable)
-      .where(and(eq(deviceTokensTable.userId, notification.userId), eq(deviceTokensTable.schoolId, notification.schoolId ?? "")));
+      .where(
+        and(
+          eq(deviceTokensTable.userId, notification.userId),
+          eq(deviceTokensTable.schoolId, notification.schoolId ?? ""),
+        ),
+      );
 
     if (tokens.length === 0) {
       return;
@@ -195,7 +254,9 @@ async function sendPushNotification(notification: Notification): Promise<void> {
         notificationId: notification.id,
       });
       if (result === "gone") {
-        await db.delete(deviceTokensTable).where(eq(deviceTokensTable.id, row.id));
+        await db
+          .delete(deviceTokensTable)
+          .where(eq(deviceTokensTable.id, row.id));
       }
     }
 
@@ -215,12 +276,24 @@ async function sendPushNotification(notification: Notification): Promise<void> {
     for (const row of nativeTokens) {
       let result: "ok" | "gone" | "error";
       if (row.platform === "ios") {
-        result = await sendApns(row.token, { title: "Neue Meldung", data, priority, sound });
+        result = await sendApns(row.token, {
+          title: "Neue Meldung",
+          data,
+          priority,
+          sound,
+        });
       } else {
-        result = await sendFcm(row.token, { title: "Neue Meldung", data, priority, sound });
+        result = await sendFcm(row.token, {
+          title: "Neue Meldung",
+          data,
+          priority,
+          sound,
+        });
       }
       if (result === "gone") {
-        await db.delete(deviceTokensTable).where(eq(deviceTokensTable.id, row.id));
+        await db
+          .delete(deviceTokensTable)
+          .where(eq(deviceTokensTable.id, row.id));
       }
     }
   } catch (err) {
@@ -228,19 +301,32 @@ async function sendPushNotification(notification: Notification): Promise<void> {
   }
 }
 
-
-
-export async function saveDeviceToken(userId: string, schoolId: string, token: string, platform: "ios" | "android" | "web", deviceId?: string): Promise<void> {
+export async function saveDeviceToken(
+  userId: string,
+  schoolId: string,
+  token: string,
+  platform: "ios" | "android" | "web",
+  deviceId?: string,
+): Promise<void> {
   if (typeof token !== "string" || token.length === 0 || token.length > 4096) {
     throw new Error("Invalid token");
   }
-  if (deviceId !== undefined && (typeof deviceId !== "string" || deviceId.length > 256)) {
+  if (
+    deviceId !== undefined &&
+    (typeof deviceId !== "string" || deviceId.length > 256)
+  ) {
     throw new Error("Invalid deviceId");
   }
   const existing = await db
     .select()
     .from(deviceTokensTable)
-    .where(and(eq(deviceTokensTable.token, token), eq(deviceTokensTable.userId, userId), eq(deviceTokensTable.schoolId, schoolId)))
+    .where(
+      and(
+        eq(deviceTokensTable.token, token),
+        eq(deviceTokensTable.userId, userId),
+        eq(deviceTokensTable.schoolId, schoolId),
+      ),
+    )
     .limit(1);
 
   if (existing.length > 0) {
@@ -262,12 +348,20 @@ export async function saveDeviceToken(userId: string, schoolId: string, token: s
   }
 }
 
-export async function removeDeviceToken(token: string, schoolId: string, userId: string): Promise<void> {
+export async function removeDeviceToken(
+  token: string,
+  schoolId: string,
+  userId: string,
+): Promise<void> {
   // Nur das eigene Geraet darf abgemeldet werden: ohne userId-Scope koennte
   // ein angemeldeter Nutzer ein fremdes Token loeschen, wenn er es kennt.
-  await db.delete(deviceTokensTable).where(and(
-    eq(deviceTokensTable.token, token),
-    eq(deviceTokensTable.schoolId, schoolId),
-    eq(deviceTokensTable.userId, userId),
-  ));
+  await db
+    .delete(deviceTokensTable)
+    .where(
+      and(
+        eq(deviceTokensTable.token, token),
+        eq(deviceTokensTable.schoolId, schoolId),
+        eq(deviceTokensTable.userId, userId),
+      ),
+    );
 }

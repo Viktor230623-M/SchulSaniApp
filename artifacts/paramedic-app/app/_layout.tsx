@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { router, Stack } from "expo-router";
+import { router, Stack, type Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
@@ -32,14 +32,19 @@ if (process.env["EXPO_PUBLIC_DEMO"] === "1") {
 
 const queryClient = new QueryClient();
 
-function notificationTarget(type: string): 
+function notificationTarget(
+  type: string,
+):
   | "/(tabs)/missions"
   | "/(tabs)/news"
+  | "/(tabs)/chat"
   | "/(tabs)/loa"
   | "/(tabs)/notifications"
   | null {
-  if (type.startsWith("mission_") || type === "high_priority_alert") return "/(tabs)/missions";
+  if (type.startsWith("mission_") || type === "high_priority_alert")
+    return "/(tabs)/missions";
   if (type === "news") return "/(tabs)/news";
+  if (type === "chat") return "/(tabs)/chat";
   if (type === "loa_update") return "/(tabs)/loa";
   return "/(tabs)/notifications";
 }
@@ -68,10 +73,13 @@ function RootLayoutNav() {
   // Schrift muss die Bedingung ausgeschrieben werden, sonst blitzt zwischen
   // Splash und Inhalt der Ladebildschirm auf.
   useEffect(() => {
-    if (authStatus !== "loading" || gate.status !== "ok") SplashScreen.hideAsync();
+    if (authStatus !== "loading" || gate.status !== "ok")
+      SplashScreen.hideAsync();
   }, [authStatus, gate.status]);
-  const needsProfileConfirmation = authStatus === "authed" && profileConfirmedAt === null;
-  const needsPasswordChange = authStatus === "authed" && user?.mustChangePassword === true;
+  const needsProfileConfirmation =
+    authStatus === "authed" && profileConfirmedAt === null;
+  const needsPasswordChange =
+    authStatus === "authed" && user?.mustChangePassword === true;
 
   useEffect(() => {
     if (token) setAuthToken(token);
@@ -125,7 +133,9 @@ function RootLayoutNav() {
       if (!target) return;
       const state = useAppStore.getState();
       if (state.authStatus === "authed" && !state.cryptoLocked) {
-        router.navigate(target);
+        // target ist ein String-Pfad; die generierten Routen-Typen haben den
+        // Chat-Tab evtl. noch nicht, der Cast ist daher noetig.
+        router.navigate(target as Href);
       } else {
         state.setPendingNotificationRoute(target);
       }
@@ -154,7 +164,11 @@ function RootLayoutNav() {
   if (authStatus === "loading") {
     return (
       <View style={[styles.laden, { backgroundColor: theme.background }]}>
-        <GlassLoader size={200} color={theme.tint} dark={istDunklesThema(theme.background)} />
+        <GlassLoader
+          size={200}
+          color={theme.tint}
+          dark={istDunklesThema(theme.background)}
+        />
       </View>
     );
   }
@@ -172,11 +186,21 @@ function RootLayoutNav() {
         contentStyle: { backgroundColor: theme.background },
       }}
     >
-      <Stack.Protected guard={authStatus === "authed" && !needsPasswordChange && !cryptoLocked && !needsProfileConfirmation}>
+      <Stack.Protected
+        guard={
+          authStatus === "authed" &&
+          !needsPasswordChange &&
+          !cryptoLocked &&
+          !needsProfileConfirmation
+        }
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="report/index" options={{ headerShown: false }} />
         <Stack.Screen name="report/[id]" options={{ headerShown: false }} />
-        <Stack.Screen name="admin/sani-activity" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="admin/sani-activity"
+          options={{ headerShown: false }}
+        />
         <Stack.Screen name="admin/roles" options={{ headerShown: false }} />
         <Stack.Screen name="admin/exports" options={{ headerShown: false }} />
         <Stack.Screen name="admin/crypto" options={{ headerShown: false }} />
@@ -186,25 +210,47 @@ function RootLayoutNav() {
         <Stack.Screen name="konto-loeschen" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={needsPasswordChange}>
-        <Stack.Screen name="passwort-wechseln" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="passwort-wechseln"
+          options={{ headerShown: false }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={cryptoLocked && !needsPasswordChange}>
         <Stack.Screen name="entsperren" options={{ headerShown: false }} />
       </Stack.Protected>
-      <Stack.Protected guard={needsProfileConfirmation && !needsPasswordChange && !cryptoLocked}>
-        <Stack.Screen name="name-bestaetigen" options={{ headerShown: false }} />
+      <Stack.Protected
+        guard={
+          needsProfileConfirmation && !needsPasswordChange && !cryptoLocked
+        }
+      >
+        <Stack.Screen
+          name="name-bestaetigen"
+          options={{ headerShown: false }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={authStatus === "anon"}>
         <Stack.Screen name="start" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="registrieren" options={{ headerShown: false }} />
-        <Stack.Screen name="email-bestaetigen" options={{ headerShown: false }} />
-        <Stack.Screen name="freischaltung-warten" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="email-bestaetigen"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="freischaltung-warten"
+          options={{ headerShown: false }}
+        />
         <Stack.Screen name="schul-code" options={{ headerShown: false }} />
         <Stack.Screen name="schul-id" options={{ headerShown: false }} />
         <Stack.Screen name="lizenz" options={{ headerShown: false }} />
-        <Stack.Screen name="passwort-vergessen" options={{ headerShown: false }} />
-        <Stack.Screen name="passwort-zuruecksetzen" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="passwort-vergessen"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="passwort-zuruecksetzen"
+          options={{ headerShown: false }}
+        />
       </Stack.Protected>
     </Stack>
   );

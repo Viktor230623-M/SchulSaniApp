@@ -1,4 +1,8 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
+import {
+  DarkTheme,
+  DefaultTheme,
+  ThemeProvider,
+} from "@react-navigation/native";
 import { Tabs } from "expo-router";
 import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 import React from "react";
@@ -44,7 +48,29 @@ export default function TabLayout() {
           options={{
             title: t("tabs.news", lang),
             tabBarLabel: t("tabs.newsShort", lang),
-            tabBarIcon: ({ color }) => <AppIcon sf="newspaper" ion="newspaper-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => (
+              <AppIcon
+                sf="newspaper"
+                ion="newspaper-outline"
+                size={22}
+                color={color}
+              />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="chat"
+          options={{
+            title: t("tabs.chat", lang),
+            tabBarLabel: t("tabs.chatShort", lang),
+            tabBarIcon: ({ color }) => (
+              <AppIcon
+                sf="bubble.left.and.bubble.right"
+                ion="chatbubbles-outline"
+                size={22}
+                color={color}
+              />
+            ),
           }}
         />
         <Tabs.Screen
@@ -52,7 +78,14 @@ export default function TabLayout() {
           options={{
             title: t("tabs.loa", lang),
             tabBarLabel: t("tabs.loaShort", lang),
-            tabBarIcon: ({ color }) => <AppIcon sf="calendar" ion="calendar-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => (
+              <AppIcon
+                sf="calendar"
+                ion="calendar-outline"
+                size={22}
+                color={color}
+              />
+            ),
           }}
         />
         <Tabs.Screen
@@ -61,7 +94,12 @@ export default function TabLayout() {
             title: t("tabs.duty", lang),
             tabBarLabel: t("tabs.dutyShort", lang),
             tabBarIcon: ({ color }) => (
-              <AppIcon sf="cross.case.fill" ion="medkit-outline" size={22} color={color} />
+              <AppIcon
+                sf="cross.case.fill"
+                ion="medkit-outline"
+                size={22}
+                color={color}
+              />
             ),
           }}
         />
@@ -70,7 +108,9 @@ export default function TabLayout() {
           options={{
             title: t("tabs.missions", lang),
             tabBarLabel: t("tabs.missionsShort", lang),
-            tabBarIcon: ({ color }) => <AppIcon sf="bolt" ion="flash-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => (
+              <AppIcon sf="bolt" ion="flash-outline" size={22} color={color} />
+            ),
           }}
         />
         <Tabs.Screen
@@ -79,7 +119,12 @@ export default function TabLayout() {
             title: t("tabs.notifications", lang),
             tabBarLabel: t("tabs.notificationsShort", lang),
             tabBarIcon: ({ color }) => (
-              <AppIcon sf="bell" ion="notifications-outline" size={22} color={color} />
+              <AppIcon
+                sf="bell"
+                ion="notifications-outline"
+                size={22}
+                color={color}
+              />
             ),
           }}
         />
@@ -118,6 +163,15 @@ export default function TabLayout() {
             drawable="tab_news"
           />
         </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="chat">
+          <Label>{t("tabs.chatShort", lang)}</Label>
+          <Icon
+            sf={{
+              default: "bubble.left.and.bubble.right",
+              selected: "bubble.left.and.bubble.right.fill",
+            }}
+          />
+        </NativeTabs.Trigger>
         <NativeTabs.Trigger name="loa">
           <Label>{t("tabs.loaShort", lang)}</Label>
           <Icon sf="calendar.badge.clock" drawable="tab_loa" />
@@ -131,11 +185,17 @@ export default function TabLayout() {
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="missions">
           <Label>{t("tabs.missionsShort", lang)}</Label>
-          <Icon sf={{ default: "bolt", selected: "bolt.fill" }} drawable="tab_missions" />
+          <Icon
+            sf={{ default: "bolt", selected: "bolt.fill" }}
+            drawable="tab_missions"
+          />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="notifications">
           <Label>{t("tabs.notificationsShort", lang)}</Label>
-          <Icon sf={{ default: "bell", selected: "bell.fill" }} drawable="tab_notifications" />
+          <Icon
+            sf={{ default: "bell", selected: "bell.fill" }}
+            drawable="tab_notifications"
+          />
         </NativeTabs.Trigger>
       </NativeTabs>
     </ThemeProvider>

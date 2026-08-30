@@ -48,7 +48,12 @@ export interface PermissionDef {
   hiddenFromUi: boolean;
 }
 
-export type MissionStatus = "pending" | "accepted" | "rejected" | "completed" | "archived";
+export type MissionStatus =
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "completed"
+  | "archived";
 export type MissionPriority = "high" | "medium" | "low";
 
 export interface Mission {
@@ -106,18 +111,72 @@ export interface NewsItem {
 }
 
 /** Meldung zu einem News-Beitrag (GET /news/reports — Queue fuer Mods). */
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export type ReportTargetType = "news" | "reply" | "chat_message";
+
 export interface NewsReportItem {
   id: string;
-  newsId: string;
+  targetType: ReportTargetType;
+  targetId: string;
   reason: string;
   status: "open" | "resolved";
-  resolvedAction: "none" | "news_rejected" | null;
+  resolvedAction: "none" | "news_rejected" | "content_removed" | null;
   createdAt: string;
   resolvedAt: string | null;
   newsTitle: string | null;
   newsAuthor: string | null;
   newsStatus: string | null;
+  replyContent: string | null;
+  replyAuthor: string | null;
+  replyStatus: string | null;
+  chatContent: string | null;
+  chatAuthor: string | null;
+  chatStatus: string | null;
+  chatGroupTitle: string | null;
   reporter: string | null;
+}
+
+/** Antwort auf einen News-Beitrag (GET /news/:id/replies). */
+export interface NewsReplyItem {
+  id: string;
+  schoolId: string;
+  newsId: string;
+  authorId: string;
+  authorName: string | null;
+  content: string;
+  status: "visible" | "removed";
+  removedById: string | null;
+  removedAt: string | null;
+  createdAt: string;
+  isMine: boolean;
+}
+
+/** Dienstgruppen-Chatgruppe (GET /chat/groups). */
+export interface ChatGroupItem {
+  id: string;
+  schoolId: string;
+  title: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  memberCount: number;
+  isMember: boolean;
+  isMuted: boolean;
+  members: { userId: string; userName: string | null; muted: boolean }[];
+}
+
+/** Nachricht in einer Chatgruppe (GET /chat/groups/:id/messages). */
+export interface ChatMessageItem {
+  id: string;
+  schoolId: string;
+  groupId: string;
+  authorId: string;
+  authorName: string | null;
+  content: string;
+  status: "visible" | "removed";
+  removedAt: string | null;
+  createdAt: string;
+  isMine: boolean;
 }
 
 /** Zeile aus GET /users/blocked — eigene Sperren mit Anzeigename. */
@@ -136,7 +195,8 @@ export type NotificationType =
   | "news"
   | "loa_update"
   | "reminder"
-  | "high_priority_alert";
+  | "high_priority_alert"
+  | "chat";
 
 export interface NotificationItem {
   id: string;
@@ -233,41 +293,113 @@ export interface ActivitySummary {
   lastActivity: string | null;
 }
 
-export type AppTheme = "light" | "dark" | "red" | "teal" | "crimson" | "midnight" | "sunset" | "amethyst";
+export type AppTheme =
+  | "light"
+  | "dark"
+  | "red"
+  | "teal"
+  | "crimson"
+  | "midnight"
+  | "sunset"
+  | "amethyst";
 export type AppLanguage = "de" | "en";
 
 // Category, measures and injury sites are free text. These lists only drive the
 // suggestion chips — they never restrict what can be stored.
 export const CATEGORY_SUGGESTIONS = [
-  "injury_sport", "fall", "cut_wound", "bruise", "nosebleed", "head_injury",
-  "faint", "dizziness", "nausea_vomiting", "headache", "abdominal_pain",
-  "allergic_reaction", "asthma", "seizure", "insect_sting", "burn",
-  "dental", "psychological", "circulatory",
+  "injury_sport",
+  "fall",
+  "cut_wound",
+  "bruise",
+  "nosebleed",
+  "head_injury",
+  "faint",
+  "dizziness",
+  "nausea_vomiting",
+  "headache",
+  "abdominal_pain",
+  "allergic_reaction",
+  "asthma",
+  "seizure",
+  "insect_sting",
+  "burn",
+  "dental",
+  "psychological",
+  "circulatory",
 ] as const;
 
 export const MEASURE_SUGGESTIONS = [
-  "wound_cleaning", "plaster", "bandage", "cooling", "elevation",
-  "recovery_position", "warmth_maintenance", "head_to_toe_exam",
-  "infection_risk_explained", "rest", "fluids", "reassurance",
-  "immobilization", "cpr", "aed", "epipen", "inhaler",
+  "wound_cleaning",
+  "plaster",
+  "bandage",
+  "cooling",
+  "elevation",
+  "recovery_position",
+  "warmth_maintenance",
+  "head_to_toe_exam",
+  "infection_risk_explained",
+  "rest",
+  "fluids",
+  "reassurance",
+  "immobilization",
+  "cpr",
+  "aed",
+  "epipen",
+  "inhaler",
 ] as const;
 
 export const BODY_REGIONS_FRONT = [
-  "head", "face", "neck", "shoulder_l", "shoulder_r", "chest",
-  "upper_arm_l", "upper_arm_r", "abdomen", "forearm_l", "forearm_r",
-  "hand_l", "hand_r", "pelvis", "thigh_l", "thigh_r",
-  "knee_l", "knee_r", "shin_l", "shin_r", "foot_l", "foot_r",
+  "head",
+  "face",
+  "neck",
+  "shoulder_l",
+  "shoulder_r",
+  "chest",
+  "upper_arm_l",
+  "upper_arm_r",
+  "abdomen",
+  "forearm_l",
+  "forearm_r",
+  "hand_l",
+  "hand_r",
+  "pelvis",
+  "thigh_l",
+  "thigh_r",
+  "knee_l",
+  "knee_r",
+  "shin_l",
+  "shin_r",
+  "foot_l",
+  "foot_r",
 ] as const;
 
 export const BODY_REGIONS_BACK = [
-  "back_head", "nape", "shoulder_blade_l", "shoulder_blade_r", "upper_back",
-  "lower_back", "elbow_l", "elbow_r", "buttocks", "hamstring_l", "hamstring_r",
-  "calf_l", "calf_r", "heel_l", "heel_r",
+  "back_head",
+  "nape",
+  "shoulder_blade_l",
+  "shoulder_blade_r",
+  "upper_back",
+  "lower_back",
+  "elbow_l",
+  "elbow_r",
+  "buttocks",
+  "hamstring_l",
+  "hamstring_r",
+  "calf_l",
+  "calf_r",
+  "heel_l",
+  "heel_r",
 ] as const;
 
 export type IncidentOutcome =
-  | "back_to_class" | "rest_then_return" | "sent_home" | "picked_up_by_parents"
-  | "family_doctor" | "ambulance_112" | "hospital" | "other";
+  | "back_to_class"
+  | "rest_then_return"
+  | "sent_home"
+  | "picked_up_by_parents"
+  | "family_doctor"
+  | "ambulance_112"
+  | "hospital"
+  | "other";
 
 export type PatientType = "student" | "teacher" | "visitor" | "other";
 export type AvpuScore = "A" | "V" | "P" | "U";

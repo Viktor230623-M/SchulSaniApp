@@ -15,9 +15,7 @@ import {
   GestureHandlerRootView,
   Swipeable,
 } from "react-native-gesture-handler";
-import {
-  Ionicons,
-} from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 
 import { useListPadding } from "@/hooks/useScreenInsets";
 import { useScrollKopf } from "@/hooks/useScrollKopf";
@@ -60,6 +58,11 @@ function notifConfig(type: NotificationType) {
       color: "#22C55E",
     },
     news: { icon: "newspaper", sf: "newspaper.fill", color: "#8B5CF6" },
+    chat: {
+      icon: "chatbubbles",
+      sf: "bubble.left.and.bubble.right.fill",
+      color: "#3B82F6",
+    },
     loa_update: { icon: "calendar", sf: "calendar", color: "#CA8A04" },
     reminder: { icon: "alarm", sf: "alarm.fill", color: "#F97316" },
     high_priority_alert: {
@@ -165,7 +168,9 @@ function NotifCard({
       ]}
     >
       <Ionicons name="trash-outline" size={20} color="#FFFFFF" />
-      <Text style={styles.deleteActionText}>{t("notifications.delete", lang)}</Text>
+      <Text style={styles.deleteActionText}>
+        {t("notifications.delete", lang)}
+      </Text>
     </Pressable>
   );
   return (
@@ -183,44 +188,44 @@ function NotifCard({
         dunkel={dunkel}
         style={styles.card}
       >
-      <GlassSurface
-        variant="headerButton"
-        theme={theme}
-        dunkel={dunkel}
-        style={styles.iconWrap}
-        rand
-      >
-        <AppIcon sf={conf.sf} ion={conf.icon} size={20} color={conf.color} />
-      </GlassSurface>
-      <View style={styles.cardContent}>
-        <View style={styles.cardTop}>
+        <GlassSurface
+          variant="headerButton"
+          theme={theme}
+          dunkel={dunkel}
+          style={styles.iconWrap}
+          rand
+        >
+          <AppIcon sf={conf.sf} ion={conf.icon} size={20} color={conf.color} />
+        </GlassSurface>
+        <View style={styles.cardContent}>
+          <View style={styles.cardTop}>
+            <Text
+              style={[
+                styles.notifTitle,
+                {
+                  color: theme.text,
+                  fontWeight: !item.isRead ? WEIGHT.bold : WEIGHT.medium,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {item.title}
+            </Text>
+            <Text style={[styles.timeText, { color: theme.textTertiary }]}>
+              {timeAgo(item.createdAt, lang)}
+            </Text>
+          </View>
           <Text
-            style={[
-              styles.notifTitle,
-              {
-                color: theme.text,
-                fontWeight: !item.isRead ? WEIGHT.bold : WEIGHT.medium,
-              },
-            ]}
-            numberOfLines={1}
+            style={[styles.notifBody, { color: theme.textSecondary }]}
+            numberOfLines={2}
           >
-            {item.title}
-          </Text>
-          <Text style={[styles.timeText, { color: theme.textTertiary }]}>
-            {timeAgo(item.createdAt, lang)}
+            {item.body}
           </Text>
         </View>
-        <Text
-          style={[styles.notifBody, { color: theme.textSecondary }]}
-          numberOfLines={2}
-        >
-          {item.body}
-        </Text>
-      </View>
-      {!item.isRead && (
-        <View style={[styles.unreadDot, { backgroundColor: theme.tint }]} />
-      )}
-    </GlassSurface>
+        {!item.isRead && (
+          <View style={[styles.unreadDot, { backgroundColor: theme.tint }]} />
+        )}
+      </GlassSurface>
     </Swipeable>
   );
 }
@@ -343,7 +348,9 @@ export default function NotificationsScreen() {
 
   return (
     <ErrorBoundary>
-      <GestureHandlerRootView style={[styles.container, { backgroundColor: theme.background }]}>
+      <GestureHandlerRootView
+        style={[styles.container, { backgroundColor: theme.background }]}
+      >
         <FlatList
           data={normal}
           keyExtractor={(n) => n.id}
@@ -421,7 +428,9 @@ export default function NotificationsScreen() {
               )}
               {safeIds.length > 0 && (
                 <View style={styles.unreadRow}>
-                  <Text style={[styles.unreadHint, { color: theme.textTertiary }]}>
+                  <Text
+                    style={[styles.unreadHint, { color: theme.textTertiary }]}
+                  >
                     {safeIds.length} {t("notifications.total", lang)}
                   </Text>
                   <Pressable
@@ -443,10 +452,7 @@ export default function NotificationsScreen() {
                         <ActivityIndicator size="small" color={theme.danger} />
                       ) : (
                         <Text
-                          style={[
-                            styles.markAllText,
-                            { color: theme.danger },
-                          ]}
+                          style={[styles.markAllText, { color: theme.danger }]}
                         >
                           {t("notifications.deleteAll", lang)}
                         </Text>

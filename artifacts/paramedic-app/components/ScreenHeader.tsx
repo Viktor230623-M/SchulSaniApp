@@ -20,6 +20,8 @@ interface Props {
   theme: ThemeColors;
   lang: AppLanguage;
   dunkel: boolean;
+  /** Zusaetzlicher Zurueck-Pfeil links vom Titel (Inline-Details ohne Route). */
+  onBack?: () => void;
 }
 
 /**
@@ -34,7 +36,15 @@ interface Props {
  * News-Tab, wer auf „Dienst“ stand, musste erst zurueck wechseln.
  */
 
-export function ScreenHeader({ title, actions, stil, theme, lang, dunkel }: Props) {
+export function ScreenHeader({
+  title,
+  actions,
+  stil,
+  theme,
+  lang,
+  dunkel,
+  onBack,
+}: Props) {
   const { top } = useScreenInsets();
   const aktionen = (
     <>
@@ -47,24 +57,62 @@ export function ScreenHeader({ title, actions, stil, theme, lang, dunkel }: Prop
         hitSlop={8}
       >
         <View style={styles.iconBtn}>
-          <AppIcon weight="bold" sf="gearshape" ion="settings-outline" size={20} color={theme.textSecondary} />
+          <AppIcon
+            weight="bold"
+            sf="gearshape"
+            ion="settings-outline"
+            size={20}
+            color={theme.textSecondary}
+          />
         </View>
       </Pressable>
     </>
   );
 
   return (
-    <Animated.View style={[styles.kopf, { paddingTop: top, height: top + NAV_BAR_HEIGHT }, stil]}>
+    <Animated.View
+      style={[
+        styles.kopf,
+        { paddingTop: top, height: top + NAV_BAR_HEIGHT },
+        stil,
+      ]}
+    >
       <View style={styles.row}>
+        {onBack && (
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            hitSlop={8}
+            style={styles.backBtn}
+          >
+            <AppIcon
+              weight="bold"
+              sf="chevron.left"
+              ion="chevron-back"
+              size={22}
+              color={theme.text}
+            />
+          </Pressable>
+        )}
         <Text
-          style={[styles.title, { color: theme.text }]}
+          style={[
+            styles.title,
+            { color: theme.text, flex: onBack ? 1 : undefined },
+          ]}
           numberOfLines={1}
           ellipsizeMode="tail"
           accessibilityRole="header"
         >
           {title}
         </Text>
-        <GlassSurface variant="barGroup" theme={theme} dunkel={dunkel} style={styles.group} rand>
+        <GlassSurface
+          variant="barGroup"
+          theme={theme}
+          dunkel={dunkel}
+          style={styles.group}
+          rand
+        >
           <View style={styles.actions}>{aktionen}</View>
         </GlassSurface>
       </View>
@@ -89,8 +137,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: SEITENRAND,
     paddingBottom: 6,
   },
-  title: { fontSize: TYPE.title1.fontSize, fontWeight: TYPE.title1.fontWeight, lineHeight: TYPE.title1.lineHeight },
-  actions: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
+  title: {
+    fontSize: TYPE.title1.fontSize,
+    fontWeight: TYPE.title1.fontWeight,
+    lineHeight: TYPE.title1.lineHeight,
+  },
+  backBtn: {
+    width: TAP_TARGET,
+    height: TAP_TARGET,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 0,
+  },
   group: { paddingHorizontal: 8, paddingVertical: 6 },
-  iconBtn: { width: TAP_TARGET, height: TAP_TARGET, alignItems: "center", justifyContent: "center" },
+  iconBtn: {
+    width: TAP_TARGET,
+    height: TAP_TARGET,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

@@ -5,12 +5,15 @@ const translations = {
   de: {
     gate: {
       updateTitle: "App-Update erforderlich",
-      updateDesc: "Für diese Version der SchulSaniApp ist ein Update nötig. Bitte lade die neueste Version aus dem Store, um die App weiter zu nutzen.",
+      updateDesc:
+        "Für diese Version der SchulSaniApp ist ein Update nötig. Bitte lade die neueste Version aus dem Store, um die App weiter zu nutzen.",
       updateNow: "Jetzt aktualisieren",
       maintenanceTitle: "Wartungsarbeiten",
-      maintenanceDesc: "Die SchulSaniApp wird gerade gewartet. Bitte versuche es in ein paar Minuten erneut.",
+      maintenanceDesc:
+        "Die SchulSaniApp wird gerade gewartet. Bitte versuche es in ein paar Minuten erneut.",
       blockedTitle: "App vorübergehend gesperrt",
-      blockedDesc: "Die SchulSaniApp ist vorübergehend gesperrt. Bitte versuche es später erneut.",
+      blockedDesc:
+        "Die SchulSaniApp ist vorübergehend gesperrt. Bitte versuche es später erneut.",
     },
     tabs: {
       news: "Neuigkeiten",
@@ -23,6 +26,8 @@ const translations = {
       missionsShort: "Einsatz",
       notifications: "Meldungen",
       notificationsShort: "Meldungen",
+      chat: "Chat",
+      chatShort: "Chat",
       settings: "Einstellungen",
       more: "Mehr",
     },
@@ -30,7 +35,8 @@ const translations = {
       title: "Mein Aktivitätslog",
       week: "Woche",
       noActivity: "Keine Aktivitäten",
-      noActivityDesc: "Du hast noch keine Einsätze oder Aktivitäten in dieser Woche.",
+      noActivityDesc:
+        "Du hast noch keine Einsätze oder Aktivitäten in dieser Woche.",
       actions: {
         accepted: "Angenommen",
         dismissed: "Abgelehnt",
@@ -69,19 +75,25 @@ const translations = {
       chooseSchool: "Schule wählen",
       chooseSchoolBody: "Wähle deine Schule, um fortzufahren.",
       chooseProvider: "Anmeldeweg wählen",
-      providersLoadFailed: "Anmeldewege konnten nicht geladen werden. Bitte spaeter erneut versuchen.",
+      providersLoadFailed:
+        "Anmeldewege konnten nicht geladen werden. Bitte spaeter erneut versuchen.",
       waitForApproval: "Auf Freischaltung warten",
       approvalPendingHeading: "Konto wartet auf Freischaltung",
-      approvalPendingBody: "Dein Konto wurde angelegt. Ein Verwalter muss es freischalten, bevor du dich anmelden kannst.",
-      approvalPendingViaOidc: "Deine Anmeldung wurde verifiziert. Ein Verwalter muss dein Konto freischalten, bevor du die App nutzen kannst.",
-      approvalPendingEmailHint: "Nach der Freischaltung erhaeltst du eine E-Mail und kannst dich mit deiner Adresse ({email}) anmelden.",
+      approvalPendingBody:
+        "Dein Konto wurde angelegt. Ein Verwalter muss es freischalten, bevor du dich anmelden kannst.",
+      approvalPendingViaOidc:
+        "Deine Anmeldung wurde verifiziert. Ein Verwalter muss dein Konto freischalten, bevor du die App nutzen kannst.",
+      approvalPendingEmailHint:
+        "Nach der Freischaltung erhaeltst du eine E-Mail und kannst dich mit deiner Adresse ({email}) anmelden.",
       approvalPendingIdentityVerified: "Deine Identitaet wurde verifiziert.",
       joinCodeHeading: "Schul-Zugangscode eingeben",
-      joinCodeBody: "Deine Anmeldung wurde verifiziert. Gib den Zugangscode deiner Schule ein, um dein Konto freizuschalten.",
+      joinCodeBody:
+        "Deine Anmeldung wurde verifiziert. Gib den Zugangscode deiner Schule ein, um dein Konto freizuschalten.",
       joinCodeLabel: "Schul-Zugangscode",
       joinCodeButton: "Freischalten",
       joinCodeFailed: "Der Schul-Zugangscode ist falsch.",
-      joinCodeExpired: "Die Anmeldung ist abgelaufen. Bitte melde dich erneut an.",
+      joinCodeExpired:
+        "Die Anmeldung ist abgelaufen. Bitte melde dich erneut an.",
       redirecting: "Weiterleitung läuft...",
       redirectFailed: "Weiterleitung fehlgeschlagen. Bitte erneut versuchen.",
       emailKonflikt:
@@ -96,13 +108,16 @@ const translations = {
       confirmButton: "Bestätigen",
       confirmFailed: "Bestätigung fehlgeschlagen. Bitte erneut versuchen.",
       changePasswordHeading: "Neues Passwort festlegen",
-      changePasswordBody: "Dein Einmal-Passwort muss vor der ersten Nutzung ersetzt werden.",
+      changePasswordBody:
+        "Dein Einmal-Passwort muss vor der ersten Nutzung ersetzt werden.",
       currentPassword: "Aktuelles Passwort",
       newPassword: "Neues Passwort",
       repeatPassword: "Neues Passwort wiederholen",
       changePasswordButton: "Passwort ändern",
-      passwordTooShort: "Das neue Passwort muss mindestens 10 Zeichen lang sein.",
-      passwordPolicyUnmet: "Das Passwort erfüllt noch nicht alle Anforderungen.",
+      passwordTooShort:
+        "Das neue Passwort muss mindestens 10 Zeichen lang sein.",
+      passwordPolicyUnmet:
+        "Das Passwort erfüllt noch nicht alle Anforderungen.",
       pwRule: {
         length: "Mindestens 10 Zeichen",
         lowercase: "Ein Kleinbuchstabe",
@@ -112,30 +127,38 @@ const translations = {
         noPersonal: "Nicht dein Name oder deine E-Mail",
       },
       passwordMismatch: "Die neuen Passwörter stimmen nicht überein.",
-      passwordChangeFailed: "Passwort konnte nicht geändert werden. Bitte erneut versuchen.",
+      passwordChangeFailed:
+        "Passwort konnte nicht geändert werden. Bitte erneut versuchen.",
       showPassword: "Passwörter anzeigen",
       hidePassword: "Passwörter verbergen",
       register: "Konto erstellen",
       registerHeading: "Schul-Konto erstellen",
-      registerBody: "Registriere dich mit deiner E-Mail-Adresse. Nach der Bestätigung muss ein Verwalter dein Konto freischalten.",
+      registerBody:
+        "Registriere dich mit deiner E-Mail-Adresse. Nach der Bestätigung muss ein Verwalter dein Konto freischalten.",
       firstNameOptional: "Vorname (optional)",
       lastNameOptional: "Nachname (optional)",
       registerButton: "Registrierung starten",
-      registerSuccess: "Prüfe dein Postfach. Wenn die Adresse genutzt werden kann, liegt dort gleich eine E-Mail.",
+      registerSuccess:
+        "Prüfe dein Postfach. Wenn die Adresse genutzt werden kann, liegt dort gleich eine E-Mail.",
       verifyHeading: "E-Mail-Adresse bestätigen",
-      verifyBody: "Gib den 6-stelligen Code aus der E-Mail ein oder öffne den Link darin. Beides ist nur einmal gültig und läuft nach 24 Stunden ab.",
+      verifyBody:
+        "Gib den 6-stelligen Code aus der E-Mail ein oder öffne den Link darin. Beides ist nur einmal gültig und läuft nach 24 Stunden ab.",
       verifyCodeLabel: "Bestätigungscode",
       verifyCodeButton: "Code bestätigen",
       verifyCodeInvalid: "Der Code besteht aus 6 Ziffern.",
       verifyOr: "oder",
-      verifySuccess: "E-Mail bestätigt. Dein Konto wartet jetzt auf die Freischaltung.",
+      verifySuccess:
+        "E-Mail bestätigt. Dein Konto wartet jetzt auf die Freischaltung.",
       verifyFailed: "Der Bestätigungscode ist ungültig oder abgelaufen.",
       resendVerification: "Bestätigungs-Mail erneut senden",
-      resendSuccess: "Wenn die Adresse genutzt werden kann, liegt gleich eine E-Mail im Postfach.",
+      resendSuccess:
+        "Wenn die Adresse genutzt werden kann, liegt gleich eine E-Mail im Postfach.",
       forgotHeading: "Passwort zurücksetzen",
-      forgotBody: "Wir senden dir einen Link an deine E-Mail-Adresse, falls ein passendes Konto vorhanden ist.",
+      forgotBody:
+        "Wir senden dir einen Link an deine E-Mail-Adresse, falls ein passendes Konto vorhanden ist.",
       forgotButton: "Link senden",
-      forgotSuccess: "Wenn die Adresse genutzt werden kann, liegt gleich eine E-Mail im Postfach.",
+      forgotSuccess:
+        "Wenn die Adresse genutzt werden kann, liegt gleich eine E-Mail im Postfach.",
       resetHeading: "Neues Passwort setzen",
       resetBody: "Wähle ein neues Passwort mit mindestens 10 Zeichen.",
       resetButton: "Passwort speichern",
@@ -159,8 +182,10 @@ const translations = {
       call: "Notruf 112",
       callNow: "112 anrufen",
       callConfirm: "112 anrufen?",
-      callBody: "Die App öffnet das Telefon deines Geräts mit der Nummer 112. Wähle die 112 nur in einem echten Notfall — ein missbräuchlicher Notruf ist strafbar.",
-      callFailed: "Die Nummer konnte nicht automatisch gewählt werden. Bitte wähle selbst: 112",
+      callBody:
+        "Die App öffnet das Telefon deines Geräts mit der Nummer 112. Wähle die 112 nur in einem echten Notfall — ein missbräuchlicher Notruf ist strafbar.",
+      callFailed:
+        "Die Nummer konnte nicht automatisch gewählt werden. Bitte wähle selbst: 112",
       cancel: "Abbrechen",
     },
     license: {
@@ -236,9 +261,11 @@ const translations = {
       medium: "Mittel",
       low: "Niedrig",
       noMissions: "Keine Einsätze",
-      noMissionsDesc: "Neue Einsätze erscheinen hier, sobald die Leitstelle sie auslöst.",
+      noMissionsDesc:
+        "Neue Einsätze erscheinen hier, sobald die Leitstelle sie auslöst.",
       loadError: "Einsätze konnten nicht geladen werden",
-      loadErrorDesc: "Prüfe deine Internetverbindung und versuche es erneut. Im Ernstfall immer zuerst den Notruf 112 wählen.",
+      loadErrorDesc:
+        "Prüfe deine Internetverbindung und versuche es erneut. Im Ernstfall immer zuerst den Notruf 112 wählen.",
       createTitle: "Neuer Einsatz",
       fieldTitle: "Titel *",
       fieldTitlePlaceholder: "z.B. Sturz auf dem Schulhof",
@@ -285,14 +312,16 @@ const translations = {
       rejectTitle: "Grund für Ablehnung",
       rejectPlaceholder: "Begründung...",
       editTitle: "Beitrag bearbeiten",
-      editSubmitHint: "Dein Beitrag wird nach dem Bearbeiten erneut zur Überprüfung eingereicht.",
+      editSubmitHint:
+        "Dein Beitrag wird nach dem Bearbeiten erneut zur Überprüfung eingereicht.",
       meetingToggle: "Als Meeting festlegen",
       meetingStart: "Start (Datum & Uhrzeit)",
       meetingEnd: "Ende (optional)",
       meetingLocation: "Ort",
       meetingLocationPlaceholder: "z. B. Sanitätsraum",
       meetingNotify: "Benachrichtigung bei An-/Abmeldung",
-      meetingNotifyHint: "Du erhältst eine Push-Nachricht, wenn sich jemand an- oder abmeldet.",
+      meetingNotifyHint:
+        "Du erhältst eine Push-Nachricht, wenn sich jemand an- oder abmeldet.",
       meetingBadge: "Meeting",
       meetingSignUp: "Teilnehmen",
       meetingSignOut: "Absagen",
@@ -336,7 +365,57 @@ const translations = {
       reportsResolveRemoveDone: "Beitrag entfernt",
       blockAuthor: "Autor blockieren",
       blockConfirmTitle: "Autor blockieren?",
-      blockConfirmDesc: "Beiträge dieser Person verschwinden aus deiner Übersicht. Andere sehen sie weiterhin.",
+      blockConfirmDesc:
+        "Beiträge dieser Person verschwinden aus deiner Übersicht. Andere sehen sie weiterhin.",
+      repliesShow: "Antworten",
+      replyPlaceholder: "Antwort schreiben…",
+      replySend: "Senden",
+      replyEmpty: "Noch keine Antworten",
+      replyReportBtn: "Antwort melden",
+      replyReportTitle: "Antwort melden",
+      replyReportPlaceholder: "Warum meldest du diese Antwort?",
+      replyRemove: "Antwort löschen",
+      replyRemoveConfirm: "Antwort löschen?",
+      replyRemoveConfirmDesc: "Die Antwort verschwindet für alle.",
+      replyRemoved: "(entfernt)",
+      repliesModHint: "Als Mod siehst du auch entfernte Antworten.",
+    },
+    chat: {
+      title: "Chat",
+      subtitle: "Dienstgruppen",
+      noGroups: "Noch keine Chatgruppen",
+      noGroupsDesc: "Die Verwaltung kann Dienstgruppen anlegen.",
+      newGroup: "Neue Gruppe",
+      groupNamePlaceholder: "Gruppenname, z. B. Gruppe 2",
+      create: "Erstellen",
+      memberCount: "{n} Mitglieder",
+      join: "Beitreten",
+      leave: "Verlassen",
+      joined: "Du bist dabei",
+      newMessage: "Nachricht schreiben…",
+      send: "Senden",
+      noMessages: "Noch keine Nachrichten. Schreib die erste!",
+      deleteMessage: "Nachricht löschen",
+      deleteMessageConfirm: "Nachricht löschen?",
+      deleteMessageConfirmDesc:
+        "Die Nachricht verschwindet für alle in der Gruppe.",
+      removedLabel: "(entfernt)",
+      members: "Mitglieder",
+      addMember: "Mitglied hinzufügen",
+      removeMember: "Entfernen",
+      addMemberEmpty: "Alle sind schon dabei.",
+      deleteGroup: "Gruppe löschen",
+      deleteGroupConfirm: "Gruppe löschen?",
+      deleteGroupConfirmDesc:
+        "Die Gruppe samt Nachrichten wird unwiderruflich gelöscht.",
+      reportTitle: "Nachricht melden",
+      reportPlaceholder: "Warum meldest du diese Nachricht?",
+      reportSuccess: "Danke. Das Mod-Team prüft die Meldung.",
+      notMember: "Du bist noch kein Mitglied dieser Gruppe.",
+      mute: "Stumm",
+      unmute: "Ton an",
+      muteTitle: "Benachrichtigungen für diese Gruppe?",
+      muteHint: "Aus = keine Push-Meldungen für neue Nachrichten.",
     },
     loa: {
       title: "Abwesenheiten",
@@ -378,14 +457,17 @@ const translations = {
       delete: "Löschen",
       deleteAll: "Alle löschen",
       deleteAllTitle: "Alle Meldungen löschen?",
-      deleteAllBody: "Alle deine Meldungen werden dauerhaft entfernt. Das kann nicht rückgängig gemacht werden.",
+      deleteAllBody:
+        "Alle deine Meldungen werden dauerhaft entfernt. Das kann nicht rückgängig gemacht werden.",
       deleteFailedTitle: "Löschen fehlgeschlagen",
-      deleteFailed: "Die Meldungen konnten nicht gelöscht werden. Bitte erneut versuchen.",
+      deleteFailed:
+        "Die Meldungen konnten nicht gelöscht werden. Bitte erneut versuchen.",
       noNotifications: "Keine Benachrichtigungen",
       noNotificationsDesc: "Du bist auf dem neuesten Stand.",
       highPriority: "Wichtige Meldungen",
       promptTitle: "Benachrichtigungen erlauben?",
-      promptBody: "Damit Einsatzalarme auch dann bei dir ankommen, wenn die App geschlossen ist. Die Erlaubnis kannst du jederzeit in den Einstellungen deines Geräts ändern.",
+      promptBody:
+        "Damit Einsatzalarme auch dann bei dir ankommen, wenn die App geschlossen ist. Die Erlaubnis kannst du jederzeit in den Einstellungen deines Geräts ändern.",
       promptLater: "Später",
       promptAllow: "Erlauben",
     },
@@ -401,7 +483,8 @@ const translations = {
       blockedUsers: "Blockierte Nutzer",
       blockedUsersEmpty: "Du hast niemanden blockiert.",
       blockedUsersTitle: "Blockierte Nutzer",
-      blockedUsersHint: "Beiträge blockierter Autoren siehst du in den Neuigkeiten nicht mehr.",
+      blockedUsersHint:
+        "Beiträge blockierter Autoren siehst du in den Neuigkeiten nicht mehr.",
       blockedUnblock: "Entsperren",
       blockedUnblockDone: "Sperre aufgehoben",
       changePhoto: "Foto ändern",
@@ -416,11 +499,13 @@ const translations = {
       linkSuccess: "Anmeldeweg wurde verbunden.",
       linkCollision: "Dieser Anmeldeweg gehört bereits zu einem anderen Konto.",
       linkFailed: "Anmeldeweg konnte nicht verbunden werden.",
-      linkFreshness: "Bitte melde dich erneut an, bevor du einen Anmeldeweg verbindest.",
+      linkFreshness:
+        "Bitte melde dich erneut an, bevor du einen Anmeldeweg verbindest.",
       linkedOn: "Verbunden am {date}",
       removeIdentity: "Anmeldeweg entfernen",
       removeIdentityTitle: "Anmeldeweg entfernen",
-      removeIdentityConfirm: "{name} wirklich vom Konto entfernen? Danach kannst du dich mit diesem Weg nicht mehr anmelden.",
+      removeIdentityConfirm:
+        "{name} wirklich vom Konto entfernen? Danach kannst du dich mit diesem Weg nicht mehr anmelden.",
       removeIdentityButton: "Entfernen",
       removeIdentityFailed: "Anmeldeweg konnte nicht entfernt werden",
       language: "Sprache",
@@ -448,26 +533,32 @@ const translations = {
       roleUpdateFailed: "Rolle konnte nicht geändert werden",
       roleDeleteFailed: "Rolle konnte nicht gelöscht werden",
       patientDataAccessTitle: "Zugriff auf Patientendaten",
-      patientDataAccessMessage: "Diese Änderung gibt der Rolle {name} Zugriff auf Patientendaten in Einsatzprotokollen.",
+      patientDataAccessMessage:
+        "Diese Änderung gibt der Rolle {name} Zugriff auf Patientendaten in Einsatzprotokollen.",
       grantPatientDataAccess: "Zugriff gewähren",
       roleDeleteTitle: "Rolle löschen",
-      roleDeleteConfirm: "Rolle \"{name}\" wirklich löschen?",
+      roleDeleteConfirm: 'Rolle "{name}" wirklich löschen?',
       roleDeleteUnavailable: "Löschen nicht möglich",
       roleDisplayNamePlaceholder: "Anzeigename",
       roleKeyPlaceholder: "Schlüssel (z. B. ausbildungsleitung)",
-      roleLockedHint: "Diese Berechtigung kann nur über den Betreiber vergeben werden.",
+      roleLockedHint:
+        "Diese Berechtigung kann nur über den Betreiber vergeben werden.",
       newRole: "Neue Rolle",
       createRole: "Rolle anlegen",
       roleCreate: "Anlegen",
       rolesEmpty: "Noch keine Rollen angelegt",
-      rolesEmptyHint: "Lege die erste Rolle an und weise ihr Berechtigungen zu. Danach kannst du sie Nutzerinnen und Nutzern zuweisen.",
+      rolesEmptyHint:
+        "Lege die erste Rolle an und weise ihr Berechtigungen zu. Danach kannst du sie Nutzerinnen und Nutzern zuweisen.",
       rolesLoadError: "Rollen konnten nicht geladen werden.",
       rolePermCount: "{n} Berechtigungen",
-      roleDeleteHasUsers: "Der Rolle \"{name}\" sind noch {n} Personen zugewiesen. Wenn du sie löschst, verlieren diese ihre Berechtigungen.",
+      roleDeleteHasUsers:
+        'Der Rolle "{name}" sind noch {n} Personen zugewiesen. Wenn du sie löschst, verlieren diese ihre Berechtigungen.',
       roleDescOwner: "Vollzugriff auf alle Bereiche der App",
       roleDescAdmin: "Verwaltet Nutzer, Inhalte und den Dienstplan",
-      roleDescSanitaeterLeitungAdmin: "Leitet den Dienst und verwaltet Nutzer und Rollen",
-      roleDescSanitaeterLeitung: "Leitet den Dienst und verwaltet den Dienstplan",
+      roleDescSanitaeterLeitungAdmin:
+        "Leitet den Dienst und verwaltet Nutzer und Rollen",
+      roleDescSanitaeterLeitung:
+        "Leitet den Dienst und verwaltet den Dienstplan",
       roleDescSanitaeter: "Nimmt Einsätze an und pflegt eigene Abwesenheiten",
       roleDescTeacher: "Moderiert Nachrichten und genehmigt Abwesenheiten",
       roleDescCustom: "Eigene Rolle mit individuellen Berechtigungen",
@@ -488,7 +579,7 @@ const translations = {
       roleChangeFailed: "Rollenänderung fehlgeschlagen",
       correctName: "Profil korrigieren",
       correctProfileTitle: "Profil korrigieren",
-      correctNameConfirm: "{name} in \"{firstName} {lastName}\" ändern?",
+      correctNameConfirm: '{name} in "{firstName} {lastName}" ändern?',
       correctProfileFailed: "Profil konnte nicht korrigiert werden",
       correctHint: "Die Änderung wird im Änderungsprotokoll gespeichert.",
       logout: "Abmelden",
@@ -501,10 +592,12 @@ const translations = {
       privacyRequest: "Datenschutzanfrage",
       privacyRequestHint: "Öffnet das Formular für eine Datenschutzanfrage.",
       deleteAccount: "Konto löschen",
-      deleteAccountConfirm: "Dein Konto und deine Daten werden gelöscht. Einsatzprotokolle bleiben anonymisiert beim Schulsanitätsdienst. Wirklich fortfahren?",
+      deleteAccountConfirm:
+        "Dein Konto und deine Daten werden gelöscht. Einsatzprotokolle bleiben anonymisiert beim Schulsanitätsdienst. Wirklich fortfahren?",
       deleteAccountFailed: "Konto konnte nicht gelöscht werden",
       deleteAccountPasswordHeading: "Passwort bestätigen",
-      deleteAccountPasswordBody: "Zur Sicherheit musst du dein Passwort eingeben, bevor dein Konto gelöscht wird.",
+      deleteAccountPasswordBody:
+        "Zur Sicherheit musst du dein Passwort eingeben, bevor dein Konto gelöscht wird.",
       deleteAccountPasswordButton: "Konto endgültig löschen",
       version: "Version",
       myRank: "Mein Rang",
@@ -512,9 +605,11 @@ const translations = {
       saniActivity: "Sani-Aktivität",
       loadingRequests: "Lade Anfragen…",
       dataExport: "Datenexport",
-      dataExportDesc: "Eingereichte Einsatzprotokolle als PDF-Bündel für die Schulleitung",
+      dataExportDesc:
+        "Eingereichte Einsatzprotokolle als PDF-Bündel für die Schulleitung",
       exportInterval: "Export-Rhythmus",
-      exportIntervalHint: "Wie oft ein Export-Bündel automatisch erstellt wird. Nach dem bestätigten Download werden die Protokolle vom Server gelöscht.",
+      exportIntervalHint:
+        "Wie oft ein Export-Bündel automatisch erstellt wird. Nach dem bestätigten Download werden die Protokolle vom Server gelöscht.",
       intervalSemiannual: "Halbjährlich",
       intervalAnnual: "Jährlich",
       intervalFiveYears: "Alle 5 Jahre",
@@ -523,13 +618,16 @@ const translations = {
       exportDownloaded: "Heruntergeladen",
       exportDownload: "Herunterladen",
       exportEmpty: "Noch kein Export erstellt.",
-      exportNoReports: "Keine eingereichten Protokolle seit dem letzten Export.",
+      exportNoReports:
+        "Keine eingereichten Protokolle seit dem letzten Export.",
       exportDownloadedAt: "Heruntergeladen am {date}",
       exportCreatedAt: "Erstellt am {date}",
       exportCount: "{count} Protokolle",
-      exportWarnDelete: "Nach dem Download werden die exportierten Protokolle vom Server gelöscht. Bitte vorher auf einem sicheren Speicherort ablegen.",
+      exportWarnDelete:
+        "Nach dem Download werden die exportierten Protokolle vom Server gelöscht. Bitte vorher auf einem sicheren Speicherort ablegen.",
       exportFailed: "Export fehlgeschlagen",
-      exportSaving: "Bitte vor dem Download sichern — danach werden die Daten gelöscht.",
+      exportSaving:
+        "Bitte vor dem Download sichern — danach werden die Daten gelöscht.",
       allAccountsApproved: "Alle Accounts freigeschalten",
       noSaniActivities: "Keine Sani-Aktivitäten",
       photoPermissionTitle: "Berechtigung",
@@ -537,9 +635,12 @@ const translations = {
       notifications: "Benachrichtigungen",
       notificationsEnable: "Benachrichtigungen aktivieren",
       notificationsActive: "Benachrichtigungen sind aktiv",
-      notificationsNeedsInstall: "Erst über Teilen → Zum Home-Bildschirm hinzufügen, danach sind Benachrichtigungen möglich.",
-      notificationsDenied: "Die Erlaubnis wurde in den iOS-Einstellungen unter Safari zurückgenommen.",
-      notificationsFocusHint: "Damit Einsatzalarme auch bei aktiviertem Fokus oder „Nicht stören\" ankommen: Einstellungen → Fokus → Nicht stören → Benachrichtigungen erlauben → {{appName}} hinzufügen.",
+      notificationsNeedsInstall:
+        "Erst über Teilen → Zum Home-Bildschirm hinzufügen, danach sind Benachrichtigungen möglich.",
+      notificationsDenied:
+        "Die Erlaubnis wurde in den iOS-Einstellungen unter Safari zurückgenommen.",
+      notificationsFocusHint:
+        'Damit Einsatzalarme auch bei aktiviertem Fokus oder „Nicht stören" ankommen: Einstellungen → Fokus → Nicht stören → Benachrichtigungen erlauben → {{appName}} hinzufügen.',
     },
     report: {
       title: "Einsatzprotokoll",
@@ -556,20 +657,26 @@ const translations = {
       saveDraft: "Entwurf speichern",
       submit: "Einreichen",
       submitConfirm: "Protokoll einreichen?",
-      submitConfirmDesc: "Das Protokoll wird gesperrt. Änderungen sind danach nur noch als Nachtrag möglich.",
+      submitConfirmDesc:
+        "Das Protokoll wird gesperrt. Änderungen sind danach nur noch als Nachtrag möglich.",
       submitSuccess: "Protokoll eingereicht",
       draftSaved: "Entwurf gespeichert",
-      draftRestored: "Lokaler Entwurf wiederhergestellt. Noch nicht an den Server übertragen.",
-      draftSaveFailed: "Lokaler Entwurf konnte nicht gesichert werden. Bitte nicht schließen und erneut speichern.",
-      offlineDraftSaved: "Deine Eingaben wurden auf diesem Gerät gesichert, aber noch nicht übertragen.",
+      draftRestored:
+        "Lokaler Entwurf wiederhergestellt. Noch nicht an den Server übertragen.",
+      draftSaveFailed:
+        "Lokaler Entwurf konnte nicht gesichert werden. Bitte nicht schließen und erneut speichern.",
+      offlineDraftSaved:
+        "Deine Eingaben wurden auf diesem Gerät gesichert, aber noch nicht übertragen.",
       sharePdf: "PDF teilen",
       addAddendum: "Nachtrag hinzufügen",
       addendumPlaceholder: "Nachtrag...",
       addendumTitle: "Nachtrag",
       noReports: "Keine Protokolle",
-      noReportsDesc: "Protokolle aus abgeschlossenen Einsätzen sammeln sich hier.",
+      noReportsDesc:
+        "Protokolle aus abgeschlossenen Einsätzen sammeln sich hier.",
       loadError: "Protokolle konnten nicht geladen werden",
-      loadErrorDesc: "Prüfe deine Internetverbindung und versuche es erneut. Deine Protokolle sind weiterhin gespeichert.",
+      loadErrorDesc:
+        "Prüfe deine Internetverbindung und versuche es erneut. Deine Protokolle sind weiterhin gespeichert.",
       documentAndComplete: "Dokumentieren & abschließen",
       sectionPatient: "Patient",
       sectionIncident: "Einsatzdetails",
@@ -666,7 +773,8 @@ const translations = {
         other: "Sonstiges",
       },
       signatureLabel: "Unterschrift (Name)",
-      signaturesHint: "Mit dem Einreichen bestätigen die Einsatzkräfte die Richtigkeit des Protokolls.",
+      signaturesHint:
+        "Mit dem Einreichen bestätigen die Einsatzkräfte die Richtigkeit des Protokolls.",
       outcome: "Ausgang",
       outcomeNotes: "Anmerkungen",
       outcomeNotesPlaceholder: "Anmerkungen zum Ausgang...",
@@ -798,11 +906,13 @@ const translations = {
         signatureName: "Name des Sanitäters",
         accompaniedBy: "z. B. Klassenlehrerin",
       },
-      disclaimer: "Wichtig: Diese App ist keine ärztliche Anleitung. Führe nur Maßnahmen durch, die du aus deiner Ausbildung kennst. Bei Lebensgefahr oder Unsicherheit: 112 anrufen.",
+      disclaimer:
+        "Wichtig: Diese App ist keine ärztliche Anleitung. Führe nur Maßnahmen durch, die du aus deiner Ausbildung kennst. Bei Lebensgefahr oder Unsicherheit: 112 anrufen.",
     },
     privacyRequests: {
       title: "Datenschutzanfrage",
-      intro: "Du kannst hier eine Anfrage zu deinen Daten oder zu Daten einer betroffenen Person an die Schule stellen. Bitte trage keine Gesundheitsdaten in das Formular ein.",
+      intro:
+        "Du kannst hier eine Anfrage zu deinen Daten oder zu Daten einer betroffenen Person an die Schule stellen. Bitte trage keine Gesundheitsdaten in das Formular ein.",
       typeLabel: "Art der Anfrage",
       typeAccess: "Auskunft",
       typeRectification: "Berichtigung",
@@ -817,8 +927,10 @@ const translations = {
       submit: "Anfrage speichern",
       emailFallback: "Per E-Mail anfragen",
       emailSubject: "Datenschutzanfrage SchulSaniApp",
-      emailBody: "Ich möchte eine Datenschutzanfrage stellen. Bitte teilen Sie mir mit, welche Angaben Sie für die Identitätsprüfung benötigen.",
-      saved: "Anfrage gespeichert. Die Schule bearbeitet sie und kann über den Betreiber Rückfragen stellen.",
+      emailBody:
+        "Ich möchte eine Datenschutzanfrage stellen. Bitte teilen Sie mir mit, welche Angaben Sie für die Identitätsprüfung benötigen.",
+      saved:
+        "Anfrage gespeichert. Die Schule bearbeitet sie und kann über den Betreiber Rückfragen stellen.",
       empty: "Noch keine Datenschutzanfragen.",
       statusPending: "Offen",
       statusInReview: "In Prüfung",
@@ -832,9 +944,11 @@ const translations = {
       desc: "Einsatzprotokolle sind Ende-zu-Ende verschlüsselt. Der Server kann die Inhalte nicht lesen — nur Geräte mit entsperrtem Schlüssel.",
       noAccess: "Kein Zugriff",
       lockedTitle: "Verschlüsselung gesperrt",
-      lockedDesc: "Die Sitzung ist aktiv, aber der Entschlüsselungs-Schlüssel fehlt. Gib dein Passwort oder deinen Entsperr-Code ein.",
+      lockedDesc:
+        "Die Sitzung ist aktiv, aber der Entschlüsselungs-Schlüssel fehlt. Gib dein Passwort oder deinen Entsperr-Code ein.",
       setupTitle: "Entsperr-Code festlegen",
-      setupDesc: "Für dieses Konto gibt es noch keinen Verschlüsselungs-Schlüssel. Lege einen Entsperr-Code fest — er verbleibt auf diesem Gerät und kann nicht wiederhergestellt werden.",
+      setupDesc:
+        "Für dieses Konto gibt es noch keinen Verschlüsselungs-Schlüssel. Lege einen Entsperr-Code fest — er verbleibt auf diesem Gerät und kann nicht wiederhergestellt werden.",
       setupButton: "Code festlegen",
       unlockButton: "Entsperren",
       secret: "Passwort oder Entsperr-Code",
@@ -843,7 +957,8 @@ const translations = {
       unlockCodePlaceholder: "Mindestens 8 Zeichen",
       unlockFailed: "Entsperr-Code oder Passwort ist falsch.",
       dekTitle: "Schulweiter Datenschlüssel",
-      dekHint: "Der Datenschlüssel verschlüsselt alle Protokolle der Schule. Wer ihn nicht verpackt hat, kann keine Inhalte lesen.",
+      dekHint:
+        "Der Datenschlüssel verschlüsselt alle Protokolle der Schule. Wer ihn nicht verpackt hat, kann keine Inhalte lesen.",
       dekCreate: "Datenschlüssel erzeugen",
       dekCreated: "Datenschlüssel angelegt.",
       dekCreateFailed: "Datenschlüssel konnte nicht angelegt werden.",
@@ -851,22 +966,29 @@ const translations = {
       dekVersion: "Version {v}",
       wrapCount: "{n} Umschläge",
       grantsTitle: "Zugriff freigeben",
-      grantsHint: "Verpacke den Datenschlüssel für Personen mit eigenem Schlüsselpaar. Recovery ersetzt den Schlüssel nach Geräteverlust.",
+      grantsHint:
+        "Verpacke den Datenschlüssel für Personen mit eigenem Schlüsselpaar. Recovery ersetzt den Schlüssel nach Geräteverlust.",
       grantButton: "Freigeben",
       grantDone: "Zugriff freigegeben.",
       grantFailed: "Zugriff konnte nicht freigegeben werden.",
       recoverButton: "Recovery",
       recoverDone: "Datenschlüssel neu verpackt.",
       noKeys: "Noch keine Konten mit Schlüsselpaar.",
-      settingsStatus: "Deine Einsatzprotokolle sind Ende-zu-Ende verschlüsselt.",
-      settingsWhat: "Der Inhalt deiner Einsatzprotokolle — Beschreibung, Befund, Maßnahmen und Patientendaten — wird auf deinem Gerät verschlüsselt, bevor er gespeichert oder gesendet wird.",
-      settingsWhen: "Verschlüsselt wird direkt auf deinem Gerät. Bei der Übertragung kommt eine sichere Verbindung (HTTPS) hinzu.",
-      settingsWho: "Entschlüsseln können nur Geräte, deren Besitzer den Schulschlüssel freigeschaltet haben. Weder der Server noch der Betreiber kann die Inhalte lesen.",
+      settingsStatus:
+        "Deine Einsatzprotokolle sind Ende-zu-Ende verschlüsselt.",
+      settingsWhat:
+        "Der Inhalt deiner Einsatzprotokolle — Beschreibung, Befund, Maßnahmen und Patientendaten — wird auf deinem Gerät verschlüsselt, bevor er gespeichert oder gesendet wird.",
+      settingsWhen:
+        "Verschlüsselt wird direkt auf deinem Gerät. Bei der Übertragung kommt eine sichere Verbindung (HTTPS) hinzu.",
+      settingsWho:
+        "Entschlüsseln können nur Geräte, deren Besitzer den Schulschlüssel freigeschaltet haben. Weder der Server noch der Betreiber kann die Inhalte lesen.",
       settingsDetailsTitle: "Technische Details",
-      settingsDetails: "Einsatzprotokoll-Inhalte werden mit dem Schuldatenschlüssel verschlüsselt (XSalsa20-Poly1305, libsodium). Dieser Schlüssel wird pro Person mit deren eigenem Schlüsselpaar verpackt (crypto_box). Aus deinem Passwort oder Entsperr-Code wird mit Argon2id ein Schlüssel abgeleitet, der deinen privaten Schlüssel schützt.",
+      settingsDetails:
+        "Einsatzprotokoll-Inhalte werden mit dem Schuldatenschlüssel verschlüsselt (XSalsa20-Poly1305, libsodium). Dieser Schlüssel wird pro Person mit deren eigenem Schlüsselpaar verpackt (crypto_box). Aus deinem Passwort oder Entsperr-Code wird mit Argon2id ein Schlüssel abgeleitet, der deinen privaten Schlüssel schützt.",
       settingsManage: "Verschlüsselung verwalten",
       migrationTitle: "Alt-Protokolle verschlüsseln",
-      migrationHint: "Einmaliger Schritt: Noch im Klartext gespeicherte Protokolle werden auf diesem Gerät verschlüsselt und der Klartext auf dem Server gelöscht.",
+      migrationHint:
+        "Einmaliger Schritt: Noch im Klartext gespeicherte Protokolle werden auf diesem Gerät verschlüsselt und der Klartext auf dem Server gelöscht.",
       migrationButton: "{n} Alt-Protokolle verschlüsseln",
       migrationDone: "Alle Alt-Protokolle sind verschlüsselt.",
       migrationNone: "Keine Alt-Protokolle vorhanden.",
@@ -896,19 +1018,23 @@ const translations = {
       firstName: "Vorname",
       lastName: "Nachname",
       notFoundTitle: "Seite nicht gefunden",
-      notFoundBody: "Diese Seite gibt es nicht oder du hast keinen Zugriff darauf.",
+      notFoundBody:
+        "Diese Seite gibt es nicht oder du hast keinen Zugriff darauf.",
       backHome: "Zurück zur App",
     },
   },
   en: {
     gate: {
       updateTitle: "App update required",
-      updateDesc: "A newer version of SchulSaniApp is required. Please update the app from the store to continue.",
+      updateDesc:
+        "A newer version of SchulSaniApp is required. Please update the app from the store to continue.",
       updateNow: "Update now",
       maintenanceTitle: "Maintenance",
-      maintenanceDesc: "SchulSaniApp is under maintenance. Please try again in a few minutes.",
+      maintenanceDesc:
+        "SchulSaniApp is under maintenance. Please try again in a few minutes.",
       blockedTitle: "App temporarily blocked",
-      blockedDesc: "SchulSaniApp is temporarily blocked. Please try again later.",
+      blockedDesc:
+        "SchulSaniApp is temporarily blocked. Please try again later.",
     },
     tabs: {
       news: "News",
@@ -921,6 +1047,8 @@ const translations = {
       missionsShort: "Mission",
       notifications: "Alerts",
       notificationsShort: "Alerts",
+      chat: "Chat",
+      chatShort: "Chat",
       settings: "Settings",
       more: "More",
     },
@@ -967,15 +1095,20 @@ const translations = {
       chooseSchool: "Choose your school",
       chooseSchoolBody: "Select your school to continue.",
       chooseProvider: "Choose a sign-in method",
-      providersLoadFailed: "Could not load sign-in options. Please try again later.",
+      providersLoadFailed:
+        "Could not load sign-in options. Please try again later.",
       waitForApproval: "Wait for approval",
       approvalPendingHeading: "Account waiting for approval",
-      approvalPendingBody: "Your account was created. An administrator must approve it before you can sign in.",
-      approvalPendingViaOidc: "Your sign-in was verified. An administrator must approve your account before you can use the app.",
-      approvalPendingEmailHint: "Once approved, you will receive an email and can sign in with your address ({email}).",
+      approvalPendingBody:
+        "Your account was created. An administrator must approve it before you can sign in.",
+      approvalPendingViaOidc:
+        "Your sign-in was verified. An administrator must approve your account before you can use the app.",
+      approvalPendingEmailHint:
+        "Once approved, you will receive an email and can sign in with your address ({email}).",
       approvalPendingIdentityVerified: "Your identity has been verified.",
       joinCodeHeading: "Enter your school code",
-      joinCodeBody: "Your sign-in was verified. Enter your school's access code to activate your account.",
+      joinCodeBody:
+        "Your sign-in was verified. Enter your school's access code to activate your account.",
       joinCodeLabel: "School access code",
       joinCodeButton: "Activate",
       joinCodeFailed: "The school access code is wrong.",
@@ -994,7 +1127,8 @@ const translations = {
       confirmButton: "Confirm",
       confirmFailed: "Confirmation failed. Please try again.",
       changePasswordHeading: "Set a new password",
-      changePasswordBody: "Your one-time password must be replaced before you continue.",
+      changePasswordBody:
+        "Your one-time password must be replaced before you continue.",
       currentPassword: "Current password",
       newPassword: "New password",
       repeatPassword: "Repeat new password",
@@ -1015,25 +1149,31 @@ const translations = {
       hidePassword: "Hide passwords",
       register: "Create account",
       registerHeading: "Create a school account",
-      registerBody: "Register with your email address. After confirmation, an administrator must approve your account.",
+      registerBody:
+        "Register with your email address. After confirmation, an administrator must approve your account.",
       firstNameOptional: "First name (optional)",
       lastNameOptional: "Last name (optional)",
       registerButton: "Start registration",
-      registerSuccess: "Check your inbox. If the address can be used, an email is waiting there.",
+      registerSuccess:
+        "Check your inbox. If the address can be used, an email is waiting there.",
       verifyHeading: "Confirm email address",
-      verifyBody: "Enter the 6-digit code from the email or open the link inside it. Both work only once and expire after 24 hours.",
+      verifyBody:
+        "Enter the 6-digit code from the email or open the link inside it. Both work only once and expire after 24 hours.",
       verifyCodeLabel: "Confirmation code",
       verifyCodeButton: "Confirm code",
       verifyCodeInvalid: "The code consists of 6 digits.",
       verifyOr: "or",
-      verifySuccess: "Email confirmed. Your account is now waiting for approval.",
+      verifySuccess:
+        "Email confirmed. Your account is now waiting for approval.",
       verifyFailed: "The confirmation code is invalid or expired.",
       resendVerification: "Send confirmation email again",
-      resendSuccess: "If the address can be used, an email is waiting in your inbox.",
+      resendSuccess:
+        "If the address can be used, an email is waiting in your inbox.",
       forgotHeading: "Reset password",
       forgotBody: "We will send a link if an account exists for this address.",
       forgotButton: "Send link",
-      forgotSuccess: "If the address can be used, an email is waiting in your inbox.",
+      forgotSuccess:
+        "If the address can be used, an email is waiting in your inbox.",
       resetHeading: "Set a new password",
       resetBody: "Choose a new password with at least 10 characters.",
       resetButton: "Save password",
@@ -1043,11 +1183,13 @@ const translations = {
       schoolNotIncluded: "Your school not on board yet? Request a license",
       loginWithSchoolId: "Sign in with school ID",
       schulIdHeading: "Sign in with school ID",
-      schulIdBody: "Enter your school's ID. You'll find it in the license email your school received from us.",
+      schulIdBody:
+        "Enter your school's ID. You'll find it in the license email your school received from us.",
       schulIdLabel: "School ID",
       schulIdButton: "Continue",
       schulIdLoading: "Loading schools …",
-      schulIdNotFound: "No school found with this ID. Check the spelling or ask your coordinator.",
+      schulIdNotFound:
+        "No school found with this ID. Check the spelling or ask your coordinator.",
       schulIdHint: "Your school not on board yet?",
     },
     emergency: {
@@ -1055,8 +1197,10 @@ const translations = {
       call: "Emergency call 112",
       callNow: "Call 112",
       callConfirm: "Call 112?",
-      callBody: "The app opens your device's phone with the number 112. Only call 112 in a real emergency — misuse of emergency numbers is a criminal offence.",
-      callFailed: "The number could not be dialed automatically. Please dial it yourself: 112",
+      callBody:
+        "The app opens your device's phone with the number 112. Only call 112 in a real emergency — misuse of emergency numbers is a criminal offence.",
+      callFailed:
+        "The number could not be dialed automatically. Please dial it yourself: 112",
       cancel: "Cancel",
     },
     license: {
@@ -1132,9 +1276,11 @@ const translations = {
       medium: "Medium",
       low: "Low",
       noMissions: "No Missions",
-      noMissionsDesc: "New missions appear here as soon as dispatch raises them.",
+      noMissionsDesc:
+        "New missions appear here as soon as dispatch raises them.",
       loadError: "Could not load missions",
-      loadErrorDesc: "Check your internet connection and try again. In an emergency, always call 112 first.",
+      loadErrorDesc:
+        "Check your internet connection and try again. In an emergency, always call 112 first.",
       createTitle: "New Mission",
       fieldTitle: "Title *",
       fieldTitlePlaceholder: "e.g. Fall in the schoolyard",
@@ -1176,14 +1322,16 @@ const translations = {
       rejectTitle: "Reason for Rejection",
       rejectPlaceholder: "Enter reason...",
       editTitle: "Edit Article",
-      editSubmitHint: "Your article will be resubmitted for review after editing.",
+      editSubmitHint:
+        "Your article will be resubmitted for review after editing.",
       meetingToggle: "Set as meeting",
       meetingStart: "Start (date & time)",
       meetingEnd: "End (optional)",
       meetingLocation: "Location",
       meetingLocationPlaceholder: "e.g. first-aid room",
       meetingNotify: "Notify on sign-ups",
-      meetingNotifyHint: "You will get a push notification when someone signs up or cancels.",
+      meetingNotifyHint:
+        "You will get a push notification when someone signs up or cancels.",
       meetingBadge: "Meeting",
       meetingSignUp: "Sign up",
       meetingSignOut: "Cancel",
@@ -1232,7 +1380,57 @@ const translations = {
       reportsResolveRemoveDone: "Post removed",
       blockAuthor: "Block author",
       blockConfirmTitle: "Block this author?",
-      blockConfirmDesc: "Their posts disappear from your list. Others still see them.",
+      blockConfirmDesc:
+        "Their posts disappear from your list. Others still see them.",
+      repliesShow: "Replies",
+      replyPlaceholder: "Write a reply…",
+      replySend: "Send",
+      replyEmpty: "No replies yet",
+      replyReportBtn: "Report reply",
+      replyReportTitle: "Report reply",
+      replyReportPlaceholder: "Why are you reporting this reply?",
+      replyRemove: "Delete reply",
+      replyRemoveConfirm: "Delete reply?",
+      replyRemoveConfirmDesc: "The reply disappears for everyone.",
+      replyRemoved: "(removed)",
+      repliesModHint: "As a moderator you also see removed replies.",
+    },
+    chat: {
+      title: "Chat",
+      subtitle: "Duty groups",
+      noGroups: "No chat groups yet",
+      noGroupsDesc: "Admins can create duty groups.",
+      newGroup: "New group",
+      groupNamePlaceholder: "Group name, e.g. Group 2",
+      create: "Create",
+      memberCount: "{n} members",
+      join: "Join",
+      leave: "Leave",
+      joined: "You are in",
+      newMessage: "Write a message…",
+      send: "Send",
+      noMessages: "No messages yet. Write the first one!",
+      deleteMessage: "Delete message",
+      deleteMessageConfirm: "Delete message?",
+      deleteMessageConfirmDesc:
+        "The message disappears for everyone in the group.",
+      removedLabel: "(removed)",
+      members: "Members",
+      addMember: "Add member",
+      removeMember: "Remove",
+      addMemberEmpty: "Everyone is already in.",
+      deleteGroup: "Delete group",
+      deleteGroupConfirm: "Delete group?",
+      deleteGroupConfirmDesc:
+        "The group and its messages will be permanently deleted.",
+      reportTitle: "Report message",
+      reportPlaceholder: "Why are you reporting this message?",
+      reportSuccess: "Thanks. The moderation team will review it.",
+      notMember: "You are not a member of this group yet.",
+      mute: "Mute",
+      unmute: "Unmute",
+      muteTitle: "Notifications for this group?",
+      muteHint: "Off = no push for new messages.",
     },
     loa: {
       title: "Absences",
@@ -1274,14 +1472,16 @@ const translations = {
       delete: "Delete",
       deleteAll: "Delete all",
       deleteAllTitle: "Delete all notifications?",
-      deleteAllBody: "All of your notifications will be permanently removed. This cannot be undone.",
+      deleteAllBody:
+        "All of your notifications will be permanently removed. This cannot be undone.",
       deleteFailedTitle: "Delete failed",
       deleteFailed: "The notifications could not be deleted. Please try again.",
       noNotifications: "No Notifications",
       noNotificationsDesc: "You're all caught up.",
       highPriority: "Priority Alerts",
       promptTitle: "Allow notifications?",
-      promptBody: "So mission alerts reach you even when the app is closed. You can change this anytime in your device settings.",
+      promptBody:
+        "So mission alerts reach you even when the app is closed. You can change this anytime in your device settings.",
       promptLater: "Later",
       promptAllow: "Allow",
     },
@@ -1297,7 +1497,8 @@ const translations = {
       blockedUsers: "Blocked users",
       blockedUsersEmpty: "You haven't blocked anyone.",
       blockedUsersTitle: "Blocked users",
-      blockedUsersHint: "Posts from blocked authors no longer appear in your news feed.",
+      blockedUsersHint:
+        "Posts from blocked authors no longer appear in your news feed.",
       blockedUnblock: "Unblock",
       blockedUnblockDone: "Unblocked",
       changePhoto: "Change Photo",
@@ -1310,13 +1511,15 @@ const translations = {
       linkSignInMethod: "Connect",
       linkingSignInMethod: "Connecting…",
       linkSuccess: "Sign-in method connected.",
-      linkCollision: "This sign-in method is already connected to another account.",
+      linkCollision:
+        "This sign-in method is already connected to another account.",
       linkFailed: "Could not connect sign-in method.",
       linkFreshness: "Please sign in again before connecting a sign-in method.",
       linkedOn: "Connected on {date}",
       removeIdentity: "Remove sign-in method",
       removeIdentityTitle: "Remove sign-in method",
-      removeIdentityConfirm: "Really remove {name} from your account? You will no longer be able to sign in with it.",
+      removeIdentityConfirm:
+        "Really remove {name} from your account? You will no longer be able to sign in with it.",
       removeIdentityButton: "Remove",
       removeIdentityFailed: "Could not remove sign-in method",
       language: "Language",
@@ -1344,10 +1547,11 @@ const translations = {
       roleUpdateFailed: "Could not change role",
       roleDeleteFailed: "Could not delete role",
       patientDataAccessTitle: "Access to patient data",
-      patientDataAccessMessage: "This change gives the role {name} access to patient data in incident reports.",
+      patientDataAccessMessage:
+        "This change gives the role {name} access to patient data in incident reports.",
       grantPatientDataAccess: "Grant access",
       roleDeleteTitle: "Delete role",
-      roleDeleteConfirm: "Really delete role \"{name}\"?",
+      roleDeleteConfirm: 'Really delete role "{name}"?',
       roleDeleteUnavailable: "Cannot delete",
       roleDisplayNamePlaceholder: "Display name",
       roleKeyPlaceholder: "Key (e.g. training lead)",
@@ -1356,14 +1560,18 @@ const translations = {
       createRole: "Create role",
       roleCreate: "Create",
       rolesEmpty: "No roles created yet",
-      rolesEmptyHint: "Create the first role and assign permissions to it. Afterwards you can assign it to users.",
+      rolesEmptyHint:
+        "Create the first role and assign permissions to it. Afterwards you can assign it to users.",
       rolesLoadError: "Roles could not be loaded.",
       rolePermCount: "{n} permissions",
-      roleDeleteHasUsers: "The role \"{name}\" is still assigned to {n} people. Deleting it will remove their permissions.",
+      roleDeleteHasUsers:
+        'The role "{name}" is still assigned to {n} people. Deleting it will remove their permissions.',
       roleDescOwner: "Full access to every part of the app",
       roleDescAdmin: "Manages users, content and the duty roster",
-      roleDescSanitaeterLeitungAdmin: "Leads the service and manages users and roles",
-      roleDescSanitaeterLeitung: "Leads the service and manages the duty roster",
+      roleDescSanitaeterLeitungAdmin:
+        "Leads the service and manages users and roles",
+      roleDescSanitaeterLeitung:
+        "Leads the service and manages the duty roster",
       roleDescSanitaeter: "Accepts missions and manages own absences",
       roleDescTeacher: "Moderates news and approves absences",
       roleDescCustom: "Custom role with individual permissions",
@@ -1384,7 +1592,7 @@ const translations = {
       roleChangeFailed: "Role change failed",
       correctName: "Correct profile",
       correctProfileTitle: "Correct profile",
-      correctNameConfirm: "Change {name} to \"{firstName} {lastName}\"?",
+      correctNameConfirm: 'Change {name} to "{firstName} {lastName}"?',
       correctProfileFailed: "Could not correct profile",
       correctHint: "The change is recorded in the change log.",
       logout: "Sign Out",
@@ -1397,10 +1605,12 @@ const translations = {
       privacyRequest: "Data protection request",
       privacyRequestHint: "Opens the form for a data protection request.",
       deleteAccount: "Delete Account",
-      deleteAccountConfirm: "Your account and your data will be deleted. Incident reports stay anonymized with the school service. Continue?",
+      deleteAccountConfirm:
+        "Your account and your data will be deleted. Incident reports stay anonymized with the school service. Continue?",
       deleteAccountFailed: "Could not delete account",
       deleteAccountPasswordHeading: "Confirm your password",
-      deleteAccountPasswordBody: "For your security, enter your password before your account is deleted.",
+      deleteAccountPasswordBody:
+        "For your security, enter your password before your account is deleted.",
       deleteAccountPasswordButton: "Permanently delete account",
       version: "Version",
       myRank: "My Rank",
@@ -1408,9 +1618,11 @@ const translations = {
       saniActivity: "Paramedic Activity",
       loadingRequests: "Loading requests…",
       dataExport: "Data Export",
-      dataExportDesc: "Submitted incident reports as a PDF bundle for the school leadership",
+      dataExportDesc:
+        "Submitted incident reports as a PDF bundle for the school leadership",
       exportInterval: "Export frequency",
-      exportIntervalHint: "How often an export bundle is created automatically. After the confirmed download, the reports are deleted from the server.",
+      exportIntervalHint:
+        "How often an export bundle is created automatically. After the confirmed download, the reports are deleted from the server.",
       intervalSemiannual: "Every 6 months",
       intervalAnnual: "Yearly",
       intervalFiveYears: "Every 5 years",
@@ -1423,9 +1635,11 @@ const translations = {
       exportDownloadedAt: "Downloaded on {date}",
       exportCreatedAt: "Created on {date}",
       exportCount: "{count} reports",
-      exportWarnDelete: "After the download, the exported reports are deleted from the server. Please save them to a secure location first.",
+      exportWarnDelete:
+        "After the download, the exported reports are deleted from the server. Please save them to a secure location first.",
       exportFailed: "Export failed",
-      exportSaving: "Please back up before downloading — the data will be deleted afterwards.",
+      exportSaving:
+        "Please back up before downloading — the data will be deleted afterwards.",
       allAccountsApproved: "All accounts approved",
       noSaniActivities: "No paramedic activities",
       photoPermissionTitle: "Permission",
@@ -1433,9 +1647,12 @@ const translations = {
       notifications: "Notifications",
       notificationsEnable: "Enable Notifications",
       notificationsActive: "Notifications are active",
-      notificationsNeedsInstall: "First use Share → Add to Home Screen, then notifications are possible.",
-      notificationsDenied: "Permission was revoked in iOS Settings under Safari.",
-      notificationsFocusHint: "So mission alerts get through even with Focus or Do Not Disturb on: Settings → Focus → Do Not Disturb → Allowed Notifications → Apps → add {{appName}}.",
+      notificationsNeedsInstall:
+        "First use Share → Add to Home Screen, then notifications are possible.",
+      notificationsDenied:
+        "Permission was revoked in iOS Settings under Safari.",
+      notificationsFocusHint:
+        "So mission alerts get through even with Focus or Do Not Disturb on: Settings → Focus → Do Not Disturb → Allowed Notifications → Apps → add {{appName}}.",
     },
     report: {
       title: "Incident Report",
@@ -1452,12 +1669,16 @@ const translations = {
       saveDraft: "Save Draft",
       submit: "Submit",
       submitConfirm: "Submit report?",
-      submitConfirmDesc: "The report will be locked. Changes will only be possible as addenda.",
+      submitConfirmDesc:
+        "The report will be locked. Changes will only be possible as addenda.",
       submitSuccess: "Report submitted",
       draftSaved: "Draft saved",
-      draftRestored: "Local draft restored. It has not been sent to the server yet.",
-      draftSaveFailed: "Local draft could not be secured. Keep this screen open and try saving again.",
-      offlineDraftSaved: "Your entries were saved on this device but have not been sent yet.",
+      draftRestored:
+        "Local draft restored. It has not been sent to the server yet.",
+      draftSaveFailed:
+        "Local draft could not be secured. Keep this screen open and try saving again.",
+      offlineDraftSaved:
+        "Your entries were saved on this device but have not been sent yet.",
       sharePdf: "Share PDF",
       addAddendum: "Add addendum",
       addendumPlaceholder: "Addendum...",
@@ -1465,7 +1686,8 @@ const translations = {
       noReports: "No Reports",
       noReportsDesc: "Reports from completed missions collect here.",
       loadError: "Could not load reports",
-      loadErrorDesc: "Check your internet connection and try again. Your reports are still saved.",
+      loadErrorDesc:
+        "Check your internet connection and try again. Your reports are still saved.",
       documentAndComplete: "Document & complete",
       sectionPatient: "Patient",
       sectionIncident: "Incident Details",
@@ -1562,7 +1784,8 @@ const translations = {
         other: "Other",
       },
       signatureLabel: "Signature (name)",
-      signaturesHint: "By submitting, the responders confirm the accuracy of this report.",
+      signaturesHint:
+        "By submitting, the responders confirm the accuracy of this report.",
       outcome: "Outcome",
       outcomeNotes: "Notes",
       outcomeNotesPlaceholder: "Notes on outcome...",
@@ -1694,11 +1917,13 @@ const translations = {
         signatureName: "Responder name",
         accompaniedBy: "e.g. class teacher",
       },
-      disclaimer: "Important: this app is not a medical instruction manual. Only perform measures you know from your training. In an emergency or if you are unsure, call 112.",
+      disclaimer:
+        "Important: this app is not a medical instruction manual. Only perform measures you know from your training. In an emergency or if you are unsure, call 112.",
     },
     privacyRequests: {
       title: "Data protection request",
-      intro: "You can submit a request here about your data or another person's data to the school. Do not enter health data in this form.",
+      intro:
+        "You can submit a request here about your data or another person's data to the school. Do not enter health data in this form.",
       typeLabel: "Request type",
       typeAccess: "Access",
       typeRectification: "Rectification",
@@ -1713,8 +1938,10 @@ const translations = {
       submit: "Save request",
       emailFallback: "Request by email",
       emailSubject: "SchulSaniApp data protection request",
-      emailBody: "I would like to submit a data protection request. Please tell me which information you need to verify my identity.",
-      saved: "Request saved. The school handles it and can contact the operator with questions.",
+      emailBody:
+        "I would like to submit a data protection request. Please tell me which information you need to verify my identity.",
+      saved:
+        "Request saved. The school handles it and can contact the operator with questions.",
       empty: "No data protection requests yet.",
       statusPending: "Open",
       statusInReview: "Under review",
@@ -1728,9 +1955,11 @@ const translations = {
       desc: "Incident reports are end-to-end encrypted. The server cannot read their contents — only devices with an unlocked key can.",
       noAccess: "No access",
       lockedTitle: "Encryption locked",
-      lockedDesc: "The session is active, but the decryption key is missing. Enter your password or unlock code.",
+      lockedDesc:
+        "The session is active, but the decryption key is missing. Enter your password or unlock code.",
       setupTitle: "Set an unlock code",
-      setupDesc: "This account has no encryption key yet. Set an unlock code — it stays on this device and cannot be recovered.",
+      setupDesc:
+        "This account has no encryption key yet. Set an unlock code — it stays on this device and cannot be recovered.",
       setupButton: "Set code",
       unlockButton: "Unlock",
       secret: "Password or unlock code",
@@ -1739,7 +1968,8 @@ const translations = {
       unlockCodePlaceholder: "At least 8 characters",
       unlockFailed: "Unlock code or password is incorrect.",
       dekTitle: "School data key",
-      dekHint: "The data key encrypts all reports of the school. Only people with a wrapped copy can read contents.",
+      dekHint:
+        "The data key encrypts all reports of the school. Only people with a wrapped copy can read contents.",
       dekCreate: "Create data key",
       dekCreated: "Data key created.",
       dekCreateFailed: "Could not create the data key.",
@@ -1747,7 +1977,8 @@ const translations = {
       dekVersion: "Version {v}",
       wrapCount: "{n} wraps",
       grantsTitle: "Grant access",
-      grantsHint: "Wrap the data key for people with their own key pair. Recovery replaces the key after device loss.",
+      grantsHint:
+        "Wrap the data key for people with their own key pair. Recovery replaces the key after device loss.",
       grantButton: "Grant",
       grantDone: "Access granted.",
       grantFailed: "Could not grant access.",
@@ -1755,14 +1986,19 @@ const translations = {
       recoverDone: "Data key re-wrapped.",
       noKeys: "No accounts with a key pair yet.",
       settingsStatus: "Your incident reports are end-to-end encrypted.",
-      settingsWhat: "The content of your incident reports — description, findings, measures and patient data — is encrypted on your device before it is stored or sent.",
-      settingsWhen: "Encryption happens directly on your device. During transfer, a secure connection (HTTPS) is added.",
-      settingsWho: "Only devices whose owner has unlocked the school key can decrypt. Neither the server nor the operator can read the contents.",
+      settingsWhat:
+        "The content of your incident reports — description, findings, measures and patient data — is encrypted on your device before it is stored or sent.",
+      settingsWhen:
+        "Encryption happens directly on your device. During transfer, a secure connection (HTTPS) is added.",
+      settingsWho:
+        "Only devices whose owner has unlocked the school key can decrypt. Neither the server nor the operator can read the contents.",
       settingsDetailsTitle: "Technical details",
-      settingsDetails: "Incident report contents are encrypted with the school data key (XSalsa20-Poly1305, libsodium). That key is wrapped per person with their own key pair (crypto_box). A key derived with Argon2id from your password or unlock code protects your private key.",
+      settingsDetails:
+        "Incident report contents are encrypted with the school data key (XSalsa20-Poly1305, libsodium). That key is wrapped per person with their own key pair (crypto_box). A key derived with Argon2id from your password or unlock code protects your private key.",
       settingsManage: "Manage encryption",
       migrationTitle: "Encrypt legacy reports",
-      migrationHint: "One-time step: reports still stored as plaintext are encrypted on this device and the plaintext is deleted from the server.",
+      migrationHint:
+        "One-time step: reports still stored as plaintext are encrypted on this device and the plaintext is deleted from the server.",
       migrationButton: "Encrypt {n} legacy reports",
       migrationDone: "All legacy reports are encrypted.",
       migrationNone: "No legacy reports.",
@@ -1805,11 +2041,14 @@ export function t(path: string, lang: AppLanguage): string {
   const keys = path.split(".");
   let result: unknown = translations[lang] ?? translations.de;
   for (const key of keys) {
-    result = typeof result === "object" && result !== null
-      ? (result as Record<string, unknown>)[key]
-      : undefined;
+    result =
+      typeof result === "object" && result !== null
+        ? (result as Record<string, unknown>)[key]
+        : undefined;
   }
   const text = typeof result === "string" ? result : path;
   // {{appName}}-Platzhalter statt eines fest eingebauten Instanznamens im Text.
-  return text.includes("{{appName}}") ? text.split("{{appName}}").join(APP_NAME) : text;
+  return text.includes("{{appName}}")
+    ? text.split("{{appName}}").join(APP_NAME)
+    : text;
 }

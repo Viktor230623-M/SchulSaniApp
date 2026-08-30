@@ -9,8 +9,11 @@ import type {
   MissionActivityLog,
   MissionPriority,
   NewsItem,
+  NewsReplyItem,
   NewsReportItem,
   NotificationItem,
+  ChatGroupItem,
+  ChatMessageItem,
   RoleInfo,
   Shift,
   User,
@@ -64,8 +67,18 @@ export interface AuthIdentityInfo {
   lastUsedAt: string | null;
 }
 
-export type PrivacyRequestType = "access" | "rectification" | "erasure" | "restriction" | "portability" | "objection";
-export type PrivacyRequestStatus = "pending" | "in_review" | "fulfilled" | "rejected";
+export type PrivacyRequestType =
+  | "access"
+  | "rectification"
+  | "erasure"
+  | "restriction"
+  | "portability"
+  | "objection";
+export type PrivacyRequestStatus =
+  | "pending"
+  | "in_review"
+  | "fulfilled"
+  | "rejected";
 
 export interface PrivacyRequest {
   id: string;
@@ -130,7 +143,9 @@ async function setStoreCryptoLocked(locked: boolean): Promise<void> {
  */
 export async function syncCryptoLockState(): Promise<void> {
   try {
-    const resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/crypto/key`, {
+      headers: headers(),
+    });
     const data = await resp.json().catch(() => ({}));
     const known = typeof data.hasKeypair === "boolean";
     await setStoreCryptoLocked(known && !keyManager.isUnlocked());
@@ -151,13 +166,17 @@ async function myDekWraps(): Promise<DekWrap[]> {
   return Array.isArray(data.wraps) ? data.wraps : [];
 }
 
-async function getDek(version?: number): Promise<{ dek: Uint8Array; dekVersion: number }> {
+async function getDek(
+  version?: number,
+): Promise<{ dek: Uint8Array; dekVersion: number }> {
   const kp = keyManager.getKeypair();
   if (!kp) throw new UnlockRequiredError();
   const wraps = await myDekWraps();
   const wrap = version ? wraps.find((w) => w.dekVersion === version) : wraps[0];
   if (!wrap) {
-    throw new Error("Kein Datenschluessel fuer dieses Konto. Ein Verwalter muss dir den Zugriff freigeben.");
+    throw new Error(
+      "Kein Datenschluessel fuer dieses Konto. Ein Verwalter muss dir den Zugriff freigeben.",
+    );
   }
   const cached = dekCache.get(wrap.dekVersion);
   if (cached) return { dek: cached, dekVersion: wrap.dekVersion };
@@ -168,17 +187,53 @@ async function getDek(version?: number): Promise<{ dek: Uint8Array; dekVersion: 
 
 // Felder, die verschluesselt werden -- der komplette Gesundheitsinhalt.
 const ENCRYPTED_FIELDS = [
-  "title", "patientType", "patientFirstName", "patientLastName", "patientClass",
-  "patientAge", "patientSex", "patientBirthDate", "teacherName",
-  "emergencyContactName", "emergencyContactPhone", "category",
-  "description", "injurySites", "measures", "treatmentNotes", "pulseBpm", "spo2",
-  "respRate", "bloodPressure", "consciousnessAvpu", "painScore", "outcome",
-  "outcomeNotes", "witnesses", "addenda",
-  "breathing", "skinColor", "pulseRegular", "orientation", "pupilsLeft",
-  "pupilsRight", "pupilReaction", "complaintHistory", "medications",
-  "allergies", "recheckTime2", "recheckPulse2", "recheckRegular2",
-  "recheckTime3", "recheckPulse3", "recheckRegular3", "progressNotes",
-  "leadingSymptom", "handoverProperty", "accompaniedBy", "signatures",
+  "title",
+  "patientType",
+  "patientFirstName",
+  "patientLastName",
+  "patientClass",
+  "patientAge",
+  "patientSex",
+  "patientBirthDate",
+  "teacherName",
+  "emergencyContactName",
+  "emergencyContactPhone",
+  "category",
+  "description",
+  "injurySites",
+  "measures",
+  "treatmentNotes",
+  "pulseBpm",
+  "spo2",
+  "respRate",
+  "bloodPressure",
+  "consciousnessAvpu",
+  "painScore",
+  "outcome",
+  "outcomeNotes",
+  "witnesses",
+  "addenda",
+  "breathing",
+  "skinColor",
+  "pulseRegular",
+  "orientation",
+  "pupilsLeft",
+  "pupilsRight",
+  "pupilReaction",
+  "complaintHistory",
+  "medications",
+  "allergies",
+  "recheckTime2",
+  "recheckPulse2",
+  "recheckRegular2",
+  "recheckTime3",
+  "recheckPulse3",
+  "recheckRegular3",
+  "progressNotes",
+  "leadingSymptom",
+  "handoverProperty",
+  "accompaniedBy",
+  "signatures",
 ] as const;
 
 type EncryptedReportRow = Record<string, unknown> & {
@@ -194,8 +249,16 @@ type EncryptedReportRow = Record<string, unknown> & {
  * statt still nur Metadaten zu liefern -- sonst koennte ein Export mit leerem
  * PDF bestaetigt und die Protokolle geloescht werden.
  */
-async function decryptReport<T extends EncryptedReportRow>(row: T, strict = false): Promise<T> {
-  const meta = { ...row, responderIds: Array.isArray(row.responderIdsJson) ? row.responderIdsJson : [] } as T;
+async function decryptReport<T extends EncryptedReportRow>(
+  row: T,
+  strict = false,
+): Promise<T> {
+  const meta = {
+    ...row,
+    responderIds: Array.isArray(row.responderIdsJson)
+      ? row.responderIdsJson
+      : [],
+  } as T;
   if (!row.contentEncrypted) return meta;
   try {
     const { dek } = await getDek(row.contentKeyVersion ?? undefined);
@@ -203,7 +266,8 @@ async function decryptReport<T extends EncryptedReportRow>(row: T, strict = fals
     return { ...meta, ...fields } as T;
   } catch (err) {
     if (err instanceof UnlockRequiredError) throw err;
-    if (strict) throw new Error("Protokoll konnte nicht entschluesselt werden.");
+    if (strict)
+      throw new Error("Protokoll konnte nicht entschluesselt werden.");
     // Ohne DEK-Zugriff nur Metadaten; die Protokoll-Liste bleibt bedienbar.
     return meta;
   }
@@ -218,7 +282,8 @@ async function encryptReportPayload(payload: Record<string, unknown>): Promise<{
   const content: Record<string, unknown> = {};
   const metadata: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(payload)) {
-    if ((ENCRYPTED_FIELDS as readonly string[]).includes(key)) content[key] = value;
+    if ((ENCRYPTED_FIELDS as readonly string[]).includes(key))
+      content[key] = value;
     else metadata[key] = value;
   }
   const { dek, dekVersion } = await getDek();
@@ -242,7 +307,11 @@ export class AuthError extends Error {
 // haengende Anfrage (Treppenhaus, Funkloch) ein endloser Lade-Spinner.
 const FETCH_TIMEOUT_MS = 15_000;
 
-export async function fetchWithTimeout(url: string, init?: RequestInit, timeoutMs = FETCH_TIMEOUT_MS): Promise<Response> {
+export async function fetchWithTimeout(
+  url: string,
+  init?: RequestInit,
+  timeoutMs = FETCH_TIMEOUT_MS,
+): Promise<Response> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   // Uebernommenes Signal (z. B. Restore-Session) muss trotzdem den eigenen
@@ -264,7 +333,11 @@ async function apiFetch(url: string, init?: RequestInit): Promise<Response> {
   // spaeterer Umzug der API auf eine andere Domain nicht still die Sitzung bricht.
   // cache: no-store, damit der Browser nie eine 304-Antwort ohne Body liefert,
   // die resp.json() nicht mehr lesen kann.
-  const resp = await fetchWithTimeout(url, { ...init, credentials: "include", cache: "no-store" });
+  const resp = await fetchWithTimeout(url, {
+    ...init,
+    credentials: "include",
+    cache: "no-store",
+  });
   if (resp.status === 401) {
     const { useAppStore } = await import("@/store/useAppStore");
     useAppStore.getState().logout();
@@ -285,7 +358,11 @@ interface AuthParams {
   hasKeypair: boolean;
 }
 
-async function fetchAuthParams(providerKey: string, username: string, schoolId?: string): Promise<AuthParams> {
+async function fetchAuthParams(
+  providerKey: string,
+  username: string,
+  schoolId?: string,
+): Promise<AuthParams> {
   const params = new URLSearchParams({ providerKey, username });
   if (schoolId) params.set("schoolId", schoolId);
   const url = `${API_BASE}/auth/params?${params}`;
@@ -299,7 +376,11 @@ async function fetchAuthParamsForCurrentUser(): Promise<string | null> {
   const user = useAppStore.getState().user;
   const identity = user?.email || user?.id || "";
   if (!identity) return null;
-  const params = await fetchAuthParams("local", identity, user?.schoolId ?? undefined);
+  const params = await fetchAuthParams(
+    "local",
+    identity,
+    user?.schoolId ?? undefined,
+  );
   return params.saltLogin;
 }
 
@@ -323,7 +404,8 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
     data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
   } catch {
     const cached = await secureStore.readKeyMaterial();
-    if (!cached) throw new Error("Schluesselmaterial ist offline nicht verfuegbar.");
+    if (!cached)
+      throw new Error("Schluesselmaterial ist offline nicht verfuegbar.");
     data = { hasKeypair: true, ...cached };
     fromKeychain = true;
   }
@@ -347,7 +429,10 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
     const kek = await keyManager.deriveKey(secret, data.saltEnc);
     let privateKey: Uint8Array;
     try {
-      privateKey = await keyManager.decryptWithKey(data.encryptedPrivateKey, kek);
+      privateKey = await keyManager.decryptWithKey(
+        data.encryptedPrivateKey,
+        kek,
+      );
     } catch {
       // libsodium wirft hier intern ("decryption failed") -- das ist fuer
       // Nutzer unlesbar. Falsches Passwort und beschaedigtes Chiffrat
@@ -381,7 +466,10 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
   const saltEnc = await keyManager.generateSalt();
   const kek = await keyManager.deriveKey(secret, saltEnc);
   const kp = await keyManager.generateKeypair();
-  const encryptedPrivateKey = await keyManager.encryptWithKey(kp.privateKey, kek);
+  const encryptedPrivateKey = await keyManager.encryptWithKey(
+    kp.privateKey,
+    kek,
+  );
   const registerResp = await apiFetch(`${API_BASE}/crypto/key`, {
     method: "PUT",
     headers: headers(),
@@ -393,10 +481,16 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
   });
   if (!registerResp.ok) {
     const error = await registerResp.json().catch(() => ({}));
-    throw new Error(error.error ?? "Schluesselmaterial konnte nicht gespeichert werden.");
+    throw new Error(
+      error.error ?? "Schluesselmaterial konnte nicht gespeichert werden.",
+    );
   }
   keyManager.setCryptoSession({ kek, keypair: kp, saltEnc });
-  await secureStore.writeKeyMaterial({ publicKey: toBase64(kp.publicKey), encryptedPrivateKey, saltEnc });
+  await secureStore.writeKeyMaterial({
+    publicKey: toBase64(kp.publicKey),
+    encryptedPrivateKey,
+    saltEnc,
+  });
   clearDekCache();
   await setStoreCryptoLocked(false);
 }
@@ -409,19 +503,27 @@ const ApiService = {
    * Beim Start ist ein 401 aber der Normalfall (niemand angemeldet) und darf
    * keinen Abmeldevorgang anstossen.
    */
-  async restoreSession(): Promise<{ user: User; isTealUnlocked: boolean; token: string } | null> {
+  async restoreSession(): Promise<{
+    user: User;
+    isTealUnlocked: boolean;
+    token: string;
+  } | null> {
     // Zeitlimit von 8 Sekunden: nicht gegen ein langsames Netz, sondern gegen
     // einen Aufruf, der weder antwortet noch scheitert. Ohne Limit bleibt
     // authStatus in _layout.tsx auf "loading" haengen und die App dauerhaft weiss.
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8_000);
     try {
-      const resp = await fetchWithTimeout(`${API_BASE}/auth/session`, {
-        method: "GET",
-        credentials: "include",
-        cache: "no-store",
-        signal: controller.signal,
-      }, 10_000);
+      const resp = await fetchWithTimeout(
+        `${API_BASE}/auth/session`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        },
+        10_000,
+      );
       if (!resp.ok) return null;
       const data = await resp.json();
       if (!data.token) return null;
@@ -445,24 +547,47 @@ const ApiService = {
    * Server, Verschuesselungs-Key auf dem Geraet), danach wird das eigene
    * Schluesselpaar entsperrt bzw. beim ersten Login eingerichtet.
    */
-  async loginLocal(providerKey: string, username: string, password: string, schoolId?: string): Promise<{ user: User; isTealUnlocked: boolean; token: string }> {
+  async loginLocal(
+    providerKey: string,
+    username: string,
+    password: string,
+    schoolId?: string,
+  ): Promise<{ user: User; isTealUnlocked: boolean; token: string }> {
     const params = await fetchAuthParams(providerKey, username, schoolId);
     const proof = await keyManager.deriveKey(password, params.saltLogin);
     const resp = await fetchWithTimeout(`${API_BASE}/auth/login`, {
       method: "POST",
       headers: headers(),
       credentials: "include",
-      body: JSON.stringify({ providerKey, username, proof: toBase64(proof), ...(schoolId ? { schoolId } : {}) }),
+      body: JSON.stringify({
+        providerKey,
+        username,
+        proof: toBase64(proof),
+        ...(schoolId ? { schoolId } : {}),
+      }),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.error ?? "Anmeldung fehlgeschlagen");
-    if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
+    if (typeof data.token !== "string")
+      throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
     await ensureCryptoUnlocked(password);
-    return { user: { ...data.user, permissions: data.permissions ?? [] }, isTealUnlocked: data.isTealUnlocked, token: data.token };
+    return {
+      user: { ...data.user, permissions: data.permissions ?? [] },
+      isTealUnlocked: data.isTealUnlocked,
+      token: data.token,
+    };
   },
 
-  async registerLocalAccount(input: { email: string; password: string; username?: string; firstName?: string; lastName?: string; joinCode?: string; schoolId?: string }): Promise<string> {
+  async registerLocalAccount(input: {
+    email: string;
+    password: string;
+    username?: string;
+    firstName?: string;
+    lastName?: string;
+    joinCode?: string;
+    schoolId?: string;
+  }): Promise<string> {
     // Salt und Proof entstehen lokal; der Server bekommt nur den Proof.
     const saltLogin = await keyManager.generateSalt();
     const proof = await keyManager.deriveKey(input.password, saltLogin);
@@ -470,52 +595,108 @@ const ApiService = {
     const resp = await fetchWithTimeout(`${API_BASE}/auth/local/register`, {
       method: "POST",
       headers: headers(),
-      body: JSON.stringify({ ...rest, proof: toBase64(proof), loginSalt: saltLogin }),
+      body: JSON.stringify({
+        ...rest,
+        proof: toBase64(proof),
+        loginSalt: saltLogin,
+      }),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.error ?? "Registrierung fehlgeschlagen");
     return data.message ?? "";
   },
 
-  async verifyLocalEmail(token: string): Promise<{ message: string; isApproved: boolean }> {
-    const resp = await fetchWithTimeout(`${API_BASE}/auth/local/verify`, { method: "POST", headers: headers(), body: JSON.stringify({ token }) });
+  async verifyLocalEmail(
+    token: string,
+  ): Promise<{ message: string; isApproved: boolean }> {
+    const resp = await fetchWithTimeout(`${API_BASE}/auth/local/verify`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ token }),
+    });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Bestätigungslink ist ungültig oder abgelaufen");
-    return { message: data.message ?? "", isApproved: data.isApproved === true };
+    if (!resp.ok)
+      throw new Error(
+        data.error ?? "Bestätigungslink ist ungültig oder abgelaufen",
+      );
+    return {
+      message: data.message ?? "",
+      isApproved: data.isApproved === true,
+    };
   },
 
-  async resendLocalVerification(email: string, schoolId?: string): Promise<string> {
-    const resp = await fetchWithTimeout(`${API_BASE}/auth/local/verify/resend`, { method: "POST", headers: headers(), body: JSON.stringify({ email, ...(schoolId ? { schoolId } : {}) }) });
+  async resendLocalVerification(
+    email: string,
+    schoolId?: string,
+  ): Promise<string> {
+    const resp = await fetchWithTimeout(
+      `${API_BASE}/auth/local/verify/resend`,
+      {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ email, ...(schoolId ? { schoolId } : {}) }),
+      },
+    );
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Bestätigungs-Mail konnte nicht angefordert werden");
+    if (!resp.ok)
+      throw new Error(
+        data.error ?? "Bestätigungs-Mail konnte nicht angefordert werden",
+      );
     return data.message ?? "";
   },
 
-  async requestPasswordReset(email: string, schoolId?: string): Promise<string> {
-    const resp = await fetchWithTimeout(`${API_BASE}/auth/local/password/forgot`, { method: "POST", headers: headers(), body: JSON.stringify({ email, ...(schoolId ? { schoolId } : {}) }) });
+  async requestPasswordReset(
+    email: string,
+    schoolId?: string,
+  ): Promise<string> {
+    const resp = await fetchWithTimeout(
+      `${API_BASE}/auth/local/password/forgot`,
+      {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ email, ...(schoolId ? { schoolId } : {}) }),
+      },
+    );
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Passwort-Reset konnte nicht angefordert werden");
+    if (!resp.ok)
+      throw new Error(
+        data.error ?? "Passwort-Reset konnte nicht angefordert werden",
+      );
     return data.message ?? "";
   },
 
   async resetLocalPassword(token: string, password: string): Promise<void> {
     const saltLogin = await keyManager.generateSalt();
     const proof = await keyManager.deriveKey(password, saltLogin);
-    const resp = await fetchWithTimeout(`${API_BASE}/auth/local/password/reset`, {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify({ token, proof: toBase64(proof), loginSalt: saltLogin }),
-    });
+    const resp = await fetchWithTimeout(
+      `${API_BASE}/auth/local/password/reset`,
+      {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({
+          token,
+          proof: toBase64(proof),
+          loginSalt: saltLogin,
+        }),
+      },
+    );
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Passwort konnte nicht zurückgesetzt werden");
+    if (!resp.ok)
+      throw new Error(
+        data.error ?? "Passwort konnte nicht zurückgesetzt werden",
+      );
   },
 
-async changePassword(currentPassword: string, newPassword: string): Promise<string> {
+  async changePassword(
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<string> {
     // Auch hier verlassen nur abgeleitete Werte das Geraet. Der private
     // Schluessel wird mit dem neuen KEK neu verschluesselt; der oeffentliche
     // Schluessel bleibt unveraendert.
     const loginSalt = await fetchAuthParamsForCurrentUser();
-    if (!loginSalt) throw new Error("Aktuelles Passwort kann nicht geprueft werden.");
+    if (!loginSalt)
+      throw new Error("Aktuelles Passwort kann nicht geprueft werden.");
     const currentProof = await keyManager.deriveKey(currentPassword, loginSalt);
     const saltLogin = await keyManager.generateSalt();
     const newProof = await keyManager.deriveKey(newPassword, saltLogin);
@@ -525,17 +706,30 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const saltEnc = keyManager.getSaltEnc();
     if (kp && saltEnc) {
       const newKek = await keyManager.deriveKey(newPassword, saltEnc);
-      crypto = { encryptedPrivateKey: await keyManager.encryptWithKey(kp.privateKey, newKek), saltEnc };
+      crypto = {
+        encryptedPrivateKey: await keyManager.encryptWithKey(
+          kp.privateKey,
+          newKek,
+        ),
+        saltEnc,
+      };
     }
 
     const resp = await apiFetch(`${API_BASE}/auth/password/change`, {
       method: "POST",
       headers: headers(),
-      body: JSON.stringify({ currentProof: toBase64(currentProof), newProof: toBase64(newProof), newLoginSalt: saltLogin, crypto }),
+      body: JSON.stringify({
+        currentProof: toBase64(currentProof),
+        newProof: toBase64(newProof),
+        newLoginSalt: saltLogin,
+        crypto,
+      }),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Passwort konnte nicht geändert werden");
-    if (typeof data.token !== "string") throw new Error("Neues Sitzungstoken fehlt");
+    if (!resp.ok)
+      throw new Error(data.error ?? "Passwort konnte nicht geändert werden");
+    if (typeof data.token !== "string")
+      throw new Error("Neues Sitzungstoken fehlt");
     setAuthToken(data.token);
     await ensureCryptoUnlocked(newPassword);
     return data.token;
@@ -547,7 +741,8 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       method: "POST",
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || typeof data.nonce !== "string") throw new Error("Anmeldung fehlgeschlagen");
+    if (!resp.ok || typeof data.nonce !== "string")
+      throw new Error("Anmeldung fehlgeschlagen");
     return data.nonce;
   },
 
@@ -558,37 +753,58 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     email?: string;
     schoolId?: string;
   }): Promise<{ user: User; isTealUnlocked: boolean; token: string }> {
-    const resp = await fetchWithTimeout(`${API_BASE}/auth/apple/native/complete`, {
-      method: "POST",
-      headers: headers(),
-      credentials: "include",
-      body: JSON.stringify(input),
-    });
+    const resp = await fetchWithTimeout(
+      `${API_BASE}/auth/apple/native/complete`,
+      {
+        method: "POST",
+        headers: headers(),
+        credentials: "include",
+        body: JSON.stringify(input),
+      },
+    );
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       // Schul-Zugangscode noetig: die Fehlerantwort traegt den einmaligen
       // Handoff mit, der den Schul-Code-Screen fuettert.
-      if (data?.code === "JOIN_CODE_REQUIRED" && typeof data.handoff === "string") {
-        throw new AuthError(data.error ?? "Der Schul-Zugangscode fehlt.", data.handoff);
+      if (
+        data?.code === "JOIN_CODE_REQUIRED" &&
+        typeof data.handoff === "string"
+      ) {
+        throw new AuthError(
+          data.error ?? "Der Schul-Zugangscode fehlt.",
+          data.handoff,
+        );
       }
       // E-Mail gehoert zu einem nie bestaetigten Konto: die Adresse reist
       // mit, damit der Anmeldebildschirm die Mail erneut anfordern kann.
       if (data?.code === "EMAIL_IN_USE" && typeof data.email === "string") {
-        throw new AuthError(data.error ?? "Anmeldung fehlgeschlagen", undefined, data.email);
+        throw new AuthError(
+          data.error ?? "Anmeldung fehlgeschlagen",
+          undefined,
+          data.email,
+        );
       }
       throw new Error(data.error ?? "Anmeldung fehlgeschlagen");
     }
-    if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
+    if (typeof data.token !== "string")
+      throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
     await syncCryptoLockState();
-    return { user: { ...data.user, permissions: data.permissions ?? [] }, isTealUnlocked: data.isTealUnlocked, token: data.token };
+    return {
+      user: { ...data.user, permissions: data.permissions ?? [] },
+      isTealUnlocked: data.isTealUnlocked,
+      token: data.token,
+    };
   },
 
   /**
    * Loest den Schul-Zugangscode eines frischen OIDC/Apple-Kontos ein
    * (POST /auth/join-code). Erfolg ist ein Login wie jeder andere.
    */
-  async completeJoinCode(handoff: string, joinCode: string): Promise<{ user: User; isTealUnlocked: boolean; token: string }> {
+  async completeJoinCode(
+    handoff: string,
+    joinCode: string,
+  ): Promise<{ user: User; isTealUnlocked: boolean; token: string }> {
     const resp = await fetchWithTimeout(`${API_BASE}/auth/join-code`, {
       method: "POST",
       headers: headers(),
@@ -596,14 +812,23 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       body: JSON.stringify({ handoff, joinCode }),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Der Schul-Zugangscode ist falsch.");
-    if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
+    if (!resp.ok)
+      throw new Error(data.error ?? "Der Schul-Zugangscode ist falsch.");
+    if (typeof data.token !== "string")
+      throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
     await syncCryptoLockState();
-    return { user: { ...data.user, permissions: data.permissions ?? [] }, isTealUnlocked: data.isTealUnlocked, token: data.token };
+    return {
+      user: { ...data.user, permissions: data.permissions ?? [] },
+      isTealUnlocked: data.isTealUnlocked,
+      token: data.token,
+    };
   },
 
-  async exchangeNativeSession(code: string, verifier: string): Promise<{ user: User; isTealUnlocked: boolean; token: string } | null> {
+  async exchangeNativeSession(
+    code: string,
+    verifier: string,
+  ): Promise<{ user: User; isTealUnlocked: boolean; token: string } | null> {
     const resp = await fetchWithTimeout(`${API_BASE}/auth/native-session`, {
       method: "POST",
       headers: { ...headers(), "Content-Type": "application/json" },
@@ -679,9 +904,14 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async getAuthIdentities(): Promise<AuthIdentityInfo[]> {
-    const resp = await apiFetch(`${API_BASE}/auth/identities`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/auth/identities`, {
+      headers: headers(),
+    });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Verbundene Anmeldewege konnten nicht geladen werden");
+    if (!resp.ok)
+      throw new Error(
+        data.error ?? "Verbundene Anmeldewege konnten nicht geladen werden",
+      );
     return Array.isArray(data.identities) ? data.identities : [];
   },
 
@@ -698,19 +928,31 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async startAuthLink(providerKey: string, returnTo: string): Promise<string> {
-    const resp = await apiFetch(`${API_BASE}/auth/link/${encodeURIComponent(providerKey)}/start`, {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify({ returnTo }),
-    });
+    const resp = await apiFetch(
+      `${API_BASE}/auth/link/${encodeURIComponent(providerKey)}/start`,
+      {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ returnTo }),
+      },
+    );
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Anmeldeweg konnte nicht verknuepft werden");
-    if (typeof data.redirectUrl !== "string") throw new Error("Weiterleitungsadresse fehlt");
+    if (!resp.ok)
+      throw new Error(
+        data.error ?? "Anmeldeweg konnte nicht verknuepft werden",
+      );
+    if (typeof data.redirectUrl !== "string")
+      throw new Error("Weiterleitungsadresse fehlt");
     return data.redirectUrl;
   },
 
   /** URL des Weiterleitungsstarts eines Anmeldewegs (GET /auth/:provider/start). */
-  getProviderStartUrl(providerKey: string, returnTo?: string, handoffChallenge?: string, schoolId?: string): string {
+  getProviderStartUrl(
+    providerKey: string,
+    returnTo?: string,
+    handoffChallenge?: string,
+    schoolId?: string,
+  ): string {
     const url = `${API_BASE}/auth/${encodeURIComponent(providerKey)}/start`;
     if (!returnTo) return url;
     const params = new URLSearchParams({ returnTo });
@@ -769,7 +1011,8 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     // Geraete abmelden, solange das Bearer-Token noch gilt. Dynamische
     // Imports, weil beide Dienste ihrerseits diesen ApiService importieren.
     try {
-      const { unregisterPushNotifications } = await import("./PushNotificationService");
+      const { unregisterPushNotifications } =
+        await import("./PushNotificationService");
       await unregisterPushNotifications();
     } catch {
       // absichtlich ignoriert
@@ -826,9 +1069,14 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async getPrivacyRequests(): Promise<PrivacyRequest[]> {
-    const resp = await apiFetch(`${API_BASE}/privacy/requests`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/privacy/requests`, {
+      headers: headers(),
+    });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Datenschutzanfragen konnten nicht geladen werden");
+    if (!resp.ok)
+      throw new Error(
+        data.error ?? "Datenschutzanfragen konnten nicht geladen werden",
+      );
     return Array.isArray(data) ? data : [];
   },
 
@@ -843,18 +1091,30 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       body: JSON.stringify(input),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Datenschutzanfrage konnte nicht gespeichert werden");
+    if (!resp.ok)
+      throw new Error(
+        data.error ?? "Datenschutzanfrage konnte nicht gespeichert werden",
+      );
     return data as PrivacyRequest;
   },
 
-  async updatePrivacyRequest(id: string, status: PrivacyRequestStatus): Promise<PrivacyRequest> {
-    const resp = await apiFetch(`${API_BASE}/privacy/requests/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: headers(),
-      body: JSON.stringify({ status }),
-    });
+  async updatePrivacyRequest(
+    id: string,
+    status: PrivacyRequestStatus,
+  ): Promise<PrivacyRequest> {
+    const resp = await apiFetch(
+      `${API_BASE}/privacy/requests/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        headers: headers(),
+        body: JSON.stringify({ status }),
+      },
+    );
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Datenschutzanfrage konnte nicht aktualisiert werden");
+    if (!resp.ok)
+      throw new Error(
+        data.error ?? "Datenschutzanfrage konnte nicht aktualisiert werden",
+      );
     return data as PrivacyRequest;
   },
 
@@ -867,8 +1127,14 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return resp.json();
   },
 
-  async createNews(item: Omit<NewsItem, "id" | "publishedAt" | "status" | "isRead">): Promise<NewsItem> {
-    const resp = await apiFetch(`${API_BASE}/news`, { method: "POST", headers: headers(), body: JSON.stringify(item) });
+  async createNews(
+    item: Omit<NewsItem, "id" | "publishedAt" | "status" | "isRead">,
+  ): Promise<NewsItem> {
+    const resp = await apiFetch(`${API_BASE}/news`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify(item),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Nachricht konnte nicht erstellt werden");
@@ -877,7 +1143,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async approveNews(id: string): Promise<NewsItem> {
-    const resp = await apiFetch(`${API_BASE}/news/${id}/approve`, { method: "POST", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/news/${id}/approve`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Nachricht konnte nicht genehmigt werden");
@@ -886,7 +1155,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async signupNews(id: string): Promise<NewsItem> {
-    const resp = await apiFetch(`${API_BASE}/news/${id}/signup`, { method: "POST", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/news/${id}/signup`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Anmeldung fehlgeschlagen");
@@ -895,7 +1167,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async unsignNews(id: string): Promise<NewsItem> {
-    const resp = await apiFetch(`${API_BASE}/news/${id}/unsign`, { method: "POST", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/news/${id}/unsign`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Abmeldung fehlgeschlagen");
@@ -905,17 +1180,25 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
 
   async setMeetingNotify(id: string, enabled: boolean): Promise<NewsItem> {
     const resp = await apiFetch(`${API_BASE}/news/${id}/meeting-notify`, {
-      method: "POST", headers: headers(), body: JSON.stringify({ enabled }),
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ enabled }),
     });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Einstellung konnte nicht gespeichert werden");
+      throw new Error(
+        data.error ?? "Einstellung konnte nicht gespeichert werden",
+      );
     }
     return resp.json();
   },
 
   async rejectNews(id: string, reason: string): Promise<NewsItem> {
-    const resp = await apiFetch(`${API_BASE}/news/${id}/reject`, { method: "POST", headers: headers(), body: JSON.stringify({ reason }) });
+    const resp = await apiFetch(`${API_BASE}/news/${id}/reject`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ reason }),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Nachricht konnte nicht abgelehnt werden");
@@ -923,8 +1206,15 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return resp.json();
   },
 
-  async editNews(id: string, data: { title: string; summary: string; content: string }): Promise<NewsItem> {
-    const resp = await apiFetch(`${API_BASE}/news/${id}`, { method: "PATCH", headers: headers(), body: JSON.stringify(data) });
+  async editNews(
+    id: string,
+    data: { title: string; summary: string; content: string },
+  ): Promise<NewsItem> {
+    const resp = await apiFetch(`${API_BASE}/news/${id}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify(data),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Nachricht konnte nicht bearbeitet werden");
@@ -933,7 +1223,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async deleteNews(id: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/news/${id}`, { method: "DELETE", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/news/${id}`, {
+      method: "DELETE",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Nachricht konnte nicht gelöscht werden");
@@ -941,23 +1234,37 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async markNewsRead(id: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/news/${id}/read`, { method: "POST", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/news/${id}/read`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Nachricht konnte nicht als gelesen markiert werden");
+      throw new Error(
+        data.error ?? "Nachricht konnte nicht als gelesen markiert werden",
+      );
     }
   },
 
   async markAllNewsRead(): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/news/read-all`, { method: "POST", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/news/read-all`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Nachrichten konnten nicht als gelesen markiert werden");
+      throw new Error(
+        data.error ?? "Nachrichten konnten nicht als gelesen markiert werden",
+      );
     }
   },
 
   async reportNews(id: string, reason: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/news/${id}/report`, { method: "POST", headers: headers(), body: JSON.stringify({ reason }) });
+    const resp = await apiFetch(`${API_BASE}/news/${id}/report`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ reason }),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Beitrag konnte nicht gemeldet werden");
@@ -965,7 +1272,9 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async getNewsReports(): Promise<NewsReportItem[]> {
-    const resp = await apiFetch(`${API_BASE}/news/reports`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/news/reports`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Meldungen konnten nicht geladen werden");
@@ -973,18 +1282,240 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return resp.json();
   },
 
-  async resolveNewsReport(reportId: string, action: "none" | "news_rejected"): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/news/reports/${reportId}/resolve`, {
-      method: "POST", headers: headers(), body: JSON.stringify({ action }),
-    });
+  async resolveNewsReport(
+    reportId: string,
+    action: "none" | "news_rejected" | "content_removed",
+  ): Promise<void> {
+    const resp = await apiFetch(
+      `${API_BASE}/news/reports/${reportId}/resolve`,
+      {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ action }),
+      },
+    );
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Meldung konnte nicht abgearbeitet werden");
     }
   },
 
+  // --- Antworten auf News-Beitraege ---
+  async getNewsReplies(id: string): Promise<NewsReplyItem[]> {
+    const resp = await apiFetch(`${API_BASE}/news/${id}/replies`, {
+      headers: headers(),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Antworten konnten nicht geladen werden");
+    }
+    return resp.json();
+  },
+
+  async createNewsReply(id: string, content: string): Promise<NewsReplyItem> {
+    const resp = await apiFetch(`${API_BASE}/news/${id}/replies`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ content }),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Antwort konnte nicht gesendet werden");
+    }
+    return resp.json();
+  },
+
+  async deleteNewsReply(replyId: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/news/replies/${replyId}`, {
+      method: "DELETE",
+      headers: headers(),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Antwort konnte nicht entfernt werden");
+    }
+  },
+
+  async reportNewsReply(replyId: string, reason: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/news/replies/${replyId}/report`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ reason }),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Antwort konnte nicht gemeldet werden");
+    }
+  },
+
+  // --- Dienstgruppen-Chat ---
+  async getChatGroups(): Promise<ChatGroupItem[]> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups`, {
+      headers: headers(),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Chatgruppen konnten nicht geladen werden");
+    }
+    return resp.json();
+  },
+
+  async createChatGroup(
+    title: string,
+    memberIds?: string[],
+  ): Promise<ChatGroupItem> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ title, memberIds: memberIds ?? [] }),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Chatgruppe konnte nicht erstellt werden");
+    }
+    return resp.json();
+  },
+
+  async deleteChatGroup(id: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${id}`, {
+      method: "DELETE",
+      headers: headers(),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Chatgruppe konnte nicht geloescht werden");
+    }
+  },
+
+  async joinChatGroup(id: string): Promise<ChatGroupItem> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${id}/join`, {
+      method: "POST",
+      headers: headers(),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Beitritt fehlgeschlagen");
+    }
+    return resp.json();
+  },
+
+  async leaveChatGroup(id: string): Promise<ChatGroupItem> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${id}/leave`, {
+      method: "POST",
+      headers: headers(),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Austritt fehlgeschlagen");
+    }
+    return resp.json();
+  },
+
+  async setChatGroupMuted(groupId: string, muted: boolean): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${groupId}/mute`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ muted }),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(
+        data.error ?? "Stummschaltung konnte nicht gespeichert werden",
+      );
+    }
+  },
+
+  async addChatGroupMember(
+    groupId: string,
+    userId: string,
+  ): Promise<ChatGroupItem> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${groupId}/members`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ userId }),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(
+        data.error ?? "Mitglied konnte nicht hinzugefuegt werden",
+      );
+    }
+    return resp.json();
+  },
+
+  async removeChatGroupMember(
+    groupId: string,
+    userId: string,
+  ): Promise<ChatGroupItem> {
+    const resp = await apiFetch(
+      `${API_BASE}/chat/groups/${groupId}/members/${userId}`,
+      { method: "DELETE", headers: headers() },
+    );
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Mitglied konnte nicht entfernt werden");
+    }
+    return resp.json();
+  },
+
+  async getChatMessages(groupId: string): Promise<ChatMessageItem[]> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${groupId}/messages`, {
+      headers: headers(),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Nachrichten konnten nicht geladen werden");
+    }
+    return resp.json();
+  },
+
+  async sendChatMessage(
+    groupId: string,
+    content: string,
+  ): Promise<ChatMessageItem> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${groupId}/messages`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ content }),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Nachricht konnte nicht gesendet werden");
+    }
+    return resp.json();
+  },
+
+  async deleteChatMessage(messageId: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/chat/messages/${messageId}`, {
+      method: "DELETE",
+      headers: headers(),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Nachricht konnte nicht entfernt werden");
+    }
+  },
+
+  async reportChatMessage(messageId: string, reason: string): Promise<void> {
+    const resp = await apiFetch(
+      `${API_BASE}/chat/messages/${messageId}/report`,
+      {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ reason }),
+      },
+    );
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Nachricht konnte nicht gemeldet werden");
+    }
+  },
+
   async blockUser(id: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/users/${id}/block`, { method: "POST", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/users/${id}/block`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Nutzer konnte nicht gesperrt werden");
@@ -992,7 +1523,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async unblockUser(id: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/users/${id}/block`, { method: "DELETE", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/users/${id}/block`, {
+      method: "DELETE",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Sperre konnte nicht aufgehoben werden");
@@ -1000,10 +1534,14 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async getBlockedUsers(): Promise<BlockedUserItem[]> {
-    const resp = await apiFetch(`${API_BASE}/users/blocked`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/users/blocked`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Blockierte Nutzer konnten nicht geladen werden");
+      throw new Error(
+        data.error ?? "Blockierte Nutzer konnten nicht geladen werden",
+      );
     }
     return resp.json();
   },
@@ -1031,12 +1569,16 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       body: JSON.stringify(m),
     });
     const data = await resp.json();
-    if (!resp.ok) throw new Error(data.error ?? "Einsatz konnte nicht erstellt werden");
+    if (!resp.ok)
+      throw new Error(data.error ?? "Einsatz konnte nicht erstellt werden");
     return data as Mission;
   },
 
   async acceptMission(id: string): Promise<Mission> {
-    const resp = await apiFetch(`${API_BASE}/missions/${id}/accept`, { method: "POST", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/missions/${id}/accept`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Einsatz konnte nicht angenommen werden");
@@ -1045,7 +1587,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async rejectMission(id: string): Promise<Mission> {
-    const resp = await apiFetch(`${API_BASE}/missions/${id}/reject`, { method: "POST", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/missions/${id}/reject`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Einsatz konnte nicht abgelehnt werden");
@@ -1053,8 +1598,11 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return resp.json();
   },
 
-    async dismissMission(id: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/missions/${id}/dismiss`, { method: "POST", headers: headers() });
+  async dismissMission(id: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/missions/${id}/dismiss`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Konnte Einsatz nicht ausblenden");
@@ -1065,50 +1613,83 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const resp = await apiFetch(`${API_BASE}/loa`, { headers: headers() });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Abwesenheitsanträge konnten nicht geladen werden");
+      throw new Error(
+        data.error ?? "Abwesenheitsanträge konnten nicht geladen werden",
+      );
     }
     return resp.json();
   },
 
-  async createLOA(req: Omit<LOARequest, "id" | "createdAt" | "status">): Promise<LOARequest> {
-    const resp = await apiFetch(`${API_BASE}/loa`, { method: "POST", headers: headers(), body: JSON.stringify(req) });
+  async createLOA(
+    req: Omit<LOARequest, "id" | "createdAt" | "status">,
+  ): Promise<LOARequest> {
+    const resp = await apiFetch(`${API_BASE}/loa`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify(req),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Abwesenheitsantrag konnte nicht erstellt werden");
+      throw new Error(
+        data.error ?? "Abwesenheitsantrag konnte nicht erstellt werden",
+      );
     }
     return resp.json();
   },
 
   async approveLOA(id: string, note?: string): Promise<LOARequest> {
-    const resp = await apiFetch(`${API_BASE}/loa/${id}/approve`, { method: "POST", headers: headers(), body: JSON.stringify({ note }) });
+    const resp = await apiFetch(`${API_BASE}/loa/${id}/approve`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ note }),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Abwesenheitsantrag konnte nicht genehmigt werden");
+      throw new Error(
+        data.error ?? "Abwesenheitsantrag konnte nicht genehmigt werden",
+      );
     }
     return resp.json();
   },
 
   async rejectLOA(id: string, reason: string): Promise<LOARequest> {
-    const resp = await apiFetch(`${API_BASE}/loa/${id}/reject`, { method: "POST", headers: headers(), body: JSON.stringify({ reason }) });
+    const resp = await apiFetch(`${API_BASE}/loa/${id}/reject`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ reason }),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Abwesenheitsantrag konnte nicht abgelehnt werden");
+      throw new Error(
+        data.error ?? "Abwesenheitsantrag konnte nicht abgelehnt werden",
+      );
     }
     return resp.json();
   },
 
   async appealLOA(id: string, appealNote: string): Promise<LOARequest> {
-    const resp = await apiFetch(`${API_BASE}/loa/${id}/appeal`, { method: "POST", headers: headers(), body: JSON.stringify({ appealNote }) });
+    const resp = await apiFetch(`${API_BASE}/loa/${id}/appeal`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ appealNote }),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Abwesenheitsantrag konnte nicht eingelegt werden");
+      throw new Error(
+        data.error ?? "Abwesenheitsantrag konnte nicht eingelegt werden",
+      );
     }
     return resp.json();
   },
 
   async getShifts(from?: string, to?: string): Promise<Shift[]> {
-    const qs = from && to ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` : "";
-    const resp = await apiFetch(`${API_BASE}/roster${qs}`, { headers: headers() });
+    const qs =
+      from && to
+        ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+        : "";
+    const resp = await apiFetch(`${API_BASE}/roster${qs}`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Dienstplan konnte nicht geladen werden");
@@ -1123,7 +1704,11 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     endsAt: string;
     memberIds: string[];
   }): Promise<Shift> {
-    const resp = await apiFetch(`${API_BASE}/roster`, { method: "POST", headers: headers(), body: JSON.stringify(input) });
+    const resp = await apiFetch(`${API_BASE}/roster`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify(input),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Schicht konnte nicht angelegt werden");
@@ -1133,9 +1718,18 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
 
   async updateShift(
     id: string,
-    input: Partial<{ title: string; location: string | null; startsAt: string; endsAt: string }>,
+    input: Partial<{
+      title: string;
+      location: string | null;
+      startsAt: string;
+      endsAt: string;
+    }>,
   ): Promise<Shift> {
-    const resp = await apiFetch(`${API_BASE}/roster/${id}`, { method: "PATCH", headers: headers(), body: JSON.stringify(input) });
+    const resp = await apiFetch(`${API_BASE}/roster/${id}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify(input),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Schicht konnte nicht geändert werden");
@@ -1144,7 +1738,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async deleteShift(id: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/roster/${id}`, { method: "DELETE", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/roster/${id}`, {
+      method: "DELETE",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Schicht konnte nicht gelöscht werden");
@@ -1152,7 +1749,11 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async addShiftMember(id: string, userId: string): Promise<Shift> {
-    const resp = await apiFetch(`${API_BASE}/roster/${id}/members`, { method: "POST", headers: headers(), body: JSON.stringify({ userId }) });
+    const resp = await apiFetch(`${API_BASE}/roster/${id}/members`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ userId }),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Mitglied konnte nicht hinzugefügt werden");
@@ -1161,7 +1762,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async removeShiftMember(id: string, userId: string): Promise<Shift> {
-    const resp = await apiFetch(`${API_BASE}/roster/${id}/members/${encodeURIComponent(userId)}`, { method: "DELETE", headers: headers() });
+    const resp = await apiFetch(
+      `${API_BASE}/roster/${id}/members/${encodeURIComponent(userId)}`,
+      { method: "DELETE", headers: headers() },
+    );
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Mitglied konnte nicht entfernt werden");
@@ -1171,7 +1775,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
 
   /** Schicht selbst uebernehmen (POST /roster/:id/join). */
   async joinShift(id: string): Promise<Shift> {
-    const resp = await apiFetch(`${API_BASE}/roster/${id}/join`, { method: "POST", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/roster/${id}/join`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Schicht konnte nicht übernommen werden");
@@ -1181,7 +1788,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
 
   /** Schicht selbst verlassen (POST /roster/:id/leave). */
   async leaveShift(id: string): Promise<Shift> {
-    const resp = await apiFetch(`${API_BASE}/roster/${id}/leave`, { method: "POST", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/roster/${id}/leave`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Schicht konnte nicht verlassen werden");
@@ -1190,19 +1800,29 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async getNotifications(): Promise<NotificationItem[]> {
-    const resp = await apiFetch(`${API_BASE}/notifications`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/notifications`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Benachrichtigungen konnten nicht geladen werden");
+      throw new Error(
+        data.error ?? "Benachrichtigungen konnten nicht geladen werden",
+      );
     }
     return resp.json();
   },
 
   async markAllNotificationsRead(): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/notifications/read-all`, { method: "POST", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/notifications/read-all`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Benachrichtigungen konnten nicht als gelesen markiert werden");
+      throw new Error(
+        data.error ??
+          "Benachrichtigungen konnten nicht als gelesen markiert werden",
+      );
     }
   },
 
@@ -1216,7 +1836,9 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Benachrichtigungen konnten nicht geloescht werden");
+      throw new Error(
+        data.error ?? "Benachrichtigungen konnten nicht geloescht werden",
+      );
     }
     const data = await resp.json().catch(() => ({}));
     return typeof data.deleted === "number" ? data.deleted : ids.length;
@@ -1232,10 +1854,16 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async updateDutyStatus(status: DutyStatus["status"]): Promise<DutyStatus> {
-    const resp = await apiFetch(`${API_BASE}/status`, { method: "POST", headers: headers(), body: JSON.stringify({ status }) });
+    const resp = await apiFetch(`${API_BASE}/status`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ status }),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Dienststatus konnte nicht aktualisiert werden");
+      throw new Error(
+        data.error ?? "Dienststatus konnte nicht aktualisiert werden",
+      );
     }
     return resp.json();
   },
@@ -1259,56 +1887,88 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async getPermissionCatalog(): Promise<PermissionDef[]> {
-    const resp = await apiFetch(`${API_BASE}/roles/permissions`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/roles/permissions`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Berechtigungen konnten nicht geladen werden");
+      throw new Error(
+        data.error ?? "Berechtigungen konnten nicht geladen werden",
+      );
     }
     return resp.json();
   },
 
   async getRolePermissions(roleId: string): Promise<string[]> {
-    const resp = await apiFetch(`${API_BASE}/roles/${roleId}/permissions`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/roles/${roleId}/permissions`, {
+      headers: headers(),
+    });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Berechtigungen der Rolle konnten nicht geladen werden");
+    if (!resp.ok)
+      throw new Error(
+        data.error ?? "Berechtigungen der Rolle konnten nicht geladen werden",
+      );
     return data.permissions ?? [];
   },
 
-  async setRolePermissions(roleId: string, permissions: string[]): Promise<string[]> {
+  async setRolePermissions(
+    roleId: string,
+    permissions: string[],
+  ): Promise<string[]> {
     const resp = await apiFetch(`${API_BASE}/roles/${roleId}/permissions`, {
       method: "PUT",
       headers: headers(),
       body: JSON.stringify({ permissions }),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Berechtigungen konnten nicht gespeichert werden");
+    if (!resp.ok)
+      throw new Error(
+        data.error ?? "Berechtigungen konnten nicht gespeichert werden",
+      );
     return data.permissions ?? [];
   },
 
-  async createRole(input: { key: string; displayName: string; displayNameEn?: string; color?: string }): Promise<{ id: string; key: string }> {
+  async createRole(input: {
+    key: string;
+    displayName: string;
+    displayNameEn?: string;
+    color?: string;
+  }): Promise<{ id: string; key: string }> {
     const resp = await apiFetch(`${API_BASE}/roles`, {
       method: "POST",
       headers: headers(),
       body: JSON.stringify(input),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Rolle konnte nicht angelegt werden");
+    if (!resp.ok)
+      throw new Error(data.error ?? "Rolle konnte nicht angelegt werden");
     return data;
   },
 
-  async updateRole(id: string, input: { displayName?: string; displayNameEn?: string | null; color?: string | null }): Promise<{ id: string }> {
+  async updateRole(
+    id: string,
+    input: {
+      displayName?: string;
+      displayNameEn?: string | null;
+      color?: string | null;
+    },
+  ): Promise<{ id: string }> {
     const resp = await apiFetch(`${API_BASE}/roles/${id}`, {
       method: "PATCH",
       headers: headers(),
       body: JSON.stringify(input),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Rolle konnte nicht geaendert werden");
+    if (!resp.ok)
+      throw new Error(data.error ?? "Rolle konnte nicht geaendert werden");
     return data;
   },
 
   async deleteRole(id: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/roles/${id}`, { method: "DELETE", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/roles/${id}`, {
+      method: "DELETE",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Rolle konnte nicht geloescht werden");
@@ -1316,16 +1976,22 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async getOnDutyUsers(): Promise<User[]> {
-    const resp = await apiFetch(`${API_BASE}/status/on-duty`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/status/on-duty`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Benutzer im Dienst konnten nicht geladen werden");
+      throw new Error(
+        data.error ?? "Benutzer im Dienst konnten nicht geladen werden",
+      );
     }
     return resp.json();
   },
 
   async getMyActivity(): Promise<MissionActivityLog[]> {
-    const resp = await apiFetch(`${API_BASE}/activity/my`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/activity/my`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Aktivitäten konnten nicht geladen werden");
@@ -1334,28 +2000,40 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async getUserActivity(userId: string): Promise<MissionActivityLog[]> {
-    const resp = await apiFetch(`${API_BASE}/activity/user/${userId}`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/activity/user/${userId}`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Benutzeraktivitäten konnten nicht geladen werden");
+      throw new Error(
+        data.error ?? "Benutzeraktivitäten konnten nicht geladen werden",
+      );
     }
     return resp.json();
   },
 
   async getActivityUsers(): Promise<ActivitySummary[]> {
-    const resp = await apiFetch(`${API_BASE}/activity/users`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/activity/users`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Benutzerübersicht konnte nicht geladen werden");
+      throw new Error(
+        data.error ?? "Benutzerübersicht konnte nicht geladen werden",
+      );
     }
     return resp.json();
   },
 
   async getPendingUsers(): Promise<User[]> {
-    const resp = await apiFetch(`${API_BASE}/users/pending`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/users/pending`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Ausstehende Benutzer konnten nicht geladen werden");
+      throw new Error(
+        data.error ?? "Ausstehende Benutzer konnten nicht geladen werden",
+      );
     }
     return resp.json();
   },
@@ -1368,7 +2046,9 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Benutzer konnte nicht freigeschaltet werden");
+      throw new Error(
+        data.error ?? "Benutzer konnte nicht freigeschaltet werden",
+      );
     }
     return resp.json();
   },
@@ -1387,26 +2067,38 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   /** Korrigiert den Namen eines fremden Kontos (PATCH /users/:id/profile, users.correct_profile). */
-  async correctUserProfile(id: string, firstName: string, lastName: string): Promise<User> {
+  async correctUserProfile(
+    id: string,
+    firstName: string,
+    lastName: string,
+  ): Promise<User> {
     const resp = await apiFetch(`${API_BASE}/users/${id}/profile`, {
       method: "PATCH",
       headers: headers(),
       body: JSON.stringify({ firstName, lastName }),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Profil konnte nicht korrigiert werden");
+    if (!resp.ok)
+      throw new Error(data.error ?? "Profil konnte nicht korrigiert werden");
     return data;
   },
 
   async deleteUser(id: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/users/${id}`, { method: "DELETE", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/users/${id}`, {
+      method: "DELETE",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Benutzer konnte nicht gelöscht werden");
     }
   },
 
-  async registerDeviceToken(token: string, platform: "ios" | "android" | "web", deviceId?: string): Promise<void> {
+  async registerDeviceToken(
+    token: string,
+    platform: "ios" | "android" | "web",
+    deviceId?: string,
+  ): Promise<void> {
     const resp = await apiFetch(`${API_BASE}/notifications/register-device`, {
       method: "POST",
       headers: headers(),
@@ -1414,7 +2106,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     });
     if (!resp.ok) {
       console.error("Failed to register device token");
-      console.warn("Fehler", "Push-Benachrichtigungen konnten nicht aktiviert werden.");
+      console.warn(
+        "Fehler",
+        "Push-Benachrichtigungen konnten nicht aktiviert werden.",
+      );
     }
   },
 
@@ -1426,26 +2121,38 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     });
     if (!resp.ok) {
       console.error("Failed to unregister device token");
-      console.warn("Fehler", "Push-Benachrichtigungen konnten nicht deaktiviert werden.");
+      console.warn(
+        "Fehler",
+        "Push-Benachrichtigungen konnten nicht deaktiviert werden.",
+      );
     }
   },
 
-  async getIncidentReports(params?: { missionId?: string; mine?: boolean }): Promise<IncidentReport[]> {
+  async getIncidentReports(params?: {
+    missionId?: string;
+    mine?: boolean;
+  }): Promise<IncidentReport[]> {
     const query = new URLSearchParams();
     if (params?.missionId) query.set("missionId", params.missionId);
     if (params?.mine) query.set("mine", "true");
     const qs = query.toString() ? `?${query}` : "";
-    const resp = await apiFetch(`${API_BASE}/incident-reports${qs}`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/incident-reports${qs}`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Protokolle konnten nicht geladen werden");
     }
     const rows = await resp.json();
-    return Promise.all(rows.map((r: EncryptedReportRow) => decryptReport(r))) as Promise<IncidentReport[]>;
+    return Promise.all(
+      rows.map((r: EncryptedReportRow) => decryptReport(r)),
+    ) as Promise<IncidentReport[]>;
   },
 
   async getIncidentReport(id: string): Promise<IncidentReport> {
-    const resp = await apiFetch(`${API_BASE}/incident-reports/${id}`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/incident-reports/${id}`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Protokoll konnte nicht geladen werden");
@@ -1453,12 +2160,19 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return decryptReport(await resp.json()) as Promise<IncidentReport>;
   },
 
-  async createIncidentReport(data: Partial<IncidentReport>): Promise<IncidentReport> {
-    const { contentEncrypted, contentKeyVersion, metadata } = await encryptReportPayload({ ...data });
+  async createIncidentReport(
+    data: Partial<IncidentReport>,
+  ): Promise<IncidentReport> {
+    const { contentEncrypted, contentKeyVersion, metadata } =
+      await encryptReportPayload({ ...data });
     const resp = await apiFetch(`${API_BASE}/incident-reports`, {
       method: "POST",
       headers: headers(),
-      body: JSON.stringify({ ...metadata, contentEncrypted, contentKeyVersion }),
+      body: JSON.stringify({
+        ...metadata,
+        contentEncrypted,
+        contentKeyVersion,
+      }),
     });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
@@ -1467,16 +2181,26 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return decryptReport(await resp.json()) as Promise<IncidentReport>;
   },
 
-  async updateIncidentReport(id: string, data: Partial<IncidentReport>): Promise<IncidentReport> {
-    const { contentEncrypted, contentKeyVersion, metadata } = await encryptReportPayload({ ...data });
+  async updateIncidentReport(
+    id: string,
+    data: Partial<IncidentReport>,
+  ): Promise<IncidentReport> {
+    const { contentEncrypted, contentKeyVersion, metadata } =
+      await encryptReportPayload({ ...data });
     const resp = await apiFetch(`${API_BASE}/incident-reports/${id}`, {
       method: "PUT",
       headers: headers(),
-      body: JSON.stringify({ ...metadata, contentEncrypted, contentKeyVersion }),
+      body: JSON.stringify({
+        ...metadata,
+        contentEncrypted,
+        contentKeyVersion,
+      }),
     });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
-      throw new Error(err.error ?? "Protokoll konnte nicht aktualisiert werden");
+      throw new Error(
+        err.error ?? "Protokoll konnte nicht aktualisiert werden",
+      );
     }
     return decryptReport(await resp.json()) as Promise<IncidentReport>;
   },
@@ -1501,16 +2225,24 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const user = useAppStore.getState().user;
     const addendum = {
       authorId: user?.id ?? "",
-      authorName: `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim() || "?",
+      authorName:
+        `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim() || "?",
       text,
       createdAt: new Date().toISOString(),
     };
     const addenda = [...(current.addenda ?? []), addendum];
-    const { contentEncrypted, contentKeyVersion } = await encryptReportPayload({ ...current, addenda });
+    const { contentEncrypted, contentKeyVersion } = await encryptReportPayload({
+      ...current,
+      addenda,
+    });
     const resp = await apiFetch(`${API_BASE}/incident-reports/${id}/addendum`, {
       method: "POST",
       headers: headers(),
-      body: JSON.stringify({ contentEncrypted, contentKeyVersion, updatedAt: current.updatedAt }),
+      body: JSON.stringify({
+        contentEncrypted,
+        contentKeyVersion,
+        updatedAt: current.updatedAt,
+      }),
     });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
@@ -1545,12 +2277,16 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const resp = await apiFetch(`${API_BASE}/exports`, { headers: headers() });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Export-Einstellungen konnten nicht geladen werden");
+      throw new Error(
+        data.error ?? "Export-Einstellungen konnten nicht geladen werden",
+      );
     }
     return resp.json();
   },
 
-  async setExportInterval(interval: "semiannual" | "annual" | "five_years"): Promise<void> {
+  async setExportInterval(
+    interval: "semiannual" | "annual" | "five_years",
+  ): Promise<void> {
     const resp = await apiFetch(`${API_BASE}/exports`, {
       method: "PATCH",
       headers: headers(),
@@ -1558,17 +2294,24 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Intervall konnte nicht gespeichert werden");
+      throw new Error(
+        data.error ?? "Intervall konnte nicht gespeichert werden",
+      );
     }
   },
 
-  async createExport(): Promise<{ id: string; reportCount: number; status: string }> {
+  async createExport(): Promise<{
+    id: string;
+    reportCount: number;
+    status: string;
+  }> {
     const resp = await apiFetch(`${API_BASE}/exports`, {
       method: "POST",
       headers: headers(),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Export konnte nicht erstellt werden");
+    if (!resp.ok)
+      throw new Error(data.error ?? "Export konnte nicht erstellt werden");
     return data;
   },
 
@@ -1577,8 +2320,15 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
    * Client nach der lokalen Entschluesselung; erst die Bestaetigung loescht
    * die exportierten Protokolle vom Server.
    */
-  async getExportBundle(id: string): Promise<{ id: string; fromAt: string | null; toAt: string; reports: IncidentReport[] }> {
-    const resp = await apiFetch(`${API_BASE}/exports/${id}/bundle`, { headers: headers() });
+  async getExportBundle(id: string): Promise<{
+    id: string;
+    fromAt: string | null;
+    toAt: string;
+    reports: IncidentReport[];
+  }> {
+    const resp = await apiFetch(`${API_BASE}/exports/${id}/bundle`, {
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Export konnte nicht geladen werden");
@@ -1586,12 +2336,24 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const bundle = await resp.json();
     // Strikt: Nicht entschluesselbare Protokolle duerfen den Export nicht
     // bestaetigbar machen (der Server wuerde sie sonst loeschen).
-    const reports = await Promise.all((bundle.reports ?? []).map((r: EncryptedReportRow) => decryptReport(r, true)));
-    return { id: bundle.id, fromAt: bundle.fromAt ?? null, toAt: bundle.toAt, reports };
+    const reports = await Promise.all(
+      (bundle.reports ?? []).map((r: EncryptedReportRow) =>
+        decryptReport(r, true),
+      ),
+    );
+    return {
+      id: bundle.id,
+      fromAt: bundle.fromAt ?? null,
+      toAt: bundle.toAt,
+      reports,
+    };
   },
 
   async confirmExport(id: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/exports/${id}/confirm`, { method: "POST", headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/exports/${id}/confirm`, {
+      method: "POST",
+      headers: headers(),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Export konnte nicht bestätigt werden");
@@ -1607,18 +2369,29 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     saltEnc?: string;
     keyVersion?: number;
   }> {
-    const resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
+    const resp = await apiFetch(`${API_BASE}/crypto/key`, {
+      headers: headers(),
+    });
     return resp.json().catch(() => ({ hasKeypair: false }));
   },
 
-  async listSchoolPublicKeys(): Promise<{ userId: string; publicKey: string }[]> {
-    const resp = await apiFetch(`${API_BASE}/crypto/keys`, { headers: headers() });
+  async listSchoolPublicKeys(): Promise<
+    { userId: string; publicKey: string }[]
+  > {
+    const resp = await apiFetch(`${API_BASE}/crypto/keys`, {
+      headers: headers(),
+    });
     const data = await resp.json().catch(() => ({}));
     return Array.isArray(data.keys) ? data.keys : [];
   },
 
-  async getMyDekWraps(): Promise<{ latestVersion: number | null; wraps: DekWrap[] }> {
-    const resp = await apiFetch(`${API_BASE}/crypto/dek`, { headers: headers() });
+  async getMyDekWraps(): Promise<{
+    latestVersion: number | null;
+    wraps: DekWrap[];
+  }> {
+    const resp = await apiFetch(`${API_BASE}/crypto/dek`, {
+      headers: headers(),
+    });
     return resp.json().catch(() => ({ latestVersion: null, wraps: [] }));
   },
 
@@ -1638,7 +2411,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       body: JSON.stringify({ wrappedDek, dekVersion: next }),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Datenschluessel konnte nicht angelegt werden");
+    if (!resp.ok)
+      throw new Error(
+        data.error ?? "Datenschluessel konnte nicht angelegt werden",
+      );
     dekCache.set(next, dek);
     return next;
   },
@@ -1650,7 +2426,9 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const { wraps } = await this.getMyDekWraps();
     const wrap = wraps[0];
     if (!wrap) throw new Error("Du hast selbst keinen Datenschluessel.");
-    const dek = dekCache.get(wrap.dekVersion) ?? (await keyManager.unwrapDek(wrap.wrappedDek, kp));
+    const dek =
+      dekCache.get(wrap.dekVersion) ??
+      (await keyManager.unwrapDek(wrap.wrappedDek, kp));
     dekCache.set(wrap.dekVersion, dek);
 
     const keys = await this.listSchoolPublicKeys();
@@ -1665,12 +2443,17 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const resp = await apiFetch(`${API_BASE}/crypto/dek/grant`, {
       method: "POST",
       headers: headers(),
-      body: JSON.stringify({ targetUserId, wrappedDek, dekVersion: wrap.dekVersion, recover }),
+      body: JSON.stringify({
+        targetUserId,
+        wrappedDek,
+        dekVersion: wrap.dekVersion,
+        recover,
+      }),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Zugriff konnte nicht freigegeben werden");
+    if (!resp.ok)
+      throw new Error(data.error ?? "Zugriff konnte nicht freigegeben werden");
   },
-
 };
 
 export default ApiService;

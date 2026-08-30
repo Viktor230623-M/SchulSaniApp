@@ -31,7 +31,13 @@ import {
   istDunklesThema,
   withAlpha,
 } from "@/constants/theme";
-import type { AppLanguage, NewsItem, NewsReportItem, NewsStatus } from "@/models";
+import type {
+  AppLanguage,
+  NewsItem,
+  NewsReplyItem,
+  NewsReportItem,
+  NewsStatus,
+} from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
@@ -129,9 +135,210 @@ interface NewsCardProps {
   onUnsign: (id: string) => void;
   onToggleNotify: (id: string, enabled: boolean) => void;
   onReport: (id: string) => void;
+  onReportReply: (replyId: string) => void;
   theme: ThemeColors;
   lang: AppLanguage;
   dunkel: boolean;
+}
+
+// Antworten auf einen Beitrag (Guideline 1.2: moderierte Nutzer-zu-Nutzer-
+// Kommunikation). Lädt den Verlauf beim ersten Aufklappen und hält den
+// Composer inline; Melden und Entfernen laufen über die Karte nach oben.
+function ReplySection({
+  item,
+  userId,
+  canModerate,
+  onReportReply,
+  theme,
+  lang,
+  dunkel,
+}: {
+  item: NewsItem;
+  userId: string | undefined;
+  canModerate: boolean;
+  onReportReply: (replyId: string) => void;
+  theme: ThemeColors;
+  lang: AppLanguage;
+  dunkel: boolean;
+}) {
+  const [replies, setReplies] = useState<NewsReplyItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (loaded || loading) return;
+    let active = true;
+    setLoading(true);
+    ApiService.getNewsReplies(item.id)
+      .then((data) => {
+        if (!active) return;
+        setReplies(data);
+        setLoaded(true);
+      })
+      .catch((err) => {
+        console.error("Failed to load replies:", err);
+        setLoaded(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [item.id, loaded, loading]);
+
+  async function handleSend() {
+    const content = draft.trim();
+    if (!content || sending || item.status !== "approved") return;
+    setSending(true);
+    try {
+      const created = await ApiService.createNewsReply(item.id, content);
+      setReplies((liste) => [...liste, created]);
+      setDraft("");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("common.error", lang),
+      );
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function handleRemove(reply: NewsReplyItem) {
+    const ok = await confirmAction({
+      title: t("news.replyRemoveConfirm", lang),
+      message: t("news.replyRemoveConfirmDesc", lang),
+      confirmLabel: t("common.delete", lang),
+      cancelLabel: t("common.cancel", lang),
+      destructive: true,
+    });
+    if (!ok) return;
+    setDeletingId(reply.id);
+    try {
+      await ApiService.deleteNewsReply(reply.id);
+      setReplies((liste) => liste.filter((r) => r.id !== reply.id));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      notify(
+        t("common.error", lang),
+        err instanceof Error ? err.message : t("common.error", lang),
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  return (
+    <View style={[styles.replySection, { borderTopColor: theme.cardBorder }]}>
+      {replies.length === 0 ? (
+        <Text style={[styles.replyEmpty, { color: theme.textTertiary }]}>
+          {t("news.replyEmpty", lang)}
+        </Text>
+      ) : (
+        replies.map((reply) => {
+          const canDelete = reply.isMine || canModerate;
+          const canReport = item.authorId !== reply.authorId && !reply.isMine;
+          return (
+            <View key={reply.id} style={styles.replyRow}>
+              <Text style={styles.replyMeta}>
+                <Text style={[styles.replyAuthor, { color: theme.text }]}>
+                  {reply.authorName ?? ""}{" "}
+                </Text>
+                <Text style={[styles.replyTime, { color: theme.textTertiary }]}>
+                  {new Date(reply.createdAt).toLocaleTimeString(
+                    lang === "de" ? "de-DE" : "en-GB",
+                    { hour: "2-digit", minute: "2-digit" },
+                  )}
+                </Text>
+              </Text>
+              <Text style={[styles.replyText, { color: theme.text }]}>
+                {reply.content}
+              </Text>
+              <View style={styles.replyActions}>
+                {canReport && reply.status === "visible" && (
+                  <Pressable
+                    onPress={() => onReportReply(reply.id)}
+                    hitSlop={8}
+                  >
+                    <Text
+                      style={[
+                        styles.replyAction,
+                        { color: theme.textTertiary },
+                      ]}
+                    >
+                      {t("news.replyReportBtn", lang)}
+                    </Text>
+                  </Pressable>
+                )}
+                {canDelete && (
+                  <Pressable
+                    onPress={() => handleRemove(reply)}
+                    disabled={deletingId === reply.id}
+                    hitSlop={8}
+                  >
+                    <Text style={[styles.replyAction, { color: theme.danger }]}>
+                      {t("news.replyRemove", lang)}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          );
+        })
+      )}
+      {item.status === "approved" && (
+        <View style={styles.replyComposer}>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder={t("news.replyPlaceholder", lang)}
+            placeholderTextColor={theme.textTertiary}
+            multiline
+            maxLength={1000}
+            style={[
+              styles.replyInput,
+              {
+                backgroundColor: theme.inputBackground,
+                borderColor: theme.inputBorder,
+                color: theme.text,
+              },
+            ]}
+          />
+          <Pressable
+            onPress={handleSend}
+            disabled={!draft.trim() || sending}
+            accessibilityRole="button"
+            style={[
+              styles.replySendBtn,
+              {
+                backgroundColor:
+                  !draft.trim() || sending
+                    ? theme.backgroundTertiary
+                    : theme.tint,
+              },
+            ]}
+          >
+            {sending ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <AppIcon
+                weight="bold"
+                sf="arrow.up.circle.fill"
+                ion="arrow-up-circle"
+                size={16}
+                color={!draft.trim() || sending ? theme.textTertiary : "#fff"}
+              />
+            )}
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
 }
 
 function NewsCard({
@@ -148,12 +355,14 @@ function NewsCard({
   onUnsign,
   onToggleNotify,
   onReport,
+  onReportReply,
   theme,
   lang,
   dunkel,
 }: NewsCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [showParticipants, setShowParticipants] = useState(false);
+  const [showReplies, setShowReplies] = useState(false);
   const cat = categoryConfig(item.category, theme.tint, lang);
   const canDelete = isOwner || canModerate;
   const canReport = item.status === "approved" && item.authorId !== userId;
@@ -462,6 +671,38 @@ function NewsCard({
             )}
           </Text>
           <View style={styles.footerActions}>
+            {item.status === "approved" && (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowReplies(!showReplies);
+                }}
+                style={({ pressed }) => [
+                  styles.smallBtnWrap,
+                  { opacity: pressed ? 0.85 : 1 },
+                ]}
+              >
+                <GlassSurface
+                  variant="segment"
+                  theme={theme}
+                  dunkel={dunkel}
+                  rand
+                  style={[
+                    styles.smallBtn,
+                    showReplies && styles.smallBtnActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.smallBtnText,
+                      { color: showReplies ? theme.tint : theme.textTertiary },
+                    ]}
+                  >
+                    {t("news.repliesShow", lang)}
+                  </Text>
+                </GlassSurface>
+              </Pressable>
+            )}
             {canReport && (
               <Pressable
                 onPress={() => onReport(item.id)}
@@ -477,7 +718,9 @@ function NewsCard({
                   rand
                   style={styles.smallBtn}
                 >
-                  <Text style={[styles.smallBtnText, { color: theme.textTertiary }]}>
+                  <Text
+                    style={[styles.smallBtnText, { color: theme.textTertiary }]}
+                  >
                     {t("news.report", lang)}
                   </Text>
                 </GlassSurface>
@@ -566,6 +809,17 @@ function NewsCard({
             )}
           </View>
         </View>
+        {showReplies && (
+          <ReplySection
+            item={item}
+            userId={userId}
+            canModerate={canModerate}
+            onReportReply={onReportReply}
+            theme={theme}
+            lang={lang}
+            dunkel={dunkel}
+          />
+        )}
       </GlassSurface>
     </Pressable>
   );
@@ -603,7 +857,10 @@ export default function NewsScreen() {
   const [rejectNewsId, setRejectNewsId] = useState<string | null>(null);
   const [rejectNewsReason, setRejectNewsReason] = useState("");
   // Melden (Guideline 1.2) + Report-Queue fuer Mods
-  const [reportNewsId, setReportNewsId] = useState<string | null>(null);
+  const [reportTarget, setReportTarget] = useState<{
+    kind: "news" | "reply";
+    id: string;
+  } | null>(null);
   const [reportReason, setReportReason] = useState("");
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const [showReports, setShowReports] = useState(false);
@@ -627,6 +884,16 @@ export default function NewsScreen() {
 
   const canModerate = has("news.moderate");
   const canReportView = has("news.report_view");
+
+  // Vortext einer Meldung in der Queue: je nach Inhaltsart Beitrags-, Antwort-
+  // oder Chatinhalt.
+  function meldeVorschau(item: NewsReportItem): string {
+    if (item.targetType === "reply")
+      return item.replyContent ?? t("news.reportsNoNews", lang);
+    if (item.targetType === "chat_message")
+      return item.chatContent ?? t("news.reportsNoNews", lang);
+    return item.newsTitle ?? t("news.reportsNoNews", lang);
+  }
 
   function dateWithTime(d: Date, ziffern: string): Date {
     const [h, m] = (zeitZuHHMM(ziffern) ?? "00:00").split(":").map(Number);
@@ -714,15 +981,24 @@ export default function NewsScreen() {
   }
 
   function handleReport(id: string) {
-    setReportNewsId(id);
+    setReportTarget({ kind: "news", id });
+    setReportReason("");
+  }
+
+  function handleReportReply(id: string) {
+    setReportTarget({ kind: "reply", id });
     setReportReason("");
   }
 
   async function handleReportSubmit() {
-    if (!reportNewsId || !reportReason.trim() || reportSubmitting) return;
+    if (!reportTarget || !reportReason.trim() || reportSubmitting) return;
     setReportSubmitting(true);
     try {
-      await ApiService.reportNews(reportNewsId, reportReason.trim());
+      if (reportTarget.kind === "news") {
+        await ApiService.reportNews(reportTarget.id, reportReason.trim());
+      } else {
+        await ApiService.reportNewsReply(reportTarget.id, reportReason.trim());
+      }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       notify(t("news.reportSuccess", lang));
     } catch (err) {
@@ -732,7 +1008,7 @@ export default function NewsScreen() {
       );
     } finally {
       setReportSubmitting(false);
-      setReportNewsId(null);
+      setReportTarget(null);
       setReportReason("");
     }
   }
@@ -753,12 +1029,22 @@ export default function NewsScreen() {
     }
   }
 
-  async function resolveReport(reportId: string, action: "none" | "news_rejected") {
+  // Entfernen-Aktion haengt an der Inhaltsart: einen News-Beitrag lehnt
+  // das Mod ab (news_rejected), eine Antwort oder Chat-Nachricht wird als
+  // Inhalt entfernt (content_removed).
+  async function resolveReport(
+    reportId: string,
+    action: "none" | "news_rejected" | "content_removed",
+  ) {
     const eintrag = newsReports.find((r) => r.id === reportId);
-    if (action === "news_rejected") {
+    if (action !== "none") {
       const ok = await confirmAction({
         title: t("news.reportsResolveRemove", lang),
-        message: eintrag?.newsTitle ?? t("news.reportsNoNews", lang),
+        message:
+          eintrag?.newsTitle ??
+          eintrag?.replyContent ??
+          eintrag?.chatContent ??
+          t("news.reportsNoNews", lang),
         confirmLabel: t("news.reportsResolveRemove", lang),
         cancelLabel: t("common.cancel", lang),
         destructive: true,
@@ -775,15 +1061,17 @@ export default function NewsScreen() {
             : r,
         ),
       );
-      if (action === "news_rejected" && eintrag) {
-        updateNewsItem(eintrag.newsId, {
+      if (action === "news_rejected" && eintrag?.targetType === "news") {
+        updateNewsItem(eintrag.targetId, {
           status: "rejected",
           rejectionReason: eintrag.reason,
         });
-        notify(t("news.reportsResolveRemoveDone", lang));
-      } else {
-        notify(t("news.reportsResolveKeepDone", lang));
       }
+      notify(
+        action === "none"
+          ? t("news.reportsResolveKeepDone", lang)
+          : t("news.reportsResolveRemoveDone", lang),
+      );
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
       notify(
@@ -1202,6 +1490,7 @@ export default function NewsScreen() {
             onUnsign={handleUnsign}
             onToggleNotify={handleToggleNotify}
             onReport={handleReport}
+            onReportReply={handleReportReply}
             theme={theme}
             lang={lang}
             dunkel={dunkel}
@@ -1209,7 +1498,6 @@ export default function NewsScreen() {
         )}
         showsVerticalScrollIndicator={false}
       />
-
       <ScreenHeader
         title={t("news.title", lang)}
         stil={kopfStil}
@@ -1227,7 +1515,12 @@ export default function NewsScreen() {
                 hitSlop={8}
               >
                 <View style={styles.iconBtn}>
-                  <AppIcon sf="flag" ion="flag-outline" size={20} color={theme.tint} />
+                  <AppIcon
+                    sf="flag"
+                    ion="flag-outline"
+                    size={20}
+                    color={theme.tint}
+                  />
                 </View>
               </Pressable>
             )}
@@ -1245,7 +1538,6 @@ export default function NewsScreen() {
           </>
         }
       />
-
       {/* Create Modal */}
       <Modal
         visible={showCreate}
@@ -1502,11 +1794,10 @@ export default function NewsScreen() {
             </Pressable>
           </KeyboardAwareScrollView>
         </View>
-      </Modal>
-
+      </Modal>{" "}
       {/* Report Modal (Melden) */}
       <Modal
-        visible={!!reportNewsId}
+        visible={!!reportTarget}
         animationType="slide"
         presentationStyle="formSheet"
       >
@@ -1518,9 +1809,11 @@ export default function NewsScreen() {
             ]}
           >
             <Text style={[styles.modalTitle, { color: theme.text }]}>
-              {t("news.reportTitle", lang)}
+              {reportTarget?.kind === "reply"
+                ? t("news.replyReportTitle", lang)
+                : t("news.reportTitle", lang)}
             </Text>
-            <Pressable onPress={() => setReportNewsId(null)}>
+            <Pressable onPress={() => setReportTarget(null)}>
               <AppIcon sf="xmark" ion="close" size={24} color={theme.text} />
             </Pressable>
           </View>
@@ -1531,7 +1824,11 @@ export default function NewsScreen() {
             <TextInput
               value={reportReason}
               onChangeText={setReportReason}
-              placeholder={t("news.reportReasonPlaceholder", lang)}
+              placeholder={
+                reportTarget?.kind === "reply"
+                  ? t("news.replyReportPlaceholder", lang)
+                  : t("news.reportReasonPlaceholder", lang)
+              }
               placeholderTextColor={theme.textTertiary}
               maxLength={500}
               multiline
@@ -1550,7 +1847,8 @@ export default function NewsScreen() {
             <Pressable
               onPress={handleReportSubmit}
               disabled={!reportReason.trim() || reportSubmitting}
-              style={[styles.submitBtn, { backgroundColor: theme.tint }]}>
+              style={[styles.submitBtn, { backgroundColor: theme.tint }]}
+            >
               {reportSubmitting ? (
                 <ActivityIndicator color="#fff" />
               ) : (
@@ -1562,7 +1860,6 @@ export default function NewsScreen() {
           </KeyboardAwareScrollView>
         </View>
       </Modal>
-
       {/* Report-Queue (Mods) */}
       <Modal
         visible={showReports}
@@ -1584,8 +1881,18 @@ export default function NewsScreen() {
             </Pressable>
           </View>
           {reportsLoading ? (
-            <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-              <GlassLoader size={120} color={theme.tint} dark={istDunklesThema(theme.background)} />
+            <View
+              style={{
+                flex: 1,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <GlassLoader
+                size={120}
+                color={theme.tint}
+                dark={istDunklesThema(theme.background)}
+              />
             </View>
           ) : (
             <FlatList
@@ -1594,7 +1901,9 @@ export default function NewsScreen() {
               contentContainerStyle={{ padding: 20, gap: 12 }}
               keyboardShouldPersistTaps="handled"
               ListEmptyComponent={
-                <Text style={[styles.reportsEmpty, { color: theme.textTertiary }]}>
+                <Text
+                  style={[styles.reportsEmpty, { color: theme.textTertiary }]}
+                >
                   {t("news.reportsEmpty", lang)}
                 </Text>
               }
@@ -1607,18 +1916,24 @@ export default function NewsScreen() {
                 >
                   <View style={styles.reportsHeadRow}>
                     <Text
-                      style={[styles.reportsTitle, { color: theme.text }]
-                      }
+                      style={[styles.reportsTitle, { color: theme.text }]}
                       numberOfLines={1}
                     >
-                      {item.newsTitle ?? t("news.reportsNoNews", lang)}
+                      {item.targetType === "reply"
+                        ? t("news.replyReportBtn", lang)
+                        : item.targetType === "chat_message"
+                          ? t("chat.reportTitle", lang)
+                          : ""}{" "}
+                      {meldeVorschau(item)}
                     </Text>
                     <Text
                       style={[
                         styles.reportsState,
                         {
                           color:
-                            item.status === "open" ? "#F97316" : theme.textTertiary,
+                            item.status === "open"
+                              ? "#F97316"
+                              : theme.textTertiary,
                         },
                       ]}
                     >
@@ -1630,10 +1945,19 @@ export default function NewsScreen() {
                   <Text style={[styles.reportsReason, { color: theme.text }]}>
                     {item.reason}
                   </Text>
-                  <Text style={[styles.reportsMeta, { color: theme.textTertiary }]}>
+                  <Text
+                    style={[styles.reportsMeta, { color: theme.textTertiary }]}
+                  >
                     {item.reporter
-                      ? t("news.reportsFrom", lang).replace("{name}", item.reporter)
-                      : ""}{' '}· {new Date(item.createdAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB")}
+                      ? t("news.reportsFrom", lang).replace(
+                          "{name}",
+                          item.reporter,
+                        )
+                      : ""}{" "}
+                    ·{" "}
+                    {new Date(item.createdAt).toLocaleDateString(
+                      lang === "de" ? "de-DE" : "en-GB",
+                    )}
                   </Text>
                   {item.status === "open" && (
                     <View style={styles.resolveRow}>
@@ -1649,14 +1973,23 @@ export default function NewsScreen() {
                           },
                         ]}
                       >
-                        <Text style={[styles.resolveBtnText, { color: theme.text }]}>
+                        <Text
+                          style={[styles.resolveBtnText, { color: theme.text }]}
+                        >
                           {t("news.reportsResolveKeep", lang)}
                         </Text>
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"
                         disabled={resolvingId === item.id}
-                        onPress={() => resolveReport(item.id, "news_rejected")}
+                        onPress={() =>
+                          resolveReport(
+                            item.id,
+                            item.targetType === "news"
+                              ? "news_rejected"
+                              : "content_removed",
+                          )
+                        }
                         style={({ pressed }) => [
                           styles.resolveBtn,
                           {
@@ -1668,7 +2001,12 @@ export default function NewsScreen() {
                         {resolvingId === item.id ? (
                           <ActivityIndicator size="small" color="#EF4444" />
                         ) : (
-                          <Text style={[styles.resolveBtnText, { color: "#EF4444" }]}>
+                          <Text
+                            style={[
+                              styles.resolveBtnText,
+                              { color: "#EF4444" },
+                            ]}
+                          >
                             {t("news.reportsResolveRemove", lang)}
                           </Text>
                         )}
@@ -1681,7 +2019,6 @@ export default function NewsScreen() {
           )}
         </View>
       </Modal>
-
       {/* Reject Modal */}
       <Modal
         visible={!!rejectNewsId}
@@ -1734,7 +2071,6 @@ export default function NewsScreen() {
           </KeyboardAwareScrollView>
         </View>
       </Modal>
-
       {/* Edit Modal */}
       <Modal
         visible={!!editItem}
@@ -2202,4 +2538,36 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   resolveBtnText: { fontSize: 14, fontWeight: "600" },
+  smallBtnActive: { borderWidth: 1, borderColor: "rgba(128,128,128,0.25)" },
+  replySection: {
+    marginTop: 8,
+    borderTopWidth: 1,
+    paddingTop: 10,
+    gap: 8,
+  },
+  replyEmpty: { fontSize: 12, fontStyle: "italic" },
+  replyRow: { gap: 2 },
+  replyMeta: { fontSize: 11 },
+  replyAuthor: { fontWeight: "700" },
+  replyTime: { fontWeight: "400" },
+  replyText: { fontSize: 13, lineHeight: 18 },
+  replyActions: { flexDirection: "row", gap: 14, marginTop: 2 },
+  replyAction: { fontSize: 11, fontWeight: "600" },
+  replyComposer: { flexDirection: "row", gap: 8, alignItems: "flex-end" },
+  replyInput: {
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    fontSize: 13,
+    maxHeight: 96,
+  },
+  replySendBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

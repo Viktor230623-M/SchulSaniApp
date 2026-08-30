@@ -197,6 +197,20 @@
       "when": 1788095889026,
       "tag": "0027_glamorous_lilandra",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1788102647475,
+      "tag": "0028_nifty_vindicator",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1788106936380,
+      "tag": "0029_nostalgic_mandroid",
+      "breakpoints": true
     }
   ]
 }
