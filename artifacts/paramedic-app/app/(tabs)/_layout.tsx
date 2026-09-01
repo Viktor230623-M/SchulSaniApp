@@ -113,21 +113,6 @@ export default function TabLayout() {
             ),
           }}
         />
-        <Tabs.Screen
-          name="notifications"
-          options={{
-            title: t("tabs.notifications", lang),
-            tabBarLabel: t("tabs.notificationsShort", lang),
-            tabBarIcon: ({ color }) => (
-              <AppIcon
-                sf="bell"
-                ion="notifications-outline"
-                size={22}
-                color={color}
-              />
-            ),
-          }}
-        />
       </Tabs>
     );
   }
@@ -188,13 +173,6 @@ export default function TabLayout() {
           <Icon
             sf={{ default: "bolt", selected: "bolt.fill" }}
             drawable="tab_missions"
-          />
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="notifications">
-          <Label>{t("tabs.notificationsShort", lang)}</Label>
-          <Icon
-            sf={{ default: "bell", selected: "bell.fill" }}
-            drawable="tab_notifications"
           />
         </NativeTabs.Trigger>
       </NativeTabs>

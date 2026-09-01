@@ -10,6 +10,7 @@ import { SEITENRAND, useScreenInsets } from "@/hooks/useScreenInsets";
 import type { KopfStil } from "@/hooks/useScrollKopf";
 import type { AppLanguage } from "@/models";
 import type { ThemeColors } from "@/constants/theme";
+import { useAppStore } from "@/store/useAppStore";
 
 interface Props {
   title: string;
@@ -22,6 +23,8 @@ interface Props {
   dunkel: boolean;
   /** Zusaetzlicher Zurueck-Pfeil links vom Titel (Inline-Details ohne Route). */
   onBack?: () => void;
+  /** Glocken-Knopf links oben (Meldungen). Nur der Meldungen-Screen selbst blendet ihn aus. */
+  showBell?: boolean;
 }
 
 /**
@@ -44,8 +47,14 @@ export function ScreenHeader({
   lang,
   dunkel,
   onBack,
+  showBell = true,
 }: Props) {
   const { top } = useScreenInsets();
+  const user = useAppStore((s) => s.user);
+  const notifications = useAppStore((s) => s.notifications);
+  const unread = Array.isArray(notifications)
+    ? notifications.filter((n) => !n.isRead && n.userId === user?.id).length
+    : 0;
   const aktionen = (
     <>
       {actions}
@@ -93,6 +102,33 @@ export function ScreenHeader({
               size={22}
               color={theme.text}
             />
+          </Pressable>
+        )}
+        {showBell && (
+          <Pressable
+            testID="header-notifications"
+            onPress={() => router.push("/notifications")}
+            accessibilityRole="button"
+            accessibilityLabel={t("tabs.notifications", lang)}
+            hitSlop={8}
+            style={styles.backBtn}
+          >
+            <View style={styles.iconBtn}>
+              <AppIcon
+                weight="bold"
+                sf={unread > 0 ? "bell.badge" : "bell"}
+                ion="notifications"
+                size={20}
+                color={unread > 0 ? theme.tint : theme.textSecondary}
+              />
+              {unread > 0 && (
+                <View style={[styles.badge, { backgroundColor: theme.danger }]}>
+                  <Text style={styles.badgeText}>
+                    {unread > 9 ? "9+" : String(unread)}
+                  </Text>
+                </View>
+              )}
+            </View>
           </Pressable>
         )}
         <Text
@@ -161,4 +197,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  badge: {
+    position: "absolute",
+    top: 3,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+    // Rechts an der 44er-Flaeche, ueber dem Symbol.
+    right: 2,
+  },
+  badgeText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
 });

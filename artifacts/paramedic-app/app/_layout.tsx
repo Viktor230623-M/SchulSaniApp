@@ -39,14 +39,14 @@ function notificationTarget(
   | "/(tabs)/news"
   | "/(tabs)/chat"
   | "/(tabs)/loa"
-  | "/(tabs)/notifications"
+  | "/notifications"
   | null {
   if (type.startsWith("mission_") || type === "high_priority_alert")
     return "/(tabs)/missions";
   if (type === "news") return "/(tabs)/news";
   if (type === "chat") return "/(tabs)/chat";
   if (type === "loa_update") return "/(tabs)/loa";
-  return "/(tabs)/notifications";
+  return "/notifications";
 }
 
 function RootLayoutNav() {
@@ -113,6 +113,27 @@ function RootLayoutNav() {
     if (authStatus === "authed") {
       registerForPushNotificationsAsync();
     }
+  }, [authStatus]);
+
+  // Meldungen einmalig nach dem Login laden: die Glocke in den Tab-Koepfen
+  // zeigt sofort den Ungelesen-Stand, ohne dass der Meldungen-Screen erst
+  // geoeffnet werden muss.
+  useEffect(() => {
+    if (authStatus !== "authed") return;
+    let cancelled = false;
+    ApiService.getNotifications()
+      .then((data) => {
+        if (cancelled) return;
+        if (Array.isArray(data)) {
+          useAppStore.getState().setNotifications(data);
+        }
+      })
+      .catch(() => {
+        // Badge bleibt leer; der Meldungen-Screen laedt bei Bedarf selbst.
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [authStatus]);
 
   // Tokens werden von APNs/FCM unabhaengig vom App-Start rotiert. Der Listener
@@ -206,6 +227,7 @@ function RootLayoutNav() {
         <Stack.Screen name="admin/crypto" options={{ headerShown: false }} />
         <Stack.Screen name="activity-log" options={{ headerShown: false }} />
         <Stack.Screen name="privacy-request" options={{ headerShown: false }} />
+        <Stack.Screen name="notifications" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ headerShown: false }} />
         <Stack.Screen name="konto-loeschen" options={{ headerShown: false }} />
       </Stack.Protected>

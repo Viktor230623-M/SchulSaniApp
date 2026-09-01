@@ -1,4 +1,5 @@
 import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import {
@@ -346,6 +347,15 @@ export default function NotificationsScreen() {
   const listPadding = useListPadding();
   const { scrollHandler, kopfStil } = useScrollKopf();
 
+  // Meldungen ist ein Stack-Screen ohne Tab (die Glocke in den Tab-Koepfen
+  // fuehrt hierher): der Bildschirm traegt seinen Rueckweg selbst. Ueber einen
+  // Deep-Link kann er der erste Screen im Stack sein — dann geht es zurueck
+  // auf die Startseite statt ins Leere.
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/news");
+  };
+
   return (
     <ErrorBoundary>
       <GestureHandlerRootView
@@ -523,6 +533,8 @@ export default function NotificationsScreen() {
           theme={theme}
           lang={lang}
           dunkel={dunkel}
+          onBack={handleBack}
+          showBell={false}
         />
       </GestureHandlerRootView>
     </ErrorBoundary>

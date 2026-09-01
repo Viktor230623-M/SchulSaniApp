@@ -33,7 +33,7 @@ are already installed.
 | Duty roster | `app/(tabs)/duty.tsx` | 871 | Shift days, open shifts, emergency call |
 | Missions | `app/(tabs)/missions.tsx` | 613 | Incident list, doc entry |
 | Absence (LoA) | `app/(tabs)/loa.tsx` | 426 | Leave requests |
-| Notifications | `app/(tabs)/notifications.tsx` | 240 | Push history |
+| Notifications | `app/notifications.tsx` | 260 | Push history (Glocke in den Tab-Koepfen) |
 | Tab chrome | `app/(tabs)/_layout.tsx` | 142 | NativeTabs (iOS/Android) / `GlasTabLeiste` (web) |
 
 ### Tier 2 — regular
@@ -91,7 +91,7 @@ What looks like a top bar is `components/ScreenHeader.tsx` — a plain flex row 
 
 - `app/(tabs)/news.tsx:570` — inside `ListHeaderComponent`
 - `app/(tabs)/missions.tsx:430` — inside `ListHeaderComponent`
-- `app/(tabs)/notifications.tsx:165` — inside `ListHeaderComponent`
+- `app/notifications.tsx` — inside `ListHeaderComponent`
 - `app/(tabs)/loa.tsx:200` — inside `ListHeaderComponent`
 - `app/(tabs)/duty.tsx:464` — first child of the `ScrollView`'s content
 
