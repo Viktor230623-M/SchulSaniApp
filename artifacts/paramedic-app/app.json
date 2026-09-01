@@ -7,6 +7,9 @@
     "scheme": "paramedic-app",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "locales": {
+      "de": "./locales/de.json"
+    },
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
