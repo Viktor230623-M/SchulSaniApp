@@ -74,21 +74,6 @@ export default function TabLayout() {
           }}
         />
         <Tabs.Screen
-          name="loa"
-          options={{
-            title: t("tabs.loa", lang),
-            tabBarLabel: t("tabs.loaShort", lang),
-            tabBarIcon: ({ color }) => (
-              <AppIcon
-                sf="calendar"
-                ion="calendar-outline"
-                size={22}
-                color={color}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
           name="duty"
           options={{
             title: t("tabs.duty", lang),
@@ -97,6 +82,21 @@ export default function TabLayout() {
               <AppIcon
                 sf="cross.case.fill"
                 ion="medkit-outline"
+                size={22}
+                color={color}
+              />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="loa"
+          options={{
+            title: t("tabs.loa", lang),
+            tabBarLabel: t("tabs.loaShort", lang),
+            tabBarIcon: ({ color }) => (
+              <AppIcon
+                sf="calendar"
+                ion="calendar-outline"
                 size={22}
                 color={color}
               />
@@ -157,16 +157,16 @@ export default function TabLayout() {
             }}
           />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="loa">
-          <Label>{t("tabs.loaShort", lang)}</Label>
-          <Icon sf="calendar.badge.clock" drawable="tab_loa" />
-        </NativeTabs.Trigger>
         <NativeTabs.Trigger name="duty">
           <Label>{t("tabs.dutyShort", lang)}</Label>
           <Icon
             sf={{ default: "cross.circle", selected: "cross.circle.fill" }}
             drawable="tab_duty"
           />
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="loa">
+          <Label>{t("tabs.loaShort", lang)}</Label>
+          <Icon sf="calendar.badge.clock" drawable="tab_loa" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="missions">
           <Label>{t("tabs.missionsShort", lang)}</Label>

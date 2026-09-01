@@ -82,7 +82,7 @@ export function ScreenHeader({
     <Animated.View
       style={[
         styles.kopf,
-        { paddingTop: top, height: top + NAV_BAR_HEIGHT },
+        { paddingTop: top + 6, height: top + NAV_BAR_HEIGHT + 6 },
         stil,
       ]}
     >
@@ -105,31 +105,38 @@ export function ScreenHeader({
           </Pressable>
         )}
         {showBell && (
-          <Pressable
-            testID="header-notifications"
-            onPress={() => router.push("/notifications")}
-            accessibilityRole="button"
-            accessibilityLabel={t("tabs.notifications", lang)}
-            hitSlop={8}
-            style={styles.backBtn}
+          <GlassSurface
+            variant="headerButton"
+            theme={theme}
+            dunkel={dunkel}
+            rand
+            style={styles.bellBubble}
           >
-            <View style={styles.iconBtn}>
-              <AppIcon
-                weight="bold"
-                sf={unread > 0 ? "bell.badge" : "bell"}
-                ion="notifications"
-                size={20}
-                color={unread > 0 ? theme.tint : theme.textSecondary}
-              />
-              {unread > 0 && (
-                <View style={[styles.badge, { backgroundColor: theme.danger }]}>
-                  <Text style={styles.badgeText}>
-                    {unread > 9 ? "9+" : String(unread)}
-                  </Text>
-                </View>
-              )}
-            </View>
-          </Pressable>
+            <Pressable
+              testID="header-notifications"
+              onPress={() => router.push("/notifications")}
+              accessibilityRole="button"
+              accessibilityLabel={t("tabs.notifications", lang)}
+              hitSlop={8}
+            >
+              <View style={styles.iconBtn}>
+                <AppIcon
+                  weight="bold"
+                  sf={unread > 0 ? "bell.badge" : "bell"}
+                  ion="notifications"
+                  size={20}
+                  color={unread > 0 ? theme.tint : theme.textSecondary}
+                />
+                {unread > 0 && (
+                  <View style={[styles.badge, { backgroundColor: theme.danger }]}>
+                    <Text style={styles.badgeText}>
+                      {unread > 9 ? "9+" : String(unread)}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </Pressable>
+          </GlassSurface>
         )}
         <Text
           style={[
@@ -197,6 +204,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  bellBubble: { marginRight: 2 },
   badge: {
     position: "absolute",
     top: 3,

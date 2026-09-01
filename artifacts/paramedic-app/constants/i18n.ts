@@ -30,6 +30,8 @@ const translations = {
       chatShort: "Chat",
       settings: "Einstellungen",
       more: "Mehr",
+      today: "Heute",
+      yesterday: "Gestern",
     },
     activityLog: {
       title: "Mein Aktivitätslog",
@@ -1051,6 +1053,8 @@ const translations = {
       chatShort: "Chat",
       settings: "Settings",
       more: "More",
+      today: "Today",
+      yesterday: "Yesterday",
     },
     activityLog: {
       title: "My Activity Log",
