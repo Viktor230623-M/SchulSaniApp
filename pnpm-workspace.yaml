@@ -74,7 +74,7 @@ overrides:
   # jeweils x64 und arm64. Auf jeder Maschine installiert pnpm nur das zum
   # jeweiligen Betriebssystem passende Binary.
   "@esbuild-kit/esm-loader": "npm:tsx@^4.21.0"
-  esbuild: "0.27.3"
+  esbuild: "^0.28.1"
   # Patched versions for vulnerable transitive deps of express (GHSA advisories: qs DoS, path-to-regexp ReDoS)
   "qs@>=6.11.1 <6.15.2": "^6.15.2"
   "path-to-regexp@>=8.0.0 <8.4.0": "^8.4.0"
@@ -103,4 +103,8 @@ overrides:
   "nanoid@<3.3.18": "^3.3.18"
   "@babel/core@<7.29.6": "^7.29.6"
   "body-parser@>=2 <2.3.0": "^2.3.0"
+  # Weitere gepatchte transitive Abhaengigkeiten (Metro/Expo-Toolchain)
+  "decode-uri-component@<0.4.1": "^0.4.1"
+  "browserslist@<4.24.4": "^4.24.4"
+  "image-size@>=1 <1.2.1": "^1.2.1"
 

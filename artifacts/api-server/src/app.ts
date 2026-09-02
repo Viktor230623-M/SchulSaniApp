@@ -87,6 +87,13 @@ app.use((req, res, next) => {
 
 app.use("/api", router);
 
+// Unbekannte API-Pfade: JSON statt des Express-HTML-Fallbacks ("Cannot GET …"),
+// damit weder Framework-Details noch Methoden/Route-Struktur nach aussen
+// dringen und Clients keine HTML-Seite als Fehler parsen muessen.
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "Not found" });
+});
+
 // Error handler must be registered AFTER routes so it catches errors thrown within them.
 app.use((err: Error, req: Request, res: Response, _next: express.NextFunction) => {
   if (err instanceof MissingSchoolContextError || err.name === "MissingSchoolContextError") {
