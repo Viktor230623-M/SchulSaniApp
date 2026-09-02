@@ -382,6 +382,15 @@ async function buildUserResponse(user: { id: string; firstName: string | null; l
  * Konten verraet. Bestandskonten ohne login_salt (bcrypt-Altbestaende) fallen
  * bewusst durch: fuer sie gilt der Passwort-Reset als einziger Weg.
  */
+// Enumerations-Schutz fuer /auth/params: Unbekannte Kennungen bekommen einen
+// stabilen Zufalls-Salt (10 Minuten gecacht), damit zwei Requests nicht
+// verraten, ob ein Konto existiert (echtes Salt bleibt stabil, frisches
+// wuerde sich aendern). Bekannte Konten liefern weiterhin ihr echtes Salz.
+// Der Cache ist nach Groesse und Laufzeit begrenzt.
+const FAKE_SALT_TTL_MS = 10 * 60 * 1000;
+const FAKE_SALT_CACHE_MAX = 2000;
+const fakeSaltCache = new Map<string, { saltLogin: string; saltEnc: string; expiresAt: number }>();
+
 router.get("/params", authLimiter, async (req, res) => {
   const providerKey = typeof req.query["providerKey"] === "string" ? req.query["providerKey"] : "";
   const provider = authProviders.find((candidate) => candidate.key === providerKey);
@@ -406,6 +415,8 @@ router.get("/params", authLimiter, async (req, res) => {
     return;
   }
 
+  const cachedKey = `${schoolId}|${provider.key}|${identifierLower}`;
+
   if (identifier && identifier.length <= 254) {
     const [user] = await db
       .select({ loginSalt: usersTable.loginSalt, id: usersTable.id })
@@ -425,6 +436,9 @@ router.get("/params", authLimiter, async (req, res) => {
       .limit(1);
     if (user) {
       if (user.loginSalt) saltLogin = user.loginSalt;
+      // Konto existiert: echten Salt zurueck und ggf. gecachten Fake-Salt
+      // fuer diese Kennung verwerfen (Konto wurde evtl. gerade erst angelegt).
+      fakeSaltCache.delete(cachedKey);
       const [cryptoKey] = await db
         .select({ saltEnc: userCryptoKeysTable.saltEnc })
         .from(userCryptoKeysTable)
@@ -433,6 +447,22 @@ router.get("/params", authLimiter, async (req, res) => {
       if (cryptoKey) {
         saltEnc = cryptoKey.saltEnc;
         hasKeypair = true;
+      }
+    } else {
+      // Unbekannte Kennung: stabilen (nicht frischen) Zufalls-Salt liefern.
+      const now = Date.now();
+      const cached = fakeSaltCache.get(cachedKey);
+      if (cached && cached.expiresAt > now) {
+        saltLogin = cached.saltLogin;
+        saltEnc = cached.saltEnc;
+      } else {
+        const entry = { saltLogin, saltEnc, expiresAt: now + FAKE_SALT_TTL_MS };
+        if (fakeSaltCache.size >= FAKE_SALT_CACHE_MAX) {
+          // Aelteste Eintraege verwerfen (Map reiht nach Einfuegezeit).
+          const oldestKey = fakeSaltCache.keys().next().value as string | undefined;
+          if (oldestKey !== undefined) fakeSaltCache.delete(oldestKey);
+        }
+        fakeSaltCache.set(cachedKey, entry);
       }
     }
   }
