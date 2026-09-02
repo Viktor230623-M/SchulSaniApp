@@ -1,11 +1,24 @@
-import type { DutyStatus, IncidentReport, LOARequest, Mission, NewsItem, Shift } from "@/models";
+import type {
+  ChatGroupItem,
+  ChatMessageItem,
+  DutyStatus,
+  IncidentReport,
+  LOARequest,
+  Mission,
+  NewsItem,
+  NewsReplyItem,
+  Shift,
+} from "@/models";
 
 import { toBase64 } from "../crypto/encoding";
 import { setCryptoSession } from "../crypto/keyManager";
 import { loadSodium } from "../crypto/sodium";
 
 import {
+  ANTWORTEN,
   BENACHRICHTIGUNGEN,
+  CHATGRUPPEN,
+  CHATNACHRICHTEN,
   EINSAETZE,
   ICH,
   NEUIGKEITEN,
@@ -29,6 +42,12 @@ const stand = {
   protokolle: PROTOKOLLE.map((r) => ({ ...r })),
   news: NEUIGKEITEN.map((n) => ({ ...n })),
   benachrichtigungen: BENACHRICHTIGUNGEN.map((n) => ({ ...n })),
+  chatgruppen: CHATGRUPPEN.map((g) => ({
+    ...g,
+    members: g.members.map((m) => ({ ...m })),
+  })),
+  chatnachrichten: CHATNACHRICHTEN.map((m) => ({ ...m })),
+  newsAntworten: ANTWORTEN.map((a) => ({ ...a })),
   loa: [] as LOARequest[],
   dienst: { userId: ICH.id, status: "on_duty", updatedAt: new Date().toISOString() } as DutyStatus,
 };
@@ -74,9 +93,22 @@ function schicht(id: string): Shift | undefined {
   return stand.schichten.find((s) => s.id === id);
 }
 
+function chatgruppe(id: string): ChatGroupItem | undefined {
+  return stand.chatgruppen.find((g) => g.id === id);
+}
+
+function personenName(uid: string): string {
+  const p = TEAM.find((x) => x.id === uid);
+  return p ? `${p.firstName} ${p.lastName}` : uid;
+}
+
+function ichName(): string {
+  return `${ICH.firstName} ${ICH.lastName}`;
+}
+
 function antwort(pfad: string, methode: string, koerper: Record<string, unknown>): unknown {
   const teile = pfad.split("/").filter(Boolean);
-  const [bereich, zweites, drittes] = teile;
+  const [bereich, zweites, drittes, viertes, fuenftes] = teile;
 
   if (bereich === "auth") {
     if (zweites === "session") {
@@ -218,6 +250,15 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
       stand.news.forEach((n) => { n.isRead = true; });
       return {};
     }
+    // Antworten-Verwaltung abseits eines Beitrags: /news/replies/:id
+    if (zweites === "replies") {
+      if (viertes === "report") return {}; // Vorschau: gemeldet, keine Folgeaktion
+      if (methode === "DELETE") {
+        stand.newsAntworten = stand.newsAntworten.filter((a) => a.id !== drittes);
+        return {};
+      }
+      return {};
+    }
     if (!zweites) {
       if (methode === "POST") {
         const neu: NewsItem = {
@@ -240,6 +281,29 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
     }
     const n = stand.news.find((x) => x.id === zweites);
     if (!n) return {};
+    if (drittes === "replies") {
+      if (methode === "POST") {
+        const neu: NewsReplyItem = {
+          id: naechsteId("rp"),
+          schoolId: ICH.schoolId,
+          newsId: n.id,
+          authorId: ICH.id,
+          authorName: ichName(),
+          content: String(koerper.content ?? ""),
+          status: "visible",
+          removedById: null,
+          removedAt: null,
+          createdAt: jetzt(),
+          isMine: true,
+        };
+        stand.newsAntworten.push(neu);
+        return neu;
+      }
+      return stand.newsAntworten
+        .filter((a) => a.newsId === n.id)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    }
+    if (drittes === "report") return {}; // Vorschau: gemeldet, keine Folgeaktion
     if (drittes === "approve") n.status = "approved";
     if (drittes === "reject") {
       n.status = "rejected";
@@ -249,6 +313,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
     if (methode === "PATCH") Object.assign(n, koerper);
     if (methode === "DELETE") {
       stand.news = stand.news.filter((x) => x.id !== zweites);
+      stand.newsAntworten = stand.newsAntworten.filter((a) => a.newsId !== zweites);
       return {};
     }
     return n;
@@ -297,6 +362,114 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
       l.appealNote = String(koerper.appealNote ?? "");
     }
     return l;
+  }
+
+  if (bereich === "chat") {
+    // Gruppen-Uebersicht und -Erstellung (GET/POST /chat/groups)
+    if (zweites === "groups" && !drittes) {
+      if (methode === "POST") {
+        const neu: ChatGroupItem = {
+          id: naechsteId("cg"),
+          schoolId: ICH.schoolId,
+          title: String(koerper.title ?? "Neue Gruppe"),
+          createdBy: ICH.id,
+          createdAt: jetzt(),
+          updatedAt: jetzt(),
+          memberCount: 1,
+          isMember: true,
+          isMuted: false,
+          members: [{ userId: ICH.id, userName: ichName(), muted: false }],
+        };
+        stand.chatgruppen.unshift(neu);
+        return neu;
+      }
+      return stand.chatgruppen;
+    }
+
+    // Nachrichten-Operationen auf /chat/messages/:id[/report]
+    if (zweites === "messages") {
+      const nachricht = stand.chatnachrichten.find((m) => m.id === drittes);
+      if (!nachricht) return {};
+      if (viertes === "report") return {}; // Meldung landet nirgends -- Vorschau
+      if (methode === "DELETE") {
+        stand.chatnachrichten = stand.chatnachrichten.filter((m) => m.id !== drittes);
+        return {};
+      }
+      return nachricht;
+    }
+
+    // Einzelgruppe: JOIN/LEAVE/MUTE/MEMBERS/MESSAGES/DELETE
+    if (zweites === "groups" && drittes) {
+      const g = chatgruppe(drittes);
+      if (!g) return {};
+
+      if (viertes === "join") {
+        if (!g.members.some((m) => m.userId === ICH.id)) {
+          g.members.push({ userId: ICH.id, userName: ichName(), muted: false });
+          g.memberCount = g.members.length;
+        }
+        g.isMember = true;
+        g.updatedAt = jetzt();
+        return g;
+      }
+      if (viertes === "leave") {
+        g.members = g.members.filter((m) => m.userId !== ICH.id);
+        g.memberCount = g.members.length;
+        g.isMember = g.members.some((m) => m.userId === ICH.id);
+        g.updatedAt = jetzt();
+        return g;
+      }
+      if (viertes === "mute") {
+        g.isMuted = koerper.muted === true;
+        return {};
+      }
+      if (viertes === "members") {
+        if (fuenftes) {
+          // Mitglied entfernen (DELETE .../members/:userId)
+          g.members = g.members.filter((m) => m.userId !== fuenftes);
+          g.memberCount = g.members.length;
+          g.isMember = g.members.some((m) => m.userId === ICH.id);
+          g.updatedAt = jetzt();
+          return g;
+        }
+        // Mitglied hinzufuegen (POST .../members)
+        const uid = String(koerper.userId ?? "");
+        if (uid && !g.members.some((m) => m.userId === uid)) {
+          g.members.push({ userId: uid, userName: personenName(uid), muted: false });
+          g.memberCount = g.members.length;
+        }
+        g.updatedAt = jetzt();
+        return g;
+      }
+      if (viertes === "messages") {
+        if (methode === "POST") {
+          const neu: ChatMessageItem = {
+            id: naechsteId("cm"),
+            schoolId: ICH.schoolId,
+            groupId: g.id,
+            authorId: ICH.id,
+            authorName: ichName(),
+            content: String(koerper.content ?? ""),
+            status: "visible",
+            removedAt: null,
+            createdAt: jetzt(),
+            isMine: true,
+          };
+          stand.chatnachrichten.push(neu);
+          g.updatedAt = jetzt();
+          return neu;
+        }
+        return stand.chatnachrichten
+          .filter((m) => m.groupId === g.id)
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      }
+      if (methode === "DELETE" && !viertes) {
+        stand.chatgruppen = stand.chatgruppen.filter((x) => x.id !== g.id);
+        stand.chatnachrichten = stand.chatnachrichten.filter((m) => m.groupId !== g.id);
+        return {};
+      }
+      return g;
+    }
   }
 
   if (bereich === "activity") return [];
