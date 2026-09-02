@@ -621,9 +621,10 @@ router.post("/local/register", localAccountLimiter, async (req, res) => {
         loginSalt,
         role: "sanitaeter",
         schoolId: registrationSchoolId,
-        // Mit Schul-Zugangscode ist die Registrierung die Eintrittskarte: das
-        // Konto ist sofort nutzbar (E-Mail-Bestaetigung kommt trotzdem).
-        isApproved: await joinCodeRequiredFor(registrationSchoolId),
+        // Auch mit Schul-Zugangscode wartet ein neues Konto erst auf
+        // Freischaltung durch einen Administrator (der Code ist nur der
+        // Zutritt zur Registrierung, nicht die Freigabe).
+        isApproved: false,
         profileConfirmedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
