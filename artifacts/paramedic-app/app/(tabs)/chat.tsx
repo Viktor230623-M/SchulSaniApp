@@ -1,4 +1,5 @@
 import * as Haptics from "expo-haptics";
+import { router, type Href } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -501,8 +502,8 @@ export default function ChatScreen() {
       setGroups((liste) => [...liste, { ...created, isMember: true }]);
       setNewTitle("");
       setShowCreate(false);
-      setOpenId(created.id);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.navigate(`/chat/${created.id}` as Href);
     } catch (err) {
       notify(
         t("common.error", lang),
@@ -511,6 +512,17 @@ export default function ChatScreen() {
     } finally {
       setCreating(false);
     }
+  }
+
+  // Gruppe im eigenen Vollbild-Screen oeffnen (ohne Tab-Leiste, Composer auf
+  // der Safe-Area): der Inline-Detailmodus innerhalb des Tabs hat auf Web die
+  // schwebende Tab-Leiste ueber dem Composer, dadurch ist Eingeben nicht
+  // moeglich. Der Vollbild-Screen holt die Gruppe selbst ueber die ID.
+  function handleOpenGroup(id: string) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    // Die generierten Routen-Typen kennen den dynamischen Chat-Pfad evtl.
+    // noch nicht, daher der Cast -- derselbe wie im Root-Layout.
+    router.navigate(`/chat/${id}` as Href);
   }
 
   async function handleReportSubmit() {
@@ -846,7 +858,7 @@ export default function ChatScreen() {
           <GroupRow
             group={item}
             canManage={canManage}
-            onOpen={setOpenId}
+            onOpen={handleOpenGroup}
             onJoin={onJoin}
             onLeave={onLeave}
             theme={theme}
