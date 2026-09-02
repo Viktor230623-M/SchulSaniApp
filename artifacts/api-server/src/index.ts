@@ -35,8 +35,13 @@ if (Number.isNaN(port) || port <= 0) {
 async function main(): Promise<void> {
   const { default: app } = await import("./app");
   const { startScheduler } = await import("./jobs/scheduler");
-  app.listen(port, () => {
-    console.log(`Server listening on port ${port}`);
+  // Bewusst nur auf Loopback binden: nginx (gleiche Maschine) leitet /api/
+  // weiter. Ohne diesen Host waere der API-Server direkt ueber das
+  // Internet erreichbar (keine TLS, Login-Proofs im Klartext) - ein
+  // offener HOST-Wert in der Umgebung kippt das bewusst wieder um.
+  const host = process.env["HOST"]?.trim() || "127.0.0.1";
+  app.listen(port, host, () => {
+    console.log(`Server listening on ${host}:${port}`);
     startScheduler();
   });
 }
