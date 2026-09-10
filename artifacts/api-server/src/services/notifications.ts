@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { eq, and, inArray } from "drizzle-orm";
 import { db, notificationsTable, deviceTokensTable, usersTable, dutyTable, type Notification, type NewNotification, type DeviceToken } from "@workspace/db";
-import { sendWebPush } from "../lib/webPush";
+import { assertStorableWebSubscription, sendWebPush } from "../lib/webPush";
 import { sendFcm } from "../lib/push/fcm";
 import { sendApns } from "../lib/push/apns";
 import { loadRolePermissions } from "../lib/rolePermissions";
@@ -236,6 +236,11 @@ export async function saveDeviceToken(userId: string, schoolId: string, token: s
   }
   if (deviceId !== undefined && (typeof deviceId !== "string" || deviceId.length > 256)) {
     throw new Error("Invalid deviceId");
+  }
+  // Zweite Sperre neben dem Zod-Schema der Route: Aufrufer ohne HTTP-Weg
+  // (Jobs, Skripte, kuenftige Routen) koennen die Pruefung nicht auslassen.
+  if (platform === "web") {
+    assertStorableWebSubscription(token);
   }
   const existing = await db
     .select()

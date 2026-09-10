@@ -62,6 +62,7 @@ Backend (`artifacts/api-server/.env`):
 | `VAPID_PUBLIC_KEY`   | Öffentlicher VAPID-Schlüssel für Web-Push                              |
 | `VAPID_PRIVATE_KEY`  | Privater VAPID-Schlüssel für Web-Push                                  |
 | `VAPID_SUBJECT`      | Kontaktangabe (mailto: oder URL) für Web-Push                          |
+| `PUSH_ENDPOINT_HOSTS` | Optional: kommagetrennte Allowlist der Web-Push-Endpunkt-Hosts (Standard: `fcm.googleapis.com`, `aut.push.apple.com`, `updates.push.services.mozilla.com`) |
 | `FCM_SERVICE_ACCOUNT_PATH` | Optional: Pfad zur Service-Account-JSON des Anbieters (FCM, Android)  |
 | `FCM_PROJECT_ID`     | Optional: Firebase-Projekt-ID des Anbieters (FCM)                       |
 | `APNS_KEY_PATH`      | Optional: Pfad zur .p8-Auth-Key-Datei des Anbieters (APNs, iOS)         |
