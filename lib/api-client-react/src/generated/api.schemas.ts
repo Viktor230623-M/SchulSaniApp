@@ -69,6 +69,18 @@ export interface EncryptedContentPut {
   contentKeyVersion: number;
 }
 
+/**
+ * An addendum to an incident report, kept as its own immutable record so that a submitted report can no longer be overwritten. The content is encrypted on the device; id, authorId and createdAt are set by the server and are never taken from a request.
+ */
+export interface EncryptedAddendum {
+  id: string;
+  reportId: string;
+  authorId: string;
+  contentEncrypted: string;
+  contentKeyVersion: number;
+  createdAt: string;
+}
+
 export interface EncryptedReport {
   id: string;
   schoolId?: string;
@@ -84,6 +96,8 @@ export interface EncryptedReport {
   createdAt: string;
   updatedAt: string;
   submittedAt?: string | null;
+  /** Encrypted addendum records, oldest first. Present on the report detail, on the addendum response and on every report in an export bundle; omitted from the report list. */
+  addenda?: EncryptedAddendum[];
 }
 
 export interface EncryptedReportPut {
@@ -108,5 +122,6 @@ export interface ExportBundle {
   id: string;
   fromAt?: string | null;
   toAt: string;
+  /** The exported reports, each with its encrypted addenda. Confirming the export deletes the reports and, with them, their addenda, so the bundle is the last place they exist. */
   reports: EncryptedReport[];
 }

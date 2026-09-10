@@ -11,6 +11,7 @@ export * from "./dekWrapPut";
 export * from "./dekWrapResult";
 export * from "./dekWraps";
 export * from "./dekWrapsWrapsItem";
+export * from "./encryptedAddendum";
 export * from "./encryptedContentPut";
 export * from "./encryptedReport";
 export * from "./encryptedReportPut";

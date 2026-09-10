@@ -1265,7 +1265,8 @@ export const useSubmitIncidentReport = <
 };
 
 /**
- * @summary Append an addendum (client re-encrypts the whole content)
+ * The addendum is stored as its own immutable record. The report ciphertext is never modified by this endpoint; a submitted report keeps the content it was submitted with. Only the addendum itself is encrypted client-side and sent here. The server assigns the record id, the author from the authenticated session and the creation timestamp, and ignores any authorId, createdAt, id or reportId in the request body.
+ * @summary Add an immutable, separately encrypted addendum record
  */
 export const getAddReportAddendumUrl = (id: string) => {
   return `/api/incident-reports/${id}/addendum`;
@@ -1329,7 +1330,7 @@ export type AddReportAddendumMutationBody = BodyType<EncryptedContentPut>;
 export type AddReportAddendumMutationError = ErrorType<unknown>;
 
 /**
- * @summary Append an addendum (client re-encrypts the whole content)
+ * @summary Add an immutable, separately encrypted addendum record
  */
 export const useAddReportAddendum = <
   TError = ErrorType<unknown>,

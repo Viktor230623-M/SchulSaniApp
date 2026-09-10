@@ -9,6 +9,7 @@ import type {
   MissionPriority,
   NewsItem,
   NotificationItem,
+  ReportAddendum,
   RoleInfo,
   Shift,
   User,
@@ -176,7 +177,45 @@ type EncryptedReportRow = Record<string, unknown> & {
   contentKeyVersion?: number | null;
   responderIdsJson?: unknown;
   missionTitle?: string | null;
+  addenda?: unknown;
 };
+
+/** Nachtrag, wie ihn der Server fuehrt: eigene Zeile, Inhalt nur als Chiffrat. */
+interface EncryptedAddendumRow {
+  id: string;
+  reportId: string;
+  authorId: string;
+  contentEncrypted: string;
+  contentKeyVersion: number | null;
+  createdAt: string;
+}
+
+/**
+ * Loest die einzeln verschluesselten Nachtragszeilen auf. Autor und Zeitpunkt
+ * stammen aus der Serverzeile, nicht aus dem Chiffrat -- nur sie sind vom
+ * Server gesetzt und damit belastbar.
+ */
+async function decryptAddenda(rows: EncryptedAddendumRow[], strict: boolean): Promise<ReportAddendum[]> {
+  const out: ReportAddendum[] = [];
+  for (const row of rows) {
+    try {
+      const { dek } = await getDek(row.contentKeyVersion ?? undefined);
+      const inhalt = (await keyManager.decryptJson(row.contentEncrypted, dek)) as Partial<ReportAddendum>;
+      out.push({
+        authorId: row.authorId,
+        authorName: inhalt.authorName ?? "?",
+        text: inhalt.text ?? "",
+        createdAt: row.createdAt,
+      });
+    } catch (err) {
+      // Ein unlesbarer Nachtrag darf das Protokoll nicht mitreissen; im Export
+      // muss er dagegen auffallen, statt still zu fehlen.
+      if (strict || err instanceof UnlockRequiredError) throw err;
+      console.warn("[protokoll] Nachtrag nicht entschluesselbar:", row.id);
+    }
+  }
+  return out;
+}
 
 /**
  * Loest den Chiffrat-Teil eines Protokolls auf und mischt ihn in das Objekt.
@@ -185,12 +224,25 @@ type EncryptedReportRow = Record<string, unknown> & {
  * PDF bestaetigt und die Protokolle geloescht werden.
  */
 async function decryptReport<T extends EncryptedReportRow>(row: T, strict = false): Promise<T> {
-  const meta = { ...row, responderIds: Array.isArray(row.responderIdsJson) ? row.responderIdsJson : [] } as T;
-  if (!row.contentEncrypted) return meta;
+  // Die Chiffrat-Zeilen der Nachtraege gehoeren nicht ins Modell: sie werden
+  // hier aufgeloest und ersetzen das Feld durch die lesbaren Nachtraege.
+  const nachtragszeilen = Array.isArray(row.addenda) ? (row.addenda as EncryptedAddendumRow[]) : [];
+  const meta = {
+    ...row,
+    addenda: undefined,
+    responderIds: Array.isArray(row.responderIdsJson) ? row.responderIdsJson : [],
+  } as T;
+  if (!row.contentEncrypted && nachtragszeilen.length === 0) return meta;
   try {
     const { dek } = await getDek(row.contentKeyVersion ?? undefined);
-    const fields = await keyManager.decryptJson(row.contentEncrypted, dek);
-    return { ...meta, ...fields } as T;
+    const fields = row.contentEncrypted ? await keyManager.decryptJson(row.contentEncrypted, dek) : {};
+    const voll = { ...meta, ...fields } as T & { addenda?: ReportAddendum[] | null };
+    // Bestandsprotokolle tragen ihre Nachtraege noch im Inhalt; die eigenen
+    // Zeilen kommen chronologisch dahinter.
+    const bestand = Array.isArray(voll.addenda) ? voll.addenda : [];
+    const eigenstaendig = await decryptAddenda(nachtragszeilen, strict);
+    if (bestand.length > 0 || eigenstaendig.length > 0) voll.addenda = [...bestand, ...eigenstaendig];
+    return voll;
   } catch (err) {
     if (err instanceof UnlockRequiredError) throw err;
     if (strict) throw new Error("Protokoll konnte nicht entschluesselt werden.");
@@ -214,6 +266,15 @@ async function encryptReportPayload(payload: Record<string, unknown>): Promise<{
   const { dek, dekVersion } = await getDek();
   const contentEncrypted = await keyManager.encryptJson(content, dek);
   return { contentEncrypted, contentKeyVersion: dekVersion, metadata };
+}
+
+/** Verschluesselt einen einzelnen Nachtrag; Autor und Zeit setzt der Server. */
+async function encryptAddendumPayload(inhalt: { authorName: string; text: string }): Promise<{
+  contentEncrypted: string;
+  contentKeyVersion: number;
+}> {
+  const { dek, dekVersion } = await getDek();
+  return { contentEncrypted: await keyManager.encryptJson(inhalt, dek), contentKeyVersion: dekVersion };
 }
 
 /** Fehler mit Zusatzdaten, etwa dem Handoff des Schul-Zugangscode-Vorgangs. */
@@ -1408,23 +1469,16 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async addReportAddendum(id: string, text: string): Promise<IncidentReport> {
-    // Nachtraege liegen im verschluesselten Inhalt: entschluesseln, anhaengen,
-    // komplett neu verschluesseln -- der Server sieht weiterhin nur Chiffrat.
-    const current = await this.getIncidentReport(id);
+    // Ein Nachtrag ist ein eigener Datensatz: nur er wird verschluesselt und
+    // geschickt. Das Chiffrat des Protokolls bleibt unangetastet.
     const { useAppStore } = await import("@/store/useAppStore");
     const user = useAppStore.getState().user;
-    const addendum = {
-      authorId: user?.id ?? "",
-      authorName: `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim() || "?",
-      text,
-      createdAt: new Date().toISOString(),
-    };
-    const addenda = [...(current.addenda ?? []), addendum];
-    const { contentEncrypted, contentKeyVersion } = await encryptReportPayload({ ...current, addenda });
+    const authorName = `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim() || "?";
+    const { contentEncrypted, contentKeyVersion } = await encryptAddendumPayload({ authorName, text });
     const resp = await apiFetch(`${API_BASE}/incident-reports/${id}/addendum`, {
       method: "POST",
       headers: headers(),
-      body: JSON.stringify({ contentEncrypted, contentKeyVersion, updatedAt: current.updatedAt }),
+      body: JSON.stringify({ contentEncrypted, contentKeyVersion }),
     });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));

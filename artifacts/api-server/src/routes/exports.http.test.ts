@@ -14,9 +14,15 @@ interface FakeReportRow {
   [k: string]: unknown;
 }
 
+interface FakeAddendumRow {
+  id: string; reportId: string; authorId: string;
+  contentEncrypted: string; contentKeyVersion: number; createdAt: Date;
+}
+
 let fakeSettings: FakeSettingRow[] = [];
 let fakeExports: FakeExportRow[] = [];
 let fakeReports: FakeReportRow[] = [];
+let fakeAddenda: FakeAddendumRow[] = [];
 
 function makeReport(id: string, schoolId: string, createdAt: Date, status = "submitted"): FakeReportRow {
   return {
@@ -58,6 +64,14 @@ vi.mock("@workspace/db", async () => {
     id: text("id"),
     schoolId: text("school_id"),
     status: text("status"),
+    createdAt: timestamp("created_at"),
+  });
+  const incidentAddendaTableMock = pgTable("incident_addenda", {
+    id: text("id"),
+    reportId: text("report_id"),
+    authorId: text("author_id"),
+    contentEncrypted: text("content_encrypted"),
+    contentKeyVersion: integer("content_key_version"),
     createdAt: timestamp("created_at"),
   });
   const usersTableMock = pgTable("users", {
@@ -123,19 +137,28 @@ vi.mock("@workspace/db", async () => {
   }
 
   function makeSelectChain(): any {
-    let source: "users" | "settings" | "exports" | "reports" = "users";
+    let source: "users" | "settings" | "exports" | "reports" | "addenda" = "users";
     let cond: any;
     const resolveRows = (): any[] => {
       let rows: any[] =
-        source === "users" ? fakeUsers : source === "settings" ? fakeSettings : source === "exports" ? fakeExports : fakeReports;
+        source === "users" ? fakeUsers
+        : source === "settings" ? fakeSettings
+        : source === "exports" ? fakeExports
+        : source === "addenda" ? fakeAddenda
+        : fakeReports;
       rows = matchRows(rows, cond);
       if (source === "exports") rows = [...rows].sort((a, b) => (b as FakeExportRow).createdAt.getTime() - (a as FakeExportRow).createdAt.getTime());
       if (source === "reports") rows = [...rows].sort((a, b) => (a as FakeReportRow).createdAt.getTime() - (b as FakeReportRow).createdAt.getTime());
+      if (source === "addenda") rows = [...rows].sort((a, b) => (a as FakeAddendumRow).createdAt.getTime() - (b as FakeAddendumRow).createdAt.getTime());
       return rows;
     };
     const chain: any = {
       from: (t: any) => {
-        source = t === schoolSettingsTableMock ? "settings" : t === schoolExportsTableMock ? "exports" : t === incidentReportsTableMock ? "reports" : "users";
+        source = t === schoolSettingsTableMock ? "settings"
+          : t === schoolExportsTableMock ? "exports"
+          : t === incidentReportsTableMock ? "reports"
+          : t === incidentAddendaTableMock ? "addenda"
+          : "users";
         return chain;
       },
       where: (c: any) => { cond = c; return chain; },
@@ -183,6 +206,9 @@ vi.mock("@workspace/db", async () => {
         if (t === incidentReportsTableMock) {
           const doomed = matchRows(fakeReports, cond).map((r) => (r as FakeReportRow).id);
           fakeReports = fakeReports.filter((r) => !doomed.includes(r.id));
+          // Bildet ON DELETE CASCADE nach: mit dem Protokoll gehen seine
+          // Nachtraege. Genau deshalb muessen sie vorher im Buendel liegen.
+          fakeAddenda = fakeAddenda.filter((a) => !doomed.includes(a.reportId));
           return { returning: () => Promise.resolve(doomed.map((id) => ({ id }))) };
         }
         return { returning: () => Promise.resolve([]) };
@@ -202,6 +228,7 @@ vi.mock("@workspace/db", async () => {
     schoolSettingsTable: schoolSettingsTableMock,
     schoolExportsTable: schoolExportsTableMock,
     incidentReportsTable: incidentReportsTableMock,
+    incidentAddendaTable: incidentAddendaTableMock,
     userIdentitiesTable: createMockTable("user_identities"),
     newsTable: createMockTable("news"),
     loaTable: createMockTable("loa"),
@@ -262,6 +289,7 @@ describe("exports route", () => {
     fakeSettings = [];
     fakeExports = [];
     fakeReports = [];
+    fakeAddenda = [];
   });
 
   it("PATCH setzt das Intervall und GET liefert es zurueck", async () => {
@@ -302,6 +330,10 @@ describe("exports route", () => {
     const base = new Date("2026-01-01T10:00:00Z");
     fakeReports.push(makeReport("r1", "school-a", new Date(base.getTime() - 2000)));
     fakeReports.push(makeReport("r2", "school-a", new Date(base.getTime() - 1000)));
+    fakeAddenda.push({
+      id: "a1", reportId: "r1", authorId: "u1",
+      contentEncrypted: "nachtrag-r1", contentKeyVersion: 1, createdAt: base,
+    });
     const created = await request(app).post("/api/exports").set(auth());
     expect(created.status).toBe(201);
     const exportId = created.body.id;
@@ -313,10 +345,16 @@ describe("exports route", () => {
     expect(bundle.body.reports.length).toBe(2);
     expect(fakeReports.length).toBe(2);
 
+    // Die Nachtraege liegen im Buendel, jeder bei seinem Protokoll.
+    const gebuendelt = bundle.body.reports as { id: string; addenda: { contentEncrypted: string }[] }[];
+    expect(gebuendelt.find((r) => r.id === "r1")?.addenda.map((a) => a.contentEncrypted)).toEqual(["nachtrag-r1"]);
+    expect(gebuendelt.find((r) => r.id === "r2")?.addenda).toEqual([]);
+
     // Erst die Bestaetigung gibt die Loeschung der Protokolle frei.
     const confirm = await request(app).post(`/api/exports/${exportId}/confirm`).set(auth());
     expect(confirm.status).toBe(200);
     expect(fakeReports.length).toBe(0);
+    expect(fakeAddenda.length).toBe(0);
     expect(fakeExports[0].status).toBe("downloaded");
     expect(fakeExports[0].downloadedBy).toBe("u1");
 

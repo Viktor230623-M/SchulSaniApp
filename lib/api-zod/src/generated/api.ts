@@ -129,6 +129,25 @@ export const GetLegacyReportPlaintextResponse = zod.object({
   createdAt: zod.date(),
   updatedAt: zod.date(),
   submittedAt: zod.date().nullish(),
+  addenda: zod
+    .array(
+      zod
+        .object({
+          id: zod.string().uuid(),
+          reportId: zod.string(),
+          authorId: zod.string(),
+          contentEncrypted: zod.string(),
+          contentKeyVersion: zod.number(),
+          createdAt: zod.date(),
+        })
+        .describe(
+          "An addendum to an incident report, kept as its own immutable record so that a submitted report can no longer be overwritten. The content is encrypted on the device; id, authorId and createdAt are set by the server and are never taken from a request.",
+        ),
+    )
+    .optional()
+    .describe(
+      "Encrypted addendum records, oldest first. Present on the report detail, on the addendum response and on every report in an export bundle; omitted from the report list.",
+    ),
 });
 
 /**
@@ -166,6 +185,25 @@ export const ListIncidentReportsResponseItem = zod.object({
   createdAt: zod.date(),
   updatedAt: zod.date(),
   submittedAt: zod.date().nullish(),
+  addenda: zod
+    .array(
+      zod
+        .object({
+          id: zod.string().uuid(),
+          reportId: zod.string(),
+          authorId: zod.string(),
+          contentEncrypted: zod.string(),
+          contentKeyVersion: zod.number(),
+          createdAt: zod.date(),
+        })
+        .describe(
+          "An addendum to an incident report, kept as its own immutable record so that a submitted report can no longer be overwritten. The content is encrypted on the device; id, authorId and createdAt are set by the server and are never taken from a request.",
+        ),
+    )
+    .optional()
+    .describe(
+      "Encrypted addendum records, oldest first. Present on the report detail, on the addendum response and on every report in an export bundle; omitted from the report list.",
+    ),
 });
 export const ListIncidentReportsResponse = zod.array(
   ListIncidentReportsResponseItem,
@@ -203,6 +241,25 @@ export const GetIncidentReportResponse = zod.object({
   createdAt: zod.date(),
   updatedAt: zod.date(),
   submittedAt: zod.date().nullish(),
+  addenda: zod
+    .array(
+      zod
+        .object({
+          id: zod.string().uuid(),
+          reportId: zod.string(),
+          authorId: zod.string(),
+          contentEncrypted: zod.string(),
+          contentKeyVersion: zod.number(),
+          createdAt: zod.date(),
+        })
+        .describe(
+          "An addendum to an incident report, kept as its own immutable record so that a submitted report can no longer be overwritten. The content is encrypted on the device; id, authorId and createdAt are set by the server and are never taken from a request.",
+        ),
+    )
+    .optional()
+    .describe(
+      "Encrypted addendum records, oldest first. Present on the report detail, on the addendum response and on every report in an export bundle; omitted from the report list.",
+    ),
 });
 
 export const UpdateIncidentReportParams = zod.object({
@@ -234,6 +291,25 @@ export const UpdateIncidentReportResponse = zod.object({
   createdAt: zod.date(),
   updatedAt: zod.date(),
   submittedAt: zod.date().nullish(),
+  addenda: zod
+    .array(
+      zod
+        .object({
+          id: zod.string().uuid(),
+          reportId: zod.string(),
+          authorId: zod.string(),
+          contentEncrypted: zod.string(),
+          contentKeyVersion: zod.number(),
+          createdAt: zod.date(),
+        })
+        .describe(
+          "An addendum to an incident report, kept as its own immutable record so that a submitted report can no longer be overwritten. The content is encrypted on the device; id, authorId and createdAt are set by the server and are never taken from a request.",
+        ),
+    )
+    .optional()
+    .describe(
+      "Encrypted addendum records, oldest first. Present on the report detail, on the addendum response and on every report in an export bundle; omitted from the report list.",
+    ),
 });
 
 export const SubmitIncidentReportParams = zod.object({
@@ -255,10 +331,30 @@ export const SubmitIncidentReportResponse = zod.object({
   createdAt: zod.date(),
   updatedAt: zod.date(),
   submittedAt: zod.date().nullish(),
+  addenda: zod
+    .array(
+      zod
+        .object({
+          id: zod.string().uuid(),
+          reportId: zod.string(),
+          authorId: zod.string(),
+          contentEncrypted: zod.string(),
+          contentKeyVersion: zod.number(),
+          createdAt: zod.date(),
+        })
+        .describe(
+          "An addendum to an incident report, kept as its own immutable record so that a submitted report can no longer be overwritten. The content is encrypted on the device; id, authorId and createdAt are set by the server and are never taken from a request.",
+        ),
+    )
+    .optional()
+    .describe(
+      "Encrypted addendum records, oldest first. Present on the report detail, on the addendum response and on every report in an export bundle; omitted from the report list.",
+    ),
 });
 
 /**
- * @summary Append an addendum (client re-encrypts the whole content)
+ * The addendum is stored as its own immutable record. The report ciphertext is never modified by this endpoint; a submitted report keeps the content it was submitted with. Only the addendum itself is encrypted client-side and sent here. The server assigns the record id, the author from the authenticated session and the creation timestamp, and ignores any authorId, createdAt, id or reportId in the request body.
+ * @summary Add an immutable, separately encrypted addendum record
  */
 export const AddReportAddendumParams = zod.object({
   id: zod.coerce.string(),
@@ -284,6 +380,25 @@ export const AddReportAddendumResponse = zod.object({
   createdAt: zod.date(),
   updatedAt: zod.date(),
   submittedAt: zod.date().nullish(),
+  addenda: zod
+    .array(
+      zod
+        .object({
+          id: zod.string().uuid(),
+          reportId: zod.string(),
+          authorId: zod.string(),
+          contentEncrypted: zod.string(),
+          contentKeyVersion: zod.number(),
+          createdAt: zod.date(),
+        })
+        .describe(
+          "An addendum to an incident report, kept as its own immutable record so that a submitted report can no longer be overwritten. The content is encrypted on the device; id, authorId and createdAt are set by the server and are never taken from a request.",
+        ),
+    )
+    .optional()
+    .describe(
+      "Encrypted addendum records, oldest first. Present on the report detail, on the addendum response and on every report in an export bundle; omitted from the report list.",
+    ),
 });
 
 /**
@@ -297,24 +412,47 @@ export const GetExportBundleResponse = zod.object({
   id: zod.string(),
   fromAt: zod.date().nullish(),
   toAt: zod.date(),
-  reports: zod.array(
-    zod.object({
-      id: zod.string(),
-      schoolId: zod.string().optional(),
-      missionId: zod.string().nullish(),
-      missionTitle: zod.string().nullish(),
-      authorId: zod.string(),
-      status: zod.string(),
-      location: zod.string().nullish(),
-      incidentAt: zod.date().nullish(),
-      responderIds: zod.array(zod.string()).nullish(),
-      contentEncrypted: zod.string().nullish(),
-      contentKeyVersion: zod.number().nullish(),
-      createdAt: zod.date(),
-      updatedAt: zod.date(),
-      submittedAt: zod.date().nullish(),
-    }),
-  ),
+  reports: zod
+    .array(
+      zod.object({
+        id: zod.string(),
+        schoolId: zod.string().optional(),
+        missionId: zod.string().nullish(),
+        missionTitle: zod.string().nullish(),
+        authorId: zod.string(),
+        status: zod.string(),
+        location: zod.string().nullish(),
+        incidentAt: zod.date().nullish(),
+        responderIds: zod.array(zod.string()).nullish(),
+        contentEncrypted: zod.string().nullish(),
+        contentKeyVersion: zod.number().nullish(),
+        createdAt: zod.date(),
+        updatedAt: zod.date(),
+        submittedAt: zod.date().nullish(),
+        addenda: zod
+          .array(
+            zod
+              .object({
+                id: zod.string().uuid(),
+                reportId: zod.string(),
+                authorId: zod.string(),
+                contentEncrypted: zod.string(),
+                contentKeyVersion: zod.number(),
+                createdAt: zod.date(),
+              })
+              .describe(
+                "An addendum to an incident report, kept as its own immutable record so that a submitted report can no longer be overwritten. The content is encrypted on the device; id, authorId and createdAt are set by the server and are never taken from a request.",
+              ),
+          )
+          .optional()
+          .describe(
+            "Encrypted addendum records, oldest first. Present on the report detail, on the addendum response and on every report in an export bundle; omitted from the report list.",
+          ),
+      }),
+    )
+    .describe(
+      "The exported reports, each with its encrypted addenda. Confirming the export deletes the reports and, with them, their addenda, so the bundle is the last place they exist.",
+    ),
 });
 
 /**

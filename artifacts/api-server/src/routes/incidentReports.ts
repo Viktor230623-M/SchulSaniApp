@@ -1,8 +1,8 @@
 import { randomUUID } from "crypto";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { and, desc, eq, inArray } from "drizzle-orm";
-import { db, incidentReportsTable, missionsTable } from "@workspace/db";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { db, incidentAddendaTable, incidentReportsTable, missionsTable } from "@workspace/db";
 import { requireAuth, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { notifyUser } from "../services/notifications";
 import { logReportAccess } from "../lib/reportAccessLog";
@@ -47,6 +47,24 @@ async function withMissionTitles<T extends ReportLike>(
     .where(inArray(missionsTable.id, missionIds));
   const byId = new Map(missions.map((m) => [m.id, m.title]));
   return reports.map((r) => ({ ...r, missionTitle: r.missionId ? (byId.get(r.missionId) ?? null) : null }));
+}
+
+// Nachtraege eines Protokolls, aelteste zuerst. Nur Chiffrat plus die vom
+// Server gefuehrten Angaben -- Autor und Zeitpunkt stehen in der Zeile, nicht
+// im verschluesselten Inhalt.
+async function addendaOf(reportId: string) {
+  return db
+    .select({
+      id: incidentAddendaTable.id,
+      reportId: incidentAddendaTable.reportId,
+      authorId: incidentAddendaTable.authorId,
+      contentEncrypted: incidentAddendaTable.contentEncrypted,
+      contentKeyVersion: incidentAddendaTable.contentKeyVersion,
+      createdAt: incidentAddendaTable.createdAt,
+    })
+    .from(incidentAddendaTable)
+    .where(eq(incidentAddendaTable.reportId, reportId))
+    .orderBy(asc(incidentAddendaTable.createdAt));
 }
 
 const router = Router();
@@ -114,7 +132,7 @@ router.get("/:id", requireAuth, async (req: AuthRequest, res) => {
   });
 
   const [withTitle] = await withMissionTitles([report]);
-  res.json(withoutReportPlaintext(withTitle));
+  res.json({ ...withoutReportPlaintext(withTitle), addenda: await addendaOf(report.id) });
 });
 
 // POST / — create draft. Der Client verschluesselt den gesamten Inhalt und
@@ -329,8 +347,9 @@ router.post("/:id/submit", requireAuth, async (req: AuthRequest, res) => {
   res.json(withoutReportPlaintext(report));
 });
 
-// POST /:id/addendum — Nachrichten nach dem Sperren. Der Client entschluesselt
-// den Inhalt, haengt den Nachtrag an und verschluesselt den ganzen Inhalt neu.
+// POST /:id/addendum — Nachtrag nach dem Sperren. Der Nachtrag wird als
+// eigene, unveraenderliche Zeile abgelegt; das Chiffrat des Protokolls bleibt
+// dabei unberuehrt. Autor und Zeitpunkt setzt der Server.
 router.post("/:id/addendum", requireAuth, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);
@@ -346,28 +365,33 @@ router.post("/:id/addendum", requireAuth, async (req: AuthRequest, res) => {
   const body = req.body as Record<string, unknown>;
   const contentEncrypted = isValidContent(body["contentEncrypted"]) ? body["contentEncrypted"] : null;
   const contentKeyVersion = isValidKeyVersion(body["contentKeyVersion"]) ? body["contentKeyVersion"] : null;
-  const expectedUpdatedAt = typeof body["updatedAt"] === "string" ? new Date(body["updatedAt"]) : null;
-  if (!contentEncrypted || !contentKeyVersion || !expectedUpdatedAt || isNaN(expectedUpdatedAt.getTime())) {
-    res.status(400).json({ error: "contentEncrypted, contentKeyVersion und updatedAt sind erforderlich." });
+  if (!contentEncrypted || !contentKeyVersion) {
+    res.status(400).json({ error: "contentEncrypted und contentKeyVersion sind erforderlich." });
     return;
   }
 
-  const [updated] = await db
-    .update(incidentReportsTable)
-    .set({ contentEncrypted, contentKeyVersion, updatedAt: new Date() })
-    .where(and(
-      eq(incidentReportsTable.id, (req.params.id as string)),
-      eq(incidentReportsTable.schoolId, schoolId),
-      eq(incidentReportsTable.updatedAt, expectedUpdatedAt),
-    ))
-    .returning();
-
-  if (!updated) {
-    res.status(409).json({ error: "Das Protokoll wurde inzwischen geaendert. Bitte neu laden." });
-    return;
+  // Schluessel, Autor, Zeitpunkt und Protokollbezug kommen ausschliesslich vom
+  // Server. Gleichnamige Felder im Rumpf werden nicht gelesen; aeltere Clients
+  // schicken zusaetzlich updatedAt, das seit der Trennung ohne Bedeutung ist.
+  try {
+    await db.insert(incidentAddendaTable).values({
+      id: randomUUID(),
+      reportId: existing.id,
+      authorId: userId,
+      contentEncrypted,
+      contentKeyVersion,
+      createdAt: new Date(),
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code === "23505") {
+      res.status(409).json({ error: "Dieser Nachtrag wurde bereits gespeichert." });
+      return;
+    }
+    throw err;
   }
 
-  res.json(withoutReportPlaintext(updated));
+  const [withTitle] = await withMissionTitles([existing]);
+  res.json({ ...withoutReportPlaintext(withTitle), addenda: await addendaOf(existing.id) });
 });
 
 export default router;

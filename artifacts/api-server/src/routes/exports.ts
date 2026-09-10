@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { Router } from "express";
-import { and, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
-import { db, incidentReportsTable, schoolExportsTable, schoolSettingsTable, missionsTable } from "@workspace/db";
+import { and, asc, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
+import { db, incidentAddendaTable, incidentReportsTable, schoolExportsTable, schoolSettingsTable, missionsTable } from "@workspace/db";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { hasReportPlaintext, withoutReportPlaintext } from "../lib/reportSerialization";
 import { EXPORT_INTERVALS, type ExportInterval } from "../lib/exportIntervals";
@@ -24,6 +24,52 @@ async function withMissionTitles(reports: typeof incidentReportsTable.$inferSele
     for (const m of missions) byId.set(m.id, m.title);
   }
   return reports.map((r) => ({ ...r, missionTitle: r.missionId ? byId.get(r.missionId) ?? null : null }));
+}
+
+// In Haeppchen abfragen, damit ein grosses Buendel nicht an der
+// Parametergrenze von Postgres scheitert.
+const ADDENDA_BATCH = 500;
+
+type BundleAddendum = {
+  id: string;
+  reportId: string;
+  authorId: string;
+  contentEncrypted: string;
+  contentKeyVersion: number;
+  createdAt: Date;
+};
+
+/**
+ * Nachtraege aller Protokolle des Buendels, in einem Zug statt je Protokoll.
+ * Sie gehoeren ins Buendel, weil die Bestaetigung die Protokolle loescht und
+ * der Fremdschluessel (ON DELETE CASCADE) die Nachtraege mitnimmt: was hier
+ * fehlt, ist danach nicht mehr da.
+ *
+ * Der Zuschnitt haengt allein an den uebergebenen Protokoll-Kennungen, und die
+ * stammen aus der bereits schul- und zeitgebundenen Abfrage des Buendels.
+ */
+async function addendaByReport(reportIds: string[]): Promise<Map<string, BundleAddendum[]>> {
+  const byReport = new Map<string, BundleAddendum[]>();
+  for (let i = 0; i < reportIds.length; i += ADDENDA_BATCH) {
+    const rows = await db
+      .select({
+        id: incidentAddendaTable.id,
+        reportId: incidentAddendaTable.reportId,
+        authorId: incidentAddendaTable.authorId,
+        contentEncrypted: incidentAddendaTable.contentEncrypted,
+        contentKeyVersion: incidentAddendaTable.contentKeyVersion,
+        createdAt: incidentAddendaTable.createdAt,
+      })
+      .from(incidentAddendaTable)
+      .where(inArray(incidentAddendaTable.reportId, reportIds.slice(i, i + ADDENDA_BATCH)))
+      .orderBy(asc(incidentAddendaTable.createdAt));
+    for (const row of rows) {
+      const liste = byReport.get(row.reportId);
+      if (liste) liste.push(row);
+      else byReport.set(row.reportId, [row]);
+    }
+  }
+  return byReport;
 }
 
 const router = Router();
@@ -155,11 +201,16 @@ router.get("/:id/bundle", requireAuth, EXPORT_PERMS, async (req: AuthRequest, re
     return;
   }
 
+  const nachtraege = await addendaByReport(reports.map((report) => report.id));
+
   res.json({
     id: exp.id,
     fromAt: exp.fromAt?.toISOString() ?? null,
     toAt: exp.toAt.toISOString(),
-    reports: (await withMissionTitles(reports)).map((report) => withoutReportPlaintext(report)),
+    reports: (await withMissionTitles(reports)).map((report) => ({
+      ...withoutReportPlaintext(report),
+      addenda: nachtraege.get(report.id) ?? [],
+    })),
   });
 });
 

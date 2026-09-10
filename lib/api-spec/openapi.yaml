@@ -239,7 +239,7 @@ paths:
             type: string
       responses:
         "200":
-          description: Report metadata with encrypted content
+          description: Report metadata with encrypted content and its encrypted addenda
           content:
             application/json:
               schema:
@@ -289,7 +289,14 @@ paths:
     post:
       operationId: addReportAddendum
       tags: [crypto]
-      summary: Append an addendum (client re-encrypts the whole content)
+      summary: Add an immutable, separately encrypted addendum record
+      description: >-
+        The addendum is stored as its own immutable record. The report
+        ciphertext is never modified by this endpoint; a submitted report keeps
+        the content it was submitted with. Only the addendum itself is
+        encrypted client-side and sent here. The server assigns the record id,
+        the author from the authenticated session and the creation timestamp,
+        and ignores any authorId, createdAt, id or reportId in the request body.
       parameters:
         - in: path
           name: id
@@ -304,7 +311,7 @@ paths:
               $ref: "#/components/schemas/EncryptedContentPut"
       responses:
         "200":
-          description: Updated
+          description: The unchanged report with its encrypted addenda, oldest first
           content:
             application/json:
               schema:
@@ -535,12 +542,50 @@ components:
           type: string
           format: date-time
           nullable: true
+        addenda:
+          type: array
+          description: >-
+            Encrypted addendum records, oldest first. Present on the report
+            detail, on the addendum response and on every report in an export
+            bundle; omitted from the report list.
+          items:
+            $ref: "#/components/schemas/EncryptedAddendum"
       required:
         - id
         - authorId
         - status
         - createdAt
         - updatedAt
+
+    EncryptedAddendum:
+      type: object
+      description: >-
+        An addendum to an incident report, kept as its own immutable record so
+        that a submitted report can no longer be overwritten. The content is
+        encrypted on the device; id, authorId and createdAt are set by the
+        server and are never taken from a request.
+      properties:
+        id:
+          type: string
+          format: uuid
+        reportId:
+          type: string
+        authorId:
+          type: string
+        contentEncrypted:
+          type: string
+        contentKeyVersion:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - reportId
+        - authorId
+        - contentEncrypted
+        - contentKeyVersion
+        - createdAt
 
     EncryptedReportPut:
       type: object
@@ -600,6 +645,10 @@ components:
           format: date-time
         reports:
           type: array
+          description: >-
+            The exported reports, each with its encrypted addenda. Confirming
+            the export deletes the reports and, with them, their addenda, so
+            the bundle is the last place they exist.
           items:
             $ref: "#/components/schemas/EncryptedReport"
       required:

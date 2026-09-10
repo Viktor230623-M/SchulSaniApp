@@ -11,5 +11,6 @@ export interface ExportBundle {
   id: string;
   fromAt?: Date | null;
   toAt: Date;
+  /** The exported reports, each with its encrypted addenda. Confirming the export deletes the reports and, with them, their addenda, so the bundle is the last place they exist. */
   reports: EncryptedReport[];
 }

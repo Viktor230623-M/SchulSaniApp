@@ -1,4 +1,4 @@
-import { pgTable, pgEnum, index, unique, uniqueIndex, text, timestamp, json, boolean, integer, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, pgEnum, index, unique, uniqueIndex, text, timestamp, json, boolean, integer, primaryKey, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 
@@ -352,6 +352,23 @@ export const incidentReportsTable = pgTable("incident_reports", {
   submittedAt: timestamp("submitted_at"),
 });
 
+// Nachtraege zu einem Einsatzprotokoll. Eigene, unveraenderliche Zeilen: ein
+// eingereichtes Protokoll behaelt sein Chiffrat Byte fuer Byte, ein Nachtrag
+// kommt daneben statt hinein. Autor und Zeitpunkt setzt der Server; der Inhalt
+// ist wie beim Protokoll nur als Chiffrat vorhanden.
+export const incidentAddendaTable = pgTable("incident_addenda", {
+  id: uuid("id").primaryKey(),
+  reportId: text("report_id").notNull().references(() => incidentReportsTable.id, { onDelete: "cascade" }),
+  authorId: text("author_id").notNull(),
+  contentEncrypted: text("content_encrypted").notNull(),
+  contentKeyVersion: integer("content_key_version").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  // Derselbe Autor kann denselben Zeitpunkt nur einmal belegen: faengt einen
+  // doppelt abgeschickten Nachtrag ab, statt ihn zweimal abzulegen.
+  uniqueIndex("incident_addenda_report_created_author_key").on(t.reportId, t.createdAt, t.authorId),
+]);
+
 // Device tokens for push notifications
 export const deviceTokensTable = pgTable("device_tokens", {
   id: text("id").primaryKey(),
@@ -591,6 +608,8 @@ export type NewsRead = typeof newsReadsTable.$inferSelect;
 export type NewNewsRead = typeof newsReadsTable.$inferInsert;
 export type IncidentReport = typeof incidentReportsTable.$inferSelect;
 export type NewIncidentReport = typeof incidentReportsTable.$inferInsert;
+export type IncidentAddendum = typeof incidentAddendaTable.$inferSelect;
+export type NewIncidentAddendum = typeof incidentAddendaTable.$inferInsert;
 export type ReportAccessLog = typeof reportAccessLogTable.$inferSelect;
 export type NewReportAccessLog = typeof reportAccessLogTable.$inferInsert;
 export type PrivacyRequest = typeof privacyRequestsTable.$inferSelect;

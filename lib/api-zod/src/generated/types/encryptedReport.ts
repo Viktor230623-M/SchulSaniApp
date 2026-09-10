@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { EncryptedAddendum } from "./encryptedAddendum";
 
 export interface EncryptedReport {
   id: string;
@@ -21,4 +22,6 @@ export interface EncryptedReport {
   createdAt: Date;
   updatedAt: Date;
   submittedAt?: Date | null;
+  /** Encrypted addendum records, oldest first. Present on the report detail, on the addendum response and on every report in an export bundle; omitted from the report list. */
+  addenda?: EncryptedAddendum[];
 }
