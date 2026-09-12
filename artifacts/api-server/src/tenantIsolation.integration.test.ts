@@ -15,13 +15,15 @@ describe.skipIf(!DB_URL)("Mandantentrennung", () => {
   let app: import("express").Express;
   let dbMod: typeof import("@workspace/db");
   let db: typeof import("@workspace/db").db;
-  let signToken: (payload: { userId: string; role: string; passwordVersion: number }) => string;
+  let signToken: (payload: { userId: string; role: string; passwordVersion: number; sid: string }) => string;
+  let createSession: typeof import("./lib/sessions").createSession;
   let createNotifications: typeof import("./services/notifications").createNotificationForMultipleUsers;
   let ids: {
     aAdmin: string; aSani: string; bAdmin: string;
     reportA: string; reportB: string;
     newsB: string; exportB: string; missionB: string; shiftB: string; roleB: string;
   };
+  const sessionIdByUser: Record<string, string> = {};
 
   beforeAll(async () => {
     process.env["DATABASE_URL"] = DB_URL;
@@ -35,6 +37,7 @@ describe.skipIf(!DB_URL)("Mandantentrennung", () => {
     db = dbMod.db;
     const auth = await import("./middlewares/auth");
     signToken = auth.signToken;
+    createSession = (await import("./lib/sessions")).createSession;
     const notifications = await import("./services/notifications");
     createNotifications = notifications.createNotificationForMultipleUsers;
     app = (await import("./app")).default;
@@ -69,6 +72,13 @@ describe.skipIf(!DB_URL)("Mandantentrennung", () => {
         firstName: "Bernd", lastName: "Betreiber", createdAt: jetzt, updatedAt: jetzt,
       },
     ]);
+
+    // requireAuth verlangt seit der sid-Bindung (Task S3) eine echte,
+    // unwiderrufene sessions-Zeile -- je Nutzer eine anlegen und die ID fuer
+    // token() vorhalten.
+    for (const uid of [ids.aAdmin, ids.aSani, ids.bAdmin]) {
+      sessionIdByUser[uid] = (await createSession(uid)).id;
+    }
 
     await db.insert(dbMod.notificationsTable).values([
       {
@@ -159,7 +169,7 @@ describe.skipIf(!DB_URL)("Mandantentrennung", () => {
   }
 
   function token(userId: string, role: string): string {
-    return signToken({ userId, role, passwordVersion: 0 });
+    return signToken({ userId, role, passwordVersion: 0, sid: sessionIdByUser[userId]! });
   }
 
   it("A sieht nur Nutzer der eigenen Schule", async () => {

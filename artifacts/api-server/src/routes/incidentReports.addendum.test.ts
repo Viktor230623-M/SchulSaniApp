@@ -22,7 +22,9 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
   let app: import("express").Express;
   let dbMod: typeof import("@workspace/db");
   let db: typeof import("@workspace/db").db;
-  let signToken: (payload: { userId: string; role: string; passwordVersion: number }) => string;
+  let signToken: (payload: { userId: string; role: string; passwordVersion: number; sid: string }) => string;
+  let createSession: typeof import("../lib/sessions").createSession;
+  const sessionIdByUser: Record<string, string> = {};
 
   const ids = {
     schuleA: "s1-schule-a",
@@ -46,6 +48,7 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
     dbMod = await import("@workspace/db");
     db = dbMod.db;
     signToken = (await import("../middlewares/auth")).signToken;
+    createSession = (await import("../lib/sessions")).createSession;
     app = (await import("../app")).default;
 
     // Nur die eigenen Zeilen raeumen -- die Dateien laufen parallel in
@@ -76,6 +79,12 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
         firstName: "Bernd", lastName: "Betreiber", createdAt: jetzt, updatedAt: jetzt,
       },
     ]);
+
+    // requireAuth verlangt eine echte, unwiderrufene sessions-Zeile hinter
+    // dem sid-Claim -- je Nutzer eine anlegen und die ID fuer token() vorhalten.
+    for (const uid of [ids.autorA, ids.fremdA, ids.adminA, ids.adminB]) {
+      sessionIdByUser[uid] = (await createSession(uid)).id;
+    }
   });
 
   afterAll(async () => {
@@ -137,7 +146,7 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
   }
 
   function token(userId: string, role: string): string {
-    return signToken({ userId, role, passwordVersion: 0 });
+    return signToken({ userId, role, passwordVersion: 0, sid: sessionIdByUser[userId]! });
   }
 
   async function protokollZeile(id: string) {

@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { eq } from "drizzle-orm";
-import { db, usersTable } from "@workspace/db";
+import { db, usersTable, sessionsTable } from "@workspace/db";
 import { permissionsForRole } from "../lib/rolePermissions";
 
 const _jwtSecretRaw = process.env["JWT_SECRET"];
@@ -18,6 +18,8 @@ export interface JwtPayload {
   authTime?: number;
   passwordVersion: number;
   schoolId?: string | null;
+  /** Primaerschluessel der sessions-Zeile, die dieses Token traegt und widerrufbar macht. */
+  sid: string;
 }
 
 export interface AuthRequest extends Request {
@@ -117,6 +119,34 @@ async function authenticate(req: AuthRequest, res: Response, allowPasswordChange
     return null;
   }
 
+  if (typeof payload.sid !== "string" || payload.sid.length === 0) {
+    res.status(401).json({ error: "Invalid or expired token", code: "token_reissue_required" });
+    return null;
+  }
+
+  let session: { userId: string; revokedAt: Date | null } | undefined;
+  try {
+    const rows = await db
+      .select({ userId: sessionsTable.userId, revokedAt: sessionsTable.revokedAt })
+      .from(sessionsTable)
+      .where(eq(sessionsTable.id, payload.sid))
+      .limit(1);
+    session = rows[0];
+  } catch (err) {
+    // Nur die Fehlerklasse loggen, nie err selbst: DrizzleQueryError haengt
+    // die SQL-Query und ihre Parameter (hier: die sid) an err.message an.
+    const kind = err instanceof Error ? err.constructor.name : "UnknownError";
+    console.error("Auth session lookup failed", kind);
+    res.status(500).json({ error: "Internal server error" });
+    return null;
+  }
+  // Keine Zeile, fremder Nutzer oder widerrufen: dieselbe Antwort in allen drei
+  // Faellen, damit sie nicht verraet, welcher Fall vorlag.
+  if (!session || session.userId !== payload.userId || session.revokedAt !== null) {
+    res.status(401).json({ error: "Invalid or expired token", code: "token_revoked" });
+    return null;
+  }
+
   let live: LiveUser | null;
   try {
     live = await getLiveUser(payload.userId);
@@ -149,6 +179,7 @@ async function authenticate(req: AuthRequest, res: Response, allowPasswordChange
     authTime: payload.authTime ?? payload.iat,
     passwordVersion: live.passwordVersion,
     schoolId: live.schoolId,
+    sid: payload.sid,
   };
   return live;
 }

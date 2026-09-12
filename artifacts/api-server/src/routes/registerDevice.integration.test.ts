@@ -15,7 +15,9 @@ describe.skipIf(!DB_URL)("POST /api/notifications/register-device", () => {
   let app: import("express").Express;
   let dbMod: typeof import("@workspace/db");
   let db: typeof import("@workspace/db").db;
-  let signToken: (payload: { userId: string; role: string; passwordVersion: number }) => string;
+  let signToken: (payload: { userId: string; role: string; passwordVersion: number; sid: string }) => string;
+  let createSession: typeof import("../lib/sessions").createSession;
+  const sessionIdByUser: Record<string, string> = {};
   let saveDeviceToken: typeof import("../services/notifications").saveDeviceToken;
 
   const SCHULE = "s2-schule-a";
@@ -53,6 +55,7 @@ describe.skipIf(!DB_URL)("POST /api/notifications/register-device", () => {
     dbMod = await import("@workspace/db");
     db = dbMod.db;
     signToken = (await import("../middlewares/auth")).signToken;
+    createSession = (await import("../lib/sessions")).createSession;
     saveDeviceToken = (await import("../services/notifications")).saveDeviceToken;
     app = (await import("../app")).default;
 
@@ -71,6 +74,12 @@ describe.skipIf(!DB_URL)("POST /api/notifications/register-device", () => {
         firstName: "Bernd", lastName: "Betreiber", createdAt: jetzt, updatedAt: jetzt,
       },
     ]);
+
+    // requireAuth verlangt eine echte, unwiderrufene sessions-Zeile hinter
+    // dem sid-Claim -- je Nutzer eine anlegen und die ID fuer token() vorhalten.
+    for (const uid of [NUTZER, FREMDER]) {
+      sessionIdByUser[uid] = (await createSession(uid)).id;
+    }
   });
 
   afterAll(async () => {
@@ -93,7 +102,7 @@ describe.skipIf(!DB_URL)("POST /api/notifications/register-device", () => {
   }
 
   function token(userId: string, role: string): string {
-    return signToken({ userId, role, passwordVersion: 0 });
+    return signToken({ userId, role, passwordVersion: 0, sid: sessionIdByUser[userId]! });
   }
 
   it("weist einen Aufruf ohne Anmeldung mit 401 ab und speichert nichts", async () => {

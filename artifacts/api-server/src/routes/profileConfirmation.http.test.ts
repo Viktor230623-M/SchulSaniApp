@@ -16,6 +16,7 @@ interface FakeUserRow {
 }
 
 let fakeUsers: Record<string, FakeUserRow> = {};
+let fakeSessions: Record<string, { id: string; userId: string; revokedAt: Date | null }> = {};
 let profileChangeEntries: Array<{ actorId: string; targetUserId: string; field: string; before: unknown; after: unknown }> = [];
 
 function extractEqId(cond: any): string | undefined {
@@ -42,7 +43,7 @@ vi.mock("@workspace/db", async () => {
   // schlicht undefined) -- Symbol.toStringTag-Attrappen wie bei den uebrigen
   // Tabellen reichen hier nicht, weil requireAuth und die Korrekturroute
   // echt nach ID filtern muessen, nicht nur "irgendeine Zeile" bekommen.
-  const { pgTable, text } = await import("drizzle-orm/pg-core");
+  const { pgTable, text, timestamp } = await import("drizzle-orm/pg-core");
   const usersTableMock = pgTable("users", {
     id: text("id"),
     role: text("role"),
@@ -55,6 +56,13 @@ vi.mock("@workspace/db", async () => {
     passwordVersion: text("password_version"),
     username: text("username"),
   });
+  // requireAuth prueft seit der sid-Bindung (Task S3) die sessions-Zeile echt
+  // -- braucht deshalb echte Spalten wie usersTable, keine Symbol-Attrappe.
+  const sessionsTableMock = pgTable("sessions", {
+    id: text("id"),
+    userId: text("user_id"),
+    revokedAt: timestamp("revoked_at"),
+  });
 
   function createMockTable(name: string) {
     return { [Symbol.toStringTag]: name } as any;
@@ -63,9 +71,15 @@ vi.mock("@workspace/db", async () => {
 
   function makeSelectChain(): any {
     let isUsers = false;
+    let isSessions = false;
     let whereId: string | undefined;
     let whereSchool: string | undefined;
+    let whereSessionId: string | undefined;
     const resolve = () => {
+      if (isSessions) {
+        const row = whereSessionId !== undefined ? fakeSessions[whereSessionId] : undefined;
+        return Promise.resolve(row ? [row] : []);
+      }
       if (!isUsers) return Promise.resolve([]);
       const row = whereId !== undefined ? fakeUsers[whereId] : undefined;
       if (row && whereSchool !== undefined && row.schoolId !== whereSchool) return Promise.resolve([]);
@@ -73,10 +87,15 @@ vi.mock("@workspace/db", async () => {
       return Promise.resolve(Object.values(fakeUsers).filter((user) => whereSchool === undefined || user.schoolId === whereSchool));
     };
     const chain: any = {
-      from: (t: any) => { isUsers = t === usersTableMock; return chain; },
+      from: (t: any) => { isUsers = t === usersTableMock; isSessions = t === sessionsTableMock; return chain; },
       innerJoin: () => chain,
       where: (cond: any) => {
         const params = extractParams(cond);
+        if (isSessions) {
+          const sessionIdParam = params.find((p) => typeof p === "string");
+          if (typeof sessionIdParam === "string") whereSessionId = sessionIdParam;
+          return chain;
+        }
         const idParam = params.find((p) => typeof p === "string" && !p.includes("@") && fakeUsers[p]);
         if (typeof idParam === "string") whereId = idParam;
         const schoolParam = params.find((p) => typeof p === "string" && Object.values(fakeUsers).some((user) => user.schoolId === p));
@@ -143,7 +162,7 @@ vi.mock("@workspace/db", async () => {
     dutyTable: createMockTable("duty"),
     rolesTable: createMockTable("roles"),
     rolePermissionsTable: createMockTable("role_permissions"),
-    sessionsTable: createMockTable("sessions"),
+    sessionsTable: sessionsTableMock,
     roleChangeLogTable: createMockTable("role_change_log"),
     profileChangeLogTable: profileChangeLogTableMock,
     identityChangeLogTable: createMockTable("identity_change_log"),
@@ -156,9 +175,14 @@ vi.mock("@workspace/db", async () => {
 // Datenbank. Das Cookie "gueltig" loest hier auf die uebergebene Nutzer-ID
 // auf, alles andere gilt als abgelaufen.
 vi.mock("../lib/sessions", () => ({
-  resolveSession: async (raw: string) => (raw.startsWith("gueltig:") ? { userId: raw.slice("gueltig:".length), authenticatedAt: new Date("2026-08-01T10:00:00Z") } : null),
-  createSession: async () => "irrelevant",
+  resolveSession: async (raw: string) =>
+    raw.startsWith("gueltig:")
+      ? { userId: raw.slice("gueltig:".length), authenticatedAt: new Date("2026-08-01T10:00:00Z"), id: `sess-${raw}` }
+      : null,
+  createSession: async () => ({ token: "irrelevant", id: "irrelevant-sid" }),
   revokeSession: async () => {},
+  revokeSessionById: async () => {},
+  revokeAllSessionsForUser: async () => {},
 }));
 
 import app from "../app";
@@ -182,13 +206,18 @@ function makeUser(overrides: Partial<FakeUserRow> = {}): FakeUserRow {
   };
 }
 
+// requireAuth verlangt seit der sid-Bindung (Task S3) eine echte, unwiderrufene
+// sessions-Zeile -- ein Token braucht deshalb eine dazu passende Attrappen-Zeile.
 function tokenFor(user: FakeUserRow): string {
-  return signToken({ userId: user.id, role: user.role, passwordVersion: user.passwordVersion });
+  const sid = `sess-${user.id}-${Object.keys(fakeSessions).length}`;
+  fakeSessions[sid] = { id: sid, userId: user.id, revokedAt: null };
+  return signToken({ userId: user.id, role: user.role, passwordVersion: user.passwordVersion, sid });
 }
 
 describe("Namensbestaetigung -- Sperre, Endpunkt, Verwalter-Korrektur", () => {
   beforeEach(() => {
     fakeUsers = {};
+    fakeSessions = {};
     profileChangeEntries = [];
     invalidateAllRoleCaches();
     invalidateRolePermissions();

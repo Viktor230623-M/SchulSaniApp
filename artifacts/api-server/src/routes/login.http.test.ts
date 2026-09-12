@@ -205,8 +205,9 @@ vi.mock("@workspace/db", async () => {
 // einen deterministischen, nicht persistenten Ersatz.
 vi.mock("../lib/sessions", () => ({
   resolveSession: async () => null,
-  createSession: async () => "irrelevant",
+  createSession: async () => ({ token: "irrelevant", id: "irrelevant-sid" }),
   revokeSession: async () => {},
+  revokeSessionById: async () => {},
   revokeAllSessionsForUser: async () => {},
 }));
 

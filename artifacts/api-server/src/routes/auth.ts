@@ -44,7 +44,7 @@ import {
   type AuthRequest,
 } from "../middlewares/auth";
 import { logRoleChangeTx } from "../lib/roleChangeLog";
-import { createSession, resolveSession, revokeSession, revokeAllSessionsForUser } from "../lib/sessions";
+import { createSession, resolveSession, revokeSession, revokeSessionById, revokeAllSessionsForUser } from "../lib/sessions";
 import { config } from "../config";
 import {
   listPublicSchools,
@@ -478,13 +478,14 @@ router.post("/login", authLimiter, async (req, res) => {
       return;
     }
 
-    const sessionToken = await createSession(user.id);
+    const { token: sessionToken, id: sid } = await createSession(user.id);
     res.cookie(SESSION_COOKIE, sessionToken, sessionCookieOptions());
     const token = jwt.sign({
       userId: user.id,
       role: user.role,
       passwordVersion: user.passwordVersion,
       authTime: currentAuthTime(),
+      sid,
     }, JWT_SECRET, { expiresIn: "2h" });
     res.json({
       token,
@@ -844,10 +845,10 @@ router.post("/password/change", passwordChangeLimiter, requireAuthForPasswordCha
     }
   }
   await revokeAllSessionsForUser(req.user!.userId);
-  const sessionToken = await createSession(req.user!.userId);
+  const { token: sessionToken, id: sid } = await createSession(req.user!.userId);
   res.cookie(SESSION_COOKIE, sessionToken, sessionCookieOptions());
   invalidateUserCache(req.user!.userId);
-  const token = jwt.sign({ userId: req.user!.userId, role: user.role, passwordVersion: user.passwordVersion + 1, authTime: currentAuthTime() }, JWT_SECRET, { expiresIn: "2h" });
+  const token = jwt.sign({ userId: req.user!.userId, role: user.role, passwordVersion: user.passwordVersion + 1, authTime: currentAuthTime(), sid }, JWT_SECRET, { expiresIn: "2h" });
   res.json({ token, ...(await buildUserResponse({ id: req.user!.userId, ...user, profileConfirmedAt: user.profileConfirmedAt, mustChangePassword: false, hasPassword: !!user.passwordHash })) });
 });
 
@@ -901,6 +902,7 @@ router.post("/native-session", sessionLimiter, async (req, res) => {
     role,
     passwordVersion: user.passwordVersion,
     authTime: Math.floor(resolved.authenticatedAt.getTime() / 1000),
+    sid: resolved.id,
   }, JWT_SECRET, { expiresIn: "2h" });
   res.json({
     token,
@@ -943,9 +945,12 @@ router.get("/handoff", sessionLimiter, async (req, res) => {
   res.redirect(config.allowedOrigins[0] ?? "/");
 });
 
-router.post("/logout", requireAuthForLogout, async (req, res) => {
+router.post("/logout", requireAuthForLogout, async (req: AuthRequest, res) => {
   const rawToken = req.cookies?.[SESSION_COOKIE];
   if (rawToken) await revokeSession(rawToken);
+  // Widerruft die Sitzung des Bearer-Tokens selbst -- auch, wenn keine (oder
+  // eine andere) Sitzungscookie mitgeschickt wurde.
+  await revokeSessionById(req.user!.sid);
   clearSessionCookie(res);
   res.clearCookie("sani-token");
   res.json({ message: "Logged out" });
@@ -1177,6 +1182,7 @@ router.get("/session", sessionLimiter, async (req, res) => {
     role,
     passwordVersion: user.passwordVersion,
     authTime: Math.floor(resolved.authenticatedAt.getTime() / 1000),
+    sid: resolved.id,
   }, JWT_SECRET, { expiresIn: "2h" });
 
   res.json({
@@ -1347,7 +1353,7 @@ router.post("/link/:provider/start", authLimiter, requireAuth, async (req: AuthR
 
   try {
     const linkUserId = req.user!.userId;
-    const sessionToken = await createSession(linkUserId, new Date(), {
+    const { token: sessionToken } = await createSession(linkUserId, new Date(), {
       lifetimeMs: LINK_SESSION_FRESHNESS_MS,
       absoluteLifetimeMs: LINK_SESSION_FRESHNESS_MS,
     });
@@ -1761,7 +1767,7 @@ async function completeOidcCallback(req: import("express").Request, res: import(
       return;
     }
 
-    const sessionToken = await createSession(account.userId);
+    const { token: sessionToken } = await createSession(account.userId);
     if (authResult.returnTo) {
       const handoffCode = createNativeHandoff(sessionToken, authResult.handoffChallenge!);
       const landingUrl = new URL(authResult.returnTo);
@@ -1907,13 +1913,14 @@ router.post("/apple/native/complete", authLimiter, async (req, res) => {
       return;
     }
 
-    const sessionToken = await createSession(account.userId);
+    const { token: sessionToken, id: sid } = await createSession(account.userId);
     res.cookie(SESSION_COOKIE, sessionToken, sessionCookieOptions());
     const token = jwt.sign({
       userId: account.userId,
       role: account.role,
       passwordVersion: user.passwordVersion,
       authTime: currentAuthTime(),
+      sid,
     }, JWT_SECRET, { expiresIn: "2h" });
     res.json({
       token,
@@ -1990,7 +1997,7 @@ router.post("/join-code", authLimiter, async (req, res) => {
   }
   invalidateUserCache(entry.userId);
 
-  const sessionToken = await createSession(entry.userId);
+  const { token: sessionToken, id: sid } = await createSession(entry.userId);
   res.cookie(SESSION_COOKIE, sessionToken, sessionCookieOptions());
 
   const [user] = await db
@@ -2021,6 +2028,7 @@ router.post("/join-code", authLimiter, async (req, res) => {
     role,
     passwordVersion: user.passwordVersion,
     authTime: currentAuthTime(),
+    sid,
   }, JWT_SECRET, { expiresIn: "2h" });
   res.json({
     token,

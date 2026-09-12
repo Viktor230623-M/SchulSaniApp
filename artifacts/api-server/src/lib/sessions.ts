@@ -26,8 +26,9 @@ export async function createSession(
   userId: string,
   now: Date = new Date(),
   options?: { lifetimeMs?: number; absoluteLifetimeMs?: number },
-): Promise<string> {
+): Promise<{ token: string; id: string }> {
   const rawToken = randomBytes(TOKEN_BYTES).toString("base64url");
+  const id = randomUUID();
   const defaults = computeNewSession(now);
   const expiresAt = options?.lifetimeMs === undefined
     ? defaults.expiresAt
@@ -37,7 +38,7 @@ export async function createSession(
     : new Date(now.getTime() + options.absoluteLifetimeMs);
 
   await db.insert(sessionsTable).values({
-    id: randomUUID(),
+    id,
     userId,
     tokenHash: hashToken(rawToken),
     createdAt: now,
@@ -47,7 +48,7 @@ export async function createSession(
     revokedAt: null,
   });
 
-  return rawToken;
+  return { token: rawToken, id };
 }
 
 /**
@@ -59,7 +60,7 @@ export async function createSession(
 export async function resolveSession(
   rawToken: string,
   now: Date = new Date(),
-): Promise<{ userId: string; authenticatedAt: Date } | null> {
+): Promise<{ id: string; userId: string; authenticatedAt: Date } | null> {
   const rows = await db
     .select()
     .from(sessionsTable)
@@ -81,7 +82,7 @@ export async function resolveSession(
     .set({ expiresAt: computeSlidingExtension(timestamps, now), lastUsedAt: now })
     .where(eq(sessionsTable.id, row.id));
 
-  return { userId: row.userId, authenticatedAt: row.createdAt ?? now };
+  return { id: row.id, userId: row.userId, authenticatedAt: row.createdAt ?? now };
 }
 
 export async function revokeSession(rawToken: string, now: Date = new Date()): Promise<void> {
@@ -89,6 +90,14 @@ export async function revokeSession(rawToken: string, now: Date = new Date()): P
     .update(sessionsTable)
     .set({ revokedAt: now })
     .where(eq(sessionsTable.tokenHash, hashToken(rawToken)));
+}
+
+/** Widerruft die Sitzung, deren ID in einem Bearer-Token als sid steht. */
+export async function revokeSessionById(id: string, now: Date = new Date()): Promise<void> {
+  await db
+    .update(sessionsTable)
+    .set({ revokedAt: now })
+    .where(eq(sessionsTable.id, id));
 }
 
 /** Fuer "auf allen Geraeten abmelden" und beim Entzug der Freischaltung. */
