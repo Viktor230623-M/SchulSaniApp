@@ -26,6 +26,26 @@ jobs:
 
       - run: pnpm --filter @workspace/api-server run test
 
+  audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm audit --prod --audit-level high
+
   tenant-isolation:
     runs-on: ubuntu-latest
     services:
