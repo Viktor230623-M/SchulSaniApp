@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, Stack } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -17,13 +17,12 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useListPadding, useScreenInsets } from "@/hooks/useScreenInsets";
-import { ScreenHeader } from "@/components/ScreenHeader";
+import { useListPadding } from "@/hooks/useScreenInsets";
+import { TabScreenHeader } from "@/components/TabScreenHeader";
+import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { GlassSurface } from "@/components/GlassSurface";
 import { GLASS } from "@/constants/glass";
-import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
 import { GlassLoader } from "@/components/GlassLoader";
 import { DatePickerField } from "@/components/DatePickerField";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -284,7 +283,6 @@ function NewsCard({
 }
 
 export default function NewsScreen() {
-  const insets = useSafeAreaInsets();
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
@@ -553,21 +551,59 @@ export default function NewsScreen() {
   const aktiverChipX = useRef(0);
 
   const listPadding = useListPadding();
-  const screenInsets = useScreenInsets();
+  // Der System-Header (headerLargeTitle) reserviert seinen Platz selbst; das
+  // manuelle Top-Padding der Web-Kopfzeile wuerde ihn auf iOS/Android doppelt
+  // freihalten.
+  const contentPadding = Platform.OS === "web" ? listPadding : { ...listPadding, paddingTop: 0 };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <View style={styles.headerBtns}>
+              {unread > 0 && (
+                <HeaderIconButton
+                  onPress={handleMarkAllRead}
+                  disabled={markingAll}
+                  accessibilityLabel={t("news.markAllRead", lang)}
+                >
+                  {markingAll
+                    ? <ActivityIndicator size="small" color={theme.tint} />
+                    : <Ionicons name="checkmark-done" size={20} color={theme.tint} />
+                  }
+                </HeaderIconButton>
+              )}
+              <HeaderIconButton
+                testID="news-add"
+                onPress={() => setShowCreate(true)}
+                accessibilityLabel={t("news.newArticle", lang)}
+              >
+                <Ionicons name="add" size={22} color={theme.tint} />
+              </HeaderIconButton>
+              <HeaderIconButton
+                testID="header-settings"
+                onPress={() => router.push("/settings")}
+                accessibilityLabel={t("tabs.settings", lang)}
+              >
+                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
+              </HeaderIconButton>
+            </View>
+          ),
+        }}
+      />
       <FlatList
         data={filtered}
         keyExtractor={(n) => n.id}
         contentContainerStyle={{
-          ...listPadding,
+          ...contentPadding,
           gap: 10,
           flexGrow: 1,
         }}
+        contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={
           <View>
-            <ScreenHeader
+            <TabScreenHeader
               title={t("news.title", lang)}
               theme={theme}
               lang={lang}
@@ -614,6 +650,12 @@ export default function NewsScreen() {
                 </>
               }
             />
+
+            {Platform.OS !== "web" && unread > 0 && (
+              <Text style={[styles.unreadHint, { color: theme.tint, marginBottom: 8 }]}>
+                {unread} {t("news.unread", lang)}
+              </Text>
+            )}
 
             {/* Die Reihe zieht sich ueber die volle Breite, damit die Chips beim
                 Scrollen unter dem Seitenrand durchlaufen statt an einer Kante
@@ -967,7 +1009,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
-  headerBtns: { flexDirection: "row", gap: 8 },
+  headerBtns: { flexDirection: "row", alignItems: "center" },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   markAllBtn: { paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
   markAllText: { fontSize: 13, fontFamily: "Inter_500Medium" },
