@@ -361,6 +361,13 @@ router.post("/:id/addendum", requireAuth, async (req: AuthRequest, res) => {
 
   if (!existing) { res.status(404).json({ error: "Not found" }); return; }
   if (!canAccessReport(existing, userId, perms)) { res.status(403).json({ error: "Forbidden" }); return; }
+  // Ein Nachtrag ist als unveraenderliche Zeile gedacht, die ein eingereichtes
+  // Protokoll ergaenzt. Bei einem Entwurf gibt es dafuer keinen Platz: der
+  // Entwurf selbst ist noch aenderbar.
+  if (existing.status !== "submitted") {
+    res.status(409).json({ error: "Nachtraege sind erst nach dem Einreichen moeglich." });
+    return;
+  }
 
   const body = req.body as Record<string, unknown>;
   const contentEncrypted = isValidContent(body["contentEncrypted"]) ? body["contentEncrypted"] : null;

@@ -240,20 +240,37 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
         reportId: ids.protokollB,
         id: "s1-untergeschobene-id",
       });
-    expect([200, 400]).toContain(res.status);
+    expect(res.status).toBe(200);
 
     const zeilen = await nachtragZeilen(ids.protokollA);
-    if (res.status === 400) {
-      expect(zeilen).toHaveLength(0);
-      return;
-    }
     expect(zeilen).toHaveLength(1);
-    expect(zeilen[0]?.author_id).toBe(ids.autorA);
     expect(zeilen[0]?.id).not.toBe("s1-untergeschobene-id");
+    expect(zeilen[0]?.author_id).toBe(ids.autorA);
+    expect(zeilen[0]?.author_id).not.toBe(ids.adminB);
     expect(new Date(zeilen[0]!.created_at).getTime()).toBeGreaterThanOrEqual(vorher.getTime() - 1000);
+    expect(new Date(zeilen[0]!.created_at).getTime()).not.toBe(new Date(gefaelschtesDatum).getTime());
     // Der Fremdschluessel bleibt am adressierten Protokoll haengen.
     expect(zeilen[0]?.report_id).toBe(ids.protokollA);
+    expect(zeilen[0]?.report_id).not.toBe(ids.protokollB);
     expect(await nachtragZeilen(ids.protokollB)).toHaveLength(0);
+  });
+
+  it("weist einen Nachtrag auf einen Entwurf mit 409 ab", async () => {
+    const entwurf = "s1-protokoll-entwurf";
+    const jetzt = new Date();
+    await db.insert(dbMod.incidentReportsTable).values({
+      id: entwurf, schoolId: ids.schuleA, authorId: ids.autorA, status: "draft",
+      responderIdsJson: [ids.autorA], contentEncrypted: PROTOKOLL_CHIFFRAT, contentKeyVersion: 1,
+      createdAt: jetzt, updatedAt: jetzt, submittedAt: null,
+    });
+
+    const res = await request(app)
+      .post(`/api/incident-reports/${entwurf}/addendum`)
+      .set("Authorization", `Bearer ${token(ids.autorA, "sanitaeter")}`)
+      .send({ contentEncrypted: NACHTRAG_CHIFFRAT, contentKeyVersion: 1 });
+    expect(res.status).toBe(409);
+
+    expect(await nachtragZeilen(entwurf)).toHaveLength(0);
   });
 
   it("weist einen Aufrufer ohne Leserecht mit 403 ab", async () => {
