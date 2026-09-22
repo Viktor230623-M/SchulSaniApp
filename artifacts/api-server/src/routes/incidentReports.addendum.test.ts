@@ -483,4 +483,42 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
       expect(protokolle.every((r) => r.addenda.every((n) => n.contentEncrypted !== ZWEITES_NACHTRAG_CHIFFRAT))).toBe(true);
     });
   });
+
+  // Eigener, wegwerfbarer Nutzer: die Kontoloeschung anonymisiert echte
+  // Zeilen, andere Tests duerfen davon nichts mitbekommen.
+  describe("Kontoloeschung", () => {
+    const wegwerfNutzer = "s1-a-wegwerf";
+
+    afterAll(async () => {
+      await db.execute(sql`DELETE FROM users WHERE id = ${wegwerfNutzer}`);
+    });
+
+    it("anonymisiert den Autor eines Nachtrags, das Chiffrat bleibt stehen", async () => {
+      const jetzt = new Date();
+      await db.insert(dbMod.usersTable).values({
+        id: wegwerfNutzer, schoolId: ids.schuleA, role: "admin", username: "s1-a-wegwerf",
+        email: "s1-a-wegwerf@test.local", isApproved: true, profileConfirmedAt: jetzt,
+        firstName: "Wera", lastName: "Wegwerf", createdAt: jetzt, updatedAt: jetzt,
+      });
+      const sid = (await createSession(wegwerfNutzer)).id;
+      const authToken = signToken({ userId: wegwerfNutzer, role: "admin", passwordVersion: 0, sid });
+
+      await request(app)
+        .post(`/api/incident-reports/${ids.protokollA}/addendum`)
+        .set("Authorization", `Bearer ${authToken}`)
+        .send({ contentEncrypted: NACHTRAG_CHIFFRAT, contentKeyVersion: 1 })
+        .expect(200);
+
+      const geloescht = await request(app)
+        .post("/api/auth/account/delete")
+        .set("Authorization", `Bearer ${authToken}`)
+        .send({});
+      expect(geloescht.status).toBe(204);
+
+      const zeilen = await nachtragZeilen(ids.protokollA);
+      const nachtrag = zeilen.find((z) => z.content_encrypted === NACHTRAG_CHIFFRAT);
+      expect(nachtrag?.author_id).toBe("geloescht");
+      expect(nachtrag?.content_encrypted).toBe(NACHTRAG_CHIFFRAT);
+    });
+  });
 });

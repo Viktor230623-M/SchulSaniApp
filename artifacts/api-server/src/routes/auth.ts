@@ -21,6 +21,7 @@ import {
   missionDismissalsTable,
   schoolDekWrapsTable,
   incidentReportsTable,
+  incidentAddendaTable,
   newsTable,
   shiftsTable,
   missionActivityLogTable,
@@ -1030,6 +1031,9 @@ router.post("/account/delete", authLimiter, requireAuth, async (req: AuthRequest
     await tx.update(incidentReportsTable)
       .set({ responderIdsJson: sql`(${incidentReportsTable.responderIdsJson}::jsonb - ${userId})::json` })
       .where(and(sql`${incidentReportsTable.responderIdsJson}::jsonb ? ${userId}`, eq(incidentReportsTable.schoolId, schoolId)));
+    // Nachtraege sind unveraenderliche Zeilen -- sie bleiben stehen, nur der
+    // Autorenverweis wird wie bei den Protokollen anonymisiert.
+    await tx.update(incidentAddendaTable).set({ authorId: DELETED_USER }).where(eq(incidentAddendaTable.authorId, userId));
     await tx.update(newsTable).set({ authorId: DELETED_USER }).where(eq(newsTable.authorId, userId));
     // Anmeldungen zu Treffen sind Teilnahme-Spuren: mit dem Konto entfernt
     // werden sie aus allen Meeting-Listen der Schule. Der Beitrag selbst und
