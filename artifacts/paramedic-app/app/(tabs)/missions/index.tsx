@@ -1,6 +1,6 @@
 import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, Stack } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -16,11 +16,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useListPadding } from "@/hooks/useScreenInsets";
-import { ScreenHeader } from "@/components/ScreenHeader";
-import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
+import { TabScreenHeader } from "@/components/TabScreenHeader";
+import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
@@ -365,7 +364,6 @@ function CreateMissionModal({
 }
 
 export default function MissionsScreen() {
-  const insets = useSafeAreaInsets();
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const user = useAppStore((s) => s.user);
@@ -415,60 +413,105 @@ export default function MissionsScreen() {
   }
 
   const listPadding = useListPadding();
+  const contentPadding = Platform.OS === "web" ? listPadding : { ...listPadding, paddingTop: 0 };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <FlatList
-        data={missions}
-        keyExtractor={(m) => m.id}
-        contentContainerStyle={{
-          ...listPadding,
-          gap: 12,
-          flexGrow: 1,
-        }}
-        ListHeaderComponent={
-          <ScreenHeader
-            title={t("missions.title", lang)}
-            theme={theme}
-            lang={lang}
-            dunkel={dunkel}
-            subtitle={
-              <View style={[styles.countBadge, { backgroundColor: theme.tint }]}>
-                <Text style={styles.countText}>{missions.length}</Text>
-              </View>
-            }
-            actions={
-              <>
-              <Pressable
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <View style={styles.headerBtns}>
+              <HeaderIconButton
                 testID="missions-doc-btn"
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   router.push("/report");
                 }}
-                style={({ pressed }) => [
-                  styles.iconBtn,
-                  { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1, opacity: pressed ? 0.7 : 1 },
-                ]}
+                accessibilityLabel={t("report.documentAndComplete", lang)}
               >
                 <Ionicons name="document-text-outline" size={20} color={theme.tint} />
-              </Pressable>
+              </HeaderIconButton>
               {canCreate && (
-                <Pressable
+                <HeaderIconButton
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                     setCreateOpen(true);
                   }}
+                  accessibilityLabel={t("missions.createTitle", lang)}
+                >
+                  <Ionicons name="add" size={22} color={theme.tint} />
+                </HeaderIconButton>
+              )}
+              <HeaderIconButton
+                testID="header-settings"
+                onPress={() => router.push("/settings")}
+                accessibilityLabel={t("tabs.settings", lang)}
+              >
+                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
+              </HeaderIconButton>
+            </View>
+          ),
+        }}
+      />
+      <FlatList
+        data={missions}
+        keyExtractor={(m) => m.id}
+        contentContainerStyle={{
+          ...contentPadding,
+          gap: 12,
+          flexGrow: 1,
+        }}
+        contentInsetAdjustmentBehavior="automatic"
+        ListHeaderComponent={
+          <View>
+            <TabScreenHeader
+              title={t("missions.title", lang)}
+              theme={theme}
+              lang={lang}
+              dunkel={dunkel}
+              subtitle={
+                <View style={[styles.countBadge, { backgroundColor: theme.tint }]}>
+                  <Text style={styles.countText}>{missions.length}</Text>
+                </View>
+              }
+              actions={
+                <>
+                <Pressable
+                  testID="missions-doc-btn"
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push("/report");
+                  }}
                   style={({ pressed }) => [
                     styles.iconBtn,
-                    { backgroundColor: theme.tint, opacity: pressed ? 0.8 : 1 },
+                    { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1, opacity: pressed ? 0.7 : 1 },
                   ]}
                 >
-                  <Ionicons name="add" size={20} color="#fff" />
+                  <Ionicons name="document-text-outline" size={20} color={theme.tint} />
                 </Pressable>
-              )}
-              </>
-            }
-          />
+                {canCreate && (
+                  <Pressable
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                      setCreateOpen(true);
+                    }}
+                    style={({ pressed }) => [
+                      styles.iconBtn,
+                      { backgroundColor: theme.tint, opacity: pressed ? 0.8 : 1 },
+                    ]}
+                  >
+                    <Ionicons name="add" size={20} color="#fff" />
+                  </Pressable>
+                )}
+                </>
+              }
+            />
+            {Platform.OS !== "web" && (
+              <View style={[styles.countBadge, styles.countBadgeNative, { backgroundColor: theme.tint }]}>
+                <Text style={styles.countText}>{missions.length}</Text>
+              </View>
+            )}
+          </View>
         }
         ListEmptyComponent={
           !missionsLoading ? (
@@ -539,7 +582,9 @@ export default function MissionsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
+  headerBtns: { flexDirection: "row", alignItems: "center" },
   countBadge: { borderRadius: 12, minWidth: 24, height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  countBadgeNative: { alignSelf: "flex-start", marginBottom: 8 },
   countText: { color: "#fff", fontSize: 12, fontFamily: "Inter_700Bold" },
   iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   card: { padding: 16, gap: 8 },
