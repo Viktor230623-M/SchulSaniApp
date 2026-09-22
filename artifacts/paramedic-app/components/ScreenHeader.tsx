@@ -8,7 +8,7 @@ import { t } from "@/constants/i18n";
 import type { AppLanguage } from "@/models";
 import type { ThemeColors } from "@/constants/theme";
 
-interface Props {
+export interface ScreenHeaderProps {
   title: string;
   /** Zweite Zeile unter dem Titel, z. B. "3 ungelesen". */
   subtitle?: React.ReactNode;
@@ -29,7 +29,7 @@ interface Props {
  * langer Titel — oder eine grosse Dynamic-Type-Stufe — die Knoepfe aus dem
  * Bildschirm, weil space-between in React Native nichts von sich aus staucht.
  */
-export function ScreenHeader({ title, subtitle, actions, theme, lang, dunkel }: Props) {
+export function ScreenHeader({ title, subtitle, actions, theme, lang, dunkel }: ScreenHeaderProps) {
   return (
     <View style={styles.row}>
       <View style={styles.titleBlock}>
