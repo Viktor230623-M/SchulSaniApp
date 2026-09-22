@@ -1,21 +1,22 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { router, Stack } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useListPadding } from "@/hooks/useScreenInsets";
-import { ScreenHeader } from "@/components/ScreenHeader";
-import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
+import { TabScreenHeader } from "@/components/TabScreenHeader";
+import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
@@ -93,7 +94,6 @@ function NotifCard({ item, theme, lang }: { item: NotificationItem; theme: Theme
 }
 
 export default function NotificationsScreen() {
-  const insets = useSafeAreaInsets();
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
@@ -142,18 +142,47 @@ export default function NotificationsScreen() {
   const normal = safeNotifications.filter((n) => n.priority !== "high");
   const unread = safeNotifications.filter((n) => !n.isRead && n.userId === user?.id).length;
   const listPadding = useListPadding();
+  const contentPadding = Platform.OS === "web" ? listPadding : { ...listPadding, paddingTop: 0 };
 
   return (
     <ErrorBoundary>
     <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <View style={styles.headerBtns}>
+              {unread > 0 && (
+                <HeaderIconButton
+                  onPress={handleMarkAllRead}
+                  disabled={markingAll}
+                  accessibilityLabel={t("notifications.markAllRead", lang)}
+                >
+                  {markingAll
+                    ? <ActivityIndicator size="small" color={theme.tint} />
+                    : <Ionicons name="checkmark-done" size={20} color={theme.tint} />
+                  }
+                </HeaderIconButton>
+              )}
+              <HeaderIconButton
+                testID="header-settings"
+                onPress={() => router.push("/settings")}
+                accessibilityLabel={t("tabs.settings", lang)}
+              >
+                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
+              </HeaderIconButton>
+            </View>
+          ),
+        }}
+      />
       <FlatList
         data={normal}
         keyExtractor={(n) => n.id}
         contentContainerStyle={{
-          ...listPadding,
+          ...contentPadding,
           gap: 8,
           flexGrow: 1,
         }}
+        contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={
           <View>
             {loadError && (
@@ -162,7 +191,7 @@ export default function NotificationsScreen() {
                 <Pressable onPress={load}><Text style={{ color: theme.danger, textDecorationLine: "underline" }}>{t("common.retry", lang)}</Text></Pressable>
               </View>
             )}
-            <ScreenHeader
+            <TabScreenHeader
               title={t("notifications.title", lang)}
               theme={theme}
               lang={lang}
@@ -175,7 +204,12 @@ export default function NotificationsScreen() {
                 ) : null
               }
             />
-            {unread > 0 && (
+            {Platform.OS !== "web" && unread > 0 && (
+              <Text style={[styles.unreadHint, { color: theme.tint, marginBottom: 10 }]}>
+                {unread} {t("notifications.unread", lang)}
+              </Text>
+            )}
+            {Platform.OS === "web" && unread > 0 && (
               <View style={styles.markAllRow}>
                 <Pressable
                   onPress={handleMarkAllRead}
@@ -214,6 +248,7 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  headerBtns: { flexDirection: "row", alignItems: "center" },
   markAllRow: { flexDirection: "row", justifyContent: "flex-end", marginTop: 10, marginBottom: 10 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
