@@ -16,6 +16,7 @@
     "@babel/core": "^7.25.2",
     "@expo/cli": "54.0.27",
     "@expo/ngrok": "^4.1.0",
+    "@types/node": "catalog:",
     "@types/react": "~19.1.10",
     "@types/react-dom": "~19.1.7",
     "babel-plugin-react-compiler": "^19.0.0-beta-e993439-20250117",
