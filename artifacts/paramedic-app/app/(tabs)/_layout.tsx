@@ -88,6 +88,11 @@ export default function TabLayout() {
     );
   }
 
+  // Jeder Tab ist ein eigener Ordner mit _layout.tsx (Stack) + index.tsx statt
+  // einer flachen Datei: der Routenname bleibt "news"/"loa"/... (der Ordner
+  // wirkt wie die Datei), aber der Stack liefert den System-Header mit
+  // headerLargeTitle, der auf dem iPad den Titel traegt statt der Inhalt.
+
   // iOS/Android: echte native Tab-Leiste. Auf iOS 26 zeichnet das System die
   // Liquid-Glass-Leiste aus dem Inhalt dahinter; backgroundColor, blurEffect
   // und Schatten haben dort keine Wirkung und bleiben deshalb weg. Das Glas
