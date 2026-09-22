@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeAll, beforeEach, afterAll } from "vitest";
 import request from "supertest";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { and, eq, sql } from "drizzle-orm";
@@ -297,6 +298,29 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
     const zeilen = await nachtragZeilen(ids.protokollA);
     expect(zeilen).toHaveLength(1);
     expect(zeilen[0]?.content_key_version).toBe(2);
+  });
+
+  it("weist einen Nachtrag ab, sobald die Obergrenze je Protokoll erreicht ist", async () => {
+    const jetzt = new Date();
+    const bestehende = Array.from({ length: 50 }, (_, i) => ({
+      id: randomUUID(),
+      reportId: ids.protokollA,
+      authorId: ids.autorA,
+      contentEncrypted: NACHTRAG_CHIFFRAT,
+      contentKeyVersion: 1,
+      createdAt: new Date(jetzt.getTime() + i * 1000),
+    }));
+    await db.insert(dbMod.incidentAddendaTable).values(bestehende);
+
+    const res = await request(app)
+      .post(`/api/incident-reports/${ids.protokollA}/addendum`)
+      .set("Authorization", `Bearer ${token(ids.autorA, "sanitaeter")}`)
+      .send({ contentEncrypted: ZWEITES_NACHTRAG_CHIFFRAT, contentKeyVersion: 1 });
+    expect(res.status).toBe(409);
+
+    const zeilen = await nachtragZeilen(ids.protokollA);
+    expect(zeilen).toHaveLength(50);
+    expect(zeilen.some((z) => z.content_encrypted === ZWEITES_NACHTRAG_CHIFFRAT)).toBe(false);
   });
 
   it("weist einen Nachtrag auf einen Entwurf mit 409 ab", async () => {

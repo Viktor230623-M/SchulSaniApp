@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { db, incidentAddendaTable, incidentReportsTable, missionsTable, schoolDeksTable } from "@workspace/db";
 import { requireAuth, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { notifyUser } from "../services/notifications";
@@ -84,6 +84,13 @@ const reportCreateLimiter = rateLimit({
   max: 20,
   message: { error: "Zu viele Protokolle, bitte kurz warten." },
 });
+const addendumLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => (req as AuthRequest).user?.userId ?? req.ip ?? "unknown",
+  message: { error: "Zu viele Nachtraege, bitte kurz warten." },
+});
+const MAX_ADDENDA_PER_REPORT = 50;
 
 // GET / — list reports (scope by access). Nur Metadaten plus Chiffrat; die
 // Klartextfelder sind Teil von content_encrypted und bleiben auf dem Geraet.
@@ -369,7 +376,7 @@ router.post("/:id/submit", requireAuth, async (req: AuthRequest, res) => {
 // POST /:id/addendum — Nachtrag nach dem Sperren. Der Nachtrag wird als
 // eigene, unveraenderliche Zeile abgelegt; das Chiffrat des Protokolls bleibt
 // dabei unberuehrt. Autor und Zeitpunkt setzt der Server.
-router.post("/:id/addendum", requireAuth, async (req: AuthRequest, res) => {
+router.post("/:id/addendum", requireAuth, addendumLimiter, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);
   const perms: readonly string[] = req.user!.permissions ?? [];
@@ -397,6 +404,15 @@ router.post("/:id/addendum", requireAuth, async (req: AuthRequest, res) => {
   }
   if (!(await schoolKeyVersionExists(existing.schoolId, contentKeyVersion))) {
     res.status(400).json({ error: "Schluesselversion existiert nicht fuer diese Schule." });
+    return;
+  }
+
+  const [{ value: addendaCount }] = await db
+    .select({ value: count() })
+    .from(incidentAddendaTable)
+    .where(eq(incidentAddendaTable.reportId, existing.id));
+  if (addendaCount >= MAX_ADDENDA_PER_REPORT) {
+    res.status(409).json({ error: "Maximale Anzahl an Nachtraegen fuer dieses Protokoll erreicht." });
     return;
   }
 
