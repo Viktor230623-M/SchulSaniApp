@@ -20,7 +20,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 
-import { useListPadding } from "@/hooks/useScreenInsets";
+import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { useRoles } from "@/hooks/useRoles";
@@ -420,8 +420,7 @@ export default function DutyScreen() {
     }
   }
 
-  const listPadding = useListPadding();
-  const contentPadding = Platform.OS === "web" ? listPadding : { ...listPadding, paddingTop: 0 };
+  const contentPadding = useTabListPadding();
 
   const byDay = new Map<string, Shift[]>();
   for (const s of shifts) {

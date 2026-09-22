@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 
-import { useListPadding } from "@/hooks/useScreenInsets";
+import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { GlassLoader } from "@/components/GlassLoader";
@@ -141,8 +141,7 @@ export default function NotificationsScreen() {
   const highPriority = safeNotifications.filter((n) => n.priority === "high" && !n.isRead);
   const normal = safeNotifications.filter((n) => n.priority !== "high");
   const unread = safeNotifications.filter((n) => !n.isRead && n.userId === user?.id).length;
-  const listPadding = useListPadding();
-  const contentPadding = Platform.OS === "web" ? listPadding : { ...listPadding, paddingTop: 0 };
+  const contentPadding = useTabListPadding();
 
   return (
     <ErrorBoundary>

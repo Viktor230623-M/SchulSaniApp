@@ -6,7 +6,6 @@ import {
   ActivityIndicator,
   FlatList,
   Modal,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -17,7 +16,7 @@ import {
 } from "react-native";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from "react-native-reanimated";
 
-import { useListPadding } from "@/hooks/useScreenInsets";
+import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { GlassLoader } from "@/components/GlassLoader";
@@ -184,8 +183,7 @@ export default function LOAScreen() {
     : othersRequests;
   const showModerationActions = canModerate && tab === "all";
 
-  const listPadding = useListPadding();
-  const contentPadding = Platform.OS === "web" ? listPadding : { ...listPadding, paddingTop: 0 };
+  const contentPadding = useTabListPadding();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>

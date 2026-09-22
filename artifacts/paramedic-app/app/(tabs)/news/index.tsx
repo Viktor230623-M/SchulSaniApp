@@ -18,7 +18,7 @@ import {
   View,
 } from "react-native";
 
-import { useListPadding } from "@/hooks/useScreenInsets";
+import { useListPadding, useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { GlassSurface } from "@/components/GlassSurface";
@@ -551,10 +551,7 @@ export default function NewsScreen() {
   const aktiverChipX = useRef(0);
 
   const listPadding = useListPadding();
-  // Der System-Header (headerLargeTitle) reserviert seinen Platz selbst; das
-  // manuelle Top-Padding der Web-Kopfzeile wuerde ihn auf iOS/Android doppelt
-  // freihalten.
-  const contentPadding = Platform.OS === "web" ? listPadding : { ...listPadding, paddingTop: 0 };
+  const contentPadding = useTabListPadding();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>

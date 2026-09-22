@@ -17,7 +17,7 @@ import {
   View,
 } from "react-native";
 
-import { useListPadding } from "@/hooks/useScreenInsets";
+import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { GlassLoader } from "@/components/GlassLoader";
@@ -412,8 +412,7 @@ export default function MissionsScreen() {
     setMissions([m, ...missions]);
   }
 
-  const listPadding = useListPadding();
-  const contentPadding = Platform.OS === "web" ? listPadding : { ...listPadding, paddingTop: 0 };
+  const contentPadding = useTabListPadding();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
