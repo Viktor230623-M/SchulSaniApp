@@ -1,5 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { router, Stack } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -18,11 +19,10 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useListPadding } from "@/hooks/useScreenInsets";
-import { ScreenHeader } from "@/components/ScreenHeader";
-import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
+import { TabScreenHeader } from "@/components/TabScreenHeader";
+import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { useRoles } from "@/hooks/useRoles";
 import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -274,7 +274,6 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
 }
 
 export default function DutyScreen() {
-  const insets = useSafeAreaInsets();
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
@@ -422,6 +421,7 @@ export default function DutyScreen() {
   }
 
   const listPadding = useListPadding();
+  const contentPadding = Platform.OS === "web" ? listPadding : { ...listPadding, paddingTop: 0 };
 
   const byDay = new Map<string, Shift[]>();
   for (const s of shifts) {
@@ -454,14 +454,36 @@ export default function DutyScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <View style={styles.headerBtns}>
+              <HeaderIconButton
+                onPress={() => setEmergencyOpen(true)}
+                accessibilityLabel={t("emergency.call", lang)}
+              >
+                <Ionicons name="call" size={20} color={theme.danger} />
+              </HeaderIconButton>
+              <HeaderIconButton
+                testID="header-settings"
+                onPress={() => router.push("/settings")}
+                accessibilityLabel={t("tabs.settings", lang)}
+              >
+                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
+              </HeaderIconButton>
+            </View>
+          ),
+        }}
+      />
       <ScrollView
         contentContainerStyle={{
-          ...listPadding,
+          ...contentPadding,
           gap: 16,
         }}
+        contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
       >
-        <ScreenHeader
+        <TabScreenHeader
           title={t("duty.title", lang)}
           theme={theme}
           lang={lang}
@@ -775,6 +797,7 @@ export default function DutyScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
+  headerBtns: { flexDirection: "row", alignItems: "center" },
   emergencyBtn: {
     minHeight: 40,
     paddingHorizontal: 12,
