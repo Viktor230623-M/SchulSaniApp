@@ -85,6 +85,16 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
     for (const uid of [ids.autorA, ids.fremdA, ids.adminA, ids.adminB]) {
       sessionIdByUser[uid] = (await createSession(uid)).id;
     }
+
+    // Schluesselversionen, gegen die contentKeyVersion geprueft wird. Version 2
+    // bei Schule A steht fuer eine gueltige aeltere Version (Rotation), Schule
+    // B bekommt nur Version 1 -- damit laesst sich "existiert nur bei der
+    // anderen Schule" testen.
+    await db.insert(dbMod.schoolDeksTable).values([
+      { schoolId: ids.schuleA, version: 1 },
+      { schoolId: ids.schuleA, version: 2 },
+      { schoolId: ids.schuleB, version: 1 },
+    ]);
   });
 
   afterAll(async () => {
@@ -119,6 +129,7 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
       DELETE FROM report_access_log WHERE school_id IN ('s1-schule-a', 's1-schule-b');
       DELETE FROM school_exports WHERE school_id IN ('s1-schule-a', 's1-schule-b');
       DELETE FROM school_settings WHERE school_id IN ('s1-schule-a', 's1-schule-b');
+      DELETE FROM school_deks WHERE school_id IN ('s1-schule-a', 's1-schule-b');
       DELETE FROM sessions WHERE user_id LIKE 's1-%';
       DELETE FROM user_identities WHERE user_id LIKE 's1-%';
       DELETE FROM users WHERE id LIKE 's1-%';
@@ -253,6 +264,39 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
     expect(zeilen[0]?.report_id).toBe(ids.protokollA);
     expect(zeilen[0]?.report_id).not.toBe(ids.protokollB);
     expect(await nachtragZeilen(ids.protokollB)).toHaveLength(0);
+  });
+
+  it("weist eine nicht existierende Schluesselversion mit 400 ab", async () => {
+    const res = await request(app)
+      .post(`/api/incident-reports/${ids.protokollA}/addendum`)
+      .set("Authorization", `Bearer ${token(ids.autorA, "sanitaeter")}`)
+      .send({ contentEncrypted: NACHTRAG_CHIFFRAT, contentKeyVersion: 999 });
+    expect(res.status).toBe(400);
+
+    expect(await nachtragZeilen(ids.protokollA)).toHaveLength(0);
+  });
+
+  it("weist eine Schluesselversion ab, die nur bei einer anderen Schule existiert", async () => {
+    // Version 2 existiert nur bei Schule A -- Protokoll B gehoert zu Schule B.
+    const res = await request(app)
+      .post(`/api/incident-reports/${ids.protokollB}/addendum`)
+      .set("Authorization", `Bearer ${token(ids.adminB, "admin")}`)
+      .send({ contentEncrypted: NACHTRAG_CHIFFRAT, contentKeyVersion: 2 });
+    expect(res.status).toBe(400);
+
+    expect(await nachtragZeilen(ids.protokollB)).toHaveLength(0);
+  });
+
+  it("akzeptiert eine gueltige, aeltere Schluesselversion derselben Schule", async () => {
+    const res = await request(app)
+      .post(`/api/incident-reports/${ids.protokollA}/addendum`)
+      .set("Authorization", `Bearer ${token(ids.autorA, "sanitaeter")}`)
+      .send({ contentEncrypted: NACHTRAG_CHIFFRAT, contentKeyVersion: 2 });
+    expect(res.status).toBe(200);
+
+    const zeilen = await nachtragZeilen(ids.protokollA);
+    expect(zeilen).toHaveLength(1);
+    expect(zeilen[0]?.content_key_version).toBe(2);
   });
 
   it("weist einen Nachtrag auf einen Entwurf mit 409 ab", async () => {

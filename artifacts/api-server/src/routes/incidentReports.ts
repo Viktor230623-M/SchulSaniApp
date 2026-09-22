@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { db, incidentAddendaTable, incidentReportsTable, missionsTable } from "@workspace/db";
+import { db, incidentAddendaTable, incidentReportsTable, missionsTable, schoolDeksTable } from "@workspace/db";
 import { requireAuth, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { notifyUser } from "../services/notifications";
 import { logReportAccess } from "../lib/reportAccessLog";
@@ -20,6 +20,17 @@ function isValidContent(value: unknown): value is string {
 
 function isValidKeyVersion(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 100000;
+}
+
+// Ein Chiffrat verweist auf einen DEK per Version. Existiert diese Version
+// fuer die Schule nicht, waere die Zeile unentschluesselbar -- vor allem bei
+// unveraenderlichen Nachtraegen faengt das ein defekter Export sonst nie ab.
+async function schoolKeyVersionExists(schoolId: string, version: number): Promise<boolean> {
+  const [row] = await db
+    .select({ version: schoolDeksTable.version })
+    .from(schoolDeksTable)
+    .where(and(eq(schoolDeksTable.schoolId, schoolId), eq(schoolDeksTable.version, version)));
+  return !!row;
 }
 
 function canAccessReport(
@@ -148,6 +159,10 @@ router.post("/", requireAuth, reportCreateLimiter, async (req: AuthRequest, res)
     res.status(400).json({ error: "contentEncrypted und contentKeyVersion sind erforderlich." });
     return;
   }
+  if (!(await schoolKeyVersionExists(schoolId, contentKeyVersion))) {
+    res.status(400).json({ error: "Schluesselversion existiert nicht fuer diese Schule." });
+    return;
+  }
 
   const missionId = typeof body["missionId"] === "string" ? body["missionId"] : null;
   const suppliedClientDraftId = body["clientDraftId"];
@@ -245,6 +260,10 @@ router.put("/:id", requireAuth, async (req: AuthRequest, res) => {
 
   const contentEncrypted = isValidContent(body["contentEncrypted"]) ? body["contentEncrypted"] : null;
   const contentKeyVersion = isValidKeyVersion(body["contentKeyVersion"]) ? body["contentKeyVersion"] : null;
+  if (contentKeyVersion && !(await schoolKeyVersionExists(schoolId, contentKeyVersion))) {
+    res.status(400).json({ error: "Schluesselversion existiert nicht fuer diese Schule." });
+    return;
+  }
   if (contentEncrypted) updates.contentEncrypted = contentEncrypted;
   if (contentKeyVersion) updates.contentKeyVersion = contentKeyVersion;
 
@@ -374,6 +393,10 @@ router.post("/:id/addendum", requireAuth, async (req: AuthRequest, res) => {
   const contentKeyVersion = isValidKeyVersion(body["contentKeyVersion"]) ? body["contentKeyVersion"] : null;
   if (!contentEncrypted || !contentKeyVersion) {
     res.status(400).json({ error: "contentEncrypted und contentKeyVersion sind erforderlich." });
+    return;
+  }
+  if (!(await schoolKeyVersionExists(existing.schoolId, contentKeyVersion))) {
+    res.status(400).json({ error: "Schluesselversion existiert nicht fuer diese Schule." });
     return;
   }
 
