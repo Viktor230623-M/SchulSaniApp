@@ -1,10 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { router, Stack } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,10 +16,10 @@ import {
   View,
 } from "react-native";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { useListPadding } from "@/hooks/useScreenInsets";
-import { ScreenHeader } from "@/components/ScreenHeader";
-import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
+import { TabScreenHeader } from "@/components/TabScreenHeader";
+import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
@@ -58,7 +60,6 @@ function StatusBadge({ status, lang }: { status: LOAStatus; lang: string }) {
 }
 
 export default function LOAScreen() {
-  const insets = useSafeAreaInsets();
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
@@ -184,20 +185,42 @@ export default function LOAScreen() {
   const showModerationActions = canModerate && tab === "all";
 
   const listPadding = useListPadding();
+  const contentPadding = Platform.OS === "web" ? listPadding : { ...listPadding, paddingTop: 0 };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <View style={styles.headerBtns}>
+              {canCreate && (
+                <HeaderIconButton onPress={() => setShowCreate(true)} accessibilityLabel={t("loa.modalTitle", lang)}>
+                  <Ionicons name="add" size={22} color={theme.tint} />
+                </HeaderIconButton>
+              )}
+              <HeaderIconButton
+                testID="header-settings"
+                onPress={() => router.push("/settings")}
+                accessibilityLabel={t("tabs.settings", lang)}
+              >
+                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
+              </HeaderIconButton>
+            </View>
+          ),
+        }}
+      />
       <FlatList
         data={visible}
         keyExtractor={(r) => r.id}
         contentContainerStyle={{
-          ...listPadding,
+          ...contentPadding,
           gap: 10,
           flexGrow: 1,
         }}
+        contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={
           <View style={{ gap: 12, marginBottom: 4 }}>
-            <ScreenHeader
+            <TabScreenHeader
               title={t("loa.title", lang)}
               theme={theme}
               lang={lang}
@@ -398,6 +421,7 @@ export default function LOAScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
+  headerBtns: { flexDirection: "row", alignItems: "center" },
   iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   card: { padding: 14, gap: 8 },
   cardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
