@@ -491,8 +491,13 @@ components:
       properties:
         contentEncrypted:
           type: string
+          minLength: 1
+          maxLength: 200000
+          pattern: "^[A-Za-z0-9+/=_-]+$"
         contentKeyVersion:
           type: integer
+          minimum: 1
+          maximum: 100000
       required:
         - contentEncrypted
         - contentKeyVersion

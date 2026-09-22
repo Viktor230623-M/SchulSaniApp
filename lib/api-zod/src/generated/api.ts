@@ -158,9 +158,23 @@ export const PutLegacyReportEncryptedParams = zod.object({
   id: zod.coerce.string(),
 });
 
+export const putLegacyReportEncryptedBodyContentEncryptedMax = 200000;
+
+export const putLegacyReportEncryptedBodyContentEncryptedRegExp = new RegExp(
+  "^[A-Za-z0-9+\/=_-]+$",
+);
+export const putLegacyReportEncryptedBodyContentKeyVersionMax = 100000;
+
 export const PutLegacyReportEncryptedBody = zod.object({
-  contentEncrypted: zod.string(),
-  contentKeyVersion: zod.number(),
+  contentEncrypted: zod
+    .string()
+    .min(1)
+    .max(putLegacyReportEncryptedBodyContentEncryptedMax)
+    .regex(putLegacyReportEncryptedBodyContentEncryptedRegExp),
+  contentKeyVersion: zod
+    .number()
+    .min(1)
+    .max(putLegacyReportEncryptedBodyContentKeyVersionMax),
 });
 
 export const PutLegacyReportEncryptedResponse = zod.object({
@@ -360,9 +374,23 @@ export const AddReportAddendumParams = zod.object({
   id: zod.coerce.string(),
 });
 
+export const addReportAddendumBodyContentEncryptedMax = 200000;
+
+export const addReportAddendumBodyContentEncryptedRegExp = new RegExp(
+  "^[A-Za-z0-9+\/=_-]+$",
+);
+export const addReportAddendumBodyContentKeyVersionMax = 100000;
+
 export const AddReportAddendumBody = zod.object({
-  contentEncrypted: zod.string(),
-  contentKeyVersion: zod.number(),
+  contentEncrypted: zod
+    .string()
+    .min(1)
+    .max(addReportAddendumBodyContentEncryptedMax)
+    .regex(addReportAddendumBodyContentEncryptedRegExp),
+  contentKeyVersion: zod
+    .number()
+    .min(1)
+    .max(addReportAddendumBodyContentKeyVersionMax),
 });
 
 export const AddReportAddendumResponse = zod.object({

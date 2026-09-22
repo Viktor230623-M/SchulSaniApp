@@ -65,7 +65,16 @@ export interface DekWraps {
 }
 
 export interface EncryptedContentPut {
+  /**
+   * @minLength 1
+   * @maxLength 200000
+   * @pattern ^[A-Za-z0-9+/=_-]+$
+   */
   contentEncrypted: string;
+  /**
+   * @minimum 1
+   * @maximum 100000
+   */
   contentKeyVersion: number;
 }
 
