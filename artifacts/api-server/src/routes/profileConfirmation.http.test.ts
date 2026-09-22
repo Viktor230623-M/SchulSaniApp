@@ -16,7 +16,7 @@ interface FakeUserRow {
 }
 
 let fakeUsers: Record<string, FakeUserRow> = {};
-let fakeSessions: Record<string, { id: string; userId: string; revokedAt: Date | null }> = {};
+let fakeSessions: Record<string, { id: string; userId: string; revokedAt: Date | null; expiresAt: Date; absoluteExpiresAt: Date }> = {};
 let profileChangeEntries: Array<{ actorId: string; targetUserId: string; field: string; before: unknown; after: unknown }> = [];
 
 function extractEqId(cond: any): string | undefined {
@@ -62,6 +62,8 @@ vi.mock("@workspace/db", async () => {
     id: text("id"),
     userId: text("user_id"),
     revokedAt: timestamp("revoked_at"),
+    expiresAt: timestamp("expires_at"),
+    absoluteExpiresAt: timestamp("absolute_expires_at"),
   });
 
   function createMockTable(name: string) {
@@ -210,7 +212,8 @@ function makeUser(overrides: Partial<FakeUserRow> = {}): FakeUserRow {
 // sessions-Zeile -- ein Token braucht deshalb eine dazu passende Attrappen-Zeile.
 function tokenFor(user: FakeUserRow): string {
   const sid = `sess-${user.id}-${Object.keys(fakeSessions).length}`;
-  fakeSessions[sid] = { id: sid, userId: user.id, revokedAt: null };
+  const fern = new Date(Date.now() + 60 * 60 * 1000);
+  fakeSessions[sid] = { id: sid, userId: user.id, revokedAt: null, expiresAt: fern, absoluteExpiresAt: fern };
   return signToken({ userId: user.id, role: user.role, passwordVersion: user.passwordVersion, sid });
 }
 

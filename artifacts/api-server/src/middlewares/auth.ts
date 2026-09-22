@@ -3,6 +3,7 @@ import type { Request, Response, NextFunction } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable, sessionsTable } from "@workspace/db";
 import { permissionsForRole } from "../lib/rolePermissions";
+import { isSessionValid, type SessionTimestamps } from "../lib/sessionRules";
 
 const _jwtSecretRaw = process.env["JWT_SECRET"];
 if (!_jwtSecretRaw || _jwtSecretRaw.length < 32) {
@@ -124,10 +125,15 @@ async function authenticate(req: AuthRequest, res: Response, allowPasswordChange
     return null;
   }
 
-  let session: { userId: string; revokedAt: Date | null } | undefined;
+  let session: ({ userId: string } & SessionTimestamps) | undefined;
   try {
     const rows = await db
-      .select({ userId: sessionsTable.userId, revokedAt: sessionsTable.revokedAt })
+      .select({
+        userId: sessionsTable.userId,
+        revokedAt: sessionsTable.revokedAt,
+        expiresAt: sessionsTable.expiresAt,
+        absoluteExpiresAt: sessionsTable.absoluteExpiresAt,
+      })
       .from(sessionsTable)
       .where(eq(sessionsTable.id, payload.sid))
       .limit(1);
@@ -140,9 +146,10 @@ async function authenticate(req: AuthRequest, res: Response, allowPasswordChange
     res.status(500).json({ error: "Internal server error" });
     return null;
   }
-  // Keine Zeile, fremder Nutzer oder widerrufen: dieselbe Antwort in allen drei
-  // Faellen, damit sie nicht verraet, welcher Fall vorlag.
-  if (!session || session.userId !== payload.userId || session.revokedAt !== null) {
+  // Keine Zeile, fremder Nutzer, widerrufen oder abgelaufen: dieselbe Antwort
+  // in allen Faellen, damit sie nicht verraet, welcher Fall vorlag. Die
+  // Sitzungsfristen gelten damit auch fuer Bearer-Tokens, nicht nur fuer Cookies.
+  if (!session || session.userId !== payload.userId || !isSessionValid(session, new Date())) {
     res.status(401).json({ error: "Invalid or expired token", code: "token_revoked" });
     return null;
   }

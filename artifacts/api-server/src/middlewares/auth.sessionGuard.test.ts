@@ -91,6 +91,26 @@ describe.skipIf(!DB_URL)("requireAuth -- sid-Sperre", () => {
     expect(res.body.code).toBe("token_revoked");
   });
 
+  it("weist ein Token ab, dessen Sitzung per Gleitfrist abgelaufen ist", async () => {
+    const created = await sessions.createSession(userId);
+    await db.update(dbMod.sessionsTable)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(dbMod.sessionsTable.id, created.id));
+    const res = await request(app).get("/protected").set("Authorization", `Bearer ${tokenWithSid(userId, created.id)}`);
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe("token_revoked");
+  });
+
+  it("weist ein Token ab, dessen Sitzung die absolute Frist ueberschritten hat", async () => {
+    const created = await sessions.createSession(userId);
+    await db.update(dbMod.sessionsTable)
+      .set({ absoluteExpiresAt: new Date(Date.now() - 1000) })
+      .where(eq(dbMod.sessionsTable.id, created.id));
+    const res = await request(app).get("/protected").set("Authorization", `Bearer ${tokenWithSid(userId, created.id)}`);
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe("token_revoked");
+  });
+
   it("weist ein Token ab, dessen sid einem anderen Nutzer gehoert", async () => {
     const created = await sessions.createSession(otherUserId);
     const res = await request(app).get("/protected").set("Authorization", `Bearer ${tokenWithSid(userId, created.id)}`);

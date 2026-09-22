@@ -136,6 +136,13 @@ describe.skipIf(!DB_URL)("Bearer-Widerruf bei Logout", () => {
     const logoutRes = await request(app).post("/api/auth/logout").set("Authorization", `Bearer ${token}`);
     expect(logoutRes.status).toBe(200);
 
+    // Nicht nur die Wirkung, auch die Ursache pruefen: die Zeile hinter der
+    // sid des Tokens selbst traegt jetzt revokedAt.
+    const sid = (jwt.decode(token) as { sid: string }).sid;
+    const [row] = await db.select({ revokedAt: dbMod.sessionsTable.revokedAt })
+      .from(dbMod.sessionsTable).where(eq(dbMod.sessionsTable.id, sid));
+    expect(row?.revokedAt).not.toBeNull();
+
     const after = await request(app).get("/api/auth/me").set("Authorization", `Bearer ${token}`);
     expect(after.status).toBe(401);
     expect(after.body.code).toBe("token_revoked");
