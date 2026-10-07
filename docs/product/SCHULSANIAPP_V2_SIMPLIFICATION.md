@@ -63,7 +63,7 @@ ALARM ──accept──▶ ACCEPTED ──on site──▶ (arrived_at set) ─
   `missions.receive_alerts`.
 - **ACCEPT** (`accepted`, `accepted_at`): one atomic conditional UPDATE (unchanged guarantee).
 - **ON SITE** (`arrived_at`): one tap; no status change, only a timestamp. Shown as "vor Ort".
-- **COMPLETE** (`completed`, `completed_at`): one question: "Wurde Erste Hilfe geleistet?"
+- **COMPLETE** (`completed`, `completed_at`, `completed_by`): one question: "Wurde Erste Hilfe geleistet?"
   Yes → `documentation_required = true` and the report opens pre-filled (mission link, time, place,
   responder). No → reason "Keine Hilfe nötig" / "Fehlalarm", no report.
 - **CANCEL** (`rejected`, label "Abgebrochen"): `missions.moderate`.
@@ -81,9 +81,35 @@ is completed.
 | `status`, `requested_at`, `requested_by`, `assigned_paramedic_id` | kept |
 | `accepted_at`, `arrived_at`, `completed_at` | **new** timestamps |
 | `documentation_required` (bool, null until completed), `close_reason` (`no_help_needed` / `false_alarm`) | **new** |
-| `patient_info`, `notes` | **no new writes**. Legacy values stay visible only with `reports.see_patient_info` and expire with mission retention (12 months). Column drop in S8 after owner sign-off. |
+| `completed_by` | **new**: who completed (responder or `missions.moderate`), for auditability |
+| `patient_info`, `notes` | **no new writes** (owner decision D2). Legacy values stay read-only, visible only with `reports.see_patient_info`. See §4.1. |
 | `scheduled_for` | no longer set or shown (DB default keeps the column valid) |
 | `translations_json` | no longer written |
+
+Deployed clients may still send `patientInfo` on create and `notes` on complete. The server accepts and discards them
+so an alarm never fails because of an old client; nothing of it is stored.
+
+Retention: missions without a report are deleted 12 months after the alarm, except missions with
+`documentation_required = true`, which are part of the first-aid record (`INCIDENT_REPORT_V2.md` §8).
+
+### 4.1 Legacy mission patient data (owner decision D2)
+
+```
+STOP WRITING (S3) ──▶ MIGRATE / BACKFILL (S8) ──▶ VERIFY (production check) ──▶ DROP (separate migration, owner sign-off)
+```
+
+1. **Stop writing (S3).** No endpoint writes `patient_info` or `notes`. `serializeMission` keeps returning legacy
+   values only with `reports.see_patient_info`; the client labels them "Altangabe".
+2. **Backfill (S8).** The server cannot encrypt (it never holds the DEK), so the move happens on a Leitung device that
+   holds the DEK (`reports.read_all` + `reports.see_patient_info`): for each mission with legacy values, the client
+   appends an encrypted addendum (`kind: "legacy_import"`) to the linked report, or creates a completed report with the
+   values under `legacy` when none exists. Then `POST /missions/:id/legacy-cleared` sets both columns to `NULL` and
+   records `legacy_cleared_at`/`legacy_cleared_by`; the server checks that the referenced report/addendum exists in the
+   same tenant and links to the mission, otherwise it refuses.
+3. **Verify.** A read-only count per tenant (`patient_info IS NOT NULL OR notes IS NOT NULL`) must be 0 in production,
+   checked from a restored backup copy, before step 4. Report-less missions expire after 12 months anyway; missions
+   with reports keep their plaintext until backfilled.
+4. **Drop.** A separate migration removes both columns, only after step 3 and owner sign-off.
 
 ### Visibility (`GET /missions`)
 

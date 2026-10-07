@@ -15,7 +15,8 @@ Grounded in `INCIDENT_REPORT_RESEARCH.md`. Mission and report are separate conce
 - Completed reports are immutable. Changes are **addenda**: separate rows, server-set author and time,
   own ciphertext, max 50 per report.
 - Report access logging (`report_access_log`).
-- Retention (contractual): completed ≥ 5 years, drafts 30 days (see Open Decision D1).
+- Retention (contractual): completed ≥ 5 years. The 30-day rule applies only to disposable drafts; drafts that
+  document a real first-aid event are protected records (§8, owner decision D1).
 - Export → PDF on the client → confirmed download deletes server copies.
 
 ## 2. Server metadata (plaintext)
@@ -27,6 +28,7 @@ Grounded in `INCIDENT_REPORT_RESEARCH.md`. Mission and report are separate conce
 | `author_id` | creator | — |
 | `responder_ids_json` | user ids that may read the report (access rule) | — |
 | `status` | `draft` or `submitted` (= **completed**, label "Abgeschlossen") | value kept for deployed clients |
+| `documentation_required`, `documentation_required_at` | the report documents a real first-aid event and is a protected record (§8); never reset | **new** (S4) |
 | `archived_at`, `archived_by` | archive flag; archived reports are read-only and hidden from default lists | **new** |
 | `incident_at` | event time (needed for retention/export period) | — |
 | `location` | **no longer written** by V2 clients (data minimisation; it is inside the ciphertext) | write stopped |
@@ -217,3 +219,53 @@ Sections, in order. "Always" sections are expanded; the others are collapsed wit
 | Decrypt | holds a DEK wrap (granted by `reports.read_all` + `reports.see_patient_info`, unchanged) |
 
 All queries filter on the actor's `school_id`.
+
+## 8. Record protection and retention (owner decision D1)
+
+The 30-day draft cleanup exists to remove abandoned input. It must never remove the only record of a first-aid
+event. The UI word "Entwurf" describes editing state; it says nothing about retention.
+
+### Two kinds of unfinished report
+
+| Kind | What it is | Retention |
+|---|---|---|
+| **A. Disposable draft** | Input not (yet) tied to a real event: a device-local draft (`incidentDraftStore`), or a server draft with `documentation_required = false`. | Device: deleted on logout (unchanged). Server: deleted 30 days after the last change (unchanged contract value). |
+| **B. Documentation record** | A report about a first-aid event that actually happened. `documentation_required = true`, status `draft` or `submitted`. | Same rule as completed reports: kept until 5 years after the end of the year of the event (`incident_at`, fallback `created_at`), then deleted. The 30-day rule never applies. |
+
+### When a report becomes a documentation record
+
+`documentation_required` is set by the server, only ever from `false` to `true`, with `documentation_required_at`:
+
+1. On create, when the linked mission has `documentation_required = true` (completed with "Erste Hilfe geleistet").
+2. When a linked mission is completed with "Erste Hilfe geleistet" after the report was created.
+3. When the client declares it (`documentationRequired: true` on create or save). The V2 editor asks once for reports
+   without a mission ("Wurde Erste Hilfe geleistet?") and sends `true` as soon as an actual event is confirmed. The server
+   rejects `false` for a protected report (400); it cannot see the encrypted content and therefore never infers it.
+4. On completion (`submit`): every completed report is a record.
+5. Migration `0030` (S4): every server draft that exists at migration time becomes protected. The server cannot tell
+   abandoned drafts from real walk-ins, and only drafts younger than 30 days still exist. Leitung reviews them (below).
+
+Retention additionally treats a draft as protected when its linked mission has `documentation_required = true`, so a
+missing flag on the report can never expose a record to the 30-day rule.
+
+### Missions as part of the record
+
+A mission completed with "Erste Hilfe geleistet" is evidence that documentation is owed (time, place, responder),
+even if no report exists yet. Such missions are excluded from the 12-month cleanup of missions without a report and
+follow the 5-year rule (from `requested_at`). Missions closed as "Keine Hilfe nötig" / "Fehlalarm" and legacy missions
+(`documentation_required IS NULL`) keep the 12-month rule.
+
+### Unfinished records are surfaced, not deleted
+
+- Einsätze/Berichte show "Bericht fehlt" / "Unvollständig" to the responder until a linked report is completed.
+- Verwaltung → Schule lists protected drafts older than 7 days for `reports.read_all` (age, author, mission), so Leitung
+  can have them completed.
+- A protected draft created by mistake can be discarded only by `reports.read_all`, with a mandatory reason. The row is
+  deleted; an audit entry (report id, mission id, actor, reason, time; no content) is kept for 12 months like the other
+  change logs. Authors can still discard their own unprotected drafts.
+
+### Contract
+
+`lib/retentionRules.ts` and `docs/datenschutz/Löschkonzept.md` (Anlage of the AVV) state "Entwürfe 30 Tage". S4
+changes both in the same commit: "Entwürfe ohne Ereignisbezug: 30 Tage; Entwürfe mit Ereignisbezug: wie eingereichte
+Protokolle". This is a contractual change the owner must communicate to schools before deploying.

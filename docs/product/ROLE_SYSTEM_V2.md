@@ -182,7 +182,7 @@ Principle: **no user gains or loses effective permissions silently**, except the
    "Ältere Rolle" and offers "Mitglieder übertragen und löschen".
 10. Global rows stay in the table until S8 but are no longer read.
 
-### Behaviour deltas (owner confirmation requested)
+### Behaviour deltas (confirmed by the owner, 2026-10-07, D3/D4)
 
 | Delta | Why |
 |---|---|

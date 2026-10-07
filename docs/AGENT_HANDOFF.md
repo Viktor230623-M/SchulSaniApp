@@ -105,13 +105,16 @@ Local DB `schulsani_v2` migrated to 0028. Global role rows (`school_id IS NULL`)
 
 ## Known Problems
 
-- Stabilization open items still apply (role deltas, `konto-loeschen.html` wording, mission patient
-  data at rest, M4 key lifecycle, CHANGELOG).
-- Draft retention vs. documentation duty: Open Decision D1.
+- Stabilization open items still apply (M4 key lifecycle, CHANGELOG).
+- Release blockers (not for this branch to resolve alone): Löschkonzept/AVV text change for D1 must be agreed by the
+  owner; `konto-loeschen.html` wording check (D5) in S9.
 
-## Open Decisions
+## Owner Decisions (2026-10-07)
 
-D1–D5 in `docs/product/V2_IMPLEMENTATION_ROADMAP.md` → "Open decisions".
+D1–D5 are decided; see `docs/product/V2_IMPLEMENTATION_ROADMAP.md` → "Owner decisions". Short form:
+D1 drafts about real events are protected records (design `INCIDENT_REPORT_V2.md` §8); D2 mission plaintext: stop
+writing → backfill → verify → drop later (`SCHULSANIAPP_V2_SIMPLIFICATION.md` §4.1); D3 role deltas approved;
+D4 no automatic legacy-role merge, Leitung merges in S6; D5 deletion-page wording not finalized until checked.
 
 ## Things NOT To Change
 
@@ -124,8 +127,7 @@ D1–D5 in `docs/product/V2_IMPLEMENTATION_ROADMAP.md` → "Open decisions".
 
 ## Next Exact Action
 
-1. Record owner decisions D1–D5 (given 2026-10-07) in `docs/product/*.md` before implementing S3.
-2. S3 (mission V2): see roadmap; migration `0029_einsatz_v2` after confirming the latest migration on disk.
+1. S3 (mission V2): see roadmap; migration `0029_einsatz_v2` after confirming the latest migration on disk.
 
 ### Local web stack (for click-throughs)
 
