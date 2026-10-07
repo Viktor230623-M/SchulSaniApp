@@ -13,7 +13,7 @@
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
     "bcryptjs": "^3.0.3",
-    "compression": "^1.8.1",
+    "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2",
     "drizzle-orm": "catalog:",
@@ -25,7 +25,7 @@
     "jsonwebtoken": "^9.0.3",
     "libsodium-wrappers": "^0.7.15",
     "libsodium-wrappers-sumo": "^0.8.4",
-    "nodemailer": "^9.1.1",
+    "nodemailer": "^10.0.15",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
@@ -36,7 +36,6 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/libsodium-wrappers": "^0.7.14",
     "@types/node": "catalog:",
-    "@types/nodemailer": "^7.0.12",
     "@types/supertest": "^6.0.2",
     "@types/web-push": "^3.6.4",
     "esbuild": "^0.27.3",

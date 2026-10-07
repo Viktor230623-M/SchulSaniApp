@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import nodemailer, { type Mail } from "nodemailer";
 
 const smtpHost = process.env["SMTP_HOST"]?.trim();
 const smtpPort = Number(process.env["SMTP_PORT"] ?? "587");
@@ -33,9 +33,9 @@ export function assertMailerConfig(): void {
   }
 }
 
-let transporter: nodemailer.Transporter | undefined;
+let transporter: Mail | undefined;
 
-function getTransporter(): nodemailer.Transporter {
+function getTransporter(): Mail {
   if (transporter) return transporter;
   assertMailerConfig();
   required("MAIL_FROM", mailFrom);

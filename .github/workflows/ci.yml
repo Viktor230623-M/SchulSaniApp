@@ -40,7 +40,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm audit --prod --audit-level high
+      # Dieselbe Pruefung wie `pnpm run verify`: jede Schwere zaehlt, nur in
+      # scripts/check_audit.mjs begruendete und datierte Ausnahmen gehen durch.
+      - run: node scripts/check_audit.mjs
 
   tenant-isolation:
     runs-on: ubuntu-latest
