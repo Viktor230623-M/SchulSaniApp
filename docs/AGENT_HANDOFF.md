@@ -24,7 +24,7 @@ auditability and data protection. Specification: `docs/product/*.md` (start with
 
 ## Current Phase
 
-S0–S8 complete and verified; S9 (polish) in progress — D5 review and German terminology pass done.
+S0–S9 complete and verified (S9 = polish, M11). Everything left needs an owner decision or is an enhancement (see Next Exact Action).
 
 ## Repository / Worktree
 
@@ -45,6 +45,22 @@ No upstream configured; nothing pushed.
 See `git log --oneline f2bf4c5..HEAD`. Working tree clean after each milestone commit.
 
 ## Last Completed Milestone
+
+S9 polish (M11, 2026-10-07), commits `fec9cae`..`b544652`:
+- Verwaltung load errors no longer render as empty lists (`components/LoadErrorNotice.tsx`; members, roles,
+  report-settings). Real bug fixed: a failed vitals load showed all vitals off and the next tap overwrote the school's
+  selection; a failed open-documentation load said "nothing open" (hid overdue protected drafts, D1).
+- Screen-reader labels on icon-only buttons (Einsätze header, Dienst week nav/edit, news modal close, admin back buttons).
+- Read-only report hides empty sections (`sectionHasContent` in `lib/domain`, 5 unit tests).
+- New report from a mission shows the mission title immediately (looked up in the store, not put into the URL).
+- English role name editable in Verwaltung → Rollen.
+- Mission counter no longer stretched across the header on web; "freigeschaltet" typo.
+- PDF export: line breaks were turned into "?" and symbols like "≥" into "?" — now kept/substituted, emoji dropped.
+  Visually checked (4 pages, PDFKit render of a fictional report).
+- English terminology checked: user-visible strings already say "report"; remaining "Protokoll" hits are code
+  comments/identifiers only (left as is).
+
+Previous milestone:
 
 S8 legacy cleanup (M10 in the log). Migration `0031_globale_rollen_entfernen` deletes the unread global role rows
 and makes `roles.school_id` NOT NULL (tested as upgrade from 0030; the 0028 upgrade test now stops at 0028). Removed
@@ -143,19 +159,22 @@ the existing convention (`timestamp` without time zone) so comparisons with `req
 | Gate | Status |
 |---|---|
 | typecheck (all workspaces) | PASS |
-| domain tests | PASS 30/30 |
+| domain tests | PASS 35/35 |
 | migration tests (fresh + upgrade) | PASS 8/8 |
-| API suite | PASS 492/492 |
+| API suite | PASS 492/492 (verify ×2 after S9) |
 | verify | PASS |
 
 ## Known Problems
 
-- S5 gaps (polish, not blockers): no tablet two-column layout with section index yet; empty sections still show
-  their header in read-only view; a new mission report shows "Bericht" until saved (mission title not passed as a
-  param); responders are "me" + free names (no team picker, `/roster/candidates` needs `roster.manage`); the PDF was
-  smoke-tested in Node (4 pages, emoji/≥ replaced) but not visually inspected.
-- S6 gaps: role display name in English (`displayNameEn`) is not editable in the new screen; the member list loads all
-  members at once (fine at school scale).
+- S5 enhancements (not defects): no tablet two-column layout (tablet portrait checked at 768 px: single column is
+  clean, the "Es fehlt noch" list acts as section index); responders are "me" + free names — a team picker needs a
+  product decision because `/roster/candidates` requires `roster.manage` (exposing the member list to Sanitäter).
+- Flake #2 (2026-10-07): `routes/auth.params.http.test.ts` "unbekannte Kennung sieht aus wie ein eingerichtetes Konto"
+  got an empty body `{}` for the *known* account once in a full verify run (unknown-account response was correct, so
+  no anti-enumeration regression). 0/5 isolated, 0/5 full API suite, 0/2 further verify runs. The test now asserts
+  status with the raw text as message (`21bcd75`) so a repeat is diagnosable. Together with the `login.http` flake this
+  points at cross-file interference in the shared integration DB; no fix without evidence.
+- S6: the member list loads all members at once (fine at school scale).
 - The E2E school now has DEK v1 (created through Verwaltung → Verschlüsselung during the S5 click-through).
 
 - Stabilization open items still apply (M4 key lifecycle, CHANGELOG).
@@ -180,13 +199,13 @@ D4 no automatic legacy-role merge, Leitung merges in S6; D5 deletion-page wordin
 
 ## Next Exact Action
 
-1. S9 polish (`V2_IMPLEMENTATION_ROADMAP.md` S9): empty/loading/error states on the V2 screens, a11y labels,
-   terminology pass (de/en: "Bericht" vs. older "Protokoll" strings), tablet layout checks.
-2. D5: compare `landing-site/konto-loeschen.html` line by line with `POST /auth/account/delete`
-   (`artifacts/api-server/src/routes/auth.ts`) and the retained documentation (protected drafts, completed reports,
-   missions with documentation, discard log). Write the findings and a proposed wording into a doc; do **not** change
-   or publish the page (owner decision).
-3. Owner decisions listed under "Last Completed Milestone" (S8 leftovers).
+The roadmap S0–S9 is done. Remaining work is owner-gated:
+1. Owner: approve the D5 wording (`docs/product/D5_ACCOUNT_DELETION_REVIEW.md`) and the Löschkonzept/AVV change for D1.
+2. Owner: minimum supported app version → then the S8 leftovers (plaintext report `location`, `GET /activity/my`,
+   `POST /loa/:id/appeal`, `translations_json`, `isLegacy`), each a migration + server change.
+3. D2 phase 2 (backfill tooling, then `missions.patient_info`/`notes` drop) only after a production check.
+4. Product decision: team picker for responders (member list visibility for Sanitäter).
+5. Optional without decisions: tablet two-column report editor; investigate the two integration-test flakes if they recur.
 
 ### Local web stack (for click-throughs)
 

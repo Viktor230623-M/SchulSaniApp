@@ -111,3 +111,14 @@ Append-only milestone history for `feat/v2-simplification`. Newest entry last.
 - New session after a quota cutoff. Git was authoritative: tree clean at `8b4e92c`; the in-flight work (deletion
   pseudonymisation of V2 columns, D5 review, Bericht terminology) was already committed in `a67d993`, `6f60b5d`, `8b4e92c`.
 - Handoff updated with a recovery section; S9 continues (English terms, states/a11y, tablet, S5/S6 gaps).
+
+## M11 — S9 polish (2026-10-07)
+
+- Verwaltung load errors shown as errors with retry (fixed: failed vitals load let one tap overwrite the school's
+  vitals; failed open-documentation load hid overdue protected drafts).
+- a11y labels on icon-only buttons; read-only report hides empty sections (`sectionHasContent`, domain tests);
+  mission title on new mission report; English role name editable; web mission counter layout; typo.
+- PDF export kept line breaks/symbols as "?" — fixed and visually checked.
+- Browser smoke (local stack, fresh local test account): error states + retry, role rename, tablet 768 px.
+- One non-reproducible flake in `auth.params.http.test.ts` (empty body for the known account); test made diagnosable.
+- verify green twice: 492 API + 35 domain + 8 migration tests.
