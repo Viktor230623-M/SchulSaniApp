@@ -18,7 +18,8 @@ scripts, static-build secret scan) · 4 mission-accept race · 5 response-conten
 - Milestone 4 (mission accept race) DONE.
 - Milestone 5 (response-content tests) DONE.
 - Milestone 6 (medium M1 `/auth/params` enumeration) DONE.
-- Next: medium M3 (LOA self-approval), then final validation + report.
+- Milestone 7 (medium M3 part: LOA self-approval) DONE.
+- Next: L1 `/healthz` in dev (only if trivial), then final validation + `docs/AUDIT_STABILIZATION_RESULT.md`.
 
 ## Repository
 
@@ -40,7 +41,7 @@ Worktree: `~/dev/personal/SchulSaniApp-audit-fixes` (main checkout `~/dev/person
 
 ## Last Completed Milestone
 
-Milestone 6 — `/auth/params` enumeration fix (see `docs/handoffs/AUDIT_STABILIZATION_LOG.md`).
+Milestone 7 — LOA self-approval guard (see `docs/handoffs/AUDIT_STABILIZATION_LOG.md`).
 
 ## Changes Made
 
@@ -74,6 +75,8 @@ Milestone 6 — `/auth/params` enumeration fix (see `docs/handoffs/AUDIT_STABILI
 
 - Auth (M6): `routes/auth.ts` `/params` deterministic HMAC replacement salts; `src/routes/auth.params.http.test.ts`.
 
+- LOA (M7): `routes/loa.ts` approve requires `loa.self_approve` for own requests; `src/routes/loa.selfApprove.http.test.ts`.
+
 ## Security Decisions
 
 - `notes` (completion notes) is treated as patient data: same permission as `patientInfo`. The client
@@ -106,6 +109,8 @@ Milestone 6 — `/auth/params` enumeration fix (see `docs/handoffs/AUDIT_STABILI
 - `/auth/params`: replacement salts derived from `JWT_SECRET`; unknown identifiers report `hasKeypair: true`.
   Residual: existing account without keypair → `hasKeypair: false` (kept for client compatibility).
 
+- LOA: own request approval needs `loa.self_approve` (default: owner only) — behaviour change for admins/teachers/leads.
+
 ## Database / Migration State
 
 No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres 17, user `viktorgnjatic`, no password) has all 28 existing migrations applied.
@@ -122,7 +127,7 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 | Gate | Status |
 |---|---|
 | typecheck | PASS |
-| API tests | PASS 395/395 |
+| API tests | PASS 399/399 |
 | verify | PASS (`INTEGRATION_DATABASE_URL=… pnpm run verify` → VERIFY OK, 10 steps) |
 | dependency audit | PASS (`node scripts/check_audit.mjs`; 4 dated exceptions) |
 | secret scan | PASS (`node scripts/check_secrets.mjs`) |
@@ -145,7 +150,7 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 
 ## Next Exact Action
 
-Open `artifacts/api-server/src/routes/loa.ts` `POST /:id/approve`: refuse (403) when the request belongs to the actor unless they hold `loa.self_approve`; add a real-DB test.
+Open `artifacts/api-server/src/routes/health.ts`; if the `require("@workspace/db")` can be replaced by a static ESM import without changing the prod CJS bundle behaviour, do it and verify `/healthz` under `pnpm --filter @workspace/api-server dev`; otherwise skip to final validation.
 
 ## Resume Commands
 

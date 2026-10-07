@@ -315,3 +315,30 @@ Commit `0bdcbba fix(auth): /auth/params verraet keine konten mehr`.
 ### Remaining
 
 M3 LOA self-approval, L1 healthz, final validation.
+
+## Milestone 7 — Medium: LOA self-approval (part of M3)
+
+### Completed
+
+- Verified: `POST /loa/:id/approve` only required `loa.moderate`; `loa.self_approve` (catalog: "Den eigenen
+  Abwesenheitsantrag selbst genehmigen") was never checked.
+- Fix: approving one's own request now requires `loa.self_approve` (403 otherwise, nothing written). 404 for unknown ids unchanged.
+- Behaviour change: with the default catalog only `owner` holds `loa.self_approve`, so admins/teachers/leads need a
+  second moderator for their own leave. Rejecting one's own request is still allowed (equivalent to withdrawing).
+
+### Files Changed
+
+`artifacts/api-server/src/routes/loa.ts`, `artifacts/api-server/src/routes/loa.selfApprove.http.test.ts` (new, 4 tests).
+
+### Tests
+
+Self-approval test FAILS on old code; 4/4 PASS now. Full API suite **399/399 PASS**; typecheck PASS.
+
+### Result
+
+Commit `bde28f2 fix(loa): eigenen antrag nur mit loa.self_approve genehmigen`.
+
+### Remaining
+
+Rest of M3 (`missions.view_all` unenforced on GET /missions, `hasPermission()` trap), M2 privacy permission, M4 key lifecycle,
+L1 healthz, L3 safeUser projection, L4 validation — see AGENT_HANDOFF Known Problems.
