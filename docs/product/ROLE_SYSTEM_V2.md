@@ -147,8 +147,8 @@ No numeric hierarchy exists anywhere.
 | Operation | Endpoint | Rules |
 |---|---|---|
 | List | `GET /roles` | Every member (display data + member count). Disabled roles flagged. |
-| Templates | `GET /roles/templates` | `roles.manage`. Template keys, names, levels. |
-| Catalog | `GET /roles/permissions` | `roles.manage`. Permissions + areas + levels. |
+| Catalog | `GET /roles/catalog` | `roles.manage`. Permissions, areas with levels, templates with their permissions. |
+| Flat catalog | `GET /roles/permissions` | `roles.manage`. Permission list only (shape read by deployed app versions). |
 | Create | `POST /roles` `{displayName, templateKey? , fromRoleId?}` | `roles.manage`. Key generated server-side from the name. Initial permissions = template/source, checked by rule 2 and 3. |
 | Edit | `PATCH /roles/:id` | Name, colour, order. |
 | Set permissions | `PUT /roles/:id/permissions` | Rules 2, 3, 6. |
