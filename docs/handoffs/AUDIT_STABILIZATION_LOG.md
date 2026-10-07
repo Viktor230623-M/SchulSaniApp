@@ -185,7 +185,8 @@ Commits `5c1e5cc docs(datenschutz): …kontoloeschungs-seite…`, `7e3af5e fix(c
   (native manifests + bundles; consumed only by the local `server/serve.js`). It was swept into git by the unrelated
   commit `b04ba67` (time-field fix). No deploy path reads it from git: web = `expo export` → `dist/` served by nginx
   (`ops/install/nginx-locations.conf`, deploy runbook), native = EAS/fastlane.
-- The "secret" was a false positive: minified i18n strings like `password:"Passwort"` on a bundle line containing digits.
+- The flagged "secret" was a false positive: a German UI label for the password field inside a minified bundle line
+  (the rule requires a digit somewhere on the line, which minified code always has).
 - Fix: `git rm -r --cached` + `.gitignore` entry. `scripts/check_secrets.mjs` unchanged (no allowlist).
 
 ### Files Changed
