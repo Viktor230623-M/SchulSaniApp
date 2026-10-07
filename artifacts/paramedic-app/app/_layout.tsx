@@ -181,6 +181,9 @@ function RootLayoutNav() {
         <Stack.Screen name="admin/roles" options={{ headerShown: false }} />
         <Stack.Screen name="admin/exports" options={{ headerShown: false }} />
         <Stack.Screen name="admin/crypto" options={{ headerShown: false }} />
+        <Stack.Screen name="admin/members" options={{ headerShown: false }} />
+        <Stack.Screen name="admin/report-settings" options={{ headerShown: false }} />
+        <Stack.Screen name="privacy-request" options={{ headerShown: false }} />
         <Stack.Screen name="activity-log" />
         <Stack.Screen name="settings" options={{ headerShown: false }} />
         <Stack.Screen name="konto-loeschen" options={{ headerShown: false }} />

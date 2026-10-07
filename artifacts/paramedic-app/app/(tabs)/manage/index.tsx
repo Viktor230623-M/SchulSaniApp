@@ -66,7 +66,7 @@ export default function ManageScreen() {
   const team: Eintrag[] = [
     {
       key: "members", icon: "people-outline", title: t("manage.members", lang), desc: t("manage.membersDesc", lang),
-      href: { pathname: "/settings", params: { section: "members" } }, visible: has("users.read_all") || has("users.read_pending"),
+      href: "/admin/members", visible: has("users.read_all") || has("users.read_pending"),
     },
     {
       key: "roles", icon: "key-outline", title: t("manage.roles", lang), desc: t("manage.rolesDesc", lang),
@@ -81,6 +81,10 @@ export default function ManageScreen() {
     {
       key: "crypto", icon: "lock-closed-outline", title: t("manage.crypto", lang), desc: t("manage.cryptoDesc", lang),
       href: "/admin/crypto", visible: berichteVerwalten,
+    },
+    {
+      key: "reports", icon: "document-text-outline", title: t("adminV2.school.reportSettings", lang), desc: t("adminV2.school.vitalsTitle", lang),
+      href: "/admin/report-settings", visible: has("settings.manage") || has("reports.read_all"),
     },
     {
       key: "privacy", icon: "shield-checkmark-outline", title: t("manage.privacy", lang), desc: t("manage.privacyDesc", lang),
