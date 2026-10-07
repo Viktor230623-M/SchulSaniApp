@@ -87,8 +87,6 @@ interface AppState {
   setNotificationsLoading: (loading: boolean) => void;
   markAllNotificationsRead: () => void;
 
-  avatarUriMap: Record<string, string>;
-  setAvatarUri: (userId: string, uri: string | null) => void;
 
   /** Ziel aus einem Benachrichtigungs-Tap, das auf die Entsperrung wartet. */
   pendingNotificationRoute: string | null;
@@ -198,16 +196,6 @@ export const useAppStore = create<AppState>()(
           notifications: s.notifications.map((n) => ({ ...n, isRead: true })),
         })),
 
-      avatarUriMap: {},
-      setAvatarUri: (userId, uri) =>
-        set((s) => ({
-          avatarUriMap: uri
-            ? { ...s.avatarUriMap, [userId]: uri }
-            : Object.fromEntries(
-                Object.entries(s.avatarUriMap).filter(([k]) => k !== userId)
-              ),
-        })),
-
       pendingNotificationRoute: null,
       setPendingNotificationRoute: (route) => set({ pendingNotificationRoute: route }),
 
@@ -220,7 +208,6 @@ export const useAppStore = create<AppState>()(
       partialize: (state) => ({
         themePreference: state.themePreference,
         language: state.language,
-        avatarUriMap: state.avatarUriMap,
         selectedSchool: state.selectedSchool,
       }),
       merge: (persistedState, currentState) => {

@@ -11,7 +11,6 @@ import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import * as ImagePicker from "expo-image-picker";
 import Constants from "expo-constants";
 import { IMPRESSUM_URL, PRIVACY_URL, SCHOOL_NAME } from "@/constants/appConfig";
 import { router, useLocalSearchParams } from "expo-router";
@@ -19,7 +18,6 @@ import type { Href } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -55,16 +53,13 @@ export default function SettingsScreen() {
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
   const user = useAppStore((s) => s.user);
-  const avatarUriMap = useAppStore((s) => s.avatarUriMap);
   const setDefaultTheme = useAppStore((s) => s.setDefaultTheme);
   const themePreference = useAppStore((s) => s.themePreference);
   const setLanguage = useAppStore((s) => s.setLanguage);
-  const setAvatarUri = useAppStore((s) => s.setAvatarUri);
   const logout = useAppStore((s) => s.logout);
   const roles = useRoles();
   const linkParams = useLocalSearchParams<{ link?: string; section?: string }>();
 
-  const avatarUri = user ? (avatarUriMap[user.id] ?? null) : null;
 
   const [pushState, setPushState] = useState<
     "unsupported" | "needs-install" | "denied" | "granted" | "default"
@@ -168,25 +163,6 @@ export default function SettingsScreen() {
   }
 
 
-  async function handlePickImage() {
-    if (!user) return;
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      notify(t("settings.photoPermissionTitle", lang), t("settings.photoPermissionMessage", lang));
-      return;
-    }
-     const result = await ImagePicker.launchImageLibraryAsync({
-       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-       allowsEditing: true,
-       aspect: [1, 1],
-       quality: 0.8,
-     });
-     if (!result.canceled && result.assets && result.assets.length > 0) {
-       setAvatarUri(user.id, result.assets[0].uri);
-       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-     }
-  }
-
   async function handleLogout() {
     const confirmed = await confirmAction({
       title: t("settings.logout", lang),
@@ -281,20 +257,11 @@ export default function SettingsScreen() {
       </View>
 
       <View style={[styles.profileCard, appleCardStyle(theme)]}>
-        <Pressable onPress={handlePickImage} style={styles.avatarWrap}>
-          {avatarUri ? (
-            <Image source={{ uri: avatarUri }} style={styles.avatar} />
-          ) : (
-            <View style={[styles.avatarPlaceholder, { backgroundColor: theme.tintLight }]}>
-              <Text style={[styles.avatarInitials, { color: theme.tint }]}>
-                {user ? `${formatName(user.firstName)[0]}${formatName(user.lastName)[0]}` : "??"}
-              </Text>
-            </View>
-          )}
-          <View style={[styles.avatarEdit, { backgroundColor: theme.tint }]}>
-            <Feather name="camera" size={12} color="#fff" />
-          </View>
-        </Pressable>
+        <View style={[styles.avatarPlaceholder, { backgroundColor: theme.tintLight }]} accessibilityElementsHidden>
+          <Text style={[styles.avatarInitials, { color: theme.tint }]}>
+            {user ? `${formatName(user.firstName)[0]}${formatName(user.lastName)[0]}` : "??"}
+          </Text>
+        </View>
 
         <View style={styles.profileInfo}>
           <Text style={[styles.profileName, { color: theme.text }]}>
@@ -661,11 +628,8 @@ const styles = StyleSheet.create({
   },
   cryptoManageBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   profileCard: { padding: 16, flexDirection: "row", alignItems: "flex-start", gap: 16 },
-  avatarWrap: { position: "relative" },
-  avatar: { width: 72, height: 72, borderRadius: 20 },
   avatarPlaceholder: { width: 72, height: 72, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   avatarInitials: { fontSize: 22, fontFamily: "Inter_700Bold" },
-  avatarEdit: { position: "absolute", bottom: -2, right: -2, width: 24, height: 24, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   profileInfo: { flex: 1, gap: 4 },
   profileName: { fontSize: 18, fontFamily: "Inter_700Bold" },
   profileEmail: { fontSize: 13, fontFamily: "Inter_400Regular" },
