@@ -181,6 +181,43 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
     });
   });
 
+  describe("POST /missions/:id/accept -- gleichzeitiges Annehmen (Audit M5)", () => {
+    // Pruefen-dann-Schreiben liess zwei gleichzeitige Annahmen beide mit 200
+    // durch; der letzte Schreiber gewann assignedParamedicId. Mehrere Runden,
+    // weil eine einzelne Runde das Zeitfenster zufaellig verfehlen kann.
+    it("genau eine Annahme gewinnt, die andere bekommt 409; die Zeile nennt den Gewinner", async () => {
+      for (let runde = 0; runde < 15; runde++) {
+        const id = await einsatz();
+        const [a, b] = await Promise.all([
+          request(app).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.sani)),
+          request(app).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.sani2)),
+        ]);
+        const status = [a.status, b.status].sort();
+        expect(status).toEqual([200, 409]);
+        const gewinner = a.status === 200 ? a : b;
+        const [row] = await db.select().from(dbMod.missionsTable).where(eq(dbMod.missionsTable.id, id));
+        expect(row!.status).toBe("accepted");
+        expect(row!.assignedParamedicId).toBe(gewinner.body.assignedParamedicId);
+        const log = await db.execute(sql`SELECT count(*)::int AS n FROM mission_activity_log WHERE mission_id = ${id} AND action = 'accepted'`);
+        // Das Aktivitaetsprotokoll wird nicht abgewartet; hoechstens ein Eintrag.
+        expect((log.rows[0] as { n: number }).n).toBeLessThanOrEqual(1);
+      }
+    });
+
+    it("ein bereits angenommener Einsatz antwortet mit 409 und bleibt beim ersten", async () => {
+      const id = await einsatz({ status: "accepted", assignedParamedicId: ids.sani });
+      const res = await request(app).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.sani2));
+      expect(res.status).toBe(409);
+      const [row] = await db.select().from(dbMod.missionsTable).where(eq(dbMod.missionsTable.id, id));
+      expect(row!.assignedParamedicId).toBe(ids.sani);
+    });
+
+    it("unbekannter Einsatz bleibt 404", async () => {
+      const res = await request(app).post(`/api/missions/${randomUUID()}/accept`).set("Authorization", token(ids.sani));
+      expect(res.status).toBe(404);
+    });
+  });
+
   describe("POST /missions/:id/reject", () => {
     it("Moderator ohne see_patient_info bekommt keine Patientendaten", async () => {
       const id = await einsatz();

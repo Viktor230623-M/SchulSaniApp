@@ -112,12 +112,24 @@ router.post("/", requireAuth, requirePermission("missions.create"), validate({ b
 
 router.post("/:id/accept", requireAuth, async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
-  const [existing] = await db.select().from(missionsTable).where(and(eq(missionsTable.id, req.params.id as string), eq(missionsTable.schoolId, schoolId)));
-  if (!existing) { res.status(404).json({ error: "Not found" }); return; }
-  if (existing.status !== "pending") { res.status(400).json({ error: "Mission is not pending" }); return; }
-  const [m] = await db.update(missionsTable).set({ status: "accepted", assignedParamedicId: req.user!.userId }).where(and(eq(missionsTable.id, req.params.id as string), eq(missionsTable.schoolId, schoolId))).returning();
-  
-  notifyUser(existing.requestedBy ?? "unknown", {
+  const missionId = req.params.id as string;
+  // Pruefen und Schreiben in einer Anweisung: Zwei gleichzeitige Annahmen
+  // duerfen nicht beide den Status "pending" lesen und dann nacheinander
+  // schreiben. Die zweite UPDATE wartet auf die Zeilensperre der ersten,
+  // prueft die Bedingung danach erneut und trifft keine Zeile mehr.
+  const [m] = await db.update(missionsTable)
+    .set({ status: "accepted", assignedParamedicId: req.user!.userId })
+    .where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId), eq(missionsTable.status, "pending")))
+    .returning();
+  if (!m) {
+    const [existing] = await db.select({ id: missionsTable.id }).from(missionsTable)
+      .where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId)));
+    if (!existing) { res.status(404).json({ error: "Not found" }); return; }
+    res.status(409).json({ error: "Mission is not pending" });
+    return;
+  }
+
+  notifyUser(m.requestedBy ?? "unknown", {
     schoolId,
     type: "mission_assigned",
     title: "Mission angenommen",
