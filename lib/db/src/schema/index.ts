@@ -1,4 +1,4 @@
-import { pgTable, pgEnum, index, unique, uniqueIndex, text, timestamp, json, boolean, integer, primaryKey, uuid } from "drizzle-orm/pg-core";
+import { pgTable, pgEnum, index, unique, uniqueIndex, check, text, timestamp, json, boolean, integer, primaryKey, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 
@@ -174,11 +174,23 @@ export const missionsTable = pgTable("missions", {
   requestedAt: timestamp("requested_at").defaultNow().notNull(),
   requestedBy: text("requested_by"),
   scheduledFor: timestamp("scheduled_for").defaultNow().notNull(),
+  // Altspalten (Entscheidung D2): werden nicht mehr beschrieben, bleiben bis zur
+  // geprueften Uebernahme in verschluesselte Berichte lesbar.
   patientInfo: text("patient_info"),
   assignedParamedicId: text("assigned_paramedic_id"),
   notes: text("notes"),
   translationsJson: text("translations_json"),
-});
+  acceptedAt: timestamp("accepted_at"),
+  arrivedAt: timestamp("arrived_at"),
+  completedAt: timestamp("completed_at"),
+  completedBy: text("completed_by"),
+  // null bis zum Abschluss (und bei Alt-Einsaetzen ohne Angabe).
+  documentationRequired: boolean("documentation_required"),
+  closeReason: text("close_reason"), // no_help_needed | false_alarm
+}, (t) => [
+  index("missions_school_requested_idx").on(t.schoolId, t.requestedAt),
+  check("missions_close_reason_check", sql`${t.closeReason} IS NULL OR (${t.closeReason} IN ('no_help_needed', 'false_alarm') AND ${t.documentationRequired} = false)`),
+]);
 
 // Notifications table
 export const notificationsTable = pgTable("notifications", {
@@ -347,7 +359,7 @@ export const incidentReportsTable = pgTable("incident_reports", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   submittedAt: timestamp("submitted_at"),
-});
+}, (t) => [index("incident_reports_mission_idx").on(t.missionId)]);
 
 // Nachtraege zu einem Einsatzprotokoll. Eigene, unveraenderliche Zeilen: ein
 // eingereichtes Protokoll behaelt sein Chiffrat Byte fuer Byte, ein Nachtrag

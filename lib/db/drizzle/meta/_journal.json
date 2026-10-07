@@ -204,6 +204,13 @@
       "when": 1791346602303,
       "tag": "0028_rollen_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1791381004750,
+      "tag": "0029_einsatz_v2",
+      "breakpoints": true
     }
   ]
 }
