@@ -26,6 +26,10 @@ export interface DecryptedReport extends IncidentReport {
 const PAGE_WIDTH = 595.28; // A4
 const PAGE_HEIGHT = 841.89;
 const MARGIN = 50;
+const PDF_ERSATZ: Record<string, string> = {
+  "≥": ">=", "≤": "<=", "≠": "!=", "≈": "~", "→": "->", "←": "<-", "↑": "^", "↓": "v",
+  "✓": "(ja)", "✔": "(ja)", "✗": "(nein)", "✘": "(nein)", "−": "-", "\u00A0": " ", "\t": " ",
+};
 const CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN;
 const FOOTER = 40;
 const GREY = rgb(0.4, 0.4, 0.4);
@@ -49,15 +53,22 @@ class Writer {
     this.y = MARGIN;
   }
 
-  /** Standardschriften kennen nur WinAnsi; alles andere wird ersetzt statt den Export abzubrechen. */
+  /**
+   * Standardschriften kennen nur WinAnsi; alles andere wird ersetzt statt den Export abzubrechen.
+   * Ein "?" mitten im Befund liest sich wie eine Unsicherheit, daher erst gleichwertige Zeichen,
+   * Emoji fallen weg, nur der Rest wird zu "?".
+   */
   private safe(text: string, font: PDFFont): string {
     let out = "";
     for (const ch of text.replace(/\r/g, "")) {
+      if (ch === "\n") { out += ch; continue; }
       try {
         font.encodeText(ch);
         out += ch;
       } catch {
-        out += "?";
+        const ersatz = PDF_ERSATZ[ch];
+        if (ersatz !== undefined) out += ersatz;
+        else if (!/\p{Extended_Pictographic}|️|‍/u.test(ch)) out += "?";
       }
     }
     return out;
