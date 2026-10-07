@@ -101,6 +101,7 @@ export default function ReportScreen() {
   const sectionY = useRef<Partial<Record<SectionKey, number>>>({});
 
   const missionId = paramMissionId ?? report?.missionId ?? null;
+  const linkedMissionTitle = useAppStore((s) => (missionId ? s.missions.find((m) => m.id === missionId)?.title : undefined));
   const isLocked = report?.status === "submitted";
   const isAuthor = report ? report.authorId === user?.id : true;
   const canEdit = !isLocked && canWrite && (isNew || isAuthor || isLeadership);
@@ -344,7 +345,7 @@ export default function ReportScreen() {
     );
   }
 
-  const title = report?.missionTitle ?? content.title ?? (missionId ? undefined : t("report.walkinTitle", lang));
+  const title = report?.missionTitle ?? linkedMissionTitle ?? content.title ?? (missionId ? undefined : t("report.walkinTitle", lang));
   const progress = tr("progress").replace("{done}", String(check.requiredDone)).replace("{total}", String(check.requiredTotal));
   const statusLabel = isLocked ? (report?.archivedAt ? tr("archived") : tr("completed")) : t("report.draft", lang);
   const canDiscard = !isLocked && !!report && (isProtected ? isLeadership : isAuthor && canWrite);
