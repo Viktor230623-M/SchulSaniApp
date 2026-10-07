@@ -53,7 +53,7 @@ export default function PrivacyRequestScreen() {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const canManageRequests = user?.permissions?.includes("users.read_all") === true;
+  const canManageRequests = user?.permissions?.includes("privacy.manage") === true;
 
   async function loadRequests() {
     setLoading(true);

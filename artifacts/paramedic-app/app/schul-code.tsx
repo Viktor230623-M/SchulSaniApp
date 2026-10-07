@@ -5,6 +5,7 @@ import { getTheme } from "@/constants/theme";
 import { t } from "@/constants/i18n";
 import ApiService, { syncCryptoLockState } from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
+import { HOME_ROUTE } from "@/constants/routes";
 
 /**
  * Schul-Zugangscode fuer frische OIDC-/Apple-Konten.
@@ -41,7 +42,7 @@ export default function SchulCodeScreen() {
           ? "/passwort-wechseln"
           : restored.user.profileConfirmedAt === null
             ? "/name-bestaetigen"
-            : "/(tabs)/news",
+            : HOME_ROUTE,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.joinCodeFailed", lang));

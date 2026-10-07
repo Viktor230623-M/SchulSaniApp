@@ -27,6 +27,7 @@ import {
   registerForPushNotificationsAsync,
 } from "@/services/PushNotificationService";
 import { useAppStore } from "@/store/useAppStore";
+import { APP_ORIGIN } from "@/constants/routes";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -39,16 +40,16 @@ if (process.env["EXPO_PUBLIC_DEMO"] === "1") {
 
 const queryClient = new QueryClient();
 
-function notificationTarget(type: string): 
+function notificationTarget(type: string):
   | "/(tabs)/missions"
   | "/(tabs)/news"
-  | "/(tabs)/loa"
-  | "/(tabs)/notifications"
+  | "/(tabs)/duty/absences"
+  | "/(tabs)/news/notifications"
   | null {
   if (type.startsWith("mission_") || type === "high_priority_alert") return "/(tabs)/missions";
   if (type === "news") return "/(tabs)/news";
-  if (type === "loa_update") return "/(tabs)/loa";
-  return "/(tabs)/notifications";
+  if (type === "loa_update") return "/(tabs)/duty/absences";
+  return "/(tabs)/news/notifications";
 }
 
 function RootLayoutNav() {
@@ -88,7 +89,7 @@ function RootLayoutNav() {
         // Anonyme Crash-Metadaten nach Login an den eigenen Server melden
         // (kein Drittanbieter, keine Inhalte). Best-effort, nie blockierend.
         void uploadCrashLog(
-          `https://${process.env.EXPO_PUBLIC_DOMAIN}`,
+          APP_ORIGIN,
           restored.token,
         ).catch(() => {});
       } else {
@@ -175,7 +176,6 @@ function RootLayoutNav() {
     >
       <Stack.Protected guard={authStatus === "authed" && !needsPasswordChange && !cryptoLocked && !needsProfileConfirmation}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="report/index" options={{ headerShown: false }} />
         <Stack.Screen name="report/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="admin/sani-activity" options={{ headerShown: false }} />
         <Stack.Screen name="admin/roles" options={{ headerShown: false }} />

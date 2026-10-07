@@ -44,6 +44,7 @@ import { confirmAction, notify } from "@/lib/dialog";
 import ApiService, { type AuthIdentityInfo } from "@/services/ApiService";
 import { enableWebPush, webPushState } from "@/services/WebPushService";
 import { has, useAppStore } from "@/store/useAppStore";
+import { HOME_ROUTE } from "@/constants/routes";
 
 function RoleBadgeLarge({ label, bg, text }: { label: string; bg: string; text: string }) {
   return (
@@ -66,7 +67,7 @@ export default function SettingsScreen() {
   const setAvatarUri = useAppStore((s) => s.setAvatarUri);
   const logout = useAppStore((s) => s.logout);
   const roles = useRoles();
-  const linkParams = useLocalSearchParams<{ link?: string }>();
+  const linkParams = useLocalSearchParams<{ link?: string; section?: string }>();
 
   const avatarUri = user ? (avatarUriMap[user.id] ?? null) : null;
 
@@ -103,7 +104,7 @@ export default function SettingsScreen() {
   // Gleiche Berechtigung wie der Crypto-Verwaltungs-Screen (admin/crypto).
   const canManageCrypto = has("reports.read_all") && has("reports.see_patient_info");
   const [showCryptoDetails, setShowCryptoDetails] = useState(false);
-  const [showAdmin, setShowAdmin] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(linkParams.section === "members");
   const [pendingUsers, setPendingUsers] = useState<User[]>([]);
   const [loadingPending, setLoadingPending] = useState(false);
   const [pendingRoles, setPendingRoles] = useState<Record<string, string>>({});
@@ -458,7 +459,7 @@ export default function SettingsScreen() {
   // Startseite statt ins Leere.
   const handleBack = () => {
     if (router.canGoBack()) router.back();
-    else router.replace("/(tabs)/news");
+    else router.replace(HOME_ROUTE);
   };
 
   return (

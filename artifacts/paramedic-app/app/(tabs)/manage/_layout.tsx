@@ -5,9 +5,9 @@ import { useNativeTabHeaderOptions } from "@/components/nativeTabHeader";
 import { t } from "@/constants/i18n";
 import { useAppStore } from "@/store/useAppStore";
 
-export default function NotificationsLayout() {
+export default function ManageLayout() {
   const lang = useAppStore((s) => s.language);
-  const options = useNativeTabHeaderOptions(t("notifications.title", lang));
+  const options = useNativeTabHeaderOptions(t("tabs.manage", lang));
   return (
     <Stack>
       <Stack.Screen name="index" options={options} />

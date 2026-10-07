@@ -8,9 +8,11 @@ import { useAppStore } from "@/store/useAppStore";
 export default function NewsLayout() {
   const lang = useAppStore((s) => s.language);
   const options = useNativeTabHeaderOptions(t("news.title", lang));
+  const notifications = useNativeTabHeaderOptions(t("notifications.title", lang));
   return (
     <Stack>
       <Stack.Screen name="index" options={options} />
+      <Stack.Screen name="notifications" options={notifications} />
     </Stack>
   );
 }

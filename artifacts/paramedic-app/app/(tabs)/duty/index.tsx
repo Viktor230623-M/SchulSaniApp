@@ -302,6 +302,7 @@ export default function DutyScreen() {
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   const canManage = (user?.permissions ?? []).includes("roster.manage");
+  const canSeeAbsences = ["loa.create", "loa.moderate"].some((p) => (user?.permissions ?? []).includes(p));
 
   useEffect(() => {
     // sync own duty status from backend so it's correct after app reopen
@@ -462,6 +463,13 @@ export default function DutyScreen() {
               >
                 <Ionicons name="call" size={20} color={theme.danger} />
               </HeaderIconButton>
+              {canSeeAbsences && <HeaderIconButton
+                testID="duty-absences"
+                onPress={() => router.push("/(tabs)/duty/absences")}
+                accessibilityLabel={t("loa.title", lang)}
+              >
+                <Ionicons name="calendar-outline" size={20} color={theme.textSecondary} />
+              </HeaderIconButton>}
               <HeaderIconButton
                 testID="header-settings"
                 onPress={() => router.push("/settings")}
@@ -503,6 +511,17 @@ export default function DutyScreen() {
             </>
           }
         />
+
+        {canSeeAbsences && <Pressable
+          testID="duty-absences-row"
+          onPress={() => router.push("/(tabs)/duty/absences")}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.absenceRow, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: pressed ? 0.8 : 1 }]}
+        >
+          <Ionicons name="calendar-outline" size={20} color={theme.tint} />
+          <Text style={[styles.absenceRowText, { color: theme.text }]}>{t("loa.title", lang)}</Text>
+          <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />
+        </Pressable>}
 
         <View style={{ alignItems: "center", gap: 24 }}>
           <MedicalCross size={80} color={isOnDuty ? theme.tint : theme.textTertiary} animate={isOnDuty} />
@@ -793,6 +812,8 @@ export default function DutyScreen() {
 }
 
 const styles = StyleSheet.create({
+  absenceRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1 },
+  absenceRowText: { flex: 1, fontSize: 16, fontFamily: "Inter_600SemiBold" },
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   headerBtns: { flexDirection: "row", alignItems: "center" },

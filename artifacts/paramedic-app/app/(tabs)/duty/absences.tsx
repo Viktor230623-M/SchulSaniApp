@@ -218,6 +218,7 @@ export default function LOAScreen() {
           <View style={{ gap: 12, marginBottom: 4 }}>
             <TabScreenHeader
               title={t("loa.title", lang)}
+              onBack={() => router.back()}
               theme={theme}
               lang={lang}
               dunkel={dunkel}

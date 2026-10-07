@@ -20,6 +20,7 @@ import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
 import ApiService, { ensureCryptoUnlocked } from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
+import { HOME_ROUTE } from "@/constants/routes";
 
 /**
  * Entsperrt die Ende-zu-Ende-Verschluesselung dieser Sitzung. Gezeigt wird der
@@ -64,7 +65,7 @@ export default function EntsperrenScreen() {
     try {
       await ensureCryptoUnlocked(secret);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.replace("/(tabs)/news");
+      router.replace(HOME_ROUTE);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("crypto.unlockFailed", lang));
     } finally {

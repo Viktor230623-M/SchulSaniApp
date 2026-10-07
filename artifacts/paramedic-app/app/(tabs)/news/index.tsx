@@ -579,6 +579,13 @@ export default function NewsScreen() {
                 <Ionicons name="add" size={22} color={theme.tint} />
               </HeaderIconButton>
               <HeaderIconButton
+                testID="news-notifications"
+                onPress={() => router.push("/(tabs)/news/notifications")}
+                accessibilityLabel={t("tabs.notifications", lang)}
+              >
+                <Ionicons name="notifications-outline" size={20} color={theme.textSecondary} />
+              </HeaderIconButton>
+              <HeaderIconButton
                 testID="header-settings"
                 onPress={() => router.push("/settings")}
                 accessibilityLabel={t("tabs.settings", lang)}
@@ -614,6 +621,15 @@ export default function NewsScreen() {
               }
               actions={
                 <>
+                  <Pressable
+                    testID="news-notifications-web"
+                    onPress={() => router.push("/(tabs)/news/notifications")}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("tabs.notifications", lang)}
+                    style={[styles.markAllBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
+                  >
+                    <Ionicons name="notifications-outline" size={18} color={theme.textSecondary} />
+                  </Pressable>
                   {unread > 0 && (
                     <Pressable
                       onPress={handleMarkAllRead}

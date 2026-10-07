@@ -5,6 +5,8 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
 import { DynamicColorIOS, Platform } from "react-native";
 
+import { visibleTabs, type TabKey } from "@workspace/domain";
+
 import { GlasTabLeiste } from "@/components/GlasTabLeiste";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
@@ -16,6 +18,11 @@ export default function TabLayout() {
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
   const dunkel = istDunklesThema(theme.background);
+  const permissions = useAppStore((s) => s.user?.permissions);
+  // Sichtbarkeit nach Rechten; der Server prueft jede Aktion selbst. Abwesenheiten
+  // und Meldungen sind Unterseiten von Dienst und Neuigkeiten, keine Tabs.
+  const visible = new Set<TabKey>(visibleTabs(permissions ?? []));
+  const webHref = (tab: TabKey) => (visible.has(tab) ? {} : { href: null });
 
   // Web: Die nativen Bottom-Tabs gibt es nur auf iOS/Android — im Web rendert
   // das System keine Leiste (leeres View), und ohne Leiste gaebe es keine
@@ -41,24 +48,27 @@ export default function TabLayout() {
         }}
       >
         <Tabs.Screen
-          name="news"
+          name="missions"
           options={{
-            title: t("tabs.news", lang),
-            tabBarLabel: t("tabs.newsShort", lang),
-            tabBarIcon: ({ color }) => <Ionicons name="newspaper-outline" size={22} color={color} />,
+            ...webHref("missions"),
+            title: t("tabs.missions", lang),
+            tabBarLabel: t("tabs.missionsShort", lang),
+            tabBarIcon: ({ color }) => <Ionicons name="flash-outline" size={22} color={color} />,
           }}
         />
         <Tabs.Screen
-          name="loa"
+          name="reports"
           options={{
-            title: t("tabs.loa", lang),
-            tabBarLabel: t("tabs.loaShort", lang),
-            tabBarIcon: ({ color }) => <Ionicons name="calendar-outline" size={22} color={color} />,
+            ...webHref("reports"),
+            title: t("tabs.reports", lang),
+            tabBarLabel: t("tabs.reportsShort", lang),
+            tabBarIcon: ({ color }) => <Ionicons name="document-text-outline" size={22} color={color} />,
           }}
         />
         <Tabs.Screen
           name="duty"
           options={{
+            ...webHref("duty"),
             title: t("tabs.duty", lang),
             tabBarLabel: t("tabs.dutyShort", lang),
             tabBarIcon: ({ color }) => (
@@ -67,21 +77,21 @@ export default function TabLayout() {
           }}
         />
         <Tabs.Screen
-          name="missions"
+          name="news"
           options={{
-            title: t("tabs.missions", lang),
-            tabBarLabel: t("tabs.missionsShort", lang),
-            tabBarIcon: ({ color }) => <Ionicons name="flash-outline" size={22} color={color} />,
+            ...webHref("news"),
+            title: t("tabs.news", lang),
+            tabBarLabel: t("tabs.newsShort", lang),
+            tabBarIcon: ({ color }) => <Ionicons name="newspaper-outline" size={22} color={color} />,
           }}
         />
         <Tabs.Screen
-          name="notifications"
+          name="manage"
           options={{
-            title: t("tabs.notifications", lang),
-            tabBarLabel: t("tabs.notificationsShort", lang),
-            tabBarIcon: ({ color }) => (
-              <Ionicons name="notifications-outline" size={22} color={color} />
-            ),
+            ...webHref("manage"),
+            title: t("tabs.manage", lang),
+            tabBarLabel: t("tabs.manageShort", lang),
+            tabBarIcon: ({ color }) => <Ionicons name="people-outline" size={22} color={color} />,
           }}
         />
       </Tabs>
@@ -115,31 +125,31 @@ export default function TabLayout() {
         tintColor={theme.tabBarActive}
         labelStyle={{ color: labelFarbe }}
       >
-        <NativeTabs.Trigger name="news">
-          <Label>{t("tabs.newsShort", lang)}</Label>
-          <Icon
-            sf={{ default: "newspaper", selected: "newspaper.fill" }}
-            drawable="tab_news"
-          />
+        <NativeTabs.Trigger name="missions" hidden={!visible.has("missions")}>
+          <Label>{t("tabs.missionsShort", lang)}</Label>
+          <Icon sf={{ default: "bolt", selected: "bolt.fill" }} drawable="tab_missions" />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="loa">
-          <Label>{t("tabs.loaShort", lang)}</Label>
-          <Icon sf="calendar.badge.clock" drawable="tab_loa" />
+        <NativeTabs.Trigger name="reports" hidden={!visible.has("reports")}>
+          <Label>{t("tabs.reportsShort", lang)}</Label>
+          <Icon sf={{ default: "doc.text", selected: "doc.text.fill" }} />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="duty">
+        <NativeTabs.Trigger name="duty" hidden={!visible.has("duty")}>
           <Label>{t("tabs.dutyShort", lang)}</Label>
           <Icon
             sf={{ default: "cross.circle", selected: "cross.circle.fill" }}
             drawable="tab_duty"
           />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="missions">
-          <Label>{t("tabs.missionsShort", lang)}</Label>
-          <Icon sf={{ default: "bolt", selected: "bolt.fill" }} drawable="tab_missions" />
+        <NativeTabs.Trigger name="news" hidden={!visible.has("news")}>
+          <Label>{t("tabs.newsShort", lang)}</Label>
+          <Icon
+            sf={{ default: "newspaper", selected: "newspaper.fill" }}
+            drawable="tab_news"
+          />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="notifications">
-          <Label>{t("tabs.notificationsShort", lang)}</Label>
-          <Icon sf={{ default: "bell", selected: "bell.fill" }} drawable="tab_notifications" />
+        <NativeTabs.Trigger name="manage" hidden={!visible.has("manage")}>
+          <Label>{t("tabs.manageShort", lang)}</Label>
+          <Icon sf={{ default: "person.2", selected: "person.2.fill" }} />
         </NativeTabs.Trigger>
       </NativeTabs>
     </ThemeProvider>

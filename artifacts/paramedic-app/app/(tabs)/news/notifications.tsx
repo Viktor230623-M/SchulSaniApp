@@ -192,6 +192,7 @@ export default function NotificationsScreen() {
             )}
             <TabScreenHeader
               title={t("notifications.title", lang)}
+              onBack={() => router.back()}
               theme={theme}
               lang={lang}
               dunkel={dunkel}

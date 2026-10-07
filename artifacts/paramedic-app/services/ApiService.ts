@@ -20,8 +20,9 @@ import * as keyManager from "./crypto/keyManager";
 import * as secureStore from "./crypto/secureStore";
 import { clearIncidentDraftsForUser } from "./incidentDraftStore";
 import { fromBase64, toBase64 } from "./crypto/encoding";
+import { APP_ORIGIN } from "@/constants/routes";
 
-const API_BASE = `https://${process.env.EXPO_PUBLIC_DOMAIN}/api`;
+const API_BASE = `${APP_ORIGIN}/api`;
 
 /** Anmeldeweg dieser Installation, wie ihn GET /auth/providers liefert. */
 export interface AppStatus {

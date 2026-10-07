@@ -21,6 +21,7 @@ import { t } from "@/constants/i18n";
 import { getTheme, withAlpha } from "@/constants/theme";
 import ApiService from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
+import { HOME_ROUTE } from "@/constants/routes";
 
 export default function NameBestaetigenScreen() {
   const insets = useSafeAreaInsets();
@@ -43,7 +44,7 @@ export default function NameBestaetigenScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const confirmed = await ApiService.confirmProfile(firstName.trim(), lastName.trim());
       login(confirmed);
-      router.replace("/(tabs)/news");
+      router.replace(HOME_ROUTE);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.confirmFailed", lang));
     } finally {

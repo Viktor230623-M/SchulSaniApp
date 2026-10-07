@@ -14,6 +14,8 @@ export interface ScreenHeaderProps {
   subtitle?: React.ReactNode;
   /** Bildschirmeigene Knoepfe, links vom Zahnrad. */
   actions?: React.ReactNode;
+  /** Unterseiten eines Tabs (z. B. Abwesenheiten unter Dienst) zeigen einen Zurueck-Pfeil. */
+  onBack?: () => void;
   theme: ThemeColors;
   lang: AppLanguage;
   dunkel: boolean;
@@ -29,9 +31,20 @@ export interface ScreenHeaderProps {
  * langer Titel — oder eine grosse Dynamic-Type-Stufe — die Knoepfe aus dem
  * Bildschirm, weil space-between in React Native nichts von sich aus staucht.
  */
-export function ScreenHeader({ title, subtitle, actions, theme, lang, dunkel }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, actions, onBack, theme, lang, dunkel }: ScreenHeaderProps) {
   return (
     <View style={styles.row}>
+      {onBack && (
+        <Pressable
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel={t("common.back", lang)}
+          hitSlop={8}
+          style={styles.back}
+        >
+          <Ionicons name="chevron-back" size={26} color={theme.text} />
+        </Pressable>
+      )}
       <View style={styles.titleBlock}>
         <Text style={[styles.title, { color: theme.text }]} numberOfLines={1} ellipsizeMode="tail">
           {title}
@@ -57,7 +70,8 @@ export function ScreenHeader({ title, subtitle, actions, theme, lang, dunkel }: 
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 12 },
-  titleBlock: { flexShrink: 1, minWidth: 0 },
+  titleBlock: { flexShrink: 1, flexGrow: 1, minWidth: 0 },
+  back: { paddingTop: 4, marginLeft: -6 },
   title: { fontSize: 28, fontFamily: "Inter_700Bold" },
   actions: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, Stack } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -11,9 +11,9 @@ import {
   Text,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-import { useTopPad } from "@/hooks/useTopPad";
+import { useTabListPadding } from "@/hooks/useScreenInsets";
+import { TabScreenHeader } from "@/components/TabScreenHeader";
+import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { GlassLoader } from "@/components/GlassLoader";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
@@ -22,10 +22,10 @@ import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
 
 export default function ReportsIndexScreen() {
-  const insets = useSafeAreaInsets();
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
+  const dunkel = istDunklesThema(theme.background);
 
   const isLeadership = has("reports.read_all");
   const [reports, setReports] = useState<IncidentReport[]>([]);
@@ -34,7 +34,13 @@ export default function ReportsIndexScreen() {
   const [loadError, setLoadError] = useState(false);
   const [mine, setMine] = useState(!isLeadership);
 
-  const topPad = useTopPad();
+  const contentPadding = useTabListPadding();
+  const canWrite = has("reports.write");
+
+  function newReport() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push("/report/new");
+  }
 
   useEffect(() => { load(); }, [mine]);
 
@@ -68,38 +74,49 @@ export default function ReportsIndexScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <View style={styles.headerBtns}>
+              {canWrite && (
+                <HeaderIconButton testID="report-new" onPress={newReport} accessibilityLabel={t("report.walkin", lang)}>
+                  <Ionicons name="add" size={22} color={theme.tint} />
+                </HeaderIconButton>
+              )}
+              <HeaderIconButton
+                testID="header-settings"
+                onPress={() => router.push("/settings")}
+                accessibilityLabel={t("tabs.settings", lang)}
+              >
+                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
+              </HeaderIconButton>
+            </View>
+          ),
+        }}
+      />
       <FlatList
         data={reports}
         keyExtractor={(r) => r.id}
         contentContainerStyle={{
-          paddingTop: topPad + 16,
-          paddingBottom: insets.bottom + 120,
-          paddingHorizontal: 16,
+          ...contentPadding,
           gap: 10,
           flexGrow: 1,
         }}
+        contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={
           <View>
-            <View style={[styles.headerRow, { borderBottomColor: theme.cardBorder }]}>
-              <Pressable
-                testID="report-back-btn"
-                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
-                style={styles.backBtn}
-              >
-                <Ionicons name="chevron-back" size={28} color={theme.text} />
-              </Pressable>
-              <Text style={[styles.headerTitle, { color: theme.text }]}>{t("report.reports", lang)}</Text>
-              <Pressable
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  router.push("/report/new");
-                }}
-                style={[styles.newBtn, { backgroundColor: theme.tint }]}
-              >
-                <Ionicons name="add" size={18} color="#fff" />
-                <Text style={styles.newBtnText}>{t("report.walkin", lang)}</Text>
-              </Pressable>
-            </View>
+            <TabScreenHeader
+              title={t("tabs.reports", lang)}
+              theme={theme}
+              lang={lang}
+              dunkel={dunkel}
+              actions={canWrite ? (
+                <Pressable onPress={newReport} style={[styles.newBtn, { backgroundColor: theme.tint }]}>
+                  <Ionicons name="add" size={18} color="#fff" />
+                  <Text style={styles.newBtnText}>{t("report.walkin", lang)}</Text>
+                </Pressable>
+              ) : undefined}
+            />
 
             {isLeadership && (
               <View style={styles.filterRow}>
@@ -217,16 +234,8 @@ export default function ReportsIndexScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerBtns: { flexDirection: "row", gap: 8 },
   container: { flex: 1 },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingBottom: 8,
-    gap: 8,
-    marginBottom: 12,
-  },
-  backBtn: { padding: 4, marginLeft: -4 },
-  headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold", flex: 1 },
   newBtn: {
     flexDirection: "row",
     alignItems: "center",

@@ -424,7 +424,7 @@ export default function MissionsScreen() {
                 testID="missions-doc-btn"
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  router.push("/report");
+                  router.push("/(tabs)/reports");
                 }}
                 accessibilityLabel={t("report.documentAndComplete", lang)}
               >
@@ -479,7 +479,7 @@ export default function MissionsScreen() {
                   testID="missions-doc-btn"
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    router.push("/report");
+                    router.push("/(tabs)/reports");
                   }}
                   style={({ pressed }) => [
                     styles.iconBtn,
