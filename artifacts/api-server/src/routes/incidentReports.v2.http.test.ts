@@ -45,6 +45,9 @@ describe.skipIf(!DB_URL)("Bericht V2", () => {
   async function aufraeumen() {
     await leeren();
     await db.execute(sql`
+      DELETE FROM school_dek_wraps WHERE school_id IN ('b4-a', 'b4-b');
+      DELETE FROM school_exports WHERE school_id IN ('b4-a', 'b4-b');
+      DELETE FROM loa WHERE school_id IN ('b4-a', 'b4-b');
       DELETE FROM school_deks WHERE school_id IN ('b4-a', 'b4-b');
       DELETE FROM role_permissions WHERE role_id IN (SELECT id FROM roles WHERE school_id IN ('b4-a', 'b4-b'));
       DELETE FROM roles WHERE school_id IN ('b4-a', 'b4-b');
@@ -286,12 +289,66 @@ describe.skipIf(!DB_URL)("Bericht V2", () => {
       const entwurf = await anlegen(ids.sani, { documentationRequired: true });
       expect((await api(wegwerf, "post", `/incident-reports/${entwurf.body.id}/discard`, { reason: "doppelt" })).status).toBe(200);
 
-      expect((await api(wegwerf, "post", "/auth/account/delete")).status).toBe(204);
+      const loa = randomUUID();
+      const exp = randomUUID();
+      await db.update(dbMod.usersTable).set({ approvedBy: wegwerf }).where(eq(dbMod.usersTable.id, ids.sani2));
+      await db.insert(dbMod.loaTable).values({
+        id: loa, schoolId: A, userId: ids.sani, userName: "Test", fromDate: "2026-10-01", toDate: "2026-10-02",
+        reason: "krank", status: "approved", reviewedBy: wegwerf,
+      });
+      await db.insert(dbMod.schoolDekWrapsTable).values({
+        id: randomUUID(), schoolId: A, dekVersion: 1, userId: ids.sani2, wrappedDek: CHIFFRAT, grantedBy: wegwerf,
+      });
+      await db.insert(dbMod.schoolExportsTable).values({
+        id: exp, schoolId: A, toAt: jetzt, status: "downloaded", downloadedAt: jetzt, downloadedBy: wegwerf,
+      });
 
-      expect((await db.select().from(dbMod.missionsTable).where(eq(dbMod.missionsTable.id, m)))[0]!.completedBy).toBeNull();
-      expect((await zeile(fertig))!.archivedBy).toBe("geloescht");
-      const log = (await db.execute(sql`SELECT actor_id FROM report_discard_log WHERE report_id = ${entwurf.body.id}`)).rows;
-      expect(log).toEqual([{ actor_id: "geloescht" }]);
+      try {
+        expect((await api(wegwerf, "post", "/auth/account/delete")).status).toBe(204);
+
+        expect((await db.select().from(dbMod.missionsTable).where(eq(dbMod.missionsTable.id, m)))[0]!.completedBy).toBeNull();
+        expect((await zeile(fertig))!.archivedBy).toBe("geloescht");
+        const log = (await db.execute(sql`SELECT actor_id FROM report_discard_log WHERE report_id = ${entwurf.body.id}`)).rows;
+        expect(log).toEqual([{ actor_id: "geloescht" }]);
+        const rest = (await db.execute(sql`
+          SELECT (SELECT count(*) FROM users WHERE approved_by = ${wegwerf})
+               + (SELECT count(*) FROM loa WHERE reviewed_by = ${wegwerf})
+               + (SELECT count(*) FROM school_dek_wraps WHERE granted_by = ${wegwerf})
+               + (SELECT count(*) FROM school_exports WHERE downloaded_by = ${wegwerf}) AS n`)).rows;
+        expect(Number(rest[0]!.n)).toBe(0);
+      } finally {
+        await db.delete(dbMod.loaTable).where(eq(dbMod.loaTable.id, loa));
+        await db.delete(dbMod.schoolExportsTable).where(eq(dbMod.schoolExportsTable.id, exp));
+        await db.delete(dbMod.schoolDekWrapsTable).where(eq(dbMod.schoolDekWrapsTable.schoolId, A));
+        await db.update(dbMod.usersTable).set({ approvedBy: null }).where(eq(dbMod.usersTable.id, ids.sani2));
+      }
+    });
+
+    it("der letzte Eigentuemer kann sein Konto erst nach der Uebertragung loeschen", async () => {
+      const eigner = "b4-eigner";
+      const jetzt = new Date();
+      await db.insert(dbMod.usersTable).values({
+        id: eigner, schoolId: B, role: "leitung", isOwner: true, username: eigner, email: `${eigner}@test.local`,
+        isApproved: true, profileConfirmedAt: jetzt, firstName: "Eva", lastName: "Eigner", createdAt: jetzt, updatedAt: jetzt,
+      });
+      const { createSession } = await import("../lib/sessions");
+      sid[eigner] = (await createSession(eigner)).id;
+      rolle[eigner] = "leitung";
+
+      const abgelehnt = await api(eigner, "post", "/auth/account/delete");
+      expect(abgelehnt.status).toBe(409);
+      expect(abgelehnt.body.code).toBe("LAST_OWNER");
+      // Die Transaktion ist zurueckgerollt: Konto und Sitzung bestehen weiter.
+      expect(await db.select().from(dbMod.usersTable).where(eq(dbMod.usersTable.id, eigner))).toHaveLength(1);
+      expect((await api(eigner, "get", "/auth/me")).status).toBe(200);
+
+      await db.update(dbMod.usersTable).set({ isOwner: true }).where(eq(dbMod.usersTable.id, ids.leitungB));
+      try {
+        expect((await api(eigner, "post", "/auth/account/delete")).status).toBe(204);
+        expect(await db.select().from(dbMod.usersTable).where(eq(dbMod.usersTable.id, eigner))).toHaveLength(0);
+      } finally {
+        await db.update(dbMod.usersTable).set({ isOwner: false }).where(eq(dbMod.usersTable.id, ids.leitungB));
+      }
     });
   });
 

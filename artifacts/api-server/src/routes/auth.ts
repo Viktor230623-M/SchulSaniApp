@@ -32,8 +32,9 @@ import {
   identityChangeLogTable,
   cryptoGrantLogTable,
   missionsTable,
+  schoolExportsTable,
 } from "@workspace/db";
-import { ensureTenantRoles, findTenantRole, permissionsForUser } from "../lib/rolePermissions";
+import { assertOwnerRemains, ensureTenantRoles, findTenantRole, LockoutError, permissionsForUser } from "../lib/rolePermissions";
 import { BOOTSTRAP_ROLE, DEFAULT_MEMBER_ROLE } from "@workspace/domain";
 import {
   requireAuth,
@@ -1008,93 +1009,109 @@ router.post("/account/delete", authLimiter, requireAuth, async (req: AuthRequest
     }
   }
 
-  await db.transaction(async (tx) => {
-    const [user] = await tx
-      .select({ id: usersTable.id, role: usersTable.role, firstName: usersTable.firstName, lastName: usersTable.lastName })
-      .from(usersTable)
-      .where(and(eq(usersTable.id, userId), eq(usersTable.schoolId, schoolId)))
-      .for("update")
-      .limit(1);
-    if (!user) return;
+  try {
+    await db.transaction(async (tx) => {
+      const [user] = await tx
+        .select({ id: usersTable.id, role: usersTable.role, isOwner: usersTable.isOwner, firstName: usersTable.firstName, lastName: usersTable.lastName })
+        .from(usersTable)
+        .where(and(eq(usersTable.id, userId), eq(usersTable.schoolId, schoolId)))
+        .for("update")
+        .limit(1);
+      if (!user) return;
 
-    // Eigene Zeilen entfernen: Geraete, Sitzungen, Benachrichtigungen,
-    // Dienststatus, Abwesenheiten, Schicht-Mitgliedschaften, Lesemarken,
-    // Einsatz-Ausblendungen und DEK-Umschlaege (Zugriff auf die
-    // Verschluesselung erlischt mit dem Konto).
-    await tx.delete(deviceTokensTable).where(eq(deviceTokensTable.userId, userId));
-    await tx.delete(sessionsTable).where(eq(sessionsTable.userId, userId));
-    await tx.delete(notificationsTable).where(eq(notificationsTable.userId, userId));
-    await tx.delete(dutyTable).where(eq(dutyTable.userId, userId));
-    await tx.delete(loaTable).where(eq(loaTable.userId, userId));
-    await tx.delete(shiftMembersTable).where(eq(shiftMembersTable.userId, userId));
-    await tx.delete(newsReadsTable).where(eq(newsReadsTable.userId, userId));
-    await tx.delete(missionDismissalsTable).where(eq(missionDismissalsTable.userId, userId));
-    await tx.delete(schoolDekWrapsTable).where(eq(schoolDekWrapsTable.userId, userId));
+      // Eigene Zeilen entfernen: Geraete, Sitzungen, Benachrichtigungen,
+      // Dienststatus, Abwesenheiten, Schicht-Mitgliedschaften, Lesemarken,
+      // Einsatz-Ausblendungen und DEK-Umschlaege (Zugriff auf die
+      // Verschluesselung erlischt mit dem Konto).
+      await tx.delete(deviceTokensTable).where(eq(deviceTokensTable.userId, userId));
+      await tx.delete(sessionsTable).where(eq(sessionsTable.userId, userId));
+      await tx.delete(notificationsTable).where(eq(notificationsTable.userId, userId));
+      await tx.delete(dutyTable).where(eq(dutyTable.userId, userId));
+      await tx.delete(loaTable).where(eq(loaTable.userId, userId));
+      await tx.delete(shiftMembersTable).where(eq(shiftMembersTable.userId, userId));
+      await tx.delete(newsReadsTable).where(eq(newsReadsTable.userId, userId));
+      await tx.delete(missionDismissalsTable).where(eq(missionDismissalsTable.userId, userId));
+      await tx.delete(schoolDekWrapsTable).where(eq(schoolDekWrapsTable.userId, userId));
 
-    // Schuldaten anonymisieren statt loeschen: die Schule bleibt Verantwortliche
-    // und ihre Protokolle duerfen nicht verschwinden, nur weil jemand geht.
-    await tx.update(incidentReportsTable)
-      .set({ authorId: DELETED_USER, responderIdsJson: sql`(${incidentReportsTable.responderIdsJson}::jsonb - ${userId})::json` })
-      .where(and(eq(incidentReportsTable.authorId, userId), eq(incidentReportsTable.schoolId, schoolId)));
-    await tx.update(incidentReportsTable)
-      .set({ responderIdsJson: sql`(${incidentReportsTable.responderIdsJson}::jsonb - ${userId})::json` })
-      .where(and(sql`${incidentReportsTable.responderIdsJson}::jsonb ? ${userId}`, eq(incidentReportsTable.schoolId, schoolId)));
-    // Nachtraege sind unveraenderliche Zeilen -- sie bleiben stehen, nur der
-    // Autorenverweis wird wie bei den Protokollen anonymisiert.
-    await tx.update(incidentAddendaTable).set({ authorId: DELETED_USER }).where(eq(incidentAddendaTable.authorId, userId));
-    await tx.update(newsTable).set({ authorId: DELETED_USER }).where(eq(newsTable.authorId, userId));
-    // Anmeldungen zu Treffen sind Teilnahme-Spuren: mit dem Konto entfernt
-    // werden sie aus allen Meeting-Listen der Schule. Der Beitrag selbst und
-    // die Anmeldungen anderer bleiben bestehen.
-    await tx.update(newsTable)
-      .set({
-        meetingSignupsJson: sql`(
-          select json_agg(s)::json
-          from jsonb_array_elements(${newsTable.meetingSignupsJson}::jsonb) s
-          where s->>'userId' <> ${userId}
-        )`,
-      })
-      .where(and(
-        eq(newsTable.schoolId, schoolId),
-        isNotNull(newsTable.meetingSignupsJson),
-        sql`exists (select 1 from jsonb_array_elements(${newsTable.meetingSignupsJson}::jsonb) s where s->>'userId' = ${userId})`,
-      ));
-    await tx.update(shiftsTable).set({ createdBy: DELETED_USER }).where(eq(shiftsTable.createdBy, userId));
-    await tx.update(missionsTable).set({ assignedParamedicId: null }).where(eq(missionsTable.assignedParamedicId, userId));
-    await tx.update(missionsTable).set({ requestedBy: null }).where(eq(missionsTable.requestedBy, userId));
-    await tx.update(missionsTable).set({ completedBy: null }).where(eq(missionsTable.completedBy, userId));
-    await tx.update(incidentReportsTable).set({ archivedBy: DELETED_USER })
-      .where(and(eq(incidentReportsTable.archivedBy, userId), eq(incidentReportsTable.schoolId, schoolId)));
-    await tx.update(reportDiscardLogTable).set({ actorId: DELETED_USER }).where(eq(reportDiscardLogTable.actorId, userId));
-    await tx.update(missionActivityLogTable).set({ userId: DELETED_USER, userName: null }).where(eq(missionActivityLogTable.userId, userId));
-    await tx.update(reportAccessLogTable).set({ userId: DELETED_USER, userName: null }).where(eq(reportAccessLogTable.userId, userId));
-    await tx.update(roleChangeLogTable).set({ actorId: DELETED_USER, actorName: null }).where(eq(roleChangeLogTable.actorId, userId));
-    await tx.update(roleChangeLogTable).set({ targetUserId: DELETED_USER }).where(eq(roleChangeLogTable.targetUserId, userId));
-    await tx.update(profileChangeLogTable).set({ actorId: DELETED_USER }).where(eq(profileChangeLogTable.actorId, userId));
-    await tx.update(profileChangeLogTable).set({ targetUserId: DELETED_USER }).where(eq(profileChangeLogTable.targetUserId, userId));
-    await tx.update(identityChangeLogTable).set({ userId: DELETED_USER }).where(eq(identityChangeLogTable.userId, userId));
-    await tx.update(privacyRequestsTable).set({ requesterId: DELETED_USER, requesterEmail: null }).where(eq(privacyRequestsTable.requesterId, userId));
-    await tx.update(privacyRequestsTable).set({ handledBy: DELETED_USER }).where(eq(privacyRequestsTable.handledBy, userId));
-    await tx.update(cryptoGrantLogTable).set({ actorId: DELETED_USER, actorName: null }).where(eq(cryptoGrantLogTable.actorId, userId));
-    await tx.update(cryptoGrantLogTable).set({ targetUserId: DELETED_USER }).where(eq(cryptoGrantLogTable.targetUserId, userId));
+      // Schuldaten anonymisieren statt loeschen: die Schule bleibt Verantwortliche
+      // und ihre Protokolle duerfen nicht verschwinden, nur weil jemand geht.
+      await tx.update(incidentReportsTable)
+        .set({ authorId: DELETED_USER, responderIdsJson: sql`(${incidentReportsTable.responderIdsJson}::jsonb - ${userId})::json` })
+        .where(and(eq(incidentReportsTable.authorId, userId), eq(incidentReportsTable.schoolId, schoolId)));
+      await tx.update(incidentReportsTable)
+        .set({ responderIdsJson: sql`(${incidentReportsTable.responderIdsJson}::jsonb - ${userId})::json` })
+        .where(and(sql`${incidentReportsTable.responderIdsJson}::jsonb ? ${userId}`, eq(incidentReportsTable.schoolId, schoolId)));
+      // Nachtraege sind unveraenderliche Zeilen -- sie bleiben stehen, nur der
+      // Autorenverweis wird wie bei den Protokollen anonymisiert.
+      await tx.update(incidentAddendaTable).set({ authorId: DELETED_USER }).where(eq(incidentAddendaTable.authorId, userId));
+      await tx.update(newsTable).set({ authorId: DELETED_USER }).where(eq(newsTable.authorId, userId));
+      // Anmeldungen zu Treffen sind Teilnahme-Spuren: mit dem Konto entfernt
+      // werden sie aus allen Meeting-Listen der Schule. Der Beitrag selbst und
+      // die Anmeldungen anderer bleiben bestehen.
+      await tx.update(newsTable)
+        .set({
+          meetingSignupsJson: sql`(
+            select json_agg(s)::json
+            from jsonb_array_elements(${newsTable.meetingSignupsJson}::jsonb) s
+            where s->>'userId' <> ${userId}
+          )`,
+        })
+        .where(and(
+          eq(newsTable.schoolId, schoolId),
+          isNotNull(newsTable.meetingSignupsJson),
+          sql`exists (select 1 from jsonb_array_elements(${newsTable.meetingSignupsJson}::jsonb) s where s->>'userId' = ${userId})`,
+        ));
+      await tx.update(shiftsTable).set({ createdBy: DELETED_USER }).where(eq(shiftsTable.createdBy, userId));
+      await tx.update(missionsTable).set({ assignedParamedicId: null }).where(eq(missionsTable.assignedParamedicId, userId));
+      await tx.update(missionsTable).set({ requestedBy: null }).where(eq(missionsTable.requestedBy, userId));
+      await tx.update(missionsTable).set({ completedBy: null }).where(eq(missionsTable.completedBy, userId));
+      await tx.update(incidentReportsTable).set({ archivedBy: DELETED_USER })
+        .where(and(eq(incidentReportsTable.archivedBy, userId), eq(incidentReportsTable.schoolId, schoolId)));
+      await tx.update(reportDiscardLogTable).set({ actorId: DELETED_USER }).where(eq(reportDiscardLogTable.actorId, userId));
+      await tx.update(missionActivityLogTable).set({ userId: DELETED_USER, userName: null }).where(eq(missionActivityLogTable.userId, userId));
+      await tx.update(reportAccessLogTable).set({ userId: DELETED_USER, userName: null }).where(eq(reportAccessLogTable.userId, userId));
+      await tx.update(roleChangeLogTable).set({ actorId: DELETED_USER, actorName: null }).where(eq(roleChangeLogTable.actorId, userId));
+      await tx.update(roleChangeLogTable).set({ targetUserId: DELETED_USER }).where(eq(roleChangeLogTable.targetUserId, userId));
+      await tx.update(profileChangeLogTable).set({ actorId: DELETED_USER }).where(eq(profileChangeLogTable.actorId, userId));
+      await tx.update(profileChangeLogTable).set({ targetUserId: DELETED_USER }).where(eq(profileChangeLogTable.targetUserId, userId));
+      await tx.update(identityChangeLogTable).set({ userId: DELETED_USER }).where(eq(identityChangeLogTable.userId, userId));
+      await tx.update(privacyRequestsTable).set({ requesterId: DELETED_USER, requesterEmail: null }).where(eq(privacyRequestsTable.requesterId, userId));
+      await tx.update(privacyRequestsTable).set({ handledBy: DELETED_USER }).where(eq(privacyRequestsTable.handledBy, userId));
+      await tx.update(cryptoGrantLogTable).set({ actorId: DELETED_USER, actorName: null }).where(eq(cryptoGrantLogTable.actorId, userId));
+      await tx.update(cryptoGrantLogTable).set({ targetUserId: DELETED_USER }).where(eq(cryptoGrantLogTable.targetUserId, userId));
+      await tx.update(usersTable).set({ approvedBy: DELETED_USER }).where(and(eq(usersTable.approvedBy, userId), eq(usersTable.schoolId, schoolId)));
+      await tx.update(loaTable).set({ reviewedBy: DELETED_USER }).where(eq(loaTable.reviewedBy, userId));
+      await tx.update(schoolDekWrapsTable).set({ grantedBy: DELETED_USER }).where(eq(schoolDekWrapsTable.grantedBy, userId));
+      await tx.update(schoolExportsTable).set({ downloadedBy: DELETED_USER }).where(eq(schoolExportsTable.downloadedBy, userId));
 
-    // Rechenschaftsnachweis: die Loeschung selbst bleibt als Protokolleintrag
-    // stehen, damit nicht unklar ist, wann und durch wen das Konto ging.
-    await logRoleChangeTx(tx, {
-      schoolId,
-      actorId: userId,
-      actorName: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || null,
-      targetUserId: userId,
-      action: "delete_user",
-      before: user.role,
-      after: null,
+      // Rechenschaftsnachweis: die Loeschung selbst bleibt als Protokolleintrag
+      // stehen, damit nicht unklar ist, wann und durch wen das Konto ging.
+      await logRoleChangeTx(tx, {
+        schoolId,
+        actorId: userId,
+        actorName: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || null,
+        targetUserId: userId,
+        action: "delete_user",
+        before: user.role,
+        after: null,
+      });
+
+      // Benutzerzeile zuletzt loeschen; Kaskaden raeumen Anmeldewege, Tokens
+      // und Schluesselmaterial ab. Eigene Rollen-Zeilen koennen danach nicht
+      // mehr blockieren, deshalb wird der Eintrag vorher geschrieben.
+      await tx.delete(usersTable).where(eq(usersTable.id, userId));
+      // Ohne freigeschalteten Eigentuemer macht der naechste externe Login den
+      // Anmeldenden zum Eigentuemer (Bootstrap). Der letzte Eigentuemer muss
+      // deshalb erst uebertragen, wie bei DELETE /users/:id.
+      if (user.isOwner) await assertOwnerRemains(tx, schoolId);
     });
-
-    // Benutzerzeile zuletzt loeschen; Kaskaden raeumen Anmeldewege, Tokens
-    // und Schluesselmaterial ab. Eigene Rollen-Zeilen koennen danach nicht
-    // mehr blockieren, deshalb wird der Eintrag vorher geschrieben.
-    await tx.delete(usersTable).where(eq(usersTable.id, userId));
-  });
+  } catch (err) {
+    if (err instanceof LockoutError) {
+      res.status(409).json({ error: "Du bist der letzte Eigentümer dieser Schule. Übertrage das Eigentum zuerst unter Verwaltung → Mitglieder.", code: "LAST_OWNER" });
+      return;
+    }
+    throw err;
+  }
 
   invalidateUserCache(userId);
   clearSessionCookie(res);
