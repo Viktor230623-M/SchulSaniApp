@@ -71,3 +71,37 @@ Commit `419f521 fix(security): patientendaten in einsatz-antworten nur mit berec
 ### Remaining
 
 At-rest encryption of `missions.patient_info`/`notes` (product + crypto decision). Milestones 2–5.
+
+## Milestone 2 — Role escalation (H3)
+
+### Completed
+
+- Verified: `routes/users.ts` used hard-coded `allowedTargetRoles`/`canModifyTarget`;
+  `sanitaeter_leitung_admin` could assign `admin` (incl. to a second account it controls) and demote admins;
+  a catalog-granted `users.assign_role` on `teacher` was ignored.
+- Mapped all role-mutation paths: `PATCH /users/:id/role`, `PATCH /users/:id/approve` (optional role + activates
+  pre-assigned OIDC-group role), `PATCH /users/:id/profile`, `DELETE /users/:id`. Registration/join-code/OIDC set
+  `sanitaeter` or config-mapped roles (not actor-driven). `PUT /roles/:id/permissions` already had a subset rule.
+- New `src/lib/roleAssignment.ts`: `targetRolePerms ⊆ actorPerms` (DB catalog via `permissionsForRole`), owner
+  special case (only owner assigns/modifies owner), documented exemption `missions.receive_alerts`. Used by all four routes.
+- `/approve` with an unknown role now returns 400 instead of silently keeping the old role.
+
+### Files Changed
+
+- `artifacts/api-server/src/lib/roleAssignment.ts` (new), `roleAssignment.test.ts` (new, 7 unit tests)
+- `artifacts/api-server/src/routes/users.ts`
+- `artifacts/api-server/src/routes/users.roleEscalation.http.test.ts` (new, 16 real-DB tests, assert persisted state)
+- `artifacts/api-server/src/routes/users.approve.test.ts` (mock serves catalog; fixtures use realistic admin perms)
+
+### Tests
+
+- New HTTP tests: 6/16 fail against old `users.ts`, 16/16 pass now.
+- Full API suite **377/377 PASS**; typecheck PASS.
+
+### Result
+
+Commit `591db18 fix(auth): rollenvergabe nur innerhalb der eigenen rechte`.
+
+### Remaining
+
+Behaviour deltas need owner sign-off (see AGENT_HANDOFF Security Decisions). Milestone 3 (gates).

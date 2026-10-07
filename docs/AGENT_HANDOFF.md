@@ -11,7 +11,8 @@ scripts, static-build secret scan) · 4 mission-accept race · 5 response-conten
 
 - Milestone 0 (workspace) DONE.
 - Milestone 1 (patient-info response leak) DONE — at-rest encryption deferred.
-- Next: Milestone 2 (role escalation).
+- Milestone 2 (role escalation) DONE.
+- Next: Milestone 3 (verify gates: 3A deps, 3B compliance scripts, 3C static-build secret scan).
 
 ## Repository
 
@@ -24,7 +25,8 @@ Worktree: `~/dev/personal/SchulSaniApp-audit-fixes` (main checkout `~/dev/person
 ## Git State
 
 - Clean after each milestone commit (check `git status`).
-- Commits this phase: `0591b23` docs(handoff), `419f521` fix(security) patient info. Plus this handoff commit.
+- Commits this phase: `0591b23` docs(handoff), `419f521` fix(security) patient info, handoff M1,
+  `591db18` fix(auth) role assignment, plus handoff commits (see `git log --oneline 9dec65c..`).
 - Nothing pushed.
 - Main checkout (do not touch): uncommitted `artifacts/paramedic-app/components/GlassSurface.tsx`,
   untracked `docs/PROJECT_HEALTH_CHECK.md`; unpushed branches `feat/u1-ui-primitives`, `feat/u3-web-perf`
@@ -32,7 +34,7 @@ Worktree: `~/dev/personal/SchulSaniApp-audit-fixes` (main checkout `~/dev/person
 
 ## Last Completed Milestone
 
-Milestone 1 — mission patient-info authorization.
+Milestone 2 — role escalation (permission-subset rule).
 
 ## Changes Made
 
@@ -42,6 +44,12 @@ Milestone 1 — mission patient-info authorization.
   reject, complete all respond via `serializeMission`. `patientInfo` validated `z.string().trim().max(500).nullable().optional()`.
 - `artifacts/api-server/src/routes/missions.http.test.ts` (new): 11 real-DB supertest tests asserting
   response content per role. Seeds school-scoped roles so results don't depend on global role rows.
+
+- `artifacts/api-server/src/lib/roleAssignment.ts` (new): single policy for role assignment and for
+  which accounts an actor may modify. Used by `/users/:id/role`, `/approve`, `/profile`, `DELETE /users/:id`.
+- `artifacts/api-server/src/routes/users.ts`: hard-coded `allowedTargetRoles`/`canModifyTarget` removed.
+- `artifacts/api-server/src/routes/users.roleEscalation.http.test.ts` (new, real DB, two schools with different catalogs).
+- `artifacts/api-server/src/routes/users.approve.test.ts`: mock now serves `permissionsForRole`; fixtures use full admin perms.
 
 ## Security Decisions
 
@@ -54,6 +62,19 @@ Milestone 1 — mission patient-info authorization.
   That is a new crypto/product design → dedicated follow-up (options: drop the field and put patient data
   only into the encrypted incident report, or client-side DEK encryption with a migration run by a DEK holder).
 
+- Role policy: actor may assign role R / modify an account holding R only if every permission of R
+  (school catalog) is held by the actor. Exemption: `missions.receive_alerts` (only controls *receiving*
+  pushes with title/location that everyone already sees via `GET /missions`; without it `admin` couldn't
+  assign `sanitaeter`). Only `owner` assigns `owner` or modifies an `owner` account. Self-target stays blocked.
+- **Behaviour deltas vs. old hierarchy (default catalog) — owner should confirm:**
+  - `sanitaeter_leitung_admin`: can no longer assign `admin` or modify/demote/delete `admin` accounts (the fix);
+    can now assign/modify peers (`sanitaeter_leitung_admin`).
+  - `admin`: can now also assign/modify `teacher` and `sanitaeter_leitung_admin` (their perms ⊆ admin's).
+  - Any role given `users.assign_role` in the roles screen now really can assign roles within its own perms.
+  - Approving (`/approve`, even without a role change) requires holding the perms of the account's current role
+    — an account with only `users.approve` can no longer activate anyone. With the default catalog only owner/admin hold `users.approve`, so no practical change.
+- Client (`app/settings.tsx`) still lists all roles; disallowed choices get a 403 from the server. UX follow-up only.
+
 ## Database / Migration State
 
 No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres 17, user `viktorgnjatic`, no password) has all 28 existing migrations applied.
@@ -61,7 +82,8 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 ## Tests Run
 
 - `cd artifacts/api-server && INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_audit_fix pnpm exec vitest run src/routes/missions.http.test.ts` → 11/11 PASS (7/11 FAIL against pre-fix code, confirming the leak).
-- Full: same command without the path → **354/354 PASS**.
+- `... vitest run src/routes/users.roleEscalation.http.test.ts src/lib/roleAssignment.test.ts` → 23/23 PASS (6/16 HTTP tests FAIL against pre-fix code).
+- Full: same command without a path → **377/377 PASS**.
 - `pnpm run typecheck` (root) → PASS.
 
 ## Verification Status
@@ -69,7 +91,7 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 | Gate | Status |
 |---|---|
 | typecheck | PASS |
-| API tests | PASS 354/354 |
+| API tests | PASS 377/377 |
 | verify | NOT RUN (audit: FAIL 5/9) |
 | dependency audit | NOT RUN (audit: FAIL) |
 | secret scan | NOT RUN (audit: FAIL) |
@@ -79,17 +101,18 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 ## Known Problems
 
 - Mission patient info/notes plaintext at rest (deferred, see Security Decisions).
-- H3 role escalation, H2 advisories, red verify, M1–M5, L1–L7 still open.
+- H2 advisories, red verify, M1–M5, L1–L7 still open.
 
 ## Important Things NOT To Change
 
 - `middlewares/auth.ts`, `lib/sessions.ts`, `lib/sessionRules.ts`, `assertAdminReachable`, E2E crypto design, push SSRF guard, `minimumReleaseAge` in `pnpm-workspace.yaml`.
 - Never run `drizzle-kit migrate` against production (0021/0022 were hand-applied there).
 - Every mission response must go through `serializeMission` — never `res.json(row)`.
+- Every role assignment / account modification must go through `lib/roleAssignment.ts` — do not reintroduce role-name lists.
 
 ## Next Exact Action
 
-Open `artifacts/api-server/src/routes/users.ts` (`allowedTargetRoles`, `canModifyTarget`) and replace the hard-coded hierarchy with a permission-subset check (`targetRolePerms ⊆ actorPerms`, owner exception), then add real-DB tests for role assignment/self-escalation.
+Run `pnpm audit --prod --json` from the repo root, then bump `compression` (→1.8.2), `express` (patch, for `proxy-addr` ≥ 2.0.8) and evaluate `nodemailer` 9→10 in `artifacts/api-server/package.json`; re-run typecheck + API tests + `node scripts/check_audit.mjs`.
 
 ## Resume Commands
 
