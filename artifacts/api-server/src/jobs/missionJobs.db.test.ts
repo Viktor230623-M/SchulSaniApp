@@ -8,7 +8,8 @@ const DB_URL = process.env["INTEGRATION_DATABASE_URL"] ?? "";
 
 // Beide Jobs laufen ueber alle Schulen. Die Testzeilen liegen deshalb weit in
 // der Vergangenheit und die Jobs bekommen ein passendes `now`: so trifft kein
-// Lauf die Zeilen parallel laufender Testdateien.
+// Lauf die Zeilen parallel laufender Testdateien. Die Archiv-Zeilen (2005)
+// liegen nach allen Loeschfristen der Aufbewahrungstests (now = 2001).
 describe.skipIf(!DB_URL)("Hintergrundjobs fuer Einsaetze", () => {
   let db: typeof import("@workspace/db").db;
   let archiveStaleMissions: typeof import("./missionArchive").archiveStaleMissions;
@@ -44,12 +45,12 @@ describe.skipIf(!DB_URL)("Hintergrundjobs fuer Einsaetze", () => {
   afterAll(leeren);
 
   it("archiviert offene und angenommene Einsaetze frueherer Tage, sonst nichts", async () => {
-    await einsatz("e3-j-offen-alt", "pending", "1990-03-01 10:00");
-    await einsatz("e3-j-angenommen-alt", "accepted", "1990-03-01 10:00");
-    await einsatz("e3-j-fertig-alt", "completed", "1990-03-01 10:00");
-    await einsatz("e3-j-offen-heute", "pending", "1990-03-02 09:00");
+    await einsatz("e3-j-offen-alt", "pending", "2005-03-01 10:00");
+    await einsatz("e3-j-angenommen-alt", "accepted", "2005-03-01 10:00");
+    await einsatz("e3-j-fertig-alt", "completed", "2005-03-01 10:00");
+    await einsatz("e3-j-offen-heute", "pending", "2005-03-02 09:00");
 
-    await archiveStaleMissions(new Date(1990, 2, 2, 12, 0));
+    await archiveStaleMissions(new Date(2005, 2, 2, 12, 0));
 
     expect(await vorhanden()).toEqual({
       "e3-j-offen-alt": "archived",
