@@ -68,7 +68,7 @@ function RootLayoutNav() {
   const theme = getTheme(useAppStore((s) => s.theme));
   const systemScheme = useColorScheme();
   const applySystemScheme = useAppStore((s) => s.applySystemScheme);
-  useEffect(() => applySystemScheme(systemScheme), [systemScheme, applySystemScheme]);
+  useEffect(() => { applySystemScheme(systemScheme); }, [systemScheme, applySystemScheme]);
   const user = useAppStore((s) => s.user);
   const cryptoLocked = useAppStore((s) => s.cryptoLocked);
   const profileConfirmedAt = user?.profileConfirmedAt;

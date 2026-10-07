@@ -324,7 +324,7 @@ export function TimeField({
 }) {
   const theme = useTheme();
   const [text, setText] = useState(hhmm(value));
-  useEffect(() => setText(hhmm(value)), [value]);
+  useEffect(() => { setText(hhmm(value)); }, [value]);
   if (!editable) return value ? <ReadOnly label={label} value={hhmm(value)} /> : null;
   const commit = () => {
     if (text.trim() === "") { onChange(undefined); return; }
