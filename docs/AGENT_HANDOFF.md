@@ -9,7 +9,7 @@ auditability and data protection. Specification: `docs/product/*.md` (start with
 
 ## Current Phase
 
-S0, S1, S2 complete and verified. Next: record owner decisions D1–D5 in the product docs, then S3 (Mission V2).
+S0–S3 complete and verified; owner decisions D1–D5 recorded. Next: S4 (report backend incl. D1 record protection).
 
 ## Repository / Worktree
 
@@ -31,15 +31,16 @@ See `git log --oneline f2bf4c5..HEAD`. Working tree clean after each milestone c
 
 ## Last Completed Milestone
 
-S2 navigation, fully verified (M4 in the log). Permission-based tabs (domain `visibleTabs`), Einsätze as home
-(`constants/routes.ts` HOME_ROUTE), reports tab `(tabs)/reports`, absences `(tabs)/duty/absences`, notifications
-`(tabs)/news/notifications`, Verwaltung hub `(tabs)/manage`. Fixed during validation: the web tab bar
-(`components/GlasTabLeiste.tsx`) ignored `href: null` and showed all five tabs to everyone; hidden tabs now redirect
-deep links to home (`hooks/useTabAllowed.ts`, used in the reports/duty/manage `_layout.tsx`).
-Persona results (web build, local stack): Lehrkraft 2 tabs, Sanitäter 4, Leitung 5; admin pages show
-"Zugriff verweigert" without rights; logout revokes the session cookie (`/auth/session` → 401). Live API probe with
-real tokens: Lehrkraft/Sanitäter get 403 on `/users`, `/users/pending`, `/roles/*`, `/activity/users`,
-`/roster/candidates`; list endpoints (`/loa`, `/privacy/requests`, `/incident-reports`) scope to own rows.
+S3 Mission V2 (M5 in the log). Migration `0029_einsatz_v2` (additive: `accepted_at`, `arrived_at`, `completed_at`,
+`completed_by`, `documentation_required`, `close_reason` + check constraint; indexes `missions(school_id, requested_at)`,
+`incident_reports(mission_id)`; timestamps backfilled from `mission_activity_log`, `documentation_required = true` for
+completed missions with a report). API: `POST /missions/:id/arrive`, `POST /missions/:id/complete`
+`{firstAidGiven: true} | {firstAidGiven: false, closeReason}` (atomic conditional update), `reject` only for open
+missions, `GET /missions` enforces `missions.view_all` and adds `reportState`, auto-archive moved to
+`jobs/missionArchive.ts` (hourly), report submit completes accepted/archived missions with `documentation_required`.
+No endpoint writes `patient_info`/`notes`/`translations_json` any more; old-client fields are accepted and discarded.
+Retention keeps missions with `documentation_required = true` until the report deadline (D1). Client: live mission
+card (Annehmen / Nicht verfügbar → Vor Ort → Abschließen with the first-aid question → report opens; "Bericht fehlt").
 
 ## Changes Made
 
@@ -62,6 +63,11 @@ real tokens: Lehrkraft/Sanitäter get 403 on `/users`, `/users/pending`, `/roles
   `lib/permissionMatrix.fixture.ts` (+ `seedV2Roles`), existing suites moved to post-migration roles.
 - S1 client: `UserRole = string`, `isOwner`, `RoleInfo` V2 fields, LOA create by permission, roster candidates,
   demo data on V2 templates. Installer/e2e: first account = `leitung` + owner.
+- S2: `lib/domain/src/navigation.ts`, tab layouts, `hooks/useTabAllowed.ts`, `components/GlasTabLeiste.tsx` filter.
+- S3: `lib/db/drizzle/0029_einsatz_v2.sql` + `lib/db/test/0029_einsatz_v2.test.ts`; `routes/missions.ts`,
+  `lib/missionSerialization.ts`, `jobs/missionArchive.ts`, `jobs/scheduler.ts`, `jobs/retention.ts`,
+  `routes/incidentReports.ts` (submit); tests `routes/missions.v2.http.test.ts` (19), `jobs/missionJobs.db.test.ts` (2),
+  `routes/missions.http.test.ts` adapted to D2; client `app/(tabs)/missions/index.tsx`, `models`, `ApiService`, demo.
 
 ## Architecture Decisions
 
@@ -69,7 +75,9 @@ real tokens: Lehrkraft/Sanitäter get 403 on `/users`, `/users/pending`, `/roles
   schema; used by server and client, unit-tested.
 - Roles: tenant rows only; templates in code; `users.role` becomes text; ownership is `users.is_owner`.
 - Capability areas with cumulative levels on top of unchanged precise permission keys.
-- Mission and report separated; mission keeps no clinical plaintext from S3 on.
+- Mission and report separated; mission keeps no clinical plaintext from S3 on (legacy columns read-only, D2).
+- Mission completion is a decision (`documentation_required` / `close_reason`), not free text.
+- "Draft" never bypasses retention: event-linked records follow the report deadline (D1).
 - Report content stays E2E-encrypted; V2 is a versioned payload; V1 converted on read, never re-encrypted.
 - Report server status value `submitted` kept (= "completed") for deployed clients; archive is a column.
 
@@ -82,15 +90,19 @@ verify gates.
 
 ## Database / Migration State
 
-Latest migration: `0028_rollen_v2` (structural + data). Tested fresh and as upgrade from 0027 with V1 data
-(`lib/db/test/0028_rollen_v2.test.ts`; creates throwaway DBs `<db>_<label>_<pid>_<ts>` and drops them).
-Local DB `schulsani_v2` migrated to 0028. Global role rows (`school_id IS NULL`) remain but are no longer read
+Latest migration: `0029_einsatz_v2` (additive + backfill). `0028`/`0029` tested fresh and as upgrade with V1 data
+(`lib/db/test/*.test.ts`; throwaway DBs `<db>_<label>_<pid>_<ts>`, dropped afterwards; mutation-checked).
+Local DBs `schulsani_v2` (integration) and `schulsani_v2_e2e` (web stack) migrated to 0029. Timestamp columns follow
+the existing convention (`timestamp` without time zone) so comparisons with `requested_at` stay consistent. Global role rows (`school_id IS NULL`) remain but are no longer read
 (removal planned in S8). Forward-only: code before 0028 cannot read V2 role keys.
 
 ## Tests Run
 
-- `lib/domain`: 30/30. `lib/db` migration tests: 3/3 (mutation-checked).
-- API suite: 454/454 (was 400 at baseline; new: roles V2, tenant role DB tests, matrix rewritten for V2).
+- `lib/domain`: 30/30. `lib/db` migration tests: 5/5 (mutation-checked).
+- API suite: 476/476 (400 at baseline; S1 +54, S3 +22). Key S3 guards mutation-checked (view_all scope, report-state
+  tenant filter, assignee check on complete, retention protection).
+- S3 browser click-through as Leitung: create → accept → Vor Ort → Abschließen/"Erste Hilfe" → report editor opens with
+  mission link → card shows "Bericht fehlt"; DB row has no plaintext.
 - `INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_v2 pnpm run verify` → **VERIFY OK**.
 
 ## Verification Status
@@ -99,8 +111,8 @@ Local DB `schulsani_v2` migrated to 0028. Global role rows (`school_id IS NULL`)
 |---|---|
 | typecheck (all workspaces) | PASS |
 | domain tests | PASS 30/30 |
-| migration tests (fresh + upgrade) | PASS 3/3 |
-| API suite | PASS 454/454 |
+| migration tests (fresh + upgrade) | PASS 5/5 |
+| API suite | PASS 476/476 |
 | verify | PASS |
 
 ## Known Problems
@@ -127,7 +139,12 @@ D4 no automatic legacy-role merge, Leitung merges in S6; D5 deletion-page wordin
 
 ## Next Exact Action
 
-1. S3 (mission V2): see roadmap; migration `0029_einsatz_v2` after confirming the latest migration on disk.
+1. S4 report backend (`docs/product/V2_IMPLEMENTATION_ROADMAP.md`, `INCIDENT_REPORT_V2.md` §2 and §8): migration
+   `0030_bericht_v2` — `incident_reports.documentation_required` (+ `_at`), backfill all existing drafts to protected,
+   `archived_at`/`archived_by`, `school_settings.report_vitals`; retention: drafts protected by flag or by a linked
+   mission with `documentation_required`, protected drafts follow the 5-year rule; audited discard for `reports.read_all`;
+   archive/unarchive; stop accepting plaintext `location`; update `Löschkonzept.md` draft row and `retentionRules.ts` doc.
+2. Then S5 (report UI).
 
 ### Local web stack (for click-throughs)
 

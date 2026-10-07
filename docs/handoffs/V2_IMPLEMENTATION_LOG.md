@@ -44,3 +44,17 @@ Append-only milestone history for `feat/v2-simplification`. Newest entry last.
 - Live API probe with real tokens confirms server-side 403s for Lehrkraft/Sanitäter on admin endpoints.
 - Doc drift fixed: role catalog endpoint is `GET /roles/catalog`.
 - verify green: 454 API + 30 domain + 3 migration tests.
+
+## M5 — Owner decisions recorded, S3 mission V2 (2026-10-07)
+
+- D1–D5 recorded in the product docs: draft-vs-record design (`INCIDENT_REPORT_V2.md` §8), legacy mission data plan
+  (`SCHULSANIAPP_V2_SIMPLIFICATION.md` §4.1), role deltas confirmed, deletion-page wording held back.
+- Confirmed `0028` was the latest migration on disk and on every local branch before creating `0029_einsatz_v2`.
+- Migration `0029`: additive columns, check constraint, two indexes, backfill from the activity log; tested fresh and as
+  upgrade with V1 data (legacy plaintext untouched; cross-tenant log/report rows ignored; mutation-checked).
+- API: arrive, decision-based complete, reject only for open missions, `view_all` enforced, `reportState`, archive job,
+  report submit sets the documentation flag; no new writes of mission plaintext; unknown priority now 400 instead of
+  a DB error (found while rewriting create).
+- Retention: missions with "Erste Hilfe geleistet" are kept until the report deadline; Löschkonzept row added.
+- Client: live mission card and completion question; demo data without mission patient info.
+- verify green: 476 API + 30 domain + 5 migration tests. Browser click-through of the full flow as Leitung.
