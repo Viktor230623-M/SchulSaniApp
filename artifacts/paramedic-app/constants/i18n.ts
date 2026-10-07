@@ -588,7 +588,7 @@ const translations = {
       exportWarnDelete: "Nach dem Download werden die exportierten Berichte vom Server gelöscht. Bitte vorher auf einem sicheren Speicherort ablegen.",
       exportFailed: "Export fehlgeschlagen",
       exportSaving: "Bitte vor dem Download sichern — danach werden die Daten gelöscht.",
-      allAccountsApproved: "Alle Accounts freigeschalten",
+      allAccountsApproved: "Alle Konten freigeschaltet",
       noSaniActivities: "Keine Sani-Aktivitäten",
       notifications: "Benachrichtigungen",
       notificationsEnable: "Benachrichtigungen aktivieren",
