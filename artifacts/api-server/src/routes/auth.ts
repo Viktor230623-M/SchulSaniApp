@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
@@ -383,6 +383,21 @@ async function buildUserResponse(user: { id: string; firstName: string | null; l
  * Konten verraet. Bestandskonten ohne login_salt (bcrypt-Altbestaende) fallen
  * bewusst durch: fuer sie gilt der Passwort-Reset als einziger Weg.
  */
+// Ersatz-Salze fuer /params, wenn es keinen echten Wert gibt (unbekannte
+// Kennung, Konto ohne Schluesselpaar). Zufaellige Salze verrieten Konten: fuer
+// ein bestehendes Konto blieb das Salz bei jedem Aufruf gleich, fuer eine
+// unbekannte Kennung wechselte es. Abgeleitet aus einem Server-Geheimnis sind
+// sie stabil, aber ohne das Geheimnis nicht von echten zu unterscheiden.
+const PARAMS_SALT_KEY = createHmac("sha256", JWT_SECRET).update("auth-params-ersatzsalz-v1").digest();
+
+function ersatzSalz(art: "login" | "enc", schoolId: string, providerKey: string, identifier: string): string {
+  return createHmac("sha256", PARAMS_SALT_KEY)
+    .update(`${art}\0${schoolId}\0${providerKey}\0${identifier}`)
+    .digest()
+    .subarray(0, 16)
+    .toString("base64");
+}
+
 router.get("/params", authLimiter, async (req, res) => {
   const providerKey = typeof req.query["providerKey"] === "string" ? req.query["providerKey"] : "";
   const provider = authProviders.find((candidate) => candidate.key === providerKey);
@@ -396,16 +411,20 @@ router.get("/params", authLimiter, async (req, res) => {
   // Subjekt, die kanonisch klein gespeichert werden.
   const identifier = typeof req.query["username"] === "string" ? req.query["username"].trim() : "";
   const identifierLower = identifier.toLowerCase();
-  const randomSalt = () => randomBytes(16).toString("base64");
-  let saltLogin = randomSalt();
-  let saltEnc = randomSalt();
-  let hasKeypair = false;
 
   const schoolId = await schoolIdFromRequest(req);
   if (!schoolId) {
     res.status(400).json({ error: "Schulkontext fehlt." });
     return;
   }
+
+  let saltLogin = ersatzSalz("login", schoolId, provider.key, identifierLower);
+  let saltEnc = ersatzSalz("enc", schoolId, provider.key, identifierLower);
+  // Unbekannte Kennungen antworten wie der Regelfall eines eingerichteten
+  // Kontos. Die App liest hier nur saltLogin; Schluesseldaten holt sie nach der
+  // Anmeldung ueber /crypto/key. Ein bestehendes Konto ohne Schluesselpaar
+  // meldet weiter false -- das bleibt als Restsignal (siehe AGENT_HANDOFF).
+  let hasKeypair = true;
 
   if (identifier && identifier.length <= 254) {
     const [user] = await db
@@ -426,6 +445,7 @@ router.get("/params", authLimiter, async (req, res) => {
       .limit(1);
     if (user) {
       if (user.loginSalt) saltLogin = user.loginSalt;
+      hasKeypair = false;
       const [cryptoKey] = await db
         .select({ saltEnc: userCryptoKeysTable.saltEnc })
         .from(userCryptoKeysTable)
