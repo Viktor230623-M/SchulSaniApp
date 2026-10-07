@@ -576,13 +576,13 @@ export default function DutyScreen() {
             )}
           </View>
           <View style={styles.rosterWeekRow}>
-            <Pressable onPress={() => moveWeek(-1)} hitSlop={10} style={styles.weekNav}>
+            <Pressable onPress={() => moveWeek(-1)} accessibilityRole="button" accessibilityLabel={t("duty.prevWeek", lang)} hitSlop={10} style={styles.weekNav}>
               <Ionicons name="chevron-back" size={20} color={theme.tint} />
             </Pressable>
             <Text style={[styles.rosterWeekLabel, { color: theme.text }]}>
               {t("duty.rosterWeekShort", lang)} {isoWeek(weekStart)} · {weekRange}
             </Text>
-            <Pressable onPress={() => moveWeek(1)} hitSlop={10} style={styles.weekNav}>
+            <Pressable onPress={() => moveWeek(1)} accessibilityRole="button" accessibilityLabel={t("duty.nextWeek", lang)} hitSlop={10} style={styles.weekNav}>
               <Ionicons name="chevron-forward" size={20} color={theme.tint} />
             </Pressable>
           </View>
@@ -710,7 +710,7 @@ export default function DutyScreen() {
                         </Pressable>
                       )}
                       {canManage && (
-                        <Pressable onPress={() => openModal(s)} hitSlop={8}>
+                        <Pressable onPress={() => openModal(s)} accessibilityRole="button" accessibilityLabel={t("common.edit", lang)} hitSlop={8}>
                           <Ionicons name="pencil" size={16} color={theme.textTertiary} />
                         </Pressable>
                       )}

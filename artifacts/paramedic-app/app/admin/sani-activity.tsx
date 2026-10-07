@@ -151,6 +151,8 @@ export default function SaniActivityScreen() {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 router.back();
               }}
+              accessibilityRole="button"
+              accessibilityLabel={t("common.back", lang)}
               style={styles.backButton}
             >
               <Ionicons name="chevron-back" size={28} color={theme.text} />
@@ -201,6 +203,8 @@ export default function SaniActivityScreen() {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               router.back();
             }}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.back", lang)}
             style={styles.backButton}
           >
             <Ionicons name="chevron-back" size={28} color={theme.text} />

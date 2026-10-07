@@ -591,6 +591,8 @@ export default function MissionsScreen() {
                 {canOpenReports && (
                 <Pressable
                   testID="missions-doc-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("tabs.reports", lang)}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     router.push("/(tabs)/reports");
@@ -609,6 +611,8 @@ export default function MissionsScreen() {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                       setCreateOpen(true);
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("missions.createTitle", lang)}
                     style={({ pressed }) => [
                       styles.iconBtn,
                       { backgroundColor: theme.tint, opacity: pressed ? 0.8 : 1 },
