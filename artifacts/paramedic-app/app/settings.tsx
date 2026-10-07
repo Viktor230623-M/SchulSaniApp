@@ -34,7 +34,7 @@ import { appleCardStyle } from "@/components/AppleSurface";
 import { useRoles } from "@/hooks/useRoles";
 import { t } from "@/constants/i18n";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
-import type { AppLanguage, AppTheme, User, Mission, LOARequest } from "@/models";
+import type { AppLanguage, ThemePreference, User } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService, { type AuthIdentityInfo } from "@/services/ApiService";
 import { enableWebPush, webPushState } from "@/services/WebPushService";
@@ -56,8 +56,8 @@ export default function SettingsScreen() {
   const theme = getTheme(themeKey);
   const user = useAppStore((s) => s.user);
   const avatarUriMap = useAppStore((s) => s.avatarUriMap);
-  const setTheme = useAppStore((s) => s.setTheme);
   const setDefaultTheme = useAppStore((s) => s.setDefaultTheme);
+  const themePreference = useAppStore((s) => s.themePreference);
   const setLanguage = useAppStore((s) => s.setLanguage);
   const setAvatarUri = useAppStore((s) => s.setAvatarUri);
   const logout = useAppStore((s) => s.logout);
@@ -233,21 +233,11 @@ export default function SettingsScreen() {
     }
   }
 
-  const baseThemes: { key: AppTheme; label: string; color: string; border: string }[] = [
+  const themes: { key: ThemePreference; label: string; color: string; border: string }[] = [
+    { key: "system", label: t("settings.themeSystem", lang), color: "#9CA3AF", border: "#D1D5DB" },
     { key: "light", label: t("settings.themeLight", lang), color: "#F9FAFB", border: "#E5E7EB" },
     { key: "dark", label: t("settings.themeDark", lang), color: "#1A1A1A", border: "#374151" },
-    { key: "red", label: t("settings.themeRed", lang), color: "#EF4444", border: "#FECACA" },
   ];
-
-  const exclusiveThemes: { key: AppTheme; label: string; color: string; border: string }[] = [
-    { key: "teal", label: t("settings.themeTeal", lang), color: "#0D9488", border: "#99F6E4" },
-    { key: "crimson", label: t("settings.themeCrimson", lang), color: "#E8001C", border: "#3D0000" },
-    { key: "midnight", label: t("settings.themeMidnight", lang), color: "#0A1628", border: "#1A3055" },
-    { key: "sunset", label: t("settings.themeSunset", lang), color: "#F97316", border: "#FDDBA6" },
-    { key: "amethyst", label: t("settings.themeAmethyst", lang), color: "#8B5CF6", border: "#D8B4FE" },
-  ];
-
-  const themes = [...baseThemes, ...exclusiveThemes];
 
   const langs: { key: AppLanguage; label: string; flag: string }[] = [
     { key: "de", label: "Deutsch", flag: "🇩🇪" },
@@ -471,15 +461,15 @@ export default function SettingsScreen() {
             style={[
               styles.themeBtn,
               {
-                borderColor: themeKey === th.key ? theme.tint : theme.cardBorder,
-                backgroundColor: themeKey === th.key ? theme.tintLight : "transparent",
-                borderWidth: themeKey === th.key ? 2 : 1,
+                borderColor: themePreference === th.key ? theme.tint : theme.cardBorder,
+                backgroundColor: themePreference === th.key ? theme.tintLight : "transparent",
+                borderWidth: themePreference === th.key ? 2 : 1,
               },
             ]}
           >
             <View style={[styles.themePreview, { backgroundColor: th.color, borderColor: th.border }]} />
             <Text style={[styles.themeLabel, { color: theme.text }]}>{th.label}</Text>
-            {themeKey === th.key && (
+            {themePreference === th.key && (
               <Ionicons name="checkmark-circle" size={18} color={theme.tint} />
             )}
           </Pressable>

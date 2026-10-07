@@ -233,7 +233,9 @@ export interface ActivitySummary {
   lastActivity: string | null;
 }
 
-export type AppTheme = "light" | "dark" | "red" | "teal" | "crimson" | "midnight" | "sunset" | "amethyst";
+export type AppTheme = "light" | "dark";
+/** Wahl in den Einstellungen; "system" folgt dem Erscheinungsbild des Geraets. */
+export type ThemePreference = "system" | AppTheme;
 export type AppLanguage = "de" | "en";
 
 // Category, measures and injury sites are free text. These lists only drive the

@@ -80,7 +80,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
 
   if (bereich === "auth") {
     if (zweites === "session") {
-      return { token: "demo", user: ICH, permissions: ICH.permissions, isTealUnlocked: true };
+      return { token: "demo", user: ICH, permissions: ICH.permissions };
     }
     if (zweites === "providers") {
       return { providers: [{ key: "local", displayName: "E-Mail", type: "local" }], joinCodeRequired: false };

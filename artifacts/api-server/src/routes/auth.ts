@@ -360,7 +360,6 @@ async function buildUserResponse(user: { id: string; firstName: string | null; l
       hasPassword: user.hasPassword ?? false,
     },
     permissions,
-    isTealUnlocked: isOwner,
   };
 }
 

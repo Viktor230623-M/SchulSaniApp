@@ -439,7 +439,7 @@ const ApiService = {
    * Beim Start ist ein 401 aber der Normalfall (niemand angemeldet) und darf
    * keinen Abmeldevorgang anstossen.
    */
-  async restoreSession(): Promise<{ user: User; isTealUnlocked: boolean; token: string } | null> {
+  async restoreSession(): Promise<{ user: User; token: string } | null> {
     // Zeitlimit von 8 Sekunden: nicht gegen ein langsames Netz, sondern gegen
     // einen Aufruf, der weder antwortet noch scheitert. Ohne Limit bleibt
     // authStatus in _layout.tsx auf "loading" haengen und die App dauerhaft weiss.
@@ -459,7 +459,7 @@ const ApiService = {
       const user: User = { ...data.user, permissions: data.permissions ?? [] };
       // Sitzung da, aber der Entschluesselungs-Key fehlt noch (Reload).
       await syncCryptoLockState();
-      return { user, isTealUnlocked: data.isTealUnlocked, token: data.token };
+      return { user, token: data.token };
     } catch {
       // Netzwerkfehler oder Abbruch durch das Zeitlimit: als "nicht angemeldet"
       // behandeln, nicht als Absturz.
@@ -475,7 +475,7 @@ const ApiService = {
    * Server, Verschuesselungs-Key auf dem Geraet), danach wird das eigene
    * Schluesselpaar entsperrt bzw. beim ersten Login eingerichtet.
    */
-  async loginLocal(providerKey: string, username: string, password: string, schoolId?: string): Promise<{ user: User; isTealUnlocked: boolean; token: string }> {
+  async loginLocal(providerKey: string, username: string, password: string, schoolId?: string): Promise<{ user: User; token: string }> {
     const params = await fetchAuthParams(providerKey, username, schoolId);
     const proof = await keyManager.deriveKey(password, params.saltLogin);
     const resp = await fetchWithTimeout(`${API_BASE}/auth/login`, {
@@ -489,7 +489,7 @@ const ApiService = {
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
     await ensureCryptoUnlocked(password);
-    return { user: { ...data.user, permissions: data.permissions ?? [] }, isTealUnlocked: data.isTealUnlocked, token: data.token };
+    return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
   async registerLocalAccount(input: { email: string; password: string; username?: string; firstName?: string; lastName?: string; joinCode?: string; schoolId?: string }): Promise<string> {
@@ -587,7 +587,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     fullName?: { givenName?: string; familyName?: string };
     email?: string;
     schoolId?: string;
-  }): Promise<{ user: User; isTealUnlocked: boolean; token: string }> {
+  }): Promise<{ user: User; token: string }> {
     const resp = await fetchWithTimeout(`${API_BASE}/auth/apple/native/complete`, {
       method: "POST",
       headers: headers(),
@@ -611,14 +611,14 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
     await syncCryptoLockState();
-    return { user: { ...data.user, permissions: data.permissions ?? [] }, isTealUnlocked: data.isTealUnlocked, token: data.token };
+    return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
   /**
    * Loest den Schul-Zugangscode eines frischen OIDC/Apple-Kontos ein
    * (POST /auth/join-code). Erfolg ist ein Login wie jeder andere.
    */
-  async completeJoinCode(handoff: string, joinCode: string): Promise<{ user: User; isTealUnlocked: boolean; token: string }> {
+  async completeJoinCode(handoff: string, joinCode: string): Promise<{ user: User; token: string }> {
     const resp = await fetchWithTimeout(`${API_BASE}/auth/join-code`, {
       method: "POST",
       headers: headers(),
@@ -630,10 +630,10 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
     await syncCryptoLockState();
-    return { user: { ...data.user, permissions: data.permissions ?? [] }, isTealUnlocked: data.isTealUnlocked, token: data.token };
+    return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
-  async exchangeNativeSession(code: string, verifier: string): Promise<{ user: User; isTealUnlocked: boolean; token: string } | null> {
+  async exchangeNativeSession(code: string, verifier: string): Promise<{ user: User; token: string } | null> {
     const resp = await fetchWithTimeout(`${API_BASE}/auth/native-session`, {
       method: "POST",
       headers: { ...headers(), "Content-Type": "application/json" },
@@ -646,7 +646,6 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     await syncCryptoLockState();
     return {
       user: { ...data.user, permissions: data.permissions ?? [] },
-      isTealUnlocked: data.isTealUnlocked,
       token: data.token,
     };
   },
