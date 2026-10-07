@@ -411,6 +411,7 @@ const translations = {
       rejectedAuthorHint: "Du kannst ihn bearbeiten und erneut einreichen.",
     },
     loa: {
+      resubmit: "Erneut beantragen",
       title: "Abwesenheiten",
       subtitle: "Abwesenheitsverwaltung",
       myRequests: "Meine Anträge",
@@ -426,9 +427,7 @@ const translations = {
       approved: "Genehmigt",
       rejected: "Abgelehnt",
       appealed: "Einspruch",
-      appeal: "Einspruch einlegen",
       appealNote: "Einspruchsgrund",
-      appealPlaceholder: "Begründung für Einspruch",
       adminNote: "Anmerkung",
       approve: "Genehmigen",
       reject: "Ablehnen",
@@ -438,8 +437,6 @@ const translations = {
       noRequests: "Keine Anträge",
       noRequestsDesc: "Du hast noch keine Abwesenheitsanträge gestellt.",
       autoApproved: "Automatisch genehmigt",
-      appealModalTitle: "Einspruch einlegen",
-      appealSubmit: "Einspruch einreichen",
       createError: "Abwesenheitsantrag konnte nicht erstellt werden.",
     },
     notifications: {
@@ -1507,6 +1504,7 @@ const translations = {
       rejectedAuthorHint: "You can edit and resubmit it.",
     },
     loa: {
+      resubmit: "Request again",
       title: "Absences",
       subtitle: "Absence Management",
       myRequests: "My Requests",
@@ -1522,9 +1520,7 @@ const translations = {
       approved: "Approved",
       rejected: "Rejected",
       appealed: "Appealed",
-      appeal: "File Appeal",
       appealNote: "Appeal reason",
-      appealPlaceholder: "Reason for your appeal",
       adminNote: "Admin note",
       approve: "Approve",
       reject: "Reject",
@@ -1534,8 +1530,6 @@ const translations = {
       noRequests: "No Requests",
       noRequestsDesc: "You have not submitted any absence requests yet.",
       autoApproved: "Auto-approved",
-      appealModalTitle: "File Appeal",
-      appealSubmit: "Submit Appeal",
       createError: "Could not create absence request.",
     },
     notifications: {

@@ -1090,15 +1090,6 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return resp.json();
   },
 
-  async appealLOA(id: string, appealNote: string): Promise<LOARequest> {
-    const resp = await apiFetch(`${API_BASE}/loa/${id}/appeal`, { method: "POST", headers: headers(), body: JSON.stringify({ appealNote }) });
-    if (!resp.ok) {
-      const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Abwesenheitsantrag konnte nicht eingelegt werden");
-    }
-    return resp.json();
-  },
-
   async getShifts(from?: string, to?: string): Promise<Shift[]> {
     const qs = from && to ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` : "";
     const resp = await apiFetch(`${API_BASE}/roster${qs}`, { headers: headers() });

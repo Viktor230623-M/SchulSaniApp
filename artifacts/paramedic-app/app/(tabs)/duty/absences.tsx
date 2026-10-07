@@ -76,8 +76,6 @@ export default function LOAScreen() {
   const [toDate, setToDate] = useState<Date>(new Date(today));
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [appealText, setAppealText] = useState("");
-  const [appealId, setAppealId] = useState<string | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
 
@@ -163,13 +161,13 @@ export default function LOAScreen() {
     setRejectReason("");
   }
 
-  async function handleAppeal(id: string) {
-    if (!appealText.trim()) return;
+  // Statt Widerspruch: einen abgelehnten Antrag mit denselben Daten neu stellen.
+  function resubmit(item: { fromDate: string; toDate: string; reason: string }) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const updated = await ApiService.appealLOA(id, appealText);
-    updateLOA(id, updated);
-    setAppealId(null);
-    setAppealText("");
+    setFromDate(new Date(item.fromDate));
+    setToDate(new Date(item.toDate));
+    setReason(item.reason);
+    setShowCreate(true);
   }
 
   const ownRequests = loaRequests.filter((r) => r.userId === user?.id);
@@ -304,10 +302,11 @@ export default function LOAScreen() {
             )}
             {item.userId === user?.id && item.status === "rejected" && (
               <Pressable
-                onPress={() => setAppealId(item.id)}
-                style={[styles.btn, { borderColor: "#8B5CF6", marginTop: 8 }]}
+                onPress={() => resubmit(item)}
+                accessibilityRole="button"
+                style={[styles.btn, { borderColor: theme.tint, marginTop: 8 }]}
               >
-                <Text style={[styles.btnText, { color: "#8B5CF6" }]}>{t("loa.appeal", lang)}</Text>
+                <Text style={[styles.btnText, { color: theme.tint }]}>{t("loa.resubmit", lang)}</Text>
               </Pressable>
             )}
           </View>
@@ -383,34 +382,6 @@ export default function LOAScreen() {
         </View>
       </Modal>
 
-      {/* Appeal Modal */}
-      <Modal visible={!!appealId} animationType="slide" presentationStyle="formSheet">
-        <View style={[styles.modal, { backgroundColor: theme.background }]}>
-          <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.appealModalTitle", lang)}</Text>
-            <Pressable onPress={() => setAppealId(null)}>
-              <Ionicons name="close" size={24} color={theme.text} />
-            </Pressable>
-          </View>
-          <View style={{ padding: 20, gap: 14 }}>
-            <TextInput
-              value={appealText}
-              onChangeText={setAppealText}
-              placeholder={t("loa.appealPlaceholder", lang)}
-              placeholderTextColor={theme.textTertiary}
-              multiline
-              numberOfLines={4}
-              style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 100, textAlignVertical: "top" }]}
-            />
-            <Pressable
-              onPress={() => appealId && handleAppeal(appealId)}
-              style={[styles.submitBtn, { backgroundColor: "#8B5CF6" }]}
-            >
-              <Text style={styles.submitBtnText}>{t("loa.appealSubmit", lang)}</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
