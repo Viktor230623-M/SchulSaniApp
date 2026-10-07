@@ -176,3 +176,54 @@ Commits `5c1e5cc docs(datenschutz): …kontoloeschungs-seite…`, `7e3af5e fix(c
 ### Remaining
 
 3C (static-build secret scan), then full verify.
+
+## Milestone 3C — static-build secret scan
+
+### Completed
+
+- `artifacts/paramedic-app/static-build/` (4 files, 8.6 MB) is the output of `artifacts/paramedic-app/scripts/build.js`
+  (native manifests + bundles; consumed only by the local `server/serve.js`). It was swept into git by the unrelated
+  commit `b04ba67` (time-field fix). No deploy path reads it from git: web = `expo export` → `dist/` served by nginx
+  (`ops/install/nginx-locations.conf`, deploy runbook), native = EAS/fastlane.
+- The "secret" was a false positive: minified i18n strings like `password:"Passwort"` on a bundle line containing digits.
+- Fix: `git rm -r --cached` + `.gitignore` entry. `scripts/check_secrets.mjs` unchanged (no allowlist).
+
+### Files Changed
+
+`.gitignore`, `artifacts/paramedic-app/static-build/**` (untracked; files remain on disk where they exist).
+
+### Tests
+
+`node scripts/check_secrets.mjs` → PASS ("keine live Secrets", 405 tracked files + history).
+
+### Result
+
+Commit `57ffef4 chore(build): generierten static-build nicht mehr versionieren`.
+
+### Remaining
+
+After this branch is merged and pulled on the server, git deletes `static-build/` there too — harmless (unused), but noted.
+
+## Milestone 3 FINAL — verify gate
+
+### Completed
+
+`INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_audit_fix pnpm run verify` → **VERIFY OK**:
+typecheck ✓ · compliance self-test 11/11 ✓ · check_legal_links ✓ · check_dsfa_measures ✓ · check_identity_consistency ✓ ·
+check_migrations ✓ · drizzle-kit check ✓ · check_secrets ✓ · check_audit ✓ · API tests 377/377 ✓.
+
+### Files Changed
+
+None beyond 3A–3C.
+
+### Tests
+
+As above.
+
+### Result
+
+Gate green without weakening any check (two checks became stricter: `check_audit` reviewBy expiry, identity drift scan).
+
+### Remaining
+
+Milestone 4 (mission accept race), 5 (response-content tests).
