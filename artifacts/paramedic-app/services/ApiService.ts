@@ -6,6 +6,7 @@ import type {
   LOARequest,
   Mission,
   MissionActivityLog,
+  MissionCompletion,
   MissionPriority,
   NewsItem,
   NotificationItem,
@@ -1015,8 +1016,6 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     location: string;
     description?: string;
     priority?: MissionPriority;
-    patientInfo?: string;
-    scheduledFor?: string;
   }): Promise<Mission> {
     const resp = await apiFetch(`${API_BASE}/missions`, {
       method: "POST",
@@ -1035,6 +1034,24 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       throw new Error(data.error ?? "Einsatz konnte nicht angenommen werden");
     }
     return resp.json();
+  },
+
+  async arriveMission(id: string): Promise<Mission> {
+    const resp = await apiFetch(`${API_BASE}/missions/${id}/arrive`, { method: "POST", headers: headers() });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Ankunft konnte nicht gespeichert werden");
+    return data as Mission;
+  },
+
+  async completeMission(id: string, decision: MissionCompletion): Promise<Mission> {
+    const resp = await apiFetch(`${API_BASE}/missions/${id}/complete`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify(decision),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Einsatz konnte nicht abgeschlossen werden");
+    return data as Mission;
   },
 
   async rejectMission(id: string): Promise<Mission> {

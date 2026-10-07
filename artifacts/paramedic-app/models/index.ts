@@ -69,11 +69,24 @@ export interface Mission {
   status: MissionStatus;
   requestedAt: string;
   scheduledFor: string;
+  requestedBy?: string | null;
   assignedParamedicId?: string;
+  acceptedAt?: string | null;
+  arrivedAt?: string | null;
+  completedAt?: string | null;
+  completedBy?: string | null;
+  /** null bis zum Abschluss; true = Erste Hilfe geleistet, ein Bericht ist faellig. */
+  documentationRequired?: boolean | null;
+  closeReason?: MissionCloseReason | null;
+  reportState?: "none" | "draft" | "completed";
+  /** Altangaben, nur mit reports.see_patient_info und nur bei alten Einsaetzen. */
   patientInfo?: string;
   notes?: string;
   translationsJson?: string | null;
 }
+
+export type MissionCloseReason = "no_help_needed" | "false_alarm";
+export type MissionCompletion = { firstAidGiven: true } | { firstAidGiven: false; closeReason: MissionCloseReason };
 
 export type DutyStatusType = "on_duty" | "off_duty";
 

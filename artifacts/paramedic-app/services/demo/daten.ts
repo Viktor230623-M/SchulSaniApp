@@ -93,7 +93,6 @@ export const EINSAETZE: Mission[] = [
     status: "pending",
     requestedAt: heute(9, 12),
     scheduledFor: heute(9, 12),
-    patientInfo: "11. Klasse, hatte heute nichts gegessen",
   },
   {
     id: "m-2",
@@ -105,7 +104,7 @@ export const EINSAETZE: Mission[] = [
     requestedAt: heute(8, 41),
     scheduledFor: heute(8, 41),
     assignedParamedicId: ICH.id,
-    patientInfo: "9. Klasse, kurze Bewusstlosigkeit unklar",
+    acceptedAt: heute(8, 42),
   },
   {
     id: "m-3",
@@ -128,6 +127,8 @@ export const EINSAETZE: Mission[] = [
     requestedAt: heute(11, 20, -1),
     scheduledFor: heute(11, 20, -1),
     assignedParamedicId: ICH.id,
+    documentationRequired: true,
+    reportState: "none",
   },
   {
     id: "m-5",
