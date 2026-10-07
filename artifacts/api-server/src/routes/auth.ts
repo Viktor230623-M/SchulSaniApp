@@ -25,6 +25,7 @@ import {
   shiftsTable,
   missionActivityLogTable,
   reportAccessLogTable,
+  reportDiscardLogTable,
   privacyRequestsTable,
   roleChangeLogTable,
   profileChangeLogTable,
@@ -1061,6 +1062,10 @@ router.post("/account/delete", authLimiter, requireAuth, async (req: AuthRequest
     await tx.update(shiftsTable).set({ createdBy: DELETED_USER }).where(eq(shiftsTable.createdBy, userId));
     await tx.update(missionsTable).set({ assignedParamedicId: null }).where(eq(missionsTable.assignedParamedicId, userId));
     await tx.update(missionsTable).set({ requestedBy: null }).where(eq(missionsTable.requestedBy, userId));
+    await tx.update(missionsTable).set({ completedBy: null }).where(eq(missionsTable.completedBy, userId));
+    await tx.update(incidentReportsTable).set({ archivedBy: DELETED_USER })
+      .where(and(eq(incidentReportsTable.archivedBy, userId), eq(incidentReportsTable.schoolId, schoolId)));
+    await tx.update(reportDiscardLogTable).set({ actorId: DELETED_USER }).where(eq(reportDiscardLogTable.actorId, userId));
     await tx.update(missionActivityLogTable).set({ userId: DELETED_USER, userName: null }).where(eq(missionActivityLogTable.userId, userId));
     await tx.update(reportAccessLogTable).set({ userId: DELETED_USER, userName: null }).where(eq(reportAccessLogTable.userId, userId));
     await tx.update(roleChangeLogTable).set({ actorId: DELETED_USER, actorName: null }).where(eq(roleChangeLogTable.actorId, userId));

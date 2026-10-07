@@ -267,6 +267,34 @@ describe.skipIf(!DB_URL)("Bericht V2", () => {
     });
   });
 
+  describe("Kontoloeschung", () => {
+    it("trennt auch die V2-Spalten vom geloeschten Konto", async () => {
+      const wegwerf = "b4-wegwerf";
+      const jetzt = new Date();
+      await db.insert(dbMod.usersTable).values({
+        id: wegwerf, schoolId: A, role: "leitung", username: wegwerf, email: `${wegwerf}@test.local`,
+        isApproved: true, profileConfirmedAt: jetzt, firstName: "Wera", lastName: "Wegwerf", createdAt: jetzt, updatedAt: jetzt,
+      });
+      const { createSession } = await import("../lib/sessions");
+      sid[wegwerf] = (await createSession(wegwerf)).id;
+      rolle[wegwerf] = "leitung";
+
+      const m = await einsatz(null);
+      expect((await api(wegwerf, "post", `/missions/${m}/complete`, { firstAidGiven: false, closeReason: "false_alarm" })).status).toBe(200);
+      const fertig = await eingereicht();
+      expect((await api(wegwerf, "post", `/incident-reports/${fertig}/archive`)).status).toBe(200);
+      const entwurf = await anlegen(ids.sani, { documentationRequired: true });
+      expect((await api(wegwerf, "post", `/incident-reports/${entwurf.body.id}/discard`, { reason: "doppelt" })).status).toBe(200);
+
+      expect((await api(wegwerf, "post", "/auth/account/delete")).status).toBe(204);
+
+      expect((await db.select().from(dbMod.missionsTable).where(eq(dbMod.missionsTable.id, m)))[0]!.completedBy).toBeNull();
+      expect((await zeile(fertig))!.archivedBy).toBe("geloescht");
+      const log = (await db.execute(sql`SELECT actor_id FROM report_discard_log WHERE report_id = ${entwurf.body.id}`)).rows;
+      expect(log).toEqual([{ actor_id: "geloescht" }]);
+    });
+  });
+
   describe("Vitalwerte der Schule", () => {
     it("jedes Mitglied liest die Vorgabe, nur settings.manage aendert sie", async () => {
       const vorgabe = await api(ids.lehrer, "get", "/school-settings/report-vitals");
