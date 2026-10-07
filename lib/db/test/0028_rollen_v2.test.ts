@@ -98,7 +98,8 @@ describe.skipIf(!INTEGRATION_URL)("Migration 0028 Rollen V2", () => {
     await addUser(db, "o2", "s2", "owner");
     await addUser(db, "p2", "s2", "sanitaeter");
 
-    await db.migrate();
+    // Nur bis 0028: 0031 entfernt die ungebundenen Zeilen, die hier noch geprueft werden.
+    await db.migrate(28);
 
     const users = await db.query<{ id: string; role: string; is_owner: boolean }>(`SELECT id, role, is_owner FROM users ORDER BY id`);
     expect(users).toEqual([

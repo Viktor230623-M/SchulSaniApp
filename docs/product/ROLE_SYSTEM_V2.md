@@ -180,7 +180,8 @@ Principle: **no user gains or loses effective permissions silently**, except the
 9. Legacy roles `admin`, `sanitaeter_leitung_admin`, `sanitaeter_leitung`, `teacher` stay as tenant
    custom roles with their exact permissions and existing names. The roles screen labels them
    "Ältere Rolle" and offers "Mitglieder übertragen und löschen".
-10. Global rows stay in the table until S8 but are no longer read.
+10. Global rows stay in the table after 0028 but are no longer read; `0031_globale_rollen_entfernen` deletes them
+    and makes `roles.school_id` NOT NULL.
 
 ### Behaviour deltas (confirmed by the owner, 2026-10-07, D3/D4)
 

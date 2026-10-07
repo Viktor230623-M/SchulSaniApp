@@ -654,7 +654,7 @@ export type IdentityChangeLog = typeof identityChangeLogTable.$inferSelect;
 export type NewIdentityChangeLog = typeof identityChangeLogTable.$inferInsert;
 export const rolesTable = pgTable("roles", {
   id: text("id").primaryKey(),
-  schoolId: text("school_id"),
+  schoolId: text("school_id").notNull(),
   key: text("key").notNull(),
   displayName: text("display_name").notNull(),
   displayNameEn: text("display_name_en"),

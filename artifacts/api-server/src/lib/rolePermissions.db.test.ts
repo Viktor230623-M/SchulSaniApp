@@ -31,12 +31,12 @@ describe.skipIf(!DB_URL)("Rollenrechte je Schule", () => {
   });
   afterAll(aufraeumen);
 
-  it("ignoriert ungebundene Altzeilen und fremde Schulen", async () => {
+  it("liest Rechte nur aus der Rolle der eigenen Schule", async () => {
     await db.execute(sql`
       INSERT INTO roles (id, school_id, key, display_name) VALUES
-        ('rp-global', NULL, 'rp_rolle', 'global'), ('rp-a', 'rp-a', 'rp_rolle', 'A'), ('rp-b', 'rp-b', 'rp_rolle', 'B');
+        ('rp-a', 'rp-a', 'rp_rolle', 'A'), ('rp-b', 'rp-b', 'rp_rolle', 'B');
       INSERT INTO role_permissions (id, role_id, permission) VALUES
-        ('rp-1', 'rp-global', 'users.delete'), ('rp-2', 'rp-a', 'loa.create'), ('rp-3', 'rp-b', 'roster.manage');
+        ('rp-2', 'rp-a', 'loa.create'), ('rp-3', 'rp-b', 'roster.manage');
     `);
     expect(await rp.permissionsForRole("rp_rolle", "rp-a")).toEqual(["loa.create"]);
     expect(await rp.permissionsForRole("rp_rolle", "rp-b")).toEqual(["roster.manage"]);

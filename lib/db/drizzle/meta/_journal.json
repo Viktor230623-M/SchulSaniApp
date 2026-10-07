@@ -218,6 +218,13 @@
       "when": 1791381896070,
       "tag": "0030_bericht_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1791384617957,
+      "tag": "0031_globale_rollen_entfernen",
+      "breakpoints": true
     }
   ]
 }
