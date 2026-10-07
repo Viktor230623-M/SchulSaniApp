@@ -78,7 +78,7 @@ function openReport(mission: Mission) {
     router.push("/(tabs)/reports");
     return;
   }
-  router.push({ pathname: "/report/[id]", params: { id: "new", missionId: mission.id, location: mission.location } });
+  router.push({ pathname: "/report/[id]", params: { id: "new", missionId: mission.id, location: mission.location, alarmAt: mission.requestedAt } });
 }
 
 function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUserId, canRespond, canModerate }: MissionCardProps) {

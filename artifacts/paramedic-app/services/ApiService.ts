@@ -22,6 +22,13 @@ import * as secureStore from "./crypto/secureStore";
 import { clearIncidentDraftsForUser } from "./incidentDraftStore";
 import { fromBase64, toBase64 } from "./crypto/encoding";
 import { APP_ORIGIN } from "@/constants/routes";
+import {
+  isV2Content,
+  normalizeReportContent,
+  type AddendumKind,
+  type ReportContentV2,
+  type SectionKey,
+} from "@workspace/domain";
 
 const API_BASE = `${APP_ORIGIN}/api`;
 
@@ -160,23 +167,6 @@ async function getDek(version?: number): Promise<{ dek: Uint8Array; dekVersion: 
   return { dek, dekVersion: wrap.dekVersion };
 }
 
-// Felder, die verschluesselt werden -- der komplette Gesundheitsinhalt.
-// `location` gehoert seit V2 in den Inhalt; aeltere Berichte tragen den Ort
-// noch als Klartext-Metadatum, das beim Entschluesseln darunter liegt.
-const ENCRYPTED_FIELDS = [
-  "title", "location", "patientType", "patientFirstName", "patientLastName", "patientClass",
-  "patientAge", "patientSex", "patientBirthDate", "teacherName",
-  "emergencyContactName", "emergencyContactPhone", "category",
-  "description", "injurySites", "measures", "treatmentNotes", "pulseBpm", "spo2",
-  "respRate", "bloodPressure", "consciousnessAvpu", "painScore", "outcome",
-  "outcomeNotes", "witnesses", "addenda",
-  "breathing", "skinColor", "pulseRegular", "orientation", "pupilsLeft",
-  "pupilsRight", "pupilReaction", "complaintHistory", "medications",
-  "allergies", "recheckTime2", "recheckPulse2", "recheckRegular2",
-  "recheckTime3", "recheckPulse3", "recheckRegular3", "progressNotes",
-  "leadingSymptom", "handoverProperty", "accompaniedBy", "signatures",
-] as const;
-
 type EncryptedReportRow = Record<string, unknown> & {
   contentEncrypted?: string | null;
   contentKeyVersion?: number | null;
@@ -211,6 +201,8 @@ async function decryptAddenda(rows: EncryptedAddendumRow[], strict: boolean): Pr
         authorName: inhalt.authorName ?? "?",
         text: inhalt.text ?? "",
         createdAt: row.createdAt,
+        kind: inhalt.kind === "correction" ? "correction" : "addendum",
+        ...(inhalt.section ? { section: inhalt.section } : {}),
       });
     } catch (err) {
       // Ein unlesbarer Nachtrag darf das Protokoll nicht mitreissen; im Export
@@ -241,7 +233,14 @@ async function decryptReport<T extends EncryptedReportRow>(row: T, strict = fals
   try {
     const { dek } = await getDek(row.contentKeyVersion ?? undefined);
     const fields = row.contentEncrypted ? await keyManager.decryptJson(row.contentEncrypted, dek) : {};
-    const voll = { ...meta, ...fields } as T & { addenda?: ReportAddendum[] | null };
+    // V2 liegt als ein Objekt vor; V1 (flache Felder) wird nur im Speicher
+    // umgewandelt, das Chiffrat bleibt unveraendert.
+    const incidentAt = typeof row["incidentAt"] === "string" ? (row["incidentAt"] as string) : null;
+    const content = normalizeReportContent(fields, { incidentAt });
+    if (!content.incident.location && typeof row["location"] === "string") content.incident.location = row["location"] as string;
+    const voll = (isV2Content(fields)
+      ? { ...meta, content }
+      : { ...meta, ...(fields as object), content }) as T & { addenda?: ReportAddendum[] | null };
     // Bestandsprotokolle tragen ihre Nachtraege noch im Inhalt; die eigenen
     // Zeilen kommen chronologisch dahinter.
     const bestand = Array.isArray(voll.addenda) ? voll.addenda : [];
@@ -256,25 +255,8 @@ async function decryptReport<T extends EncryptedReportRow>(row: T, strict = fals
   }
 }
 
-/** Trennt Metadaten vom Inhalt und verschluesselt den Inhalt lokal. */
-async function encryptReportPayload(payload: Record<string, unknown>): Promise<{
-  contentEncrypted: string;
-  contentKeyVersion: number;
-  metadata: Record<string, unknown>;
-}> {
-  const content: Record<string, unknown> = {};
-  const metadata: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(payload)) {
-    if ((ENCRYPTED_FIELDS as readonly string[]).includes(key)) content[key] = value;
-    else metadata[key] = value;
-  }
-  const { dek, dekVersion } = await getDek();
-  const contentEncrypted = await keyManager.encryptJson(content, dek);
-  return { contentEncrypted, contentKeyVersion: dekVersion, metadata };
-}
-
 /** Verschluesselt einen einzelnen Nachtrag; Autor und Zeit setzt der Server. */
-async function encryptAddendumPayload(inhalt: { authorName: string; text: string }): Promise<{
+async function encryptAddendumPayload(inhalt: { kind: AddendumKind; section?: SectionKey; authorName: string; text: string }): Promise<{
   contentEncrypted: string;
   contentKeyVersion: number;
 }> {
@@ -1435,10 +1417,11 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     }
   },
 
-  async getIncidentReports(params?: { missionId?: string; mine?: boolean }): Promise<IncidentReport[]> {
+  async getIncidentReports(params?: { missionId?: string; mine?: boolean; archived?: boolean }): Promise<IncidentReport[]> {
     const query = new URLSearchParams();
     if (params?.missionId) query.set("missionId", params.missionId);
     if (params?.mine) query.set("mine", "true");
+    if (params?.archived) query.set("archived", "true");
     const qs = query.toString() ? `?${query}` : "";
     const resp = await apiFetch(`${API_BASE}/incident-reports${qs}`, { headers: headers() });
     if (!resp.ok) {
@@ -1458,32 +1441,77 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return decryptReport(await resp.json()) as Promise<IncidentReport>;
   },
 
-  async createIncidentReport(data: Partial<IncidentReport>): Promise<IncidentReport> {
-    const { contentEncrypted, contentKeyVersion, metadata } = await encryptReportPayload({ ...data });
-    const resp = await apiFetch(`${API_BASE}/incident-reports`, {
-      method: "POST",
+  /**
+   * Speichert einen Bericht im V2-Format: der ganze Inhalt als ein Chiffrat,
+   * daneben nur die Metadaten, die der Server fuer Zugriff, Export und
+   * Aufbewahrung braucht. Ohne `id` wird angelegt.
+   */
+  async saveIncidentReportV2(id: string | null, input: {
+    content: ReportContentV2;
+    missionId?: string | null;
+    clientDraftId?: string;
+    updatedAt?: string;
+    documentationRequired?: boolean;
+  }): Promise<IncidentReport> {
+    const { dek, dekVersion } = await getDek();
+    const contentEncrypted = await keyManager.encryptJson(input.content, dek);
+    const responders = [...new Set(input.content.responders.map((r) => r.userId).filter((u): u is string => !!u))];
+    const body = {
+      contentEncrypted,
+      contentKeyVersion: dekVersion,
+      ...(input.content.incident.occurredAt ? { incidentAt: input.content.incident.occurredAt } : {}),
+      ...(responders.length > 0 ? { responders } : {}),
+      ...(input.documentationRequired ? { documentationRequired: true } : {}),
+      ...(id ? { updatedAt: input.updatedAt } : { missionId: input.missionId ?? undefined, clientDraftId: input.clientDraftId }),
+    };
+    const resp = await apiFetch(id ? `${API_BASE}/incident-reports/${id}` : `${API_BASE}/incident-reports`, {
+      method: id ? "PUT" : "POST",
       headers: headers(),
-      body: JSON.stringify({ ...metadata, contentEncrypted, contentKeyVersion }),
+      body: JSON.stringify(body),
     });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
-      throw new Error(err.error ?? "Protokoll konnte nicht erstellt werden");
+      throw new Error(err.error ?? "Bericht konnte nicht gespeichert werden");
     }
     return decryptReport(await resp.json()) as Promise<IncidentReport>;
   },
 
-  async updateIncidentReport(id: string, data: Partial<IncidentReport>): Promise<IncidentReport> {
-    const { contentEncrypted, contentKeyVersion, metadata } = await encryptReportPayload({ ...data });
-    const resp = await apiFetch(`${API_BASE}/incident-reports/${id}`, {
-      method: "PUT",
+  async archiveIncidentReport(id: string, archive: boolean): Promise<IncidentReport> {
+    const resp = await apiFetch(`${API_BASE}/incident-reports/${id}/${archive ? "archive" : "unarchive"}`, { method: "POST", headers: headers() });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.error ?? "Archivstatus konnte nicht geaendert werden");
+    }
+    return decryptReport(await resp.json()) as Promise<IncidentReport>;
+  },
+
+  async discardIncidentReport(id: string, reason?: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/incident-reports/${id}/discard`, {
+      method: "POST",
       headers: headers(),
-      body: JSON.stringify({ ...metadata, contentEncrypted, contentKeyVersion }),
+      body: JSON.stringify(reason ? { reason } : {}),
     });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
-      throw new Error(err.error ?? "Protokoll konnte nicht aktualisiert werden");
+      throw new Error(err.error ?? "Entwurf konnte nicht verworfen werden");
     }
-    return decryptReport(await resp.json()) as Promise<IncidentReport>;
+  },
+
+  async getReportVitals(): Promise<string[]> {
+    const resp = await apiFetch(`${API_BASE}/school-settings/report-vitals`, { headers: headers() });
+    if (!resp.ok) throw new Error("Vitalwerte konnten nicht geladen werden");
+    return ((await resp.json()) as { vitals: string[] }).vitals;
+  },
+
+  async setReportVitals(vitals: string[]): Promise<string[]> {
+    const resp = await apiFetch(`${API_BASE}/school-settings/report-vitals`, {
+      method: "PUT",
+      headers: headers(),
+      body: JSON.stringify({ vitals }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Vitalwerte konnten nicht gespeichert werden");
+    return (data as { vitals: string[] }).vitals;
   },
 
   async submitIncidentReport(id: string): Promise<IncidentReport> {
@@ -1498,13 +1526,22 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return decryptReport(await resp.json()) as Promise<IncidentReport>;
   },
 
-  async addReportAddendum(id: string, text: string): Promise<IncidentReport> {
+  async addReportAddendum(
+    id: string,
+    text: string,
+    options: { kind?: AddendumKind; section?: SectionKey } = {},
+  ): Promise<IncidentReport> {
     // Ein Nachtrag ist ein eigener Datensatz: nur er wird verschluesselt und
     // geschickt. Das Chiffrat des Protokolls bleibt unangetastet.
     const { useAppStore } = await import("@/store/useAppStore");
     const user = useAppStore.getState().user;
     const authorName = `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim() || "?";
-    const { contentEncrypted, contentKeyVersion } = await encryptAddendumPayload({ authorName, text });
+    const { contentEncrypted, contentKeyVersion } = await encryptAddendumPayload({
+      kind: options.kind ?? "addendum",
+      ...(options.section ? { section: options.section } : {}),
+      authorName,
+      text,
+    });
     const resp = await apiFetch(`${API_BASE}/incident-reports/${id}/addendum`, {
       method: "POST",
       headers: headers(),

@@ -278,6 +278,9 @@ export interface ReportAddendum {
   authorName: string;
   text: string;
   createdAt: string;
+  /** "correction" benennt den korrigierten Abschnitt; aeltere Nachtraege sind "addendum". */
+  kind?: "addendum" | "correction";
+  section?: import("@workspace/domain").SectionKey;
 }
 
 export interface IncidentReport {
@@ -290,6 +293,8 @@ export interface IncidentReport {
   missionTitle?: string | null;
   authorId: string;
   status: ReportStatus;
+  /** Inhalt im V2-Schema; V1-Berichte werden beim Entschluesseln im Speicher umgewandelt. */
+  content?: import("@workspace/domain").ReportContentV2;
   /** Dokumentiert ein tatsaechliches Ereignis; geschuetzt vor der 30-Tage-Regel (D1). */
   documentationRequired?: boolean;
   documentationRequiredAt?: string | null;

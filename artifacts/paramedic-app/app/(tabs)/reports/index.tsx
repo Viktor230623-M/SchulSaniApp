@@ -33,6 +33,7 @@ export default function ReportsIndexScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [mine, setMine] = useState(!isLeadership);
+  const [view, setView] = useState<"open" | "completed" | "archive">("open");
 
   const contentPadding = useTabListPadding();
   const canWrite = has("reports.write");
@@ -42,11 +43,11 @@ export default function ReportsIndexScreen() {
     router.push("/report/new");
   }
 
-  useEffect(() => { load(); }, [mine]);
+  useEffect(() => { load(); }, [mine, view === "archive"]);
 
   async function load() {
     try {
-      const data = await ApiService.getIncidentReports(mine ? { mine: true } : {});
+      const data = await ApiService.getIncidentReports({ mine: mine || undefined, archived: view === "archive" || undefined });
       setReports(data);
       setLoadError(false);
     } catch (e) {
@@ -95,7 +96,7 @@ export default function ReportsIndexScreen() {
         }}
       />
       <FlatList
-        data={reports}
+        data={view === "archive" ? reports : reports.filter((r) => (view === "open" ? r.status === "draft" : r.status === "submitted"))}
         keyExtractor={(r) => r.id}
         contentContainerStyle={{
           ...contentPadding,
@@ -118,26 +119,43 @@ export default function ReportsIndexScreen() {
               ) : undefined}
             />
 
+            <View style={styles.filterRow}>
+              {([
+                ["open", "filterOpen"],
+                ["completed", "filterCompleted"],
+                ...(isLeadership ? [["archive", "filterArchive"]] : []),
+              ] as [typeof view, string][]).map(([value, key]) => (
+                <Pressable
+                  key={value}
+                  onPress={() => { if (value !== view) { setView(value); setLoading(value === "archive" || view === "archive"); } }}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: view === value }}
+                  style={[styles.filterBtn, {
+                    backgroundColor: view === value ? theme.tint : theme.card,
+                    borderColor: view === value ? theme.tint : theme.cardBorder,
+                  }]}
+                >
+                  <Text style={[styles.filterText, { color: view === value ? "#fff" : theme.textSecondary }]}>{t(`report.v2.${key}`, lang)}</Text>
+                </Pressable>
+              ))}
+            </View>
             {isLeadership && (
               <View style={styles.filterRow}>
                 {[
-                  { label: lang === "de" ? "Meine Protokolle" : "My Reports", value: true },
-                  { label: lang === "de" ? "Alle Protokolle" : "All Reports", value: false },
+                  { label: lang === "de" ? "Meine" : "Mine", value: true },
+                  { label: lang === "de" ? "Alle" : "All", value: false },
                 ].map((opt) => (
                   <Pressable
                     key={String(opt.value)}
                     onPress={() => { setMine(opt.value); setLoading(true); }}
-                    style={[
-                      styles.filterBtn,
-                      {
-                        backgroundColor: mine === opt.value ? theme.tint : theme.card,
-                        borderColor: mine === opt.value ? theme.tint : theme.cardBorder,
-                      },
-                    ]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: mine === opt.value }}
+                    style={[styles.filterBtn, {
+                      backgroundColor: mine === opt.value ? theme.tint + "22" : "transparent",
+                      borderColor: mine === opt.value ? theme.tint : theme.cardBorder,
+                    }]}
                   >
-                    <Text style={[styles.filterText, { color: mine === opt.value ? "#fff" : theme.textSecondary }]}>
-                      {opt.label}
-                    </Text>
+                    <Text style={[styles.filterText, { color: mine === opt.value ? theme.tint : theme.textSecondary }]}>{opt.label}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -172,24 +190,35 @@ export default function ReportsIndexScreen() {
         }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
         renderItem={({ item }) => {
-          const catLabel = item.category ? t(`report.categories.${item.category}`, lang) : "—";
-          const outcomeLabel = item.outcome ? t(`report.outcomes.${item.outcome}`, lang) : "—";
-          const color = outcomeColor(item.outcome ?? null);
+          const c = item.content;
+          const disposition = c?.outcome.disposition ?? (item.outcome as string | undefined);
+          const category = c?.incident.categories[0];
+          const catLabel = category
+            ? (t(`report.categories.${category}`, lang).startsWith("report.") ? category : t(`report.categories.${category}`, lang))
+            : null;
+          const title = item.missionTitle ?? c?.title ?? catLabel ?? t("report.v2.noTitle", lang);
+          const meta = [
+            disposition ? t(`report.v2.dispositions.${disposition}`, lang) : null,
+            c?.incident.location ?? item.location ?? null,
+            item.missionTitle && catLabel ? catLabel : null,
+          ].filter(Boolean).join(" · ");
+          const color = outcomeColor(disposition ?? null);
           return (
             <Pressable
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 router.push(`/report/${item.id}`);
               }}
+              accessibilityRole="button"
               style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
             >
               <View style={styles.cardTop}>
                 <View style={[styles.outcomeIndicator, { backgroundColor: color + "20", borderColor: color + "40" }]}>
                   <Ionicons
                     name={
-                      item.outcome === "ambulance_112" || item.outcome === "hospital"
+                      disposition === "ambulance_112" || disposition === "hospital"
                         ? "warning"
-                        : item.outcome === "back_to_class"
+                        : disposition === "back_to_class"
                           ? "checkmark-circle"
                           : "arrow-forward-circle"
                     }
@@ -199,12 +228,11 @@ export default function ReportsIndexScreen() {
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
-                    {catLabel}
+                    {title}
                   </Text>
-                  <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>
-                    {outcomeLabel}
-                    {item.location ? ` · ${item.location}` : ""}
-                  </Text>
+                  {!!meta && (
+                    <Text style={[styles.cardMeta, { color: theme.textSecondary }]} numberOfLines={1}>{meta}</Text>
+                  )}
                 </View>
                 <View style={[
                   styles.statusPill,
@@ -214,7 +242,9 @@ export default function ReportsIndexScreen() {
                     styles.statusPillText,
                     { color: item.status === "submitted" ? "#22C55E" : theme.tint }
                   ]}>
-                    {t(`report.${item.status}`, lang)}
+                    {item.status === "submitted"
+                      ? t(item.archivedAt ? "report.v2.archived" : "report.v2.completed", lang)
+                      : t(item.documentationRequired ? "report.v2.incomplete" : "report.draft", lang)}
                   </Text>
                 </View>
               </View>
@@ -223,6 +253,7 @@ export default function ReportsIndexScreen() {
                   day: "2-digit", month: "2-digit", year: "numeric",
                 })}
                 {item.missionId ? (lang === "de" ? " · Einsatz" : " · Mission") : ` · ${t("report.noMission", lang)}`}
+                {item.status === "draft" && item.documentationRequired ? ` · ${lang === "de" ? "geschützt" : "protected"}` : ""}
               </Text>
             </Pressable>
           );
