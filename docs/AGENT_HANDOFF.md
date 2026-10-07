@@ -12,7 +12,8 @@ scripts, static-build secret scan) · 4 mission-accept race · 5 response-conten
 - Milestone 0 (workspace) DONE.
 - Milestone 1 (patient-info response leak) DONE — at-rest encryption deferred.
 - Milestone 2 (role escalation) DONE.
-- Next: Milestone 3 (verify gates: 3A deps, 3B compliance scripts, 3C static-build secret scan).
+- Milestone 3A (dependency advisories) DONE.
+- Next: Milestone 3B (compliance scripts), then 3C (static-build secret scan).
 
 ## Repository
 
@@ -34,7 +35,7 @@ Worktree: `~/dev/personal/SchulSaniApp-audit-fixes` (main checkout `~/dev/person
 
 ## Last Completed Milestone
 
-Milestone 2 — role escalation (permission-subset rule).
+Milestone 3A — dependency advisories (see `docs/handoffs/AUDIT_STABILIZATION_LOG.md` for details).
 
 ## Changes Made
 
@@ -50,6 +51,11 @@ Milestone 2 — role escalation (permission-subset rule).
 - `artifacts/api-server/src/routes/users.ts`: hard-coded `allowedTargetRoles`/`canModifyTarget` removed.
 - `artifacts/api-server/src/routes/users.roleEscalation.http.test.ts` (new, real DB, two schools with different catalogs).
 - `artifacts/api-server/src/routes/users.approve.test.ts`: mock now serves `permissionsForRole`; fixtures use full admin perms.
+
+- Deps (3A): `artifacts/api-server/package.json` (compression ^1.8.2, nodemailer ^10.0.15, no @types/nodemailer),
+  `pnpm-workspace.yaml` overrides (proxy-addr, compression, undici, brace-expansion, shell-quote, source-map-js),
+  `scripts/check_audit.mjs` (4 dated exceptions + `reviewBy` enforcement), `.github/workflows/ci.yml` (audit job runs check_audit),
+  `src/services/mailer.ts` (nodemailer 10 `Mail` type).
 
 ## Security Decisions
 
@@ -75,6 +81,11 @@ Milestone 2 — role escalation (permission-subset rule).
     — an account with only `users.approve` can no longer activate anyone. With the default catalog only owner/admin hold `users.approve`, so no practical change.
 - Client (`app/settings.tsx`) still lists all roles; disallowed choices get a 403 from the server. UX follow-up only.
 
+- Audit exceptions (no fix exists): node-forge, braces, sprintf-js (build/test tooling only) until 2027-01-31;
+  decode-uri-component (in app bundle via react-navigation → query-string@7; fix is ESM-only and would break
+  `require()`) until 2026-12-31. Not added to `pnpm-workspace.yaml` `auditConfig.ignoreGhsas`, so they stay visible in
+  `pnpm audit`; the gate is `check_audit`.
+
 ## Database / Migration State
 
 No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres 17, user `viktorgnjatic`, no password) has all 28 existing migrations applied.
@@ -93,15 +104,16 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 | typecheck | PASS |
 | API tests | PASS 377/377 |
 | verify | NOT RUN (audit: FAIL 5/9) |
-| dependency audit | NOT RUN (audit: FAIL) |
+| dependency audit | PASS (`node scripts/check_audit.mjs`; 4 dated exceptions) |
 | secret scan | NOT RUN (audit: FAIL) |
 | compliance checks | NOT RUN (audit: FAIL) |
-| build | NOT RUN |
+| build | backend PASS (`pnpm --filter @workspace/api-server run build`); web export NOT RUN |
 
 ## Known Problems
 
 - Mission patient info/notes plaintext at rest (deferred, see Security Decisions).
-- H2 advisories, red verify, M1–M5, L1–L7 still open.
+- One unidentified intermittent API-test failure seen once in 12 full runs (didn't reproduce); watch for it.
+- Red verify (3B/3C), M1–M5, L1–L7 still open.
 
 ## Important Things NOT To Change
 
@@ -112,7 +124,7 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 
 ## Next Exact Action
 
-Run `pnpm audit --prod --json` from the repo root, then bump `compression` (→1.8.2), `express` (patch, for `proxy-addr` ≥ 2.0.8) and evaluate `nodemailer` 9→10 in `artifacts/api-server/package.json`; re-run typecheck + API tests + `node scripts/check_audit.mjs`.
+Run `node scripts/check_legal_links.mjs`, `node scripts/check_dsfa_measures.mjs`, `node scripts/check_identity_consistency.mjs` individually, read each script to see what it is meant to verify, and fix stale paths/assumptions without weakening them.
 
 ## Resume Commands
 

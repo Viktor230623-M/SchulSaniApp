@@ -105,3 +105,38 @@ Commit `591db18 fix(auth): rollenvergabe nur innerhalb der eigenen rechte`.
 ### Remaining
 
 Behaviour deltas need owner sign-off (see AGENT_HANDOFF Security Decisions). Milestone 3 (gates).
+
+## Milestone 3A — Dependency advisories (H2)
+
+### Completed
+
+- `pnpm audit --prod` before: 27 (2 critical, 15 high). After: only 4 documented, unfixable (2 high, 2 moderate) + 2 pre-existing ignored image-size GHSAs.
+- Backend: `compression` 1.8.1→1.8.2 (patch), `proxy-addr` 2.0.7→2.0.8 via override (patch; express range already `^2.0.7`),
+  `nodemailer` 9.1.1→10.0.15 (**major**: only breaking change is Node ≥ 20; installer and CI use Node 24; ships own
+  types → removed `@types/nodemailer`, `mailer.ts` now types the transporter as `Mail`).
+- App tooling (all via `expo` → `@expo/cli`), within-major overrides in `pnpm-workspace.yaml` (existing pattern):
+  undici 6.28.1, brace-expansion 1.1.21/2.1.7/5.0.12, shell-quote 1.11.0, source-map-js 1.2.2.
+- Unfixable (no patched version published / fix is ESM-only): node-forge GHSA-86w9-cpqp-85rv, braces GHSA-vfj7-8cjw-p6xm,
+  sprintf-js GHSA-hp3w-g68c-fv3c, decode-uri-component GHSA-vcc3-ghjq-m6fr → documented in `scripts/check_audit.mjs`
+  with reason and `reviewBy` date; `check_audit` now fails once a `reviewBy` passes.
+- CI `audit` job now runs `node scripts/check_audit.mjs` (same gate as verify; stricter: all severities) instead of
+  `pnpm audit --audit-level high`, which would have stayed red on the two unfixable highs.
+
+### Files Changed
+
+`artifacts/api-server/package.json`, `artifacts/api-server/src/services/mailer.ts`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`,
+`scripts/check_audit.mjs`, `.github/workflows/ci.yml`.
+
+### Tests
+
+- `node scripts/check_audit.mjs` PASS; `pnpm run typecheck` PASS; `pnpm --filter @workspace/api-server run build` PASS;
+  API suite 377/377 PASS (12 runs: 11 clean, 1 unidentified intermittent failure that didn't reproduce in 11 reruns).
+- nodemailer 10 smoke: `sendMail` with the app's exact field set over `streamTransport` → OK.
+
+### Result
+
+Commit `1918e6e chore(deps): sicherheitsmeldungen der abhaengigkeiten beheben`.
+
+### Remaining
+
+Real SMTP send with nodemailer 10 not exercised (no SMTP sink run). image-size now has 2.0.3+, still blocked by Expo 1.x API (pre-existing ignore). 3B, 3C.
