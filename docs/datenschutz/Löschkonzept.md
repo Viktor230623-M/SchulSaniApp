@@ -79,8 +79,10 @@ console-Logs („[retention] \<table\>: N gelöscht/anonymisiert").
 1. Die Aufteilung der Entwürfe (oben 1a) ändert die Anlage zum AVV. Sie muss den Schulen vor Auslieferung mitgeteilt
    werden (Owner).
 2. Anlage 3 und Anlage 1 nennen für eingereichte Protokolle „konfigurierbar je Schule“ und „vor Löschung Export an
-   die Schule“. Im Code ist die Frist fest (5 Jahre) und es gibt keinen automatischen Export vor der Löschung, nur den
-   manuellen Export. Die Formulierung muss an die Umsetzung angepasst oder die Funktion nachgerüstet werden.
+   die Schule“. Umgesetzt ist: Die Schule wählt ein Export-Intervall (`jobs/exports.ts`); nach bestätigtem Download
+   eines Export-Bündels werden die enthaltenen eingereichten Protokolle auf dem Server gelöscht (`routes/exports.ts`).
+   Unabhängig davon löscht der Retention-Job nach 5 Jahren, auch wenn nie exportiert wurde. „Vor Löschung Export“ gilt
+   also nur, wenn die Schule exportiert. Die Formulierung sollte das klarstellen.
 3. Die Recherche belegt eine Mindestfrist von 5 Jahren. Ob Landesschulrecht oder die Schule selbst eine längere
    Aufbewahrung verlangen, ist nicht geprüft; die automatische Löschung nach Ablauf ist eine vertragliche Zusage und
    sollte juristisch bestätigt werden.
