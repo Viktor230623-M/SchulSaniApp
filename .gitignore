@@ -56,6 +56,9 @@ artifacts/api-server/logs/
 artifacts/logs/
 artifacts/paramedic-app/dist.bak-*
 artifacts/paramedic-app/dist-e2e/
+# Ausgabe von artifacts/paramedic-app/scripts/build.js (native Manifeste + Bundles);
+# wird bei jedem Build neu erzeugt, kein Deploy-Pfad liest sie aus Git.
+artifacts/paramedic-app/static-build/
 artifacts/api-server/auth-providers.json.bak
 
 # Interne Notizen und Planungsunterlagen
