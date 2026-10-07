@@ -174,7 +174,8 @@ Transport-/Speicherverschlüsselung).
 | Datensatz | Frist | Automatisiert |
 |---|---|---|
 | Eingereichte Einsatzprotokolle | konfigurierbar, Standard gemäß Schulvorgabe; vor Löschung Export an die Schule | Ja (Job) |
-| Protokoll-Entwürfe | kürzere Frist (z. B. 90 Tage ohne Bearbeitung) | Ja (Job) |
+| Protokoll-Entwürfe ohne Ereignisbezug | 30 Tage nach letzter Änderung | Ja (Job) |
+| Protokoll-Entwürfe mit Ereignisbezug (Erste-Hilfe-Fall) | wie eingereichte Einsatzprotokolle (Fassung V2 (Entscheidung D1), vor Auslieferung mit den Schulen abzustimmen) | Ja (Job) |
 | Zugriffs-/Rollen-/Profil-Protokolle | 12 Monate | Ja (Job) |
 | Abgelaufene Sitzungen / veraltete Tokens | unverzüglich bzw. kurze Frist | Ja |
 
