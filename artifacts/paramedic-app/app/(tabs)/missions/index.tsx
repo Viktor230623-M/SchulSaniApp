@@ -26,6 +26,7 @@ import { t } from "@/constants/i18n";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
 import type { AppLanguage, Mission, MissionPriority, MissionStatus } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
+import { useTabAllowed } from "@/hooks/useTabAllowed";
 import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
 import { localized } from "@/utils/localize";
@@ -383,6 +384,7 @@ export default function MissionsScreen() {
 
   const canCreate = has("missions.create");
   const canViewAllMissions = has("missions.view_all");
+  const canOpenReports = useTabAllowed("reports");
 
   useEffect(() => { load(); }, []);
 
@@ -420,6 +422,7 @@ export default function MissionsScreen() {
         options={{
           headerRight: () => (
             <View style={styles.headerBtns}>
+              {canOpenReports && (
               <HeaderIconButton
                 testID="missions-doc-btn"
                 onPress={() => {
@@ -430,6 +433,7 @@ export default function MissionsScreen() {
               >
                 <Ionicons name="document-text-outline" size={20} color={theme.tint} />
               </HeaderIconButton>
+              )}
               {canCreate && (
                 <HeaderIconButton
                   onPress={() => {
@@ -475,6 +479,7 @@ export default function MissionsScreen() {
               }
               actions={
                 <>
+                {canOpenReports && (
                 <Pressable
                   testID="missions-doc-btn"
                   onPress={() => {
@@ -488,6 +493,7 @@ export default function MissionsScreen() {
                 >
                   <Ionicons name="document-text-outline" size={20} color={theme.tint} />
                 </Pressable>
+                )}
                 {canCreate && (
                   <Pressable
                     onPress={() => {

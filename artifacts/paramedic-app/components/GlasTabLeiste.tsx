@@ -39,6 +39,7 @@ interface TabOptionen {
   title?: string | undefined;
   tabBarLabel?: unknown;
   tabBarAccessibilityLabel?: string | undefined;
+  tabBarItemStyle?: unknown;
   tabBarIcon?: ((props: { color: string; focused: boolean; size: number }) => React.ReactNode) | undefined;
 }
 
@@ -91,11 +92,16 @@ export function GlasTabLeiste({
   const insets = useSafeAreaInsets();
   const { width: fensterBreite } = useWindowDimensions();
   const dunkel = istDunklesThema(theme.background);
+  // expo-router setzt fuer `href: null` display:none; ohne diesen Filter
+  // zeigte die Leiste auch Tabs, fuer die die Rechte fehlen.
+  const routen = state.routes.filter(
+    (r) => (descriptors[r.key]?.options.tabBarItemStyle as { display?: string } | undefined)?.display !== "none",
+  );
   // Textbreite pro Tab: Fenster minus Seitenraender und Pille-Innenabstand,
   // geteilt durch die Tabs, minus Feld-Padding. 2px Extra-Puffer: schon ein
   // Pixel Ueberlauf schaltet die Ellipse ein.
   const textBreiteProTab =
-    (fensterBreite - SEITENRAND * 2 - 6) / Math.max(state.routes.length, 1) - 4 - 2;
+    (fensterBreite - SEITENRAND * 2 - 6) / Math.max(routen.length, 1) - 4 - 2;
 
   return (
     <View
@@ -110,7 +116,7 @@ export function GlasTabLeiste({
         style={styles.hauptPille}
         innerStyle={styles.pilleInnen}
       >
-        {state.routes.map((route) => (
+        {routen.map((route) => (
           <Feld
             key={route.key}
             route={route}
