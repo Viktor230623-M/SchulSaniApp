@@ -8,6 +8,7 @@ import { validate } from "../middlewares/validate";
 import { addDismissal, getDismissedFor, removeDismissal } from "../data/dismissals";
 import { notifyOnDutyUsers, notifyUser } from "../services/notifications";
 import { translateToLanguages } from "../services/translator";
+import { serializeMission } from "../lib/missionSerialization";
 
 
 async function logMissionAction(
@@ -38,7 +39,6 @@ const router = Router();
 
 router.get("/", requireAuth, async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
-  const _canSeePatient = (req.user!.permissions ?? []).includes("reports.see_patient_info");
 
   // Auto-archive pending/accepted missions from previous calendar days
   const todayStart = new Date();
@@ -53,7 +53,7 @@ router.get("/", requireAuth, async (req: AuthRequest, res) => {
   const dismissed = await getDismissedFor(req.user!.userId, schoolId);
   const visible = all
     .filter((m) => m.status !== "rejected" && m.status !== "archived" && !dismissed.has(m.id))
-    .map((m) => _canSeePatient ? m : { ...m, patientInfo: undefined });
+    .map((m) => serializeMission(m, req.user!.permissions));
   res.json(visible);
 });
 
@@ -63,7 +63,7 @@ const missionCreateBody = z.object({
   location: z.string().min(1).max(200),
   priority: z.string().optional(),
   scheduledFor: z.string().refine((s) => !Number.isNaN(new Date(s).getTime()), "scheduledFor muss ein gueltiges Datum sein").optional(),
-  patientInfo: z.unknown().optional(),
+  patientInfo: z.string().trim().max(500).nullable().optional(),
 });
 
 router.post("/", requireAuth, requirePermission("missions.create"), validate({ body: missionCreateBody }), async (req: AuthRequest, res) => {
@@ -81,11 +81,11 @@ router.post("/", requireAuth, requirePermission("missions.create"), validate({ b
     requestedBy: req.user!.userId,
     schoolId,
     scheduledFor: parsedScheduledFor ?? new Date(Date.now() + 30 * 60000),
-    patientInfo: patientInfo ?? null,
+    patientInfo: patientInfo || null,
     assignedParamedicId: null,
     notes: null,
   };
-  await db.insert(missionsTable).values(m);
+  const [created] = await db.insert(missionsTable).values(m).returning();
 
   // Uebersetzung ist Beiwerk: Der Einsatz darf nicht auf den MT-Dienst warten.
   // Fehler und Zeitueberschreitungen (3 s) landen im Nichts, die Antwort kommt
@@ -107,7 +107,7 @@ router.post("/", requireAuth, requirePermission("missions.create"), validate({ b
     relatedId: m.id,
   }).catch(console.error);
 
-  res.status(201).json(m);
+  res.status(201).json(serializeMission(created!, req.user!.permissions));
 });
 
 router.post("/:id/accept", requireAuth, async (req: AuthRequest, res) => {
@@ -127,7 +127,7 @@ router.post("/:id/accept", requireAuth, async (req: AuthRequest, res) => {
 
   logMissionAction(req.user!.userId, m.id, m.title, "accepted", schoolId).catch(console.error);
 
-  res.json(m);
+  res.json(serializeMission(m, req.user!.permissions));
 });
 
 router.post("/:id/dismiss", requireAuth, async (req: AuthRequest, res) => {
@@ -150,11 +150,11 @@ router.post("/:id/undismiss", requireAuth, async (req: AuthRequest, res) => {
   res.json({ success: true, missionId });
 });
 
-router.post("/:id/reject", requireAuth, requirePermission("missions.moderate"), async (req, res) => {
+router.post("/:id/reject", requireAuth, requirePermission("missions.moderate"), async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
   const [m] = await db.update(missionsTable).set({ status: "rejected" }).where(and(eq(missionsTable.id, req.params.id as string), eq(missionsTable.schoolId, schoolId))).returning();
   if (!m) { res.status(404).json({ error: "Not found" }); return; }
-  res.json(m);
+  res.json(serializeMission(m, req.user!.permissions));
 });
 
 router.post("/:id/complete", requireAuth, async (req: AuthRequest, res) => {
@@ -190,7 +190,7 @@ router.post("/:id/complete", requireAuth, async (req: AuthRequest, res) => {
     logMissionAction(m.assignedParamedicId, m.id, m.title, "completed", schoolId).catch(console.error);
   }
 
-  res.json(m);
+  res.json(serializeMission(m, req.user!.permissions));
 });
 
 export default router;
