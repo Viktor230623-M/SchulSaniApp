@@ -31,7 +31,7 @@ Grounded in `INCIDENT_REPORT_RESEARCH.md`. Mission and report are separate conce
 | `documentation_required`, `documentation_required_at` | the report documents a real first-aid event and is a protected record (§8); never reset | **new** (S4) |
 | `archived_at`, `archived_by` | archive flag; archived reports are read-only and hidden from default lists | **new** |
 | `incident_at` | event time (needed for retention/export period) | — |
-| `location` | **no longer written** by V2 clients (data minimisation; it is inside the ciphertext) | write stopped |
+| `location` | V2 clients put the place inside the ciphertext and stop sending it as metadata. The server still stores plaintext `location` from older app versions (they keep it only there; dropping it would lose a mandatory DGUV field). Accepting it ends in S8 once those versions are no longer supported. | V2 client write stopped |
 | `content_encrypted`, `content_key_version` | ciphertext of the content payload | — |
 | `created_at`, `updated_at`, `submitted_at` | system timestamps | — |
 
@@ -230,7 +230,7 @@ event. The UI word "Entwurf" describes editing state; it says nothing about rete
 | Kind | What it is | Retention |
 |---|---|---|
 | **A. Disposable draft** | Input not (yet) tied to a real event: a device-local draft (`incidentDraftStore`), or a server draft with `documentation_required = false`. | Device: deleted on logout (unchanged). Server: deleted 30 days after the last change (unchanged contract value). |
-| **B. Documentation record** | A report about a first-aid event that actually happened. `documentation_required = true`, status `draft` or `submitted`. | Same rule as completed reports: kept until 5 years after the end of the year of the event (`incident_at`, fallback `created_at`), then deleted. The 30-day rule never applies. |
+| **B. Documentation record** | A report about a first-aid event that actually happened. `documentation_required = true`, status `draft` or `submitted`. | Same rule as completed reports: kept until 5 years after the end of the year it was recorded (`created_at`, "Erfassungsjahr" as in the Löschkonzept), then deleted. The 30-day rule never applies. |
 
 ### When a report becomes a documentation record
 
@@ -260,9 +260,12 @@ follow the 5-year rule (from `requested_at`). Missions closed as "Keine Hilfe n�
 - Einsätze/Berichte show "Bericht fehlt" / "Unvollständig" to the responder until a linked report is completed.
 - Verwaltung → Schule lists protected drafts older than 7 days for `reports.read_all` (age, author, mission), so Leitung
   can have them completed.
-- A protected draft created by mistake can be discarded only by `reports.read_all`, with a mandatory reason. The row is
-  deleted; an audit entry (report id, mission id, actor, reason, time; no content) is kept for 12 months like the other
-  change logs. Authors can still discard their own unprotected drafts.
+- A protected draft created by mistake can be discarded only by `reports.read_all`, with a mandatory reason
+  (`POST /incident-reports/:id/discard {reason}`). The row is deleted; an audit entry in `report_discard_log` (report id,
+  mission id, actor, reason, time; no content) is kept for 12 months like the other change logs. Authors (with
+  `reports.write`) can discard their own unprotected drafts without a reason.
+- Database invariants: a completed report always has `documentation_required = true`; only completed reports can be
+  archived (check constraints in `0030`).
 
 ### Contract
 
