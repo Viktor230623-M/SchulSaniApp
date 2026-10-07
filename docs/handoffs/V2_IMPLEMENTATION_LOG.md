@@ -12,3 +12,19 @@ Append-only milestone history for `feat/v2-simplification`. Newest entry last.
 - Wrote the six product documents under `docs/product/`.
 - Open decisions D1–D5 recorded in the roadmap.
 - Next: S0 `lib/domain`.
+
+## M1 — S0 foundation (2026-10-07)
+
+- `lib/domain` package with permission catalog, capability areas/levels, role templates, Report V2 schema,
+  V1 conversion and completion check; 25 unit tests; wired into verify.
+
+## M2 — S1 role system V2 (2026-10-07)
+
+- Migration `0028_rollen_v2`: role enum → text, owner flag, role active/template columns, per-tenant role
+  materialization, implicit access made explicit, templates inserted, owners moved to `leitung` + flag.
+- Upgrade harness in `lib/db/test` (fresh / seeded V1 / unseeded V1), mutation-checked.
+- Server: tenant-only roles, lazy templates, owner-aware grant rules, role disable/delete-with-reassign,
+  ownership transfer, roster candidates by permission; new permissions enforced.
+- Bug fixed on the way: the lockout guard counted holders of the same role key in other tenants.
+- Client: no role-name checks left in screens; demo data on V2 templates.
+- verify green: 454 API + 25 domain + 3 migration tests.

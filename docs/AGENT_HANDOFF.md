@@ -9,7 +9,7 @@ auditability and data protection. Specification: `docs/product/*.md` (start with
 
 ## Current Phase
 
-Phase 0 (analysis + V2 spec) **complete**. Next: S0 foundation (`lib/domain` package).
+S0 (domain package) and S1 (role system V2) **complete**. Next: S2 navigation.
 
 ## Repository / Worktree
 
@@ -31,18 +31,29 @@ See `git log --oneline f2bf4c5..HEAD`. Working tree clean after each milestone c
 
 ## Last Completed Milestone
 
-V2 product specification: research, feature matrix, role system, incident report, simplification
-architecture, roadmap.
+S1 role system V2: tenant roles, owner flag, templates, capability catalog, grant rules, migration 0028 with upgrade tests. `pnpm run verify` green.
 
 ## Changes Made
 
-- `docs/product/INCIDENT_REPORT_RESEARCH.md`
-- `docs/product/FEATURE_SIMPLIFICATION_MATRIX.md`
-- `docs/product/ROLE_SYSTEM_V2.md`
-- `docs/product/INCIDENT_REPORT_V2.md`
-- `docs/product/SCHULSANIAPP_V2_SIMPLIFICATION.md`
-- `docs/product/V2_IMPLEMENTATION_ROADMAP.md`
-- `docs/handoffs/V2_IMPLEMENTATION_LOG.md`
+- Phase 0 docs: `docs/product/*.md` (6 documents), this handoff, `docs/handoffs/V2_IMPLEMENTATION_LOG.md`.
+- S0: `lib/domain` (`@workspace/domain`): `permissions.ts` (catalog), `capabilities.ts` (areas/levels/templates),
+  `incidentReport.ts` (Report V2 schema, `fromV1`, `validateForCompletion`), unit tests; wired into server, client,
+  root `tsconfig.json`, `scripts/verify.sh`.
+- S1 database: `lib/db/src/schema/index.ts` (`users.role` text, `users.is_owner`, `roles.is_active`,
+  `roles.template_key`, enum `user_role` dropped); `lib/db/drizzle/0028_rollen_v2.sql` (structural + data
+  migration); `lib/db/test/*` upgrade harness + tests (fresh, seeded V1, unseeded V1); `lib/db` vitest in verify.
+- S1 server: `lib/permissions.ts` re-exports the domain catalog; `lib/rolePermissions.ts` (tenant-only rows,
+  lazy `ensureTenantRoles`, `permissionsForUser`, owner-aware lockout guard, `assertOwnerRemains`,
+  `findTenantRole`; fixed: lockout guard counted holders of other tenants); `lib/roleAssignment.ts`
+  (`withinAuthority`, `checkAssignRole`, `canManageAccount`); `middlewares/auth.ts` (`isOwner` live from DB);
+  `routes/roles.ts` rewritten (catalog, create from template/copy, disable/enable, delete with reassignment);
+  `routes/users.ts` (tenant role validation, `POST /users/:id/owner`); `routes/auth.ts` (bootstrap = `leitung` +
+  owner, group mapping only to active tenant roles); `routes/roster.ts` (`GET /roster/candidates`);
+  enforcement of `missions.respond`, `reports.write`, `privacy.manage`; `notifications.view_all` removed.
+- S1 tests: `routes/roles.v2.http.test.ts` (19), `lib/rolePermissions.db.test.ts` (5), V2 permission fixture
+  `lib/permissionMatrix.fixture.ts` (+ `seedV2Roles`), existing suites moved to post-migration roles.
+- S1 client: `UserRole = string`, `isOwner`, `RoleInfo` V2 fields, LOA create by permission, roster candidates,
+  demo data on V2 templates. Installer/e2e: first account = `leitung` + owner.
 
 ## Architecture Decisions
 
@@ -63,18 +74,26 @@ verify gates.
 
 ## Database / Migration State
 
-No migrations added yet. Latest: `0027_incident_addenda`. Local throwaway DB: `schulsani_v2`
-(Homebrew Postgres 17, user `viktorgnjatic`, no password), migrated fresh to 0027.
+Latest migration: `0028_rollen_v2` (structural + data). Tested fresh and as upgrade from 0027 with V1 data
+(`lib/db/test/0028_rollen_v2.test.ts`; creates throwaway DBs `<db>_<label>_<pid>_<ts>` and drops them).
+Local DB `schulsani_v2` migrated to 0028. Global role rows (`school_id IS NULL`) remain but are no longer read
+(removal planned in S8). Forward-only: code before 0028 cannot read V2 role keys.
 
 ## Tests Run
 
-Baseline on this branch before any change: `vitest run` (api-server) → **400/400 PASS** on
-`schulsani_v2`.
+- `lib/domain`: 25/25. `lib/db` migration tests: 3/3 (mutation-checked).
+- API suite: 454/454 (was 400 at baseline; new: roles V2, tenant role DB tests, matrix rewritten for V2).
+- `INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_v2 pnpm run verify` → **VERIFY OK**.
 
 ## Verification Status
 
-Baseline only (`pnpm run verify` was green at `f2bf4c5` per the stabilization handoff; not re-run for a
-docs-only change).
+| Gate | Status |
+|---|---|
+| typecheck (all workspaces) | PASS |
+| domain tests | PASS 25/25 |
+| migration tests (fresh + upgrade) | PASS 3/3 |
+| API suite | PASS 454/454 |
+| verify | PASS |
 
 ## Known Problems
 
@@ -97,12 +116,12 @@ D1–D5 in `docs/product/V2_IMPLEMENTATION_ROADMAP.md` → "Open decisions".
 
 ## Next Exact Action
 
-Create `lib/domain` (`package.json` name `@workspace/domain`, `exports: ./src/index.ts`, tsconfig like
-`lib/api-zod`, vitest dev dependency) with `src/permissions.ts` (catalog moved from
-`artifacts/api-server/src/lib/permissions.ts`), `src/capabilities.ts` (areas, levels, templates,
-`levelFor()`), `src/incidentReport.ts` (types, `fromV1`, `validateForCompletion`) and tests; add the
-package to root `tsconfig.json` references and to `scripts/verify.sh`; make the server import the
-catalog from it; run `pnpm run typecheck` and the API suite.
+S2 navigation: in `artifacts/paramedic-app/app/(tabs)/_layout.tsx` replace the five fixed tabs with
+Einsätze / Berichte / Dienst / Neuigkeiten / Verwaltung, visible by permission (see
+`docs/product/SCHULSANIAPP_V2_SIMPLIFICATION.md` §2): move `report/index.tsx` into a `(tabs)/reports` tab,
+merge `(tabs)/loa` into `(tabs)/duty` as a section, put notifications behind a bell in the news header, add
+`(tabs)/admin/index.tsx` as the Verwaltung hub linking to members/roles/exports/crypto/privacy/statistics;
+then `pnpm --filter @workspace/paramedic-app run typecheck` and a web export build.
 
 ## Resume Commands
 
