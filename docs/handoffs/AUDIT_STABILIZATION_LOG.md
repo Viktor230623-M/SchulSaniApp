@@ -284,3 +284,34 @@ Commit `d5376c9 test(auth): antwortinhalte sensibler lese-endpunkte pruefen`.
 ### Remaining
 
 Optional medium findings (M1 `/auth/params` enumeration, M3 LOA self-approval), healthz (L1), final validation + report.
+
+## Milestone 6 — Medium: `/auth/params` account enumeration (M1)
+
+### Completed
+
+- Verified: unknown identifiers got fresh random `saltLogin`/`saltEnc` per call; existing accounts stable → two calls revealed existence.
+  Existing accounts without keypair also got a random `saltEnc` per call.
+- Fix (`routes/auth.ts`): replacement salts = first 16 bytes of `HMAC-SHA256(HMAC(JWT_SECRET, "auth-params-ersatzsalz-v1"), kind\0schoolId\0provider\0lower(identifier))`,
+  base64 (same format as real client-generated salts). Unknown identifiers now report `hasKeypair: true` (the common case for real accounts).
+  Real accounts unchanged (real `saltLogin`, real `saltEnc` + `hasKeypair: true` if a keypair exists) → login unaffected.
+- Client check: the app only reads `saltLogin` from `/auth/params` (keypair state comes from authenticated `/crypto/key`), so
+  `hasKeypair` for unknown identifiers affects no client version (unknown users cannot log in).
+- Residual signal (documented, not fixed): an existing account **without** a keypair still answers `hasKeypair: false`.
+  Changing that for real accounts could affect older clients; `authLimiter` (5/min) still throttles probing.
+- Rotating `JWT_SECRET` changes the replacement salts (harmless: they are only stable per secret).
+
+### Files Changed
+
+`artifacts/api-server/src/routes/auth.ts`, `artifacts/api-server/src/routes/auth.params.http.test.ts` (new, 5 real-DB tests).
+
+### Tests
+
+New tests: 3/5 FAIL on old code, 5/5 PASS now. Full API suite **395/395 PASS**; typecheck PASS.
+
+### Result
+
+Commit `0bdcbba fix(auth): /auth/params verraet keine konten mehr`.
+
+### Remaining
+
+M3 LOA self-approval, L1 healthz, final validation.

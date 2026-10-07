@@ -17,7 +17,8 @@ scripts, static-build secret scan) · 4 mission-accept race · 5 response-conten
 - Milestone 3C (static-build untracked) DONE. Milestone 3 FINAL: `pnpm run verify` GREEN.
 - Milestone 4 (mission accept race) DONE.
 - Milestone 5 (response-content tests) DONE.
-- Next: optional medium findings (M1 `/auth/params` enumeration first), then final validation + report.
+- Milestone 6 (medium M1 `/auth/params` enumeration) DONE.
+- Next: medium M3 (LOA self-approval), then final validation + report.
 
 ## Repository
 
@@ -39,7 +40,7 @@ Worktree: `~/dev/personal/SchulSaniApp-audit-fixes` (main checkout `~/dev/person
 
 ## Last Completed Milestone
 
-Milestone 5 — response-content tests (see `docs/handoffs/AUDIT_STABILIZATION_LOG.md`).
+Milestone 6 — `/auth/params` enumeration fix (see `docs/handoffs/AUDIT_STABILIZATION_LOG.md`).
 
 ## Changes Made
 
@@ -71,6 +72,8 @@ Milestone 5 — response-content tests (see `docs/handoffs/AUDIT_STABILIZATION_L
 
 - Tests (M5): `artifacts/api-server/src/routes/responseContent.http.test.ts` (LOA, news, roles, users body content).
 
+- Auth (M6): `routes/auth.ts` `/params` deterministic HMAC replacement salts; `src/routes/auth.params.http.test.ts`.
+
 ## Security Decisions
 
 - `notes` (completion notes) is treated as patient data: same permission as `patientInfo`. The client
@@ -100,6 +103,9 @@ Milestone 5 — response-content tests (see `docs/handoffs/AUDIT_STABILIZATION_L
   `require()`) until 2026-12-31. Not added to `pnpm-workspace.yaml` `auditConfig.ignoreGhsas`, so they stay visible in
   `pnpm audit`; the gate is `check_audit`.
 
+- `/auth/params`: replacement salts derived from `JWT_SECRET`; unknown identifiers report `hasKeypair: true`.
+  Residual: existing account without keypair → `hasKeypair: false` (kept for client compatibility).
+
 ## Database / Migration State
 
 No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres 17, user `viktorgnjatic`, no password) has all 28 existing migrations applied.
@@ -116,7 +122,7 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 | Gate | Status |
 |---|---|
 | typecheck | PASS |
-| API tests | PASS 390/390 |
+| API tests | PASS 395/395 |
 | verify | PASS (`INTEGRATION_DATABASE_URL=… pnpm run verify` → VERIFY OK, 10 steps) |
 | dependency audit | PASS (`node scripts/check_audit.mjs`; 4 dated exceptions) |
 | secret scan | PASS (`node scripts/check_secrets.mjs`) |
@@ -139,7 +145,7 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 
 ## Next Exact Action
 
-Open `artifacts/api-server/src/routes/auth.ts` (`GET /params`), confirm the unknown-user branch returns fresh random salts, and replace them with salts derived deterministically via HMAC from a server secret + schoolId + normalized identifier; add a test that two calls for an unknown user return identical params.
+Open `artifacts/api-server/src/routes/loa.ts` `POST /:id/approve`: refuse (403) when the request belongs to the actor unless they hold `loa.self_approve`; add a real-DB test.
 
 ## Resume Commands
 
