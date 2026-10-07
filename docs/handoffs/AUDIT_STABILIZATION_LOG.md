@@ -371,3 +371,30 @@ Commits `9d54064 fix(api): healthz ohne require im esm-modul`, `b6ac8fc test(api
 ### Remaining
 
 Final validation (fresh DB, verify, web export), result report.
+
+## Milestone 9 — Final validation and report
+
+### Completed
+
+- New empty DB `schulsani_audit_final`: all 28 migrations applied with `drizzle-kit migrate`.
+- `INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_audit_final pnpm run verify` → VERIFY OK (400/400 API tests).
+  The first attempt failed `check_secrets` on a sample line in this log (my own wording). I reworded the line; no scanner change.
+- Web export: `pnpm exec expo export --platform web --output-dir $TMPDIR/web-export` with the `.env.example` values inline → PASS.
+- Main checkout verified untouched; branch has no upstream; `git ls-remote` shows nothing pushed.
+- Wrote `docs/AUDIT_STABILIZATION_RESULT.md`; rewrote `docs/AGENT_HANDOFF.md` for a zero-context successor.
+
+### Files Changed
+
+`docs/AUDIT_STABILIZATION_RESULT.md` (new), `docs/AGENT_HANDOFF.md`, this log.
+
+### Tests
+
+As above. All gates PASS.
+
+### Result
+
+Phase complete; waiting for owner decisions (role deltas, deletion-page wording, patient-data storage).
+
+### Remaining
+
+See `docs/AUDIT_STABILIZATION_RESULT.md` → Remaining Findings / Deferred Work.

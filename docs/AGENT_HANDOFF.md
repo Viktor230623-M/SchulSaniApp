@@ -2,169 +2,174 @@
 
 ## Current Objective
 
-Audit stabilization phase (security + reliability) driven by the audit report
-`~/dev/personal/SchulSaniApp/docs/PROJECT_HEALTH_CHECK.md` (untracked file in the main checkout only):
-1 mission patient-info leak · 2 role escalation · 3 green `pnpm run verify` (deps, compliance
-scripts, static-build secret scan) · 4 mission-accept race · 5 response-content tests.
+The audit stabilization phase is **complete** and waiting for owner review. The next session should start with the owner's
+decisions (see Next Exact Action), not with new code on this branch.
+
+Background: this phase was driven by the audit report `~/dev/personal/SchulSaniApp/docs/PROJECT_HEALTH_CHECK.md`, an
+**untracked** file that exists only in the main checkout. Read it there. The full result is in
+`docs/AUDIT_STABILIZATION_RESULT.md`, and the milestone history is in `docs/handoffs/AUDIT_STABILIZATION_LOG.md`.
 
 ## Current State
 
-- Milestone 0 (workspace) DONE.
-- Milestone 1 (patient-info response leak) DONE — at-rest encryption deferred.
-- Milestone 2 (role escalation) DONE.
-- Milestone 3A (dependency advisories) DONE.
-- Milestone 3B (compliance scripts) DONE.
-- Milestone 3C (static-build untracked) DONE. Milestone 3 FINAL: `pnpm run verify` GREEN.
-- Milestone 4 (mission accept race) DONE.
-- Milestone 5 (response-content tests) DONE.
-- Milestone 6 (medium M1 `/auth/params` enumeration) DONE.
-- Milestone 7 (medium M3 part: LOA self-approval) DONE.
-- Milestone 8 (L1 `/healthz` in ESM dev) DONE.
-- Next: final validation on a brand-new DB + web export, then `docs/AUDIT_STABILIZATION_RESULT.md`.
+| Milestone | Status |
+|---|---|
+| 0 Workspace setup | DONE |
+| 1 H1 mission patient-info response leak | DONE (at-rest encryption deferred → owner decision) |
+| 2 H3 role escalation (permission-subset rule) | DONE (behaviour deltas → owner confirmation) |
+| 3A H2 dependency advisories | DONE (4 dated exceptions) |
+| 3B compliance scripts | DONE (`konto-loeschen.html` drafted → owner review) |
+| 3C static-build secret scan | DONE |
+| 3 FINAL `pnpm run verify` | GREEN |
+| 4 M5 mission-accept race | DONE |
+| 5 response-content tests | DONE |
+| 6 M1 `/auth/params` enumeration | DONE |
+| 7 M3 (part) LOA self-approval | DONE |
+| 8 L1 `/healthz` in ESM dev | DONE |
+| Final validation + report | DONE |
 
 ## Repository
 
-Worktree: `~/dev/personal/SchulSaniApp-audit-fixes` (main checkout `~/dev/personal/SchulSaniApp` is untouched).
+Worktree: `~/dev/personal/SchulSaniApp-audit-fixes`. The main checkout `~/dev/personal/SchulSaniApp` was not touched.
 
 ## Branch
 
-`fix/audit-security-stabilization`, based on `origin/main@9dec65c`. No upstream configured (intentional).
+`fix/audit-security-stabilization`, based on `origin/main@9dec65c`. No upstream is configured, on purpose, so a bare
+`git push` cannot reach `main`.
 
 ## Git State
 
-- Clean after each milestone commit (check `git status`).
-- Commits this phase: `0591b23` docs(handoff), `419f521` fix(security) patient info, handoff M1,
-  `591db18` fix(auth) role assignment, plus handoff commits (see `git log --oneline 9dec65c..`).
-- Nothing pushed.
-- Main checkout (do not touch): uncommitted `artifacts/paramedic-app/components/GlassSurface.tsx`,
-  untracked `docs/PROJECT_HEALTH_CHECK.md`; unpushed branches `feat/u1-ui-primitives`, `feat/u3-web-perf`
-  (their worktrees are prunable); 18 stale pre-rewrite remote branches. All out of scope.
+- Working tree: clean once the final handoff commit is in. Nothing is staged and there are no untracked files.
+- 25 commits on top of `9dec65c` (`git log --oneline 9dec65c..HEAD`):
+  - Code/test (12): `419f521` patient info · `591db18` role assignment · `1918e6e` deps · `5c1e5cc` deletion page ·
+    `7e3af5e` compliance scripts · `57ffef4` untrack static-build · `4ab318c` atomic accept · `d5376c9` response tests ·
+    `0bdcbba` /auth/params · `bde28f2` LOA self-approve · `9d54064` healthz · `b6ac8fc` healthz test.
+  - Docs/handoff (13): `0591b23` `496b12a` `1135257` `0b851df` `150a600` `cc3492f` `10cc87a` `51cf102` `643fe47` `0edd344`
+    `21fa194` `1476969`, plus the final handoff/report commit.
+- **Nothing pushed.** `git ls-remote --heads origin fix/audit-security-stabilization` → empty.
+- Main checkout (out of scope, untouched): uncommitted `artifacts/paramedic-app/components/GlassSurface.tsx`, untracked
+  `docs/PROJECT_HEALTH_CHECK.md`, unpushed `feat/u1-ui-primitives` (`d7487f7`) and `feat/u3-web-perf` (`94b97d2`). Their
+  worktrees are prunable and were not pruned. There are also 18 stale pre-rewrite remote branches. Do not merge or delete any of these without the owner.
 
 ## Last Completed Milestone
 
-Milestone 8 — `/healthz` fix (see `docs/handoffs/AUDIT_STABILIZATION_LOG.md`).
+Final validation: a brand-new DB `schulsani_audit_final` had all 28 migrations applied and `pnpm run verify` was GREEN on it.
+The web export built, and the backend build plus dev/prod `/healthz` smoke tests passed.
 
 ## Changes Made
 
-- `artifacts/api-server/src/lib/missionSerialization.ts` (new): the only way a mission row leaves
-  the API. Allow-list projection; `patientInfo` + `notes` only with `reports.see_patient_info`; `schoolId` no longer emitted.
-- `artifacts/api-server/src/routes/missions.ts`: GET list, POST create (now `.returning()`), accept,
-  reject, complete all respond via `serializeMission`. `patientInfo` validated `z.string().trim().max(500).nullable().optional()`.
-- `artifacts/api-server/src/routes/missions.http.test.ts` (new): 11 real-DB supertest tests asserting
-  response content per role. Seeds school-scoped roles so results don't depend on global role rows.
-
-- `artifacts/api-server/src/lib/roleAssignment.ts` (new): single policy for role assignment and for
-  which accounts an actor may modify. Used by `/users/:id/role`, `/approve`, `/profile`, `DELETE /users/:id`.
-- `artifacts/api-server/src/routes/users.ts`: hard-coded `allowedTargetRoles`/`canModifyTarget` removed.
-- `artifacts/api-server/src/routes/users.roleEscalation.http.test.ts` (new, real DB, two schools with different catalogs).
-- `artifacts/api-server/src/routes/users.approve.test.ts`: mock now serves `permissionsForRole`; fixtures use full admin perms.
-
-- Deps (3A): `artifacts/api-server/package.json` (compression ^1.8.2, nodemailer ^10.0.15, no @types/nodemailer),
-  `pnpm-workspace.yaml` overrides (proxy-addr, compression, undici, brace-expansion, shell-quote, source-map-js),
-  `scripts/check_audit.mjs` (4 dated exceptions + `reviewBy` enforcement), `.github/workflows/ci.yml` (audit job runs check_audit),
-  `src/services/mailer.ts` (nodemailer 10 `Mail` type).
-
-- Compliance (3B): `landing-site/konto-loeschen.html` (new, **draft wording — operator review before deploy**) + `.gitignore`
-  exception; `scripts/check_dsfa_measures.mjs` (path + no crash); `scripts/check_identity_consistency.mjs` (local-only AVV,
-  broader drift scan); `scripts/compliance-checks.test.mjs` (self-test, wired into `scripts/verify.sh`).
-
-- Build (3C): `artifacts/paramedic-app/static-build/` untracked + ignored (generated by `scripts/build.js`, not used by any deploy).
-
-- Race (M4): `routes/missions.ts` accept = conditional UPDATE on `status='pending'`, 409 for losers/non-pending.
-
-- Tests (M5): `artifacts/api-server/src/routes/responseContent.http.test.ts` (LOA, news, roles, users body content).
-
-- Auth (M6): `routes/auth.ts` `/params` deterministic HMAC replacement salts; `src/routes/auth.params.http.test.ts`.
-
-- LOA (M7): `routes/loa.ts` approve requires `loa.self_approve` for own requests; `src/routes/loa.selfApprove.http.test.ts`.
+- `artifacts/api-server/src/lib/missionSerialization.ts` (new): the only way a mission row leaves the API. It is an allow-list projection, and
+  `patientInfo`/`notes` are included only with `reports.see_patient_info`.
+- `artifacts/api-server/src/routes/missions.ts`: all responses go through the serializer. `patientInfo` must be a string of at most 500 characters.
+  Accept is a single conditional UPDATE and returns 409 when the mission is not pending.
+- `artifacts/api-server/src/lib/roleAssignment.ts` (new): the permission-subset rule plus the owner special case. `routes/users.ts` uses it for
+  `/role`, `/approve`, `/profile` and `DELETE`. The hard-coded `allowedTargetRoles`/`canModifyTarget` are gone.
+- `artifacts/api-server/src/routes/auth.ts`: `/params` uses HMAC-derived replacement salts (keyed from `JWT_SECRET`), and unknown
+  identifiers answer `hasKeypair: true`.
+- `artifacts/api-server/src/routes/loa.ts`: approving your own request requires `loa.self_approve`.
+- `artifacts/api-server/src/routes/health.ts`: static import instead of `require()`.
+- `artifacts/api-server/src/services/mailer.ts`: uses the `Mail` type from nodemailer 10.
+- `artifacts/api-server/package.json`, `pnpm-workspace.yaml` (overrides), `pnpm-lock.yaml`: security upgrades.
+- `scripts/check_audit.mjs`: dated exceptions (`reviewBy`) that are enforced. `.github/workflows/ci.yml`: the audit job runs this script.
+- `scripts/check_dsfa_measures.mjs`, `scripts/check_identity_consistency.mjs`: updated to the current repo layout and policy, and stricter where possible.
+  `scripts/compliance-checks.test.mjs` (new) is wired into `scripts/verify.sh`.
+- `landing-site/konto-loeschen.html` (new, **draft wording**) and `.gitignore` (exception for the deletion page; ignore `static-build/`).
+- Tests (new): `missions.http`, `users.roleEscalation.http`, `roleAssignment`, `responseContent.http`, `auth.params.http`,
+  `loa.selfApprove.http`, `health.http`. Adjusted: `users.approve.test.ts` (catalog mock), `app.http.test.ts` (healthz error branch).
 
 ## Security Decisions
 
-- `notes` (completion notes) is treated as patient data: same permission as `patientInfo`. The client
-  does not render `mission.notes`, so no UI impact.
-- Creators without `reports.see_patient_info` still may *write* `patientInfo` but don't get it echoed back.
-- At-rest encryption of `missions.patient_info`/`notes` NOT implemented: the server never holds the
-  school DEK (E2E design), so encryption must happen client-side with the DEK, but mission creators
-  (e.g. teachers) need not hold a DEK wrap, and existing plaintext rows can't be re-encrypted server-side.
-  That is a new crypto/product design → dedicated follow-up (options: drop the field and put patient data
-  only into the encrypted incident report, or client-side DEK encryption with a migration run by a DEK holder).
-
-- Role policy: actor may assign role R / modify an account holding R only if every permission of R
-  (school catalog) is held by the actor. Exemption: `missions.receive_alerts` (only controls *receiving*
-  pushes with title/location that everyone already sees via `GET /missions`; without it `admin` couldn't
-  assign `sanitaeter`). Only `owner` assigns `owner` or modifies an `owner` account. Self-target stays blocked.
-- **Behaviour deltas vs. old hierarchy (default catalog) — owner should confirm:**
-  - `sanitaeter_leitung_admin`: can no longer assign `admin` or modify/demote/delete `admin` accounts (the fix);
-    can now assign/modify peers (`sanitaeter_leitung_admin`).
-  - `admin`: can now also assign/modify `teacher` and `sanitaeter_leitung_admin` (their perms ⊆ admin's).
-  - Any role given `users.assign_role` in the roles screen now really can assign roles within its own perms.
-  - Approving (`/approve`, even without a role change) requires holding the perms of the account's current role
-    — an account with only `users.approve` can no longer activate anyone. With the default catalog only owner/admin hold `users.approve`, so no practical change.
-- Client (`app/settings.tsx`) still lists all roles; disallowed choices get a 403 from the server. UX follow-up only.
-
-- Audit exceptions (no fix exists): node-forge, braces, sprintf-js (build/test tooling only) until 2027-01-31;
-  decode-uri-component (in app bundle via react-navigation → query-string@7; fix is ESM-only and would break
-  `require()`) until 2026-12-31. Not added to `pnpm-workspace.yaml` `auditConfig.ignoreGhsas`, so they stay visible in
-  `pnpm audit`; the gate is `check_audit`.
-
-- `/auth/params`: replacement salts derived from `JWT_SECRET`; unknown identifiers report `hasKeypair: true`.
-  Residual: existing account without keypair → `hasKeypair: false` (kept for client compatibility).
-
-- LOA: own request approval needs `loa.self_approve` (default: owner only) — behaviour change for admins/teachers/leads.
+- Completion `notes` count as patient data and need the same permission as `patientInfo`.
+- Mission patient info stays **plaintext at rest** for now. The server has no DEK, so encrypting it is a new crypto/product design.
+  It was not improvised.
+- Role policy: the permissions of target role R must be a subset of the actor's own. Exemption: `missions.receive_alerts`
+  (receive-only). Only `owner` assigns or modifies `owner`. Self-targeting is blocked. Deltas: `sanitaeter_leitung_admin` loses
+  power over `admin`, and `admin` gains power over `teacher` and `sanitaeter_leitung_admin`. Details are in the result doc.
+- Audit exceptions are kept only in `check_audit` with expiry dates, not in `pnpm-workspace.yaml` `ignoreGhsas`, so they stay visible.
+- `static-build/` was untracked rather than allowlisted. The secret scanner itself was not changed.
+- `/auth/params` residual: an existing account without a keypair still answers `hasKeypair: false` (kept for client compatibility).
+- LOA: approving your own request requires `loa.self_approve` (default: owner only).
 
 ## Database / Migration State
 
-No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres 17, user `viktorgnjatic`, no password) has all 28 existing migrations applied.
+- No migrations were added. Throwaway local DBs on Homebrew Postgres 17 (user `viktorgnjatic`, no password):
+  `schulsani_audit_fix` (used during the work) and `schulsani_audit_final` (fresh validation). Both are disposable:
+  `dropdb schulsani_audit_fix; dropdb schulsani_audit_final`.
+- Never run `drizzle-kit migrate` against production. Migrations 0021/0022 were hand-applied there.
 
 ## Tests Run
 
-- `cd artifacts/api-server && INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_audit_fix pnpm exec vitest run src/routes/missions.http.test.ts` → 11/11 PASS (7/11 FAIL against pre-fix code, confirming the leak).
-- `... vitest run src/routes/users.roleEscalation.http.test.ts src/lib/roleAssignment.test.ts` → 23/23 PASS (6/16 HTTP tests FAIL against pre-fix code).
-- Full: same command without a path → **377/377 PASS**.
-- `pnpm run typecheck` (root) → PASS.
+- `cd artifacts/api-server && INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_audit_final pnpm exec vitest run` → **400/400 PASS**
+- `node --test scripts/compliance-checks.test.mjs` → 11/11 PASS
+- `INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_audit_final pnpm run verify` → **VERIFY OK**
+- Every new security test was confirmed to fail on the pre-fix code by temporarily restoring the file with `git show HEAD:…`.
+- Limitation: in 1 of about 30 full runs, one unidentified test failed once and did not reproduce. Real SMTP delivery with nodemailer 10 was not exercised.
 
 ## Verification Status
 
 | Gate | Status |
 |---|---|
+| fresh DB migrations | PASS (28/28 on `schulsani_audit_final`) |
 | typecheck | PASS |
-| API tests | PASS 400/400 |
-| verify | PASS (`INTEGRATION_DATABASE_URL=… pnpm run verify` → VERIFY OK, 10 steps) |
-| dependency audit | PASS (`node scripts/check_audit.mjs`; 4 dated exceptions) |
-| secret scan | PASS (`node scripts/check_secrets.mjs`) |
-| compliance checks | PASS (3 scripts + 11 self-tests) |
-| build | backend PASS (`pnpm --filter @workspace/api-server run build`); web export NOT RUN |
+| unit/integration tests | PASS 400/400 |
+| verify | PASS |
+| dependency audit | PASS (`check_audit`, 4 dated exceptions) |
+| secret scan | PASS |
+| compliance checks | PASS |
+| build | PASS (backend esbuild bundle; web `expo export --platform web` to a temp dir) |
 
 ## Known Problems
 
-- Mission patient info/notes plaintext at rest (deferred, see Security Decisions).
-- One unidentified intermittent API-test failure seen once in 12 full runs (didn't reproduce); watch for it.
-- `landing-site/konto-loeschen.html` wording is a draft (operator review before deploying the landing site)., M1–M5, L1–L7 still open.
+- Mission `patient_info`/`notes` are plaintext at rest (owner decision needed).
+- `landing-site/konto-loeschen.html` wording must be reviewed before deploying the landing site.
+- Role-policy deltas need owner confirmation.
+- Open audit items: M2 (privacy requests gated by `users.read_all`), M3 rest (`missions.view_all` not enforced, `hasPermission()`),
+  M4 (key lifecycle), L2, L3 (`safeUser` fields), L4 (validation and state transitions), L5, L6, L7.
+- Production Node version must be ≥ 20 for nodemailer 10. The installer uses 24, but the server itself was not checked.
+- The CHANGELOG has not been updated.
 
 ## Important Things NOT To Change
 
-- `middlewares/auth.ts`, `lib/sessions.ts`, `lib/sessionRules.ts`, `assertAdminReachable`, E2E crypto design, push SSRF guard, `minimumReleaseAge` in `pnpm-workspace.yaml`.
-- Never run `drizzle-kit migrate` against production (0021/0022 were hand-applied there).
-- Every mission response must go through `serializeMission` — never `res.json(row)`.
-- Mission accept must stay a single conditional UPDATE — do not reintroduce select-then-update.
-- Every role assignment / account modification must go through `lib/roleAssignment.ts` — do not reintroduce role-name lists.
+- `middlewares/auth.ts`, `lib/sessions.ts`, `lib/sessionRules.ts`, `assertAdminReachable`, the E2E crypto design, the push SSRF guard,
+  and `minimumReleaseAge` in `pnpm-workspace.yaml`.
+- Every mission response must go through `serializeMission`. Never `res.json(row)`.
+- Every role assignment or account modification must go through `lib/roleAssignment.ts`. Never reintroduce role-name lists.
+- Mission accept must stay a single conditional UPDATE.
+- Do not move the audit exceptions into `ignoreGhsas`. Do not remove the `reviewBy` dates.
+- Keep `9d54064` and `b6ac8fc` together when cherry-picking.
 
 ## Next Exact Action
 
-Create a new empty DB (`createdb schulsani_audit_final`), run `pnpm --filter @workspace/db run migrate` against it, run `pnpm run verify` with `INTEGRATION_DATABASE_URL` pointing at it, and run `npx expo export --platform web` in `artifacts/paramedic-app` (output to a temp dir).
+Ask the owner for three decisions, and record the answers in this file:
+(1) confirm the role-policy deltas in `docs/AUDIT_STABILIZATION_RESULT.md` → "Role / Permission Changes";
+(2) approve or edit the wording of `landing-site/konto-loeschen.html`;
+(3) choose where mission patient data is stored: option (a), move it into the encrypted incident report and drop the
+plaintext column, or option (b), client-side DEK encryption.
+After that, the owner pushes the branch and opens a PR so CI runs. The next development session then implements the
+chosen patient-data option as an expand/contract migration, followed by AUDIT-008 (enforce `missions.view_all` in
+`GET /missions` in `artifacts/api-server/src/routes/missions.ts`, add a `privacy.manage` permission with a migration seed,
+delete `hasPermission()` from `lib/permissions.ts`).
 
 ## Resume Commands
 
 ```bash
 cd ~/dev/personal/SchulSaniApp-audit-fixes
-export INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_audit_fix
+git log --oneline 9dec65c..HEAD
+pnpm install --frozen-lockfile
+export INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_audit_final
 pnpm run typecheck
 (cd artifacts/api-server && pnpm exec vitest run)
 pnpm run verify
+# fresh DB from zero:
+createdb schulsani_audit_new && (cd lib/db && DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_audit_new pnpm run migrate)
 ```
 
 ## Notes For Next Agent
 
-- DB suites silently skip without `INTEGRATION_DATABASE_URL` — always set it.
-- `db.execute(sql\`...multiple statements...\`)` must not contain `${params}` (pg rejects multi-statement prepared queries) — inline literal test prefixes instead.
-- Do not push, deploy, or touch the main checkout.
+- The DB suites silently skip when `INTEGRATION_DATABASE_URL` is not set. Always set it.
+- Real-DB tests seed **school-scoped** roles so results don't depend on global role rows. Copy that pattern.
+- `db.execute(sql\`…multiple statements…\`)` must not contain `${params}`, because pg rejects multi-statement prepared queries.
+- `authLimiter` allows 5 requests per minute. Tests that call `/auth/*` repeatedly mock `express-rate-limit`, as several existing suites do.
+- The local auth provider needs `SMTP_HOST`, `MAIL_FROM` and `APP_BASE_URL` set (dummy values work in tests).
+- `expo export` needs the `EXPO_PUBLIC_*` values (see `artifacts/paramedic-app/.env.example`). Inline them; do not commit a `.env`.
+- Don't quote code like `password:"…"` on a line with digits in tracked docs. `check_secrets` will flag it.
+- Do not push, deploy, or touch the main checkout or production.
