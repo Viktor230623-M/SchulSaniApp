@@ -58,7 +58,7 @@ export const LEISTE_PLATZ = Platform.OS === "web" ? HOEHE + 24 : 0;
 const MIN_LABEL_GROESSE = 7.5;
 const MAX_LABEL_GROESSE = 10;
 // Gemessene mittlere Zeichenbreite von Inter_600SemiBold (0.57-0.61em je
-// Zeichen) plus Puffer: schmal, damit lange Labels wie "Abwesenheit" auf
+// Zeichen) plus Puffer: schmal, damit lange Labels wie "Verwaltung" auf
 // schmalen Geraeten nicht umkippen. adjustsFontSizeToFit schrumpft nur auf
 // iOS; hier rechnet jede Plattform selbst.
 const ZEICHENBREITE = 0.63;
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
   },
   // Die aktive Pille liegt als Hintergrund unter Icon und Label und nimmt
   // die volle Feldbreite: So sitzt sie bei kurzen Labels wie "News" genauso
-  // sauber wie bei langen wie "Abwesenheit". Icon und Label bleiben immer
+  // sauber wie bei langen wie "Verwaltung". Icon und Label bleiben immer
   // sichtbar; nur die Pille blendet bei inaktiven Tabs aus.
   aktivePille: {
     borderRadius: 18,
