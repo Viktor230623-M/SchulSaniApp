@@ -96,10 +96,16 @@ vi.mock("@workspace/db", async () => {
 
 // Wird gebraucht, weil users.ts es importiert -- fuer /approve selbst ohne
 // Bedeutung (kein Aufruf), aber ohne Mock schlaegt der Modulimport fehl.
-vi.mock("../lib/rolePermissions", () => ({
-  assertAdminReachable: vi.fn(async () => {}),
-  LockoutError: class LockoutError extends Error {},
-}));
+vi.mock("../lib/rolePermissions", async () => {
+  // Rechte der Zielrolle fuer die Teilmengenregel (lib/roleAssignment.ts):
+  // der mitgelieferte Katalog, wie ihn eine frisch eingerichtete Schule hat.
+  const { DEFAULT_ROLE_PERMISSIONS } = await vi.importActual<typeof import("../lib/permissions")>("../lib/permissions");
+  return {
+    assertAdminReachable: vi.fn(async () => {}),
+    LockoutError: class LockoutError extends Error {},
+    permissionsForRole: vi.fn(async (role: string) => [...(DEFAULT_ROLE_PERMISSIONS[role] ?? [])]),
+  };
+});
 
 vi.mock("../lib/roleChangeLog", () => ({
   logRoleChangeTx: vi.fn(async () => {}),
@@ -142,6 +148,14 @@ vi.mock("express-rate-limit", () => ({
 import app from "../app";
 import type { Server } from "http";
 import { db } from "@workspace/db";
+import { DEFAULT_ROLE_PERMISSIONS } from "../lib/permissions";
+
+// Ein admin aus dem mitgelieferten Katalog, wahlweise ohne users.assign_role.
+// Die Teilmengenregel verlangt, dass der Handelnde die Rechte der Zielrolle
+// selbst haelt -- ein Fixture mit nur "users.approve" waere kein realistischer
+// Freischalter mehr.
+const ADMIN_PERMS = [...DEFAULT_ROLE_PERMISSIONS["admin"]!];
+const ADMIN_OHNE_ZUWEISUNG = ADMIN_PERMS.filter((p) => p !== "users.assign_role");
 
 describe("PATCH /api/users/:id/approve -- Rollenwechsel beim Freischalten", () => {
   let server: Server;
@@ -176,9 +190,9 @@ describe("PATCH /api/users/:id/approve -- Rollenwechsel beim Freischalten", () =
   }
 
   it("verweigert die Selbst-Freischaltung mit Rollenwechsel ueber den eigenen Rang hinaus", async () => {
-    // sanitaeter_leitung_admin darf laut allowedTargetRoles() "admin"
-    // vergeben (Rang ueber der eigenen Rolle) und canModifyTarget() erlaubt
-    // sich selbst als Ziel. /role sperrt das eigene Konto als Ziel explizit,
+    // sanitaeter_leitung_admin durfte laut der frueheren festen Rangliste
+    // "admin" vergeben (Rang ueber der eigenen Rolle) und sich selbst als
+    // Ziel aendern. /role sperrt das eigene Konto als Ziel explizit,
     // /approve tat das vor der Korrektur nicht -- derselbe Nutzer konnte sich
     // ueber den Freischalt-Weg auf admin befoerdern.
     const actorId = "actor-self";
@@ -199,7 +213,7 @@ describe("PATCH /api/users/:id/approve -- Rollenwechsel beim Freischalten", () =
     // "users.assign_role" vergibt (Registrierung freigeben, aber keine
     // Rollen zuweisen duerfen), war davon nicht geschuetzt.
     const actorId = "actor-approve-only";
-    actors[actorId] = { role: "admin", permissions: ["users.approve"], schoolId: "school" };
+    actors[actorId] = { role: "admin", permissions: ADMIN_OHNE_ZUWEISUNG, schoolId: "school" };
     const targetId = "target-pending";
     fakeUsers[targetId] = { id: targetId, role: "sanitaeter", isApproved: false, approvedBy: null, updatedAt: null };
 
@@ -211,7 +225,7 @@ describe("PATCH /api/users/:id/approve -- Rollenwechsel beim Freischalten", () =
 
   it("erlaubt weiterhin die einfache Freischaltung ohne Rollenwechsel", async () => {
     const actorId = "actor-approve-plain";
-    actors[actorId] = { role: "admin", permissions: ["users.approve"], schoolId: "school" };
+    actors[actorId] = { role: "admin", permissions: ADMIN_OHNE_ZUWEISUNG, schoolId: "school" };
     const targetId = "target-pending-2";
     fakeUsers[targetId] = { id: targetId, role: "sanitaeter", isApproved: false, approvedBy: null, updatedAt: null };
 
@@ -224,7 +238,7 @@ describe("PATCH /api/users/:id/approve -- Rollenwechsel beim Freischalten", () =
 
   it("erlaubt den Rollenwechsel weiterhin mit beiden Berechtigungen", async () => {
     const actorId = "actor-full";
-    actors[actorId] = { role: "admin", permissions: ["users.approve", "users.assign_role"], schoolId: "school" };
+    actors[actorId] = { role: "admin", permissions: ADMIN_PERMS, schoolId: "school" };
     const targetId = "target-pending-3";
     fakeUsers[targetId] = { id: targetId, role: "sanitaeter", isApproved: false, approvedBy: null, updatedAt: null };
 
