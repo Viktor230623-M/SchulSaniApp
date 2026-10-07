@@ -13,7 +13,8 @@ scripts, static-build secret scan) · 4 mission-accept race · 5 response-conten
 - Milestone 1 (patient-info response leak) DONE — at-rest encryption deferred.
 - Milestone 2 (role escalation) DONE.
 - Milestone 3A (dependency advisories) DONE.
-- Next: Milestone 3B (compliance scripts), then 3C (static-build secret scan).
+- Milestone 3B (compliance scripts) DONE.
+- Next: Milestone 3C (static-build secret scan), then full `pnpm run verify`.
 
 ## Repository
 
@@ -35,7 +36,7 @@ Worktree: `~/dev/personal/SchulSaniApp-audit-fixes` (main checkout `~/dev/person
 
 ## Last Completed Milestone
 
-Milestone 3A — dependency advisories (see `docs/handoffs/AUDIT_STABILIZATION_LOG.md` for details).
+Milestone 3B — compliance scripts (see `docs/handoffs/AUDIT_STABILIZATION_LOG.md` for details).
 
 ## Changes Made
 
@@ -56,6 +57,10 @@ Milestone 3A — dependency advisories (see `docs/handoffs/AUDIT_STABILIZATION_L
   `pnpm-workspace.yaml` overrides (proxy-addr, compression, undici, brace-expansion, shell-quote, source-map-js),
   `scripts/check_audit.mjs` (4 dated exceptions + `reviewBy` enforcement), `.github/workflows/ci.yml` (audit job runs check_audit),
   `src/services/mailer.ts` (nodemailer 10 `Mail` type).
+
+- Compliance (3B): `landing-site/konto-loeschen.html` (new, **draft wording — operator review before deploy**) + `.gitignore`
+  exception; `scripts/check_dsfa_measures.mjs` (path + no crash); `scripts/check_identity_consistency.mjs` (local-only AVV,
+  broader drift scan); `scripts/compliance-checks.test.mjs` (self-test, wired into `scripts/verify.sh`).
 
 ## Security Decisions
 
@@ -106,7 +111,7 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 | verify | NOT RUN (audit: FAIL 5/9) |
 | dependency audit | PASS (`node scripts/check_audit.mjs`; 4 dated exceptions) |
 | secret scan | NOT RUN (audit: FAIL) |
-| compliance checks | NOT RUN (audit: FAIL) |
+| compliance checks | PASS (3 scripts + 11 self-tests) |
 | build | backend PASS (`pnpm --filter @workspace/api-server run build`); web export NOT RUN |
 
 ## Known Problems
@@ -124,7 +129,7 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 
 ## Next Exact Action
 
-Run `node scripts/check_legal_links.mjs`, `node scripts/check_dsfa_measures.mjs`, `node scripts/check_identity_consistency.mjs` individually, read each script to see what it is meant to verify, and fix stale paths/assumptions without weakening them.
+Run `node scripts/check_secrets.mjs`, then inspect `artifacts/paramedic-app/static-build/` (who generates it, whether deploy uses it, what the flagged string is) and decide untrack vs. targeted fix.
 
 ## Resume Commands
 

@@ -140,3 +140,39 @@ Commit `1918e6e chore(deps): sicherheitsmeldungen der abhaengigkeiten beheben`.
 ### Remaining
 
 Real SMTP send with nodemailer 10 not exercised (no SMTP sink run). image-size now has 2.0.3+, still blocked by Expo 1.x API (pre-existing ignore). 3B, 3C.
+
+## Milestone 3B — Compliance check scripts
+
+### Completed
+
+- `check_legal_links`: the check was right — `landing-site/konto-loeschen.html` never existed although
+  `datenschutz.html`, nginx (`ops/install/nginx-locations.conf`), `docs/STORE_LISTING.md` (Google data-deletion URL) and
+  `Löschkonzept.md` point to it. Drafted the page from `POST /auth/account/delete` + `Löschkonzept.md`, same style as
+  `datenschutz.html`; added `!landing-site/konto-loeschen.html` to `.gitignore` (like impressum/datenschutz).
+  **Operator must review the wording before deploying the landing site.**
+- `check_dsfa_measures`: stale path `app/(tabs)/missions.tsx` → `app/(tabs)/missions/index.tsx` (verified the screen has a real
+  `loadError` + retry state); a missing file is now reported as FAIL instead of crashing the script.
+- `check_identity_consistency`: required `AVV_SchulSaniApp_Gymnasium_Blankenese.md`, which `.gitignore` explicitly keeps out
+  of the repo → could never pass in CI. Now: tracked texts mandatory as before; the local-only AVV is fully checked when
+  present (SKIP noted otherwise); drift patterns (wrong spelling, "Viktor als alleiniger Betreiber") now scan **all**
+  tracked `docs/datenschutz/*.md` and `landing-site/*.html` (18 files) — stricter than before.
+- New `scripts/compliance-checks.test.mjs` (node:test, 11 cases): each check passes on the real tree and fails on a
+  broken fixture. Added as a step to `scripts/verify.sh`.
+
+### Files Changed
+
+`landing-site/konto-loeschen.html` (new), `.gitignore`, `scripts/check_dsfa_measures.mjs`,
+`scripts/check_identity_consistency.mjs`, `scripts/compliance-checks.test.mjs` (new), `scripts/verify.sh`.
+
+### Tests
+
+`node scripts/check_legal_links.mjs` PASS · `node scripts/check_dsfa_measures.mjs` PASS ·
+`node scripts/check_identity_consistency.mjs` PASS · `node --test scripts/compliance-checks.test.mjs` 11/11 PASS.
+
+### Result
+
+Commits `5c1e5cc docs(datenschutz): …kontoloeschungs-seite…`, `7e3af5e fix(compliance): pruefskripte…`.
+
+### Remaining
+
+3C (static-build secret scan), then full verify.
