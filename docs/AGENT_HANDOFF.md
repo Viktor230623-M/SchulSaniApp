@@ -9,7 +9,7 @@ auditability and data protection. Specification: `docs/product/*.md` (start with
 
 ## Current Phase
 
-S0–S6 complete and verified; owner decisions D1–D5 recorded. Next: S7 (consolidation).
+S0–S7 complete and verified; owner decisions D1–D5 recorded. Next: S8 (legacy cleanup).
 
 ## Repository / Worktree
 
@@ -31,19 +31,14 @@ See `git log --oneline f2bf4c5..HEAD`. Working tree clean after each milestone c
 
 ## Last Completed Milestone
 
-S6 administration (M8 in the log). Verwaltung hub (`app/(tabs)/manage/index.tsx`) now links: Mitglieder
-(`app/admin/members.tsx`: pending approvals with active-role choice, member list with search, role change, name
-correction, removal, owner grant/revoke for owners; owner accounts editable only by owners), Rollen
-(`app/admin/roles.tsx`: capability areas/levels via `@workspace/domain` `levelFor`/`applyLevel`, "Benutzerdefiniert",
-advanced permission list, rename/colour, duplicate, disable/enable, delete with member transfer, "Ältere Rolle" badge
-and hint — D3/D4; levels containing permissions the actor lacks are locked), Berichte
-(`app/admin/report-settings.tsx`: report vitals for `settings.manage`, open documentation = protected drafts > 7 days
-for `reports.read_all`), plus the existing export/crypto/privacy/statistics pages. `app/settings.tsx` holds only
-personal items (admin blocks, sani activity and admin links removed). New screens registered in `app/_layout.tsx`
-(also `privacy-request`, which showed a raw route header). Client API: `createRole({displayName, templateKey|fromRoleId})`,
-`setRoleActive`, `deleteRole(id, reassignTo)`, `setOwner`.
-Browser-verified as Leitung: hub entries, members list (owner badge), report settings, role level change persisted,
-role delete, Settings without admin content.
+S7 consolidation (M9 in the log). Removed: machine translation (server `services/translator.ts`, `glossary.ts`,
+news/LOA calls, `LIBRETRANSLATE_URL` in README/.env.example/installer; legacy `translations_json` stays readable),
+the own activity log (screen, Settings section, client call; server `GET /activity/my` kept for pre-V2 apps until S8),
+colour themes (now System/Hell/Dunkel via `themePreference` in the store, legacy values mapped, teal unlock removed
+client and server), the device-local avatar (incl. `expo-image-picker` and the iOS photo-library permission string —
+takes effect with the next native build), the LOA appeal UI (replaced by "Erneut beantragen"; server endpoint and
+`appealed` status kept), unused tab labels. Demo data was already on V2 roles. Found and fixed: the new system-scheme
+effect returned zustand's `set()` Promise and crashed the web app ("s is not a function").
 
 ## Changes Made
 
@@ -81,6 +76,9 @@ role delete, Settings without admin content.
 - S6: `app/admin/{members,roles,report-settings}.tsx`, `app/(tabs)/manage/index.tsx`, `app/settings.tsx` (reduced),
   `app/_layout.tsx`, `services/ApiService.ts` (role/owner calls), i18n `adminV2.*`; `jobs/missionJobs.db.test.ts`
   dates moved so the archive test cannot collide with the parallel retention tests (was flaky in one verify run).
+- S7: see "Last Completed Milestone"; files `app/_layout.tsx`, `app/settings.tsx`, `store/useAppStore.ts`,
+  `constants/theme.ts`, `models`, `app/(tabs)/duty/absences.tsx`, `services/ApiService.ts`, `app.json`, `package.json`,
+  `pnpm-lock.yaml`, `routes/{news,loa,activity,auth}.ts`.
 
 ## Architecture Decisions
 
@@ -111,6 +109,10 @@ the existing convention (`timestamp` without time zone) so comparisons with `req
 
 ## Tests Run
 
+- API suite is 491 since S7 (4 translator unit tests removed with the translator).
+- One unexplained flake in a full verify run: `routes/login.http.test.ts` "verweigert die Identitätenliste ohne
+  Bearer-Token" got 200 instead of 401; not reproducible in isolation or in 5 further full runs. That file mocks
+  `requireAuth`, so the real auth path cannot produce it; a follow-up task to find the test-isolation cause was proposed.
 - `lib/domain`: 30/30. `lib/db` migration tests: 7/7 (mutation-checked).
 - API suite: 495/495 (400 at baseline; S1 +54, S3 +22, S4 +19). S4 guards mutation-checked (linked-mission
   protection on discard, write gate, mission-title tenant filter, retention record rule incl. tenant check). Key S3 guards mutation-checked (view_all scope, report-state
@@ -126,7 +128,7 @@ the existing convention (`timestamp` without time zone) so comparisons with `req
 | typecheck (all workspaces) | PASS |
 | domain tests | PASS 30/30 |
 | migration tests (fresh + upgrade) | PASS 7/7 |
-| API suite | PASS 495/495 |
+| API suite | PASS 491/491 |
 | verify | PASS |
 
 ## Known Problems
@@ -161,13 +163,14 @@ D4 no automatic legacy-role merge, Leitung merges in S6; D5 deletion-page wordin
 
 ## Next Exact Action
 
-1. S7 consolidation (`V2_IMPLEMENTATION_ROADMAP.md` S7, `FEATURE_SIMPLIFICATION_MATRIX.md`): remove machine translation
-   (`services/translator.ts` callers, `translationsJson` display stays for legacy rows), the own activity-log screen
-   (`app/activity-log.tsx`, Settings entry "Mein Aktivitätslog", `GET /activity/my`), reduce themes to System/Hell/Dunkel,
-   remove avatar upload, Mitteilungen-tab remnants and the LOA appeal UI; demo data on V2 roles. Check each removal
-   against `FEATURE_SIMPLIFICATION_MATRIX.md` first; keep server endpoints that deployed apps still call unless the
-   matrix says otherwise.
-2. Then S8 legacy cleanup.
+1. S8 legacy cleanup (`V2_IMPLEMENTATION_ROADMAP.md` S8, `FEATURE_SIMPLIFICATION_MATRIX.md` §5–6): stop reading and
+   delete global role rows (`school_id IS NULL`, needs a migration `0031` + upgrade test), remove the legacy role
+   constant(s), remove `lib/api-client-react` / `lib/api-spec` after confirming no imports, old
+   `scripts/build_legal_pdfs*.py` versions (keep latest), `ops/agents/`, move old audit/research docs to `docs/archive/`.
+   Things that must wait for pre-V2 app versions to be unsupported (decide with the owner; do not do silently):
+   plaintext report `location`, `GET /activity/my`, LOA appeal endpoint, `translations_json` columns, mission
+   `patient_info`/`notes` (D2: verified backfill first). Do **not** drop data columns without owner sign-off.
+2. Then S9 polish incl. the D5 deletion-page check.
 
 ### Local web stack (for click-throughs)
 

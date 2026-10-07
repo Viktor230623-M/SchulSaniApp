@@ -88,3 +88,12 @@ Append-only milestone history for `feat/v2-simplification`. Newest entry last.
 - Fixed: new admin screens and `privacy-request` showed the raw route name as header; a job test could collide with
   the parallel retention tests.
 - Browser click-through as Leitung; verify green twice: 495 API + 30 domain + 7 migration tests.
+
+## M9 — S7 consolidation (2026-10-07)
+
+- Removed machine translation, own activity log (client), colour themes beyond System/Hell/Dunkel (+ teal unlock),
+  avatar (+ image picker and photo permission), LOA appeal UI, unused tab labels. Server endpoints that pre-V2 apps
+  still call are kept and marked for S8.
+- Bug found in browser smoke and fixed: a `useEffect` returned zustand's `set()` Promise → web app crash.
+- verify green: 491 API + 30 domain + 7 migration tests (translator tests removed). One unexplained flake in
+  `login.http.test.ts`, not reproducible; follow-up proposed.
