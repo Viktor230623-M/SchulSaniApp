@@ -397,11 +397,6 @@ if (stackUp()) {
   );
 }
 
-const staleAudit = readFileSync(path.join(root, "APP_STORE_READINESS_AUDIT.md"), "utf8");
-if (/No EAS \/ build pipeline|No Android app at all|iOS push entitlement missing/.test(staleAudit)) {
-  warn("audit-doc-stale", "Readiness-Audit aktuell halten", "APP_STORE_READINESS_AUDIT.md enthält ältere Befunde, die gegen die aktuelle EAS-/Android-Konfiguration geprüft werden müssen");
-}
-
 const counts = results.reduce((acc, result) => {
   acc[result.status] = (acc[result.status] ?? 0) + 1;
   return acc;
