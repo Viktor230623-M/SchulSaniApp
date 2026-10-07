@@ -38,7 +38,7 @@ Incremental, expand/contract, application runnable after every stage. Nothing is
 | D2 | Do not drop `missions.patient_info` / `notes` yet. Order: stop writing → migrate/backfill → verify → drop later. | S3 stops all writes and keeps legacy values read-only (`reports.see_patient_info`). Backfill design in `SCHULSANIAPP_V2_SIMPLIFICATION.md` §4.1; drop only after a production check. |
 | D3 | Role migration approved: Sanitäter may raise alarms; `notifications.view_all` stays removed; legacy roles are not merged automatically. | Implemented in S1 (`0028`). |
 | D4 | Leitung merges legacy roles deliberately later. | S6 roles screen ("Mitglieder übertragen und löschen"). No automatic merge anywhere. |
-| D5 | Do not publish or finalize account-deletion wording that promises deletion of data that may have to be retained. | `landing-site/konto-loeschen.html` untouched; line-by-line check against the implementation in S9. Release blocker until done. |
+| D5 | Do not publish or finalize account-deletion wording that promises deletion of data that may have to be retained. | `landing-site/konto-loeschen.html` untouched. Line-by-line review with proposed wording: `D5_ACCOUNT_DELETION_REVIEW.md` (the page promises "gelöschter Nutzer" where encrypted reports keep the first aider's name). Release blocker until the owner approves new wording. |
 
 ## Test strategy
 
