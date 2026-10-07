@@ -19,7 +19,8 @@ scripts, static-build secret scan) · 4 mission-accept race · 5 response-conten
 - Milestone 5 (response-content tests) DONE.
 - Milestone 6 (medium M1 `/auth/params` enumeration) DONE.
 - Milestone 7 (medium M3 part: LOA self-approval) DONE.
-- Next: L1 `/healthz` in dev (only if trivial), then final validation + `docs/AUDIT_STABILIZATION_RESULT.md`.
+- Milestone 8 (L1 `/healthz` in ESM dev) DONE.
+- Next: final validation on a brand-new DB + web export, then `docs/AUDIT_STABILIZATION_RESULT.md`.
 
 ## Repository
 
@@ -41,7 +42,7 @@ Worktree: `~/dev/personal/SchulSaniApp-audit-fixes` (main checkout `~/dev/person
 
 ## Last Completed Milestone
 
-Milestone 7 — LOA self-approval guard (see `docs/handoffs/AUDIT_STABILIZATION_LOG.md`).
+Milestone 8 — `/healthz` fix (see `docs/handoffs/AUDIT_STABILIZATION_LOG.md`).
 
 ## Changes Made
 
@@ -127,7 +128,7 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 | Gate | Status |
 |---|---|
 | typecheck | PASS |
-| API tests | PASS 399/399 |
+| API tests | PASS 400/400 |
 | verify | PASS (`INTEGRATION_DATABASE_URL=… pnpm run verify` → VERIFY OK, 10 steps) |
 | dependency audit | PASS (`node scripts/check_audit.mjs`; 4 dated exceptions) |
 | secret scan | PASS (`node scripts/check_secrets.mjs`) |
@@ -150,7 +151,7 @@ No migrations added. Throwaway DB `schulsani_audit_fix` (local Homebrew Postgres
 
 ## Next Exact Action
 
-Open `artifacts/api-server/src/routes/health.ts`; if the `require("@workspace/db")` can be replaced by a static ESM import without changing the prod CJS bundle behaviour, do it and verify `/healthz` under `pnpm --filter @workspace/api-server dev`; otherwise skip to final validation.
+Create a new empty DB (`createdb schulsani_audit_final`), run `pnpm --filter @workspace/db run migrate` against it, run `pnpm run verify` with `INTEGRATION_DATABASE_URL` pointing at it, and run `npx expo export --platform web` in `artifacts/paramedic-app` (output to a temp dir).
 
 ## Resume Commands
 

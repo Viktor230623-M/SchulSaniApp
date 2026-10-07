@@ -342,3 +342,31 @@ Commit `bde28f2 fix(loa): eigenen antrag nur mit loa.self_approve genehmigen`.
 
 Rest of M3 (`missions.view_all` unenforced on GET /missions, `hasPermission()` trap), M2 privacy permission, M4 key lifecycle,
 L1 healthz, L3 safeUser projection, L4 validation — see AGENT_HANDOFF Known Problems.
+
+## Milestone 8 — Low: `/healthz` in ESM dev (L1)
+
+### Completed
+
+- Reproduced with a real-DB test: `GET /api/healthz` → 503 under vitest/tsx because `health.ts` called `require()`.
+- Fix: static `import { db, usersTable }`. Smoke: dev server (`tsx src/index.ts`) and prod bundle (`node dist/index.cjs`)
+  both answer `{"status":"ok"}` 200 against the throwaway DB.
+- `app.http.test.ts` had a case ("error when DB unreachable") that only passed because of the bug. It now simulates the
+  DB failure explicitly with `vi.spyOn(db, "select")`. Note: commit `9d54064` alone has this test red; `b6ac8fc` fixes it —
+  keep both together when cherry-picking.
+
+### Files Changed
+
+`artifacts/api-server/src/routes/health.ts`, `artifacts/api-server/src/routes/health.http.test.ts` (new),
+`artifacts/api-server/src/app.http.test.ts`.
+
+### Tests
+
+Full API suite **400/400 PASS** (3 consecutive runs).
+
+### Result
+
+Commits `9d54064 fix(api): healthz ohne require im esm-modul`, `b6ac8fc test(api): healthz-fehlerzweig …`.
+
+### Remaining
+
+Final validation (fresh DB, verify, web export), result report.
