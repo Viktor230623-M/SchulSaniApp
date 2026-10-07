@@ -48,7 +48,7 @@ export default function RolesScreen() {
   const [perms, setPerms] = useState<Record<string, string[]>>({});
   const [advanced, setAdvanced] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<{ id: string; name: string; color: string | null } | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; name: string; nameEn: string; color: string | null } | null>(null);
   const [deleting, setDeleting] = useState<{ role: RoleInfo; target?: string } | null>(null);
   const [creating, setCreating] = useState<{ name: string; from: string } | null>(null);
 
@@ -250,6 +250,14 @@ export default function RolesScreen() {
                             accessibilityLabel={tr("rename")}
                             style={[styles.input, { color: theme.text, borderColor: theme.cardBorder, backgroundColor: theme.background }]}
                           />
+                          <TextInput
+                            value={renaming.nameEn}
+                            onChangeText={(v) => setRenaming({ ...renaming, nameEn: v })}
+                            placeholder={tr("nameEn")}
+                            placeholderTextColor={theme.textTertiary}
+                            accessibilityLabel={tr("nameEn")}
+                            style={[styles.input, { color: theme.text, borderColor: theme.cardBorder, backgroundColor: theme.background }]}
+                          />
                           <View style={styles.badgeRow}>
                             {COLOR_CHOICES.map((c) => (
                               <Pressable key={c} onPress={() => setRenaming({ ...renaming, color: c })} accessibilityRole="radio"
@@ -259,8 +267,12 @@ export default function RolesScreen() {
                           </View>
                           <View style={styles.actions}>
                             <Action label={t("common.cancel", lang)} onPress={() => setRenaming(null)} />
-                            <Action label={t("common.save", lang)} primary onPress={() => run(role.id, async () => {
-                              await ApiService.updateRole(role.id, { displayName: renaming.name.trim(), color: renaming.color });
+                            <Action label={t("common.save", lang)} primary disabled={!renaming.name.trim()} onPress={() => run(role.id, async () => {
+                              await ApiService.updateRole(role.id, {
+                                displayName: renaming.name.trim(),
+                                displayNameEn: renaming.nameEn.trim() || null,
+                                color: renaming.color,
+                              });
                               setRenaming(null);
                               await load();
                             })} />
@@ -285,7 +297,7 @@ export default function RolesScreen() {
                         </View>
                       ) : (
                         <View style={styles.actions}>
-                          <Action label={tr("rename")} onPress={() => setRenaming({ id: role.id, name: role.displayName, color: role.color })} />
+                          <Action label={tr("rename")} onPress={() => setRenaming({ id: role.id, name: role.displayName, nameEn: role.displayNameEn ?? "", color: role.color })} />
                           <Action label={tr("duplicate")} onPress={() => setCreating({ name: `${role.displayName} ${tr("copySuffix")}`, from: role.id })} />
                           <Action label={role.isActive ? tr("disable") : tr("enable")} onPress={() => run(role.id, async () => {
                             await ApiService.setRoleActive(role.id, !role.isActive);
