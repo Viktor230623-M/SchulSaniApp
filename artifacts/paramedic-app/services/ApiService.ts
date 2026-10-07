@@ -249,7 +249,7 @@ async function decryptReport<T extends EncryptedReportRow>(row: T, strict = fals
     return voll;
   } catch (err) {
     if (err instanceof UnlockRequiredError) throw err;
-    if (strict) throw new Error("Protokoll konnte nicht entschluesselt werden.");
+    if (strict) throw new Error("Bericht konnte nicht entschluesselt werden.");
     // Ohne DEK-Zugriff nur Metadaten; die Protokoll-Liste bleibt bedienbar.
     return meta;
   }
@@ -1424,7 +1424,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const resp = await apiFetch(`${API_BASE}/incident-reports${qs}`, { headers: headers() });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Protokolle konnten nicht geladen werden");
+      throw new Error(data.error ?? "Berichte konnten nicht geladen werden");
     }
     const rows = await resp.json();
     return Promise.all(rows.map((r: EncryptedReportRow) => decryptReport(r))) as Promise<IncidentReport[]>;
@@ -1434,7 +1434,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const resp = await apiFetch(`${API_BASE}/incident-reports/${id}`, { headers: headers() });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Protokoll konnte nicht geladen werden");
+      throw new Error(data.error ?? "Bericht konnte nicht geladen werden");
     }
     return decryptReport(await resp.json()) as Promise<IncidentReport>;
   },
@@ -1519,7 +1519,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
-      throw new Error(err.error ?? "Protokoll konnte nicht eingereicht werden");
+      throw new Error(err.error ?? "Bericht konnte nicht abgeschlossen werden");
     }
     return decryptReport(await resp.json()) as Promise<IncidentReport>;
   },
