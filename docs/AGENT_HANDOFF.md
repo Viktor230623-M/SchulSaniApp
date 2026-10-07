@@ -9,7 +9,7 @@ auditability and data protection. Specification: `docs/product/*.md` (start with
 
 ## Current Phase
 
-S0–S5 complete and verified; owner decisions D1–D5 recorded. Next: S6 (administration).
+S0–S6 complete and verified; owner decisions D1–D5 recorded. Next: S7 (consolidation).
 
 ## Repository / Worktree
 
@@ -31,18 +31,19 @@ See `git log --oneline f2bf4c5..HEAD`. Working tree clean after each milestone c
 
 ## Last Completed Milestone
 
-S5 report UI (M7 in the log). Editor on the V2 payload: `components/report/parts.tsx` (Section, Field, NumberField,
-Choice, YesNo, MultiChips, TimeField), `components/report/ReportForm.tsx` (nine sections per `INCIDENT_REPORT_V2.md` §6,
-read-only mode for completed reports), `app/report/[id].tsx` (progress "x von 10 Pflichtangaben" with jump list,
-`validateForCompletion` gate + warnings confirm, encrypted local autosave in V2 format with V1 local drafts converted,
-first-aid question for reports without mission → `documentationRequired`, addendum/correction with section, archive
-for `reports.read_all`, discard: author for unprotected, Leitung with reason for protected). `ApiService`: every
-decrypted report carries `content` (V1 normalized in memory, never re-encrypted), `saveIncidentReportV2`, archive,
-discard, report-vitals calls; flat V1 save path removed. Reports list: Offen / Abgeschlossen / Archiv, labels from V2
-content, "Unvollständig"/protected markers. PDF (`services/reportPdfClient.ts`) renders V2 content with wrapping,
-page breaks, WinAnsi-safe text, addenda kinds; the bundle export uses the same renderer.
-Browser-verified as Leitung on the local stack: mission → "Bericht schreiben" → fill → local draft restored after
-navigating away → complete → read-only view; DB row holds only ciphertext and the record flag.
+S6 administration (M8 in the log). Verwaltung hub (`app/(tabs)/manage/index.tsx`) now links: Mitglieder
+(`app/admin/members.tsx`: pending approvals with active-role choice, member list with search, role change, name
+correction, removal, owner grant/revoke for owners; owner accounts editable only by owners), Rollen
+(`app/admin/roles.tsx`: capability areas/levels via `@workspace/domain` `levelFor`/`applyLevel`, "Benutzerdefiniert",
+advanced permission list, rename/colour, duplicate, disable/enable, delete with member transfer, "Ältere Rolle" badge
+and hint — D3/D4; levels containing permissions the actor lacks are locked), Berichte
+(`app/admin/report-settings.tsx`: report vitals for `settings.manage`, open documentation = protected drafts > 7 days
+for `reports.read_all`), plus the existing export/crypto/privacy/statistics pages. `app/settings.tsx` holds only
+personal items (admin blocks, sani activity and admin links removed). New screens registered in `app/_layout.tsx`
+(also `privacy-request`, which showed a raw route header). Client API: `createRole({displayName, templateKey|fromRoleId})`,
+`setRoleActive`, `deleteRole(id, reassignTo)`, `setOwner`.
+Browser-verified as Leitung: hub entries, members list (owner badge), report settings, role level change persisted,
+role delete, Settings without admin content.
 
 ## Changes Made
 
@@ -77,6 +78,9 @@ navigating away → complete → read-only view; DB row holds only ciphertext an
   `docs/datenschutz/Löschkonzept.md` rows for drafts and the discard log.
 - S5: `components/report/*`, `app/report/[id].tsx` (rewritten), `app/(tabs)/reports/index.tsx`, `services/ApiService.ts`,
   `services/reportPdfClient.ts` (rewritten), `models` (`content`, addendum `kind`/`section`), i18n `report.v2.*`.
+- S6: `app/admin/{members,roles,report-settings}.tsx`, `app/(tabs)/manage/index.tsx`, `app/settings.tsx` (reduced),
+  `app/_layout.tsx`, `services/ApiService.ts` (role/owner calls), i18n `adminV2.*`; `jobs/missionJobs.db.test.ts`
+  dates moved so the archive test cannot collide with the parallel retention tests (was flaky in one verify run).
 
 ## Architecture Decisions
 
@@ -131,6 +135,8 @@ the existing convention (`timestamp` without time zone) so comparisons with `req
   their header in read-only view; a new mission report shows "Bericht" until saved (mission title not passed as a
   param); responders are "me" + free names (no team picker, `/roster/candidates` needs `roster.manage`); the PDF was
   smoke-tested in Node (4 pages, emoji/≥ replaced) but not visually inspected.
+- S6 gaps: role display name in English (`displayNameEn`) is not editable in the new screen; the member list loads all
+  members at once (fine at school scale).
 - The E2E school now has DEK v1 (created through Verwaltung → Verschlüsselung during the S5 click-through).
 
 - Stabilization open items still apply (M4 key lifecycle, CHANGELOG).
@@ -155,14 +161,13 @@ D4 no automatic legacy-role merge, Leitung merges in S6; D5 deletion-page wordin
 
 ## Next Exact Action
 
-1. S6 administration (`V2_IMPLEMENTATION_ROADMAP.md` S6, `SCHULSANIAPP_V2_SIMPLIFICATION.md` §2): Verwaltung →
-   Mitglieder as its own screen (approve, role, correct, remove, owner badge/transfer for owners; today it is
-   `/settings?section=members`), Rollen (levels from `@workspace/domain` capability areas, advanced list, duplicate,
-   disable/enable, delete with reassignment, "Ältere Rolle" + deliberate member transfer — D3/D4), Schule (export,
-   keys, report vitals via `ApiService.getReportVitals/setReportVitals`, privacy requests, overdue protected drafts:
-   `GET /incident-reports?status=draft` filtered on `documentationRequired` and age > 7 days), Statistik.
-   Reduce `app/settings.tsx` to personal items and remove its admin links (one place per job).
-2. Then S7 consolidation.
+1. S7 consolidation (`V2_IMPLEMENTATION_ROADMAP.md` S7, `FEATURE_SIMPLIFICATION_MATRIX.md`): remove machine translation
+   (`services/translator.ts` callers, `translationsJson` display stays for legacy rows), the own activity-log screen
+   (`app/activity-log.tsx`, Settings entry "Mein Aktivitätslog", `GET /activity/my`), reduce themes to System/Hell/Dunkel,
+   remove avatar upload, Mitteilungen-tab remnants and the LOA appeal UI; demo data on V2 roles. Check each removal
+   against `FEATURE_SIMPLIFICATION_MATRIX.md` first; keep server endpoints that deployed apps still call unless the
+   matrix says otherwise.
+2. Then S8 legacy cleanup.
 
 ### Local web stack (for click-throughs)
 

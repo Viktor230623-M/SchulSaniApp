@@ -80,3 +80,11 @@ Append-only milestone history for `feat/v2-simplification`. Newest entry last.
 - PDF rewritten on V2 content with wrapping and pagination (the old renderer overflowed a single page).
 - Browser click-through of mission → report → complete as Leitung; Node smoke test of the PDF bundle.
 - verify green: 495 API + 30 domain + 7 migration tests.
+
+## M8 — S6 administration (2026-10-07)
+
+- Verwaltung: Mitglieder, Rollen (capability levels, advanced view, duplicate, disable, delete with transfer,
+  legacy-role badge), Berichte (vitals, open documentation); Settings reduced to personal items.
+- Fixed: new admin screens and `privacy-request` showed the raw route name as header; a job test could collide with
+  the parallel retention tests.
+- Browser click-through as Leitung; verify green twice: 495 API + 30 domain + 7 migration tests.
