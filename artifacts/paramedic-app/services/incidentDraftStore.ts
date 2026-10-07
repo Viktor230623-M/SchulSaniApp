@@ -61,6 +61,13 @@ export function clearIncidentDraft(userId: string, reportId: string): Promise<vo
   return enqueueWrite(key, () => AsyncStorage.removeItem(key));
 }
 
+/** True when report input of this user exists only on this device (not yet saved to the server). */
+export async function hasIncidentDraftsForUser(userId: string): Promise<boolean> {
+  const keys = await AsyncStorage.getAllKeys();
+  const prefix = `${KEY_PREFIX}${userId}:`;
+  return keys.some((key) => key.startsWith(prefix));
+}
+
 export async function clearIncidentDraftsForUser(userId: string): Promise<void> {
   const keys = await AsyncStorage.getAllKeys();
   const prefix = `${KEY_PREFIX}${userId}:`;

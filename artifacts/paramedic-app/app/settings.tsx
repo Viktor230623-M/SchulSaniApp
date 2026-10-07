@@ -35,6 +35,7 @@ import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/consta
 import type { AppLanguage, ThemePreference, User } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService, { type AuthIdentityInfo } from "@/services/ApiService";
+import { hasIncidentDraftsForUser } from "@/services/incidentDraftStore";
 import { enableWebPush, webPushState } from "@/services/WebPushService";
 import { has, useAppStore } from "@/store/useAppStore";
 import { HOME_ROUTE } from "@/constants/routes";
@@ -164,9 +165,13 @@ export default function SettingsScreen() {
 
 
   async function handleLogout() {
+    // Lokale Berichtsentwuerfe sind mit dem KEK verschluesselt und gehen beim
+    // Abmelden verloren. Ein Erste-Hilfe-Fall darf nicht unbemerkt seine
+    // einzige Dokumentation verlieren (D1), deshalb wird vorher gewarnt.
+    const unsaved = user?.id ? await hasIncidentDraftsForUser(user.id).catch(() => false) : false;
     const confirmed = await confirmAction({
       title: t("settings.logout", lang),
-      message: t("settings.logoutConfirm", lang),
+      message: t(unsaved ? "settings.logoutUnsavedReports" : "settings.logoutConfirm", lang),
       confirmLabel: t("settings.logout", lang),
       cancelLabel: t("common.cancel", lang),
       destructive: true,
