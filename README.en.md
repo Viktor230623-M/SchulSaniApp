@@ -69,7 +69,6 @@ Backend (`artifacts/api-server/.env`):
 | `APNS_TEAM_ID`       | Optional: provider's Apple team ID (APNs)                               |
 | `APNS_BUNDLE_ID`     | Optional: app bundle ID (APNs)                                          |
 | `APNS_ENV`           | Optional: `production` or `sandbox` (APNs)                              |
-| `LIBRETRANSLATE_URL` | Optional: URL of a LibreTranslate instance for translations           |
 
 App (`artifacts/paramedic-app/.env`):
 

@@ -647,7 +647,6 @@ function buildBackendEnv(cfg, secrets) {
     "APNS_TEAM_ID=",
     "APNS_BUNDLE_ID=",
     "APNS_ENV=production",
-    "LIBRETRANSLATE_URL=",
     "",
   ].join("\n");
 }

@@ -4,7 +4,6 @@ import { and, desc, eq } from "drizzle-orm";
 import { db, loaTable, usersTable } from "@workspace/db";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { notifyUser } from "../services/notifications";
-import { translateToLanguages } from "../services/translator";
 import { z } from "@workspace/api-zod";
 import { validate } from "../middlewares/validate";
 
@@ -57,12 +56,6 @@ router.post("/", requireAuth, requirePermission("loa.create"), validate({ body: 
     reviewedAt: null,
   };
   await db.insert(loaTable).values(newReq);
-
-  const t = await translateToLanguages({ reason }, "de").catch(() => ({}));
-  if (Object.keys(t).length > 0) {
-    await db.update(loaTable).set({ translationsJson: JSON.stringify(t) }).where(and(eq(loaTable.id, newReq.id), eq(loaTable.schoolId, schoolId)));
-    newReq.translationsJson = JSON.stringify(t);
-  }
 
   res.status(201).json(newReq);
 });
