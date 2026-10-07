@@ -82,9 +82,7 @@ export default function LOAScreen() {
   const [rejectReason, setRejectReason] = useState("");
 
   const canModerate = has("loa.moderate");
-  // Keine Berechtigung im Katalog deckt diese Ausnahme exakt ab — Lehrkraft
-  // hat serverseitig loa.create, darf hier aber bewusst nicht anlegen.
-  const canCreate = ["sanitaeter", "sanitaeter_leitung", "sanitaeter_leitung_admin", "admin", "owner"].includes(user?.role ?? "");
+  const canCreate = has("loa.create");
   const [tab, setTab] = useState<"mine" | "all">("mine");
   const [segmentWidth, setSegmentWidth] = useState(0);
   const tabAnim = useSharedValue(0);

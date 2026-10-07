@@ -1,10 +1,5 @@
-export type UserRole =
-  | "owner"
-  | "sanitaeter"
-  | "sanitaeter_leitung"
-  | "sanitaeter_leitung_admin"
-  | "admin"
-  | "teacher";
+/** Schluessel einer Rolle der eigenen Schule (GET /roles); Schulen legen eigene an. */
+export type UserRole = string;
 
 export interface User {
   id: string;
@@ -15,6 +10,8 @@ export interface User {
   /** Vom Server mitgeliefert; zeigt an, ob die Adresse bestaetigt ist. */
   phone: string;
   role: UserRole;
+  /** Eigentum an der Schule, unabhaengig von der Rolle. */
+  isOwner?: boolean;
   schoolId: string;
   isApproved?: boolean;
   /** Vom Server mit der Anmeldeantwort geliefert; einzige Quelle fuer Sichtbarkeit im Client. */
@@ -37,7 +34,19 @@ export interface RoleInfo {
   color: string | null;
   sortOrder: number;
   isSystem: boolean;
+  /** Deaktivierte Rollen lassen sich nicht neu vergeben. */
+  isActive: boolean;
+  templateKey: string | null;
+  /** Rolle aus der Zeit vor V2, zum Zusammenfuehren vorgemerkt. */
+  isLegacy: boolean;
   userCount: number;
+}
+
+/** Mitglied, das fuer eine Schicht in Frage kommt (GET /roster/candidates). */
+export interface RosterCandidate {
+  id: string;
+  firstName: string;
+  lastName: string;
 }
 
 /** Zeile aus GET /roles/permissions — Berechtigungskatalog mit deutscher Beschreibung. */

@@ -11,6 +11,7 @@ import type {
   NotificationItem,
   ReportAddendum,
   RoleInfo,
+  RosterCandidate,
   Shift,
   User,
   PermissionDef,
@@ -1211,6 +1212,15 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Dienststatus konnte nicht aktualisiert werden");
+    }
+    return resp.json();
+  },
+
+  async getRosterCandidates(): Promise<RosterCandidate[]> {
+    const resp = await apiFetch(`${API_BASE}/roster/candidates`, { headers: headers() });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Mitglieder konnten nicht geladen werden");
     }
     return resp.json();
   },

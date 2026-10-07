@@ -137,6 +137,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
   }
 
   if (bereich === "roster") {
+    if (zweites === "candidates") return TEAM.map(({ id, firstName, lastName }) => ({ id, firstName, lastName }));
     if (!zweites) {
       if (methode === "POST") {
         const neu: Shift = {

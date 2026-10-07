@@ -29,7 +29,7 @@ import { appleCardStyle } from "@/components/AppleSurface";
 import { DatePickerField } from "@/components/DatePickerField";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
-import type { AppLanguage, Shift, User } from "@/models";
+import type { AppLanguage, RosterCandidate, Shift, User } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
@@ -77,7 +77,7 @@ function dateWithTime(d: Date, time: string): Date {
 interface ShiftModalProps {
   shift: Shift | null;
   defaultDate: Date;
-  paramedics: User[];
+  paramedics: RosterCandidate[];
   lang: AppLanguage;
   theme: ReturnType<typeof getTheme>;
   onClose: () => void;
@@ -96,7 +96,7 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
   const [error, setError] = useState<string | null>(null);
 
   const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
-  const displayName = (u: User) =>
+  const displayName = (u: RosterCandidate) =>
     u.firstName && u.lastName
       ? `${u.firstName.charAt(0).toUpperCase() + u.firstName.slice(1).toLowerCase()} ${u.lastName.charAt(0).toUpperCase() + u.lastName.slice(1).toLowerCase()}`
       : u.id.replace("iserv-", "");
@@ -292,7 +292,7 @@ export default function DutyScreen() {
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [rosterLoading, setRosterLoading] = useState(false);
   const [modal, setModal] = useState<{ shift: Shift | null } | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
+  const [candidates, setCandidates] = useState<RosterCandidate[]>([]);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [busyShiftId, setBusyShiftId] = useState<string | null>(null);
   const userId = user?.id;
@@ -302,7 +302,6 @@ export default function DutyScreen() {
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   const canManage = (user?.permissions ?? []).includes("roster.manage");
-  const paramedics = users.filter((u) => (u.role ?? "").startsWith("sanitaeter"));
 
   useEffect(() => {
     // sync own duty status from backend so it's correct after app reopen
@@ -365,9 +364,9 @@ export default function DutyScreen() {
 
   function openModal(shift: Shift | null) {
     setModal({ shift });
-    if (users.length === 0) {
-      ApiService.getAllUsers()
-        .then(setUsers)
+    if (candidates.length === 0) {
+      ApiService.getRosterCandidates()
+        .then(setCandidates)
         .catch(() => {});
     }
   }
@@ -751,7 +750,7 @@ export default function DutyScreen() {
         <ShiftModal
           shift={modal.shift}
           defaultDate={weekStart}
-          paramedics={paramedics}
+          paramedics={candidates}
           lang={lang}
           theme={theme}
           onClose={() => setModal(null)}
