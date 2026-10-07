@@ -1272,15 +1272,20 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return data.permissions ?? [];
   },
 
-  async createRole(input: { key: string; displayName: string; displayNameEn?: string; color?: string }): Promise<{ id: string; key: string }> {
-    const resp = await apiFetch(`${API_BASE}/roles`, {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify(input),
-    });
+  /** Neue Rolle aus einer Vorlage oder als Kopie; den Schluessel vergibt der Server. */
+  async createRole(input: { displayName: string; templateKey?: string; fromRoleId?: string; color?: string }): Promise<{ id: string; key: string }> {
+    const resp = await apiFetch(`${API_BASE}/roles`, { method: "POST", headers: headers(), body: JSON.stringify(input) });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.error ?? "Rolle konnte nicht angelegt werden");
-    return data;
+    return data as { id: string; key: string };
+  },
+
+  async setRoleActive(id: string, active: boolean): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/roles/${id}/${active ? "enable" : "disable"}`, { method: "POST", headers: headers() });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error ?? "Rolle konnte nicht geaendert werden");
+    }
   },
 
   async updateRole(id: string, input: { displayName?: string; displayNameEn?: string | null; color?: string | null }): Promise<{ id: string }> {
@@ -1294,8 +1299,13 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return data;
   },
 
-  async deleteRole(id: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/roles/${id}`, { method: "DELETE", headers: headers() });
+  /** Loescht eine Rolle; Mitglieder werden dabei in einem Schritt auf `reassignTo` (Rollenschluessel) umgehaengt. */
+  async deleteRole(id: string, reassignTo?: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/roles/${id}`, {
+      method: "DELETE",
+      headers: headers(),
+      body: JSON.stringify(reassignTo ? { reassignTo } : {}),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Rolle konnte nicht geloescht werden");
@@ -1345,6 +1355,13 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       throw new Error(data.error ?? "Ausstehende Benutzer konnten nicht geladen werden");
     }
     return resp.json();
+  },
+
+  async setOwner(id: string, isOwner: boolean): Promise<User> {
+    const resp = await apiFetch(`${API_BASE}/users/${id}/owner`, { method: "POST", headers: headers(), body: JSON.stringify({ isOwner }) });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Eigentum konnte nicht geaendert werden");
+    return data as User;
   },
 
   async approveUser(id: string, role: string): Promise<User> {
