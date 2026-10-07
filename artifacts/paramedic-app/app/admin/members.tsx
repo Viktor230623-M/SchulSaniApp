@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DEFAULT_MEMBER_ROLE } from "@workspace/domain";
+import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { Choice } from "@/components/report/parts";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
@@ -42,6 +43,7 @@ export default function MembersScreen() {
   const [members, setMembers] = useState<User[]>([]);
   const [pendingRole, setPendingRole] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [correcting, setCorrecting] = useState<{ id: string; first: string; last: string } | null>(null);
@@ -59,8 +61,9 @@ export default function MembersScreen() {
       ]);
       setPending(p);
       setMembers(all.filter((u) => u.isApproved !== false));
-    } catch (err) {
-      notify(t("common.error", lang), err instanceof Error ? err.message : String(err));
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -121,7 +124,7 @@ export default function MembersScreen() {
           <Text style={[styles.headerTitle, { color: theme.text }]} accessibilityRole="header">{tr("title")}</Text>
         </View>
 
-        {loading ? <ActivityIndicator color={theme.tint} /> : (
+        {loading ? <ActivityIndicator color={theme.tint} /> : loadError ? <LoadErrorNotice onRetry={load} /> : (
           <>
             {canSeePending && (
               <View style={[styles.card, { backgroundColor: theme.card, borderColor: pending.length > 0 ? "#F59E0B" : theme.cardBorder }]}>

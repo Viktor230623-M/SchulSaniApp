@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { VITAL_KEYS, isVitalKey, type VitalKey } from "@workspace/domain";
+import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
 import { useTopPad } from "@/hooks/useTopPad";
@@ -32,24 +33,34 @@ export default function ReportSettingsScreen() {
   const canSettings = has("settings.manage");
   const canReadAll = has("reports.read_all");
 
-  const [vitals, setVitals] = useState<VitalKey[] | null>(null);
+  // "error" statt leerer Liste: Umschalten auf einer leeren Ersatzliste wuerde
+  // die echte Auswahl der Schule ueberschreiben.
+  const [vitals, setVitals] = useState<VitalKey[] | null | "error">(null);
   const [saving, setSaving] = useState(false);
-  const [open, setOpen] = useState<IncidentReport[] | null>(null);
+  const [open, setOpen] = useState<IncidentReport[] | null | "error">(null);
+
+  function loadVitals() {
+    setVitals(null);
+    ApiService.getReportVitals().then((v) => setVitals(v.filter(isVitalKey))).catch(() => setVitals("error"));
+  }
+
+  function loadOpen() {
+    setOpen(null);
+    ApiService.getIncidentReports()
+      .then((all) => {
+        const cutoff = Date.now() - OVERDUE_DAYS * DAY_MS;
+        setOpen(all.filter((r) => r.status === "draft" && r.documentationRequired && new Date(r.createdAt).getTime() < cutoff));
+      })
+      .catch(() => setOpen("error"));
+  }
 
   useEffect(() => {
-    ApiService.getReportVitals().then((v) => setVitals(v.filter(isVitalKey))).catch(() => setVitals([]));
-    if (canReadAll) {
-      ApiService.getIncidentReports()
-        .then((all) => {
-          const cutoff = Date.now() - OVERDUE_DAYS * DAY_MS;
-          setOpen(all.filter((r) => r.status === "draft" && r.documentationRequired && new Date(r.createdAt).getTime() < cutoff));
-        })
-        .catch(() => setOpen([]));
-    }
+    loadVitals();
+    if (canReadAll) loadOpen();
   }, []);
 
   async function toggle(key: VitalKey) {
-    if (!vitals) return;
+    if (!Array.isArray(vitals)) return;
     const next = vitals.includes(key) ? vitals.filter((v) => v !== key) : [...vitals, key];
     setSaving(true);
     try {
@@ -75,7 +86,7 @@ export default function ReportSettingsScreen() {
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <Text style={[styles.cardTitle, { color: theme.text }]}>{tr("vitalsTitle")}</Text>
           <Text style={[styles.hint, { color: theme.textSecondary }]}>{tr("vitalsHint")}</Text>
-          {vitals === null ? <ActivityIndicator color={theme.tint} /> : VITAL_KEYS.map((k) => {
+          {vitals === null ? <ActivityIndicator color={theme.tint} /> : vitals === "error" ? <LoadErrorNotice onRetry={loadVitals} /> : VITAL_KEYS.map((k) => {
             const on = vitals.includes(k);
             return (
               <Pressable key={k} onPress={() => toggle(k)} disabled={!canSettings || saving}
@@ -92,7 +103,7 @@ export default function ReportSettingsScreen() {
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
             <Text style={[styles.cardTitle, { color: theme.text }]}>{tr("openDocs")}</Text>
             <Text style={[styles.hint, { color: theme.textSecondary }]}>{tr("openDocsHint")}</Text>
-            {open === null ? <ActivityIndicator color={theme.tint} /> : open.length === 0 ? (
+            {open === null ? <ActivityIndicator color={theme.tint} /> : open === "error" ? <LoadErrorNotice onRetry={loadOpen} /> : open.length === 0 ? (
               <Text style={{ color: theme.textTertiary }}>{tr("openDocsNone")}</Text>
             ) : open.map((r) => (
               <Pressable key={r.id} onPress={() => router.push(`/report/${r.id}`)} accessibilityRole="link" style={styles.row}>

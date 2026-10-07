@@ -14,6 +14,7 @@ import {
   levelFor,
   type AreaKey,
 } from "@workspace/domain";
+import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { Choice } from "@/components/report/parts";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
@@ -152,9 +153,7 @@ export default function RolesScreen() {
         ) : loading ? (
           <ActivityIndicator color={theme.tint} />
         ) : loadError ? (
-          <Pressable onPress={load} accessibilityRole="button" style={[styles.primaryBtn, { backgroundColor: theme.tint }]}>
-            <Text style={styles.primaryBtnText}>{t("common.retry", lang)}</Text>
-          </Pressable>
+          <LoadErrorNotice onRetry={load} />
         ) : (
           <>
             <Text style={[styles.hint, { color: theme.textSecondary }]}>{tr("intro")}</Text>
