@@ -43,7 +43,7 @@ const body = {
   loginOptions: ["email", "google", "microsoft"],
   providers: [
     { option: "google", clientId: "google-id", clientSecret: `google-${process.pid}-${Date.now()}`, allowedHostedDomains: "example.test", groupsClaim: "groups", groupToRoleMap: "sanis=sanitaeter" },
-    { option: "microsoft", tenantId: "00000000-0000-0000-0000-000000000000", clientId: "microsoft-id", clientSecret: `microsoft-${process.pid}-${Date.now()}`, groupsClaim: "roles", groupToRoleMap: "leaders=sanitaeter_leitung" }
+    { option: "microsoft", tenantId: "00000000-0000-0000-0000-000000000000", clientId: "microsoft-id", clientSecret: `microsoft-${process.pid}-${Date.now()}`, groupsClaim: "roles", groupToRoleMap: "leaders=leitung" }
   ],
   schoolName: "Beispielschule",
   domain: "sani.example.test",
@@ -105,7 +105,7 @@ const google = providers.find((p) => p.key === "google");
 const microsoft = providers.find((p) => p.key === "microsoft");
 if (!local || !google || !microsoft) throw new Error("Anbieterstruktur ungueltig.");
 if (google.groupToRoleMap.sanis !== "sanitaeter") throw new Error("Google-Optionen fehlen.");
-if (microsoft.groupToRoleMap.leaders !== "sanitaeter_leitung") throw new Error("Microsoft-Optionen fehlen.");
+if (microsoft.groupToRoleMap.leaders !== "leitung") throw new Error("Microsoft-Optionen fehlen.");
 if (google.issuerUrl !== "https://accounts.google.com") throw new Error("Google-Issuer ungueltig.");
 if (microsoft.issuerUrl !== "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0") throw new Error("Microsoft-Issuer aus Tenant-ID ungueltig.");
 const env = fs.readFileSync(process.argv[3], "utf8");

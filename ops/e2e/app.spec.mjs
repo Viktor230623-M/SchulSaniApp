@@ -539,17 +539,17 @@ async function main() {
       record("Flow 4 (App-Kill)", false, "Nur manuell/nativ testbar — siehe UNGEPRUEFT.md");
 
       // Step 6g/6h: Flow 7 (Berechtigung) + Flow 8 (Alarm/Push-Fehler).
-      // Setup: Fuehrungs-Konto direkt in der DB anlegen (Rolle sanitaeter_leitung
+      // Setup: Fuehrungs-Konto direkt in der DB anlegen (Rolle leitung
       // mit missions.create) und ein passendes JWT muenzen.
       let leaderJwt = "";
       try {
         const env = readEnv(path.join(__dirname, "..", "..", "artifacts", "api-server", ".env"));
         const leaderId = "e2e-leader-1";
-        psql(`INSERT INTO users (id, school_id, role, auth_provider, email, first_name, last_name, is_approved, approved_by, profile_confirmed_at, password_version) VALUES ('${leaderId}', 'school', 'sanitaeter_leitung', 'local', 'e2e-leader@schulsani.local', 'Leit', 'Erika', true, 'e2e', now(), 0) ON CONFLICT DO NOTHING`);
+        psql(`INSERT INTO users (id, school_id, role, auth_provider, email, first_name, last_name, is_approved, approved_by, profile_confirmed_at, password_version) VALUES ('${leaderId}', 'school', 'leitung', 'local', 'e2e-leader@schulsani.local', 'Leit', 'Erika', true, 'e2e', now(), 0) ON CONFLICT DO NOTHING`);
         const nowSec = Math.floor(Date.now() / 1000);
         leaderJwt = mintJwt({
           userId: leaderId,
-          role: "sanitaeter_leitung",
+          role: "leitung",
           iat: nowSec,
           authTime: nowSec,
           passwordVersion: 0,
