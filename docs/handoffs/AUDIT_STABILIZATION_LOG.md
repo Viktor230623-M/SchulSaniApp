@@ -227,3 +227,32 @@ Gate green without weakening any check (two checks became stricter: `check_audit
 ### Remaining
 
 Milestone 4 (mission accept race), 5 (response-content tests).
+
+## Milestone 4 — Mission accept race (M5)
+
+### Completed
+
+- Reproduced locally: two concurrent `POST /missions/:id/accept` both returned 200 (first round of the new test).
+- Fix: single conditional `UPDATE … WHERE id AND school_id AND status = 'pending' RETURNING`. Under Postgres READ COMMITTED the
+  second UPDATE waits for the first's row lock, re-evaluates the predicate on the committed row and updates nothing → 409.
+  Zero rows then distinguishes 404 (no such mission in this school) from 409 (not pending).
+- Sequential accept of a non-pending mission now also returns 409 (was 400). Same error text; the client shows `data.error`
+  for any non-2xx, so no client change needed.
+- No migration needed (no new constraint).
+
+### Files Changed
+
+`artifacts/api-server/src/routes/missions.ts`, `artifacts/api-server/src/routes/missions.http.test.ts` (+3 tests).
+
+### Tests
+
+- Concurrency test (15 rounds of two simultaneous accepts per run): FAIL on old code (`[200, 200]`), PASS 5/5 runs after fix (75 pairs).
+- Full API suite **380/380 PASS**; typecheck PASS.
+
+### Result
+
+Commit `4ab318c fix(missions): einsatz-annahme atomar machen`.
+
+### Remaining
+
+`reject`/`complete` still have no state-transition precondition (audit L4) — follow-up. Milestone 5.
