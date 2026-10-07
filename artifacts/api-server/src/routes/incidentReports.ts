@@ -351,13 +351,17 @@ router.post("/:id/submit", requireAuth, async (req: AuthRequest, res) => {
       .from(missionsTable)
       .where(and(eq(missionsTable.id, report.missionId), eq(missionsTable.schoolId, schoolId)));
 
-    if (mission && mission.status === "accepted") {
-      // Die Einsatznotizen liegen verschluesselt vor; der Server uebernimmt
-      // nur den Statusabschluss, keine Inhalte.
+    if (mission && (mission.status === "accepted" || mission.status === "archived")) {
+      // Ein eingereichter Bericht belegt Erste Hilfe. Der Server uebernimmt nur
+      // Status und Zeitpunkte, keine Inhalte.
       await db
         .update(missionsTable)
-        .set({ status: "completed" })
-        .where(and(eq(missionsTable.id, report.missionId), eq(missionsTable.schoolId, schoolId)));
+        .set({ status: "completed", completedAt: now, completedBy: userId, documentationRequired: true, closeReason: null })
+        .where(and(
+          eq(missionsTable.id, report.missionId),
+          eq(missionsTable.schoolId, schoolId),
+          inArray(missionsTable.status, ["accepted", "archived"]),
+        ));
 
       // Notify leadership that the mission has a report
       notifyUser(mission.requestedBy ?? "unknown", {

@@ -9,7 +9,8 @@ automatisierter Job umgesetzt (kein manuelles Löschen, keine Textbausteine).
 |---|---|---|---|
 | Einsatzprotokolle (eingereicht) | **5 Jahre** nach Erfassungsjahr | Löschung | `retentionRules.ts:38-53` |
 | Einsatzprotokoll-Entwürfe | **30 Tage** | Löschung | `retentionRules.ts` |
-| Missions/Einsätze ohne Protokoll | **12 Monate** nach Abschluss | Löschung | `retentionRules.ts` |
+| Missions/Einsätze ohne Protokoll | **12 Monate** nach Abschluss | Löschung | `retentionRules.ts`, `jobs/retention.ts` |
+| Einsätze mit Vermerk „Erste Hilfe geleistet", Protokoll fehlt noch | wie eingereichte Protokolle (**5 Jahre** nach Erfassungsjahr) | Löschung | `jobs/retention.ts` (Entwurf V2, Abstimmung mit den Schulen vor Auslieferung) |
 | Benachrichtigungen | **90 Tage** | Löschung | `retentionRules.ts` |
 | Abwesenheitsanträge | Schuljahresende + **24 Monate** | Löschung | `retentionRules.ts:56-58` |
 | Aktivitäts-/Einsatzhistorie | **2 Schuljahre** | **Anonymisierung** (Verbindung zur Person entfällt) | `retentionRules.ts` |

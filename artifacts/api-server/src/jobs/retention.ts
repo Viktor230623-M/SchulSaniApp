@@ -52,12 +52,17 @@ export async function runRetention(now: Date = new Date()): Promise<RetentionRes
   results.push({ table: "incident_reports (Entwuerfe)", action: "deleted", count: drafts.length });
 
   // Nur Einsaetze ohne zugehoeriges Protokoll. Es gibt keinen Fremdschluessel,
-  // deshalb wird die Zuordnung ueber eine Unterabfrage geprueft.
+  // deshalb wird die Zuordnung ueber eine Unterabfrage geprueft. Ein Einsatz mit
+  // Erste-Hilfe-Vermerk gehoert zur Dokumentation (Entscheidung D1) und folgt
+  // der Frist eingereichter Protokolle, auch wenn der Bericht noch fehlt.
   const missions = await db
     .delete(missionsTable)
     .where(and(
-      lt(missionsTable.requestedAt, cutoffs.missions),
       sql`not exists (select 1 from incident_reports r where r.mission_id = ${missionsTable.id})`,
+      or(
+        and(lt(missionsTable.requestedAt, cutoffs.missions), sql`${missionsTable.documentationRequired} IS NOT TRUE`),
+        and(lt(missionsTable.requestedAt, cutoffs.reportsSubmitted), eq(missionsTable.documentationRequired, true)),
+      ),
     ))
     .returning({ id: missionsTable.id });
   results.push({ table: "missions (ohne Protokoll)", action: "deleted", count: missions.length });
