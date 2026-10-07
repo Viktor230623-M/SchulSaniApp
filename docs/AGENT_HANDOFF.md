@@ -9,7 +9,7 @@ auditability and data protection. Specification: `docs/product/*.md` (start with
 
 ## Current Phase
 
-S0, S1 complete. S2 navigation implemented and committed; Lehrkraft/Sanitäter persona click-through still pending. Session stopped at usage limit.
+S0, S1, S2 complete and verified. Next: record owner decisions D1–D5 in the product docs, then S3 (Mission V2).
 
 ## Repository / Worktree
 
@@ -31,7 +31,15 @@ See `git log --oneline f2bf4c5..HEAD`. Working tree clean after each milestone c
 
 ## Last Completed Milestone
 
-S2 navigation: permission-based tabs (domain `visibleTabs`, 30 domain tests), Einsätze as home (`constants/routes.ts` HOME_ROUTE), reports tab `(tabs)/reports`, absences at `(tabs)/duty/absences`, notifications at `(tabs)/news/notifications`, Verwaltung hub `(tabs)/manage`. `APP_ORIGIN` uses http only for localhost domains. Verified in browser as Leitung (5 tabs, hub, absences sub-page).
+S2 navigation, fully verified (M4 in the log). Permission-based tabs (domain `visibleTabs`), Einsätze as home
+(`constants/routes.ts` HOME_ROUTE), reports tab `(tabs)/reports`, absences `(tabs)/duty/absences`, notifications
+`(tabs)/news/notifications`, Verwaltung hub `(tabs)/manage`. Fixed during validation: the web tab bar
+(`components/GlasTabLeiste.tsx`) ignored `href: null` and showed all five tabs to everyone; hidden tabs now redirect
+deep links to home (`hooks/useTabAllowed.ts`, used in the reports/duty/manage `_layout.tsx`).
+Persona results (web build, local stack): Lehrkraft 2 tabs, Sanitäter 4, Leitung 5; admin pages show
+"Zugriff verweigert" without rights; logout revokes the session cookie (`/auth/session` → 401). Live API probe with
+real tokens: Lehrkraft/Sanitäter get 403 on `/users`, `/users/pending`, `/roles/*`, `/activity/users`,
+`/roster/candidates`; list endpoints (`/loa`, `/privacy/requests`, `/incident-reports`) scope to own rows.
 
 ## Changes Made
 
@@ -81,7 +89,7 @@ Local DB `schulsani_v2` migrated to 0028. Global role rows (`school_id IS NULL`)
 
 ## Tests Run
 
-- `lib/domain`: 25/25. `lib/db` migration tests: 3/3 (mutation-checked).
+- `lib/domain`: 30/30. `lib/db` migration tests: 3/3 (mutation-checked).
 - API suite: 454/454 (was 400 at baseline; new: roles V2, tenant role DB tests, matrix rewritten for V2).
 - `INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_v2 pnpm run verify` → **VERIFY OK**.
 
@@ -90,7 +98,7 @@ Local DB `schulsani_v2` migrated to 0028. Global role rows (`school_id IS NULL`)
 | Gate | Status |
 |---|---|
 | typecheck (all workspaces) | PASS |
-| domain tests | PASS 25/25 |
+| domain tests | PASS 30/30 |
 | migration tests (fresh + upgrade) | PASS 3/3 |
 | API suite | PASS 454/454 |
 | verify | PASS |
@@ -116,14 +124,19 @@ D1–D5 in `docs/product/V2_IMPLEMENTATION_ROADMAP.md` → "Open decisions".
 
 ## Next Exact Action
 
-1. Verify S2 as Lehrkraft (expect tabs Einsätze + News) and Sanitäter (4 tabs) on the local stack:
-   restart with `<scratchpad>/e2e/stack.sh nobuild` (not in repo; recreate per `ops/e2e/README.md`: DB `schulsani_v2_e2e`,
-   git-ignored `artifacts/api-server/.env`, HTTP proxy on :8080, web build with `EXPO_PUBLIC_DOMAIN=localhost:8080`).
-2. Run `INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_v2 pnpm run verify`, append M3 to the log.
-3. Start S3 (mission V2): migration `0029_einsatz_v2` adding `accepted_at`, `arrived_at`, `completed_at`,
-   `documentation_required`, `close_reason` to `missions`; `/arrive` and decision-based `/complete` in
-   `artifacts/api-server/src/routes/missions.ts`; stop writing `patient_info`/`notes`/`translations_json`; enforce
-   `missions.view_all` in `GET /missions`; move auto-archive into `jobs/scheduler.ts`.
+1. Record owner decisions D1–D5 (given 2026-10-07) in `docs/product/*.md` before implementing S3.
+2. S3 (mission V2): see roadmap; migration `0029_einsatz_v2` after confirming the latest migration on disk.
+
+### Local web stack (for click-throughs)
+
+Not in the repo (throwaway). Recreate per `ops/e2e/README.md` with these differences: DB `schulsani_v2_e2e`,
+git-ignored `artifacts/api-server/.env` (already present in the worktree), a plain HTTP static+`/api` proxy on
+:8080 instead of the HTTPS proxy, web build with `EXPO_PUBLIC_DOMAIN=localhost:8080`. Test accounts
+`v2-leitung` (owner), `v2-sani`, `v2-lehrer` in school `school` are seeded directly in SQL with an Argon2id login
+proof (see `artifacts/paramedic-app/review-seed.mjs` for the pattern). Playwright's Chromium is not installed on this
+machine; the built-in browser pane works. A full page load lands on `/entsperren` (KEK is memory-only, by design):
+unlock once, then navigate client-side (`history.pushState` + `popstate`). `window.confirm` must be stubbed in the
+pane for the logout confirmation. `authLimiter` allows 5 logins/min.
 
 ## Resume Commands
 

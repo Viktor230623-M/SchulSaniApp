@@ -33,3 +33,14 @@ Append-only milestone history for `feat/v2-simplification`. Newest entry last.
 
 - Tabs by permission; Einsätze home; reports tab; absences/notifications as sub-pages; Verwaltung hub.
 - Browser-verified as Leitung only. Lehrkraft/Sanitäter tour and full verify run pending (usage limit).
+
+## M4 — S2 navigation verified (2026-10-07)
+
+- Persona tour on the local web build: Lehrkraft 2 tabs, Sanitäter 4, Leitung 5; hidden tabs redirect deep links
+  to Einsätze; admin pages deny without rights; Verwaltung hub entries open their targets; logout revokes the session.
+- Bug found and fixed: the web tab bar ignored `href: null`, so every account saw all five tabs (M3 had only
+  checked Leitung). Deep links into hidden tabs now redirect; the missions header hides the report shortcut without
+  report rights.
+- Live API probe with real tokens confirms server-side 403s for Lehrkraft/Sanitäter on admin endpoints.
+- Doc drift fixed: role catalog endpoint is `GET /roles/catalog`.
+- verify green: 454 API + 30 domain + 3 migration tests.
