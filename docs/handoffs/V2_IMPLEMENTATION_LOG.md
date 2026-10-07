@@ -70,3 +70,13 @@ Append-only milestone history for `feat/v2-simplification`. Newest entry last.
 - Found on the way: report mission titles were looked up without a tenant filter (fixed); the client sent report
   `location` only as plaintext metadata, so the server must keep accepting it from older apps — V2 client now encrypts it.
 - verify green: 495 API + 30 domain + 7 migration tests.
+
+## M7 — S5 report UI (2026-10-07)
+
+- Sectioned V2 editor with progress, completion check, vitals series (tenant setting), timeline, handover, responders,
+  read-only view, addendum/correction, archive and audited discard; first-aid question for reports without mission.
+- Client data layer: normalized V2 `content` on every decrypted report (V1 converted in memory only), V2 save path;
+  the flat V1 save path is gone.
+- PDF rewritten on V2 content with wrapping and pagination (the old renderer overflowed a single page).
+- Browser click-through of mission → report → complete as Leitung; Node smoke test of the PDF bundle.
+- verify green: 495 API + 30 domain + 7 migration tests.

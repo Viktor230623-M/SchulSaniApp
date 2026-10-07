@@ -9,7 +9,7 @@ auditability and data protection. Specification: `docs/product/*.md` (start with
 
 ## Current Phase
 
-S0–S4 complete and verified; owner decisions D1–D5 recorded. Next: S5 (report UI).
+S0–S5 complete and verified; owner decisions D1–D5 recorded. Next: S6 (administration).
 
 ## Repository / Worktree
 
@@ -31,17 +31,18 @@ See `git log --oneline f2bf4c5..HEAD`. Working tree clean after each milestone c
 
 ## Last Completed Milestone
 
-S4 report backend (M6 in the log). Migration `0030_bericht_v2`: `incident_reports.documentation_required` (+ `_at`),
-`archived_at`/`archived_by`, check constraints (completed ⇒ record; only completed can be archived),
-`report_discard_log`, `school_settings.report_vitals`; every existing report backfilled as protected. Retention: drafts
-without event link are deleted after 30 days; records (completed, flagged, or linked to a mission with
-`documentation_required`, same tenant) follow the 5-year rule; discard log 12 months. API: flag set on create (client
-or linked mission), on save (`documentationRequired: true`, never false → 400), on submit, and on mission completion
-with first aid; `POST /incident-reports/:id/archive|unarchive` (`reports.read_all`, completed only), list hides archived
-unless `?archived=true`; `POST /incident-reports/:id/discard` (author for unprotected; `reports.read_all` + reason for
-protected, logged in the same transaction); drafts editable only by author with `reports.write` or `reports.read_all`;
-responder lists validated; mission titles only from the own tenant (was unfiltered); `GET/PUT /school-settings/report-vitals`.
-Client: `location` moved into the ciphertext; server keeps accepting plaintext `location` from older app versions (S8).
+S5 report UI (M7 in the log). Editor on the V2 payload: `components/report/parts.tsx` (Section, Field, NumberField,
+Choice, YesNo, MultiChips, TimeField), `components/report/ReportForm.tsx` (nine sections per `INCIDENT_REPORT_V2.md` §6,
+read-only mode for completed reports), `app/report/[id].tsx` (progress "x von 10 Pflichtangaben" with jump list,
+`validateForCompletion` gate + warnings confirm, encrypted local autosave in V2 format with V1 local drafts converted,
+first-aid question for reports without mission → `documentationRequired`, addendum/correction with section, archive
+for `reports.read_all`, discard: author for unprotected, Leitung with reason for protected). `ApiService`: every
+decrypted report carries `content` (V1 normalized in memory, never re-encrypted), `saveIncidentReportV2`, archive,
+discard, report-vitals calls; flat V1 save path removed. Reports list: Offen / Abgeschlossen / Archiv, labels from V2
+content, "Unvollständig"/protected markers. PDF (`services/reportPdfClient.ts`) renders V2 content with wrapping,
+page breaks, WinAnsi-safe text, addenda kinds; the bundle export uses the same renderer.
+Browser-verified as Leitung on the local stack: mission → "Bericht schreiben" → fill → local draft restored after
+navigating away → complete → read-only view; DB row holds only ciphertext and the record flag.
 
 ## Changes Made
 
@@ -74,6 +75,8 @@ Client: `location` moved into the ciphertext; server keeps accepting plaintext `
   `routes/incidentReports.v2.http.test.ts` (18), `jobs/reportRetention.db.test.ts` (1); fixtures inserting completed
   reports now set `documentationRequired: true`; client `ENCRYPTED_FIELDS` + `IncidentReport` fields;
   `docs/datenschutz/Löschkonzept.md` rows for drafts and the discard log.
+- S5: `components/report/*`, `app/report/[id].tsx` (rewritten), `app/(tabs)/reports/index.tsx`, `services/ApiService.ts`,
+  `services/reportPdfClient.ts` (rewritten), `models` (`content`, addendum `kind`/`section`), i18n `report.v2.*`.
 
 ## Architecture Decisions
 
@@ -124,6 +127,12 @@ the existing convention (`timestamp` without time zone) so comparisons with `req
 
 ## Known Problems
 
+- S5 gaps (polish, not blockers): no tablet two-column layout with section index yet; empty sections still show
+  their header in read-only view; a new mission report shows "Bericht" until saved (mission title not passed as a
+  param); responders are "me" + free names (no team picker, `/roster/candidates` needs `roster.manage`); the PDF was
+  smoke-tested in Node (4 pages, emoji/≥ replaced) but not visually inspected.
+- The E2E school now has DEK v1 (created through Verwaltung → Verschlüsselung during the S5 click-through).
+
 - Stabilization open items still apply (M4 key lifecycle, CHANGELOG).
 - Release blockers (not for this branch to resolve alone): Löschkonzept/AVV text change for D1 must be agreed by the
   owner; `konto-loeschen.html` wording check (D5) in S9.
@@ -146,14 +155,14 @@ D4 no automatic legacy-role merge, Leitung merges in S6; D5 deletion-page wordin
 
 ## Next Exact Action
 
-1. S5 report UI (`INCIDENT_REPORT_V2.md` §3–§6): sectioned editor on the V2 payload (`@workspace/domain`
-   `ReportContentV2`, `fromV1`, `validateForCompletion`), vitals series from `GET /school-settings/report-vitals`,
-   timeline, handover, responders, progress + completion check, read-only view with addenda/corrections, V1 conversion
-   on read, PDF for V2. For reports without a mission ask "Wurde Erste Hilfe geleistet?" once and send
-   `documentationRequired: true`. Reports list: "Offen"/completed/archive filter (`?archived=true`) and archive actions
-   for `reports.read_all`. Entry points: `app/report/[id].tsx`, `app/(tabs)/reports/index.tsx`,
-   `services/ApiService.ts` (`ENCRYPTED_FIELDS`, encrypt/decrypt), `services/reportPdfClient.ts`.
-2. Then S6 (administration incl. overdue protected drafts, legacy-role merge).
+1. S6 administration (`V2_IMPLEMENTATION_ROADMAP.md` S6, `SCHULSANIAPP_V2_SIMPLIFICATION.md` §2): Verwaltung →
+   Mitglieder as its own screen (approve, role, correct, remove, owner badge/transfer for owners; today it is
+   `/settings?section=members`), Rollen (levels from `@workspace/domain` capability areas, advanced list, duplicate,
+   disable/enable, delete with reassignment, "Ältere Rolle" + deliberate member transfer — D3/D4), Schule (export,
+   keys, report vitals via `ApiService.getReportVitals/setReportVitals`, privacy requests, overdue protected drafts:
+   `GET /incident-reports?status=draft` filtered on `documentationRequired` and age > 7 days), Statistik.
+   Reduce `app/settings.tsx` to personal items and remove its admin links (one place per job).
+2. Then S7 consolidation.
 
 ### Local web stack (for click-throughs)
 
