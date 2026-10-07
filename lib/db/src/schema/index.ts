@@ -359,7 +359,30 @@ export const incidentReportsTable = pgTable("incident_reports", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   submittedAt: timestamp("submitted_at"),
-}, (t) => [index("incident_reports_mission_idx").on(t.missionId)]);
+  // Dokumentiert ein tatsaechliches Erste-Hilfe-Ereignis (Entscheidung D1):
+  // geschuetzter Datensatz, den die 30-Tage-Regel fuer Entwuerfe nie trifft.
+  // Wird nur von false auf true gesetzt.
+  documentationRequired: boolean("documentation_required").default(false).notNull(),
+  documentationRequiredAt: timestamp("documentation_required_at"),
+  archivedAt: timestamp("archived_at"),
+  archivedBy: text("archived_by"),
+}, (t) => [
+  index("incident_reports_mission_idx").on(t.missionId),
+  check("incident_reports_archive_check", sql`${t.archivedAt} IS NULL OR ${t.status} = 'submitted'`),
+  check("incident_reports_record_check", sql`${t.status} <> 'submitted' OR ${t.documentationRequired}`),
+]);
+
+// Verworfene geschuetzte Entwuerfe: wer, wann, warum -- nie Inhalte.
+// Aufbewahrung 12 Monate, wie role_change_log.
+export const reportDiscardLogTable = pgTable("report_discard_log", {
+  id: uuid("id").primaryKey(),
+  schoolId: text("school_id").notNull(),
+  reportId: text("report_id").notNull(),
+  missionId: text("mission_id"),
+  actorId: text("actor_id").notNull(),
+  reason: text("reason").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [index("report_discard_log_created_idx").on(t.createdAt)]);
 
 // Nachtraege zu einem Einsatzprotokoll. Eigene, unveraenderliche Zeilen: ein
 // eingereichtes Protokoll behaelt sein Chiffrat Byte fuer Byte, ein Nachtrag
@@ -571,6 +594,9 @@ export const schoolSettingsTable = pgTable("school_settings", {
   // faellig wird der naechste, sobald die Frist seit diesem Zeitpunkt
   // abgelaufen ist.
   lastExportAt: timestamp("last_export_at"),
+  // Vitalwerte, die der Bericht anbietet (Schluessel aus @workspace/domain VITAL_KEYS).
+  reportVitals: text("report_vitals").array().notNull()
+    .default(sql`ARRAY['pulse', 'respRate', 'spo2', 'bloodPressure', 'temperature']::text[]`),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
