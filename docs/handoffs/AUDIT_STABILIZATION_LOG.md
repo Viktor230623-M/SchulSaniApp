@@ -256,3 +256,31 @@ Commit `4ab318c fix(missions): einsatz-annahme atomar machen`.
 ### Remaining
 
 `reject`/`complete` still have no state-transition precondition (audit L4) — follow-up. Milestone 5.
+
+## Milestone 5 — Response-content authorization tests
+
+### Completed
+
+- Reviewed read paths for LOA, news, roles, users. No new leak found: LOA list is own-only without `loa.moderate`;
+  news hides others' pending/rejected posts without `news.moderate`; `GET /roles` is a projection without permission
+  lists; `GET /users/:id` is own-only without `users.read_all`; `safeUser` strips `passwordHash`.
+- New real-DB test file locks these boundaries in, asserting body content (ids, absent sensitive strings, exact key sets).
+- Missions already covered in Milestone 1/4; role assignment in Milestone 2.
+- Noted, not changed: `safeUser` still returns `loginSalt`, `externalSubject`, `iservUsername`, `phone` to `users.read_all`
+  holders (audit L3) — needs a client-usage check before narrowing.
+
+### Files Changed
+
+`artifacts/api-server/src/routes/responseContent.http.test.ts` (new, 10 tests).
+
+### Tests
+
+New file 10/10 PASS; full API suite **390/390 PASS**; typecheck PASS.
+
+### Result
+
+Commit `d5376c9 test(auth): antwortinhalte sensibler lese-endpunkte pruefen`.
+
+### Remaining
+
+Optional medium findings (M1 `/auth/params` enumeration, M3 LOA self-approval), healthz (L1), final validation + report.
