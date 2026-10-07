@@ -28,3 +28,8 @@ Append-only milestone history for `feat/v2-simplification`. Newest entry last.
 - Bug fixed on the way: the lockout guard counted holders of the same role key in other tenants.
 - Client: no role-name checks left in screens; demo data on V2 templates.
 - verify green: 454 API + 25 domain + 3 migration tests.
+
+## M3 — S2 navigation (2026-10-07, partial verification)
+
+- Tabs by permission; Einsätze home; reports tab; absences/notifications as sub-pages; Verwaltung hub.
+- Browser-verified as Leitung only. Lehrkraft/Sanitäter tour and full verify run pending (usage limit).

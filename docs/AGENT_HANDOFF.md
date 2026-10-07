@@ -9,7 +9,7 @@ auditability and data protection. Specification: `docs/product/*.md` (start with
 
 ## Current Phase
 
-S0 (domain package) and S1 (role system V2) **complete**. Next: S2 navigation.
+S0, S1 complete. S2 navigation implemented and committed; Lehrkraft/Sanitäter persona click-through still pending. Session stopped at usage limit.
 
 ## Repository / Worktree
 
@@ -31,7 +31,7 @@ See `git log --oneline f2bf4c5..HEAD`. Working tree clean after each milestone c
 
 ## Last Completed Milestone
 
-S1 role system V2: tenant roles, owner flag, templates, capability catalog, grant rules, migration 0028 with upgrade tests. `pnpm run verify` green.
+S2 navigation: permission-based tabs (domain `visibleTabs`, 30 domain tests), Einsätze as home (`constants/routes.ts` HOME_ROUTE), reports tab `(tabs)/reports`, absences at `(tabs)/duty/absences`, notifications at `(tabs)/news/notifications`, Verwaltung hub `(tabs)/manage`. `APP_ORIGIN` uses http only for localhost domains. Verified in browser as Leitung (5 tabs, hub, absences sub-page).
 
 ## Changes Made
 
@@ -116,12 +116,14 @@ D1–D5 in `docs/product/V2_IMPLEMENTATION_ROADMAP.md` → "Open decisions".
 
 ## Next Exact Action
 
-S2 navigation: in `artifacts/paramedic-app/app/(tabs)/_layout.tsx` replace the five fixed tabs with
-Einsätze / Berichte / Dienst / Neuigkeiten / Verwaltung, visible by permission (see
-`docs/product/SCHULSANIAPP_V2_SIMPLIFICATION.md` §2): move `report/index.tsx` into a `(tabs)/reports` tab,
-merge `(tabs)/loa` into `(tabs)/duty` as a section, put notifications behind a bell in the news header, add
-`(tabs)/admin/index.tsx` as the Verwaltung hub linking to members/roles/exports/crypto/privacy/statistics;
-then `pnpm --filter @workspace/paramedic-app run typecheck` and a web export build.
+1. Verify S2 as Lehrkraft (expect tabs Einsätze + News) and Sanitäter (4 tabs) on the local stack:
+   restart with `<scratchpad>/e2e/stack.sh nobuild` (not in repo; recreate per `ops/e2e/README.md`: DB `schulsani_v2_e2e`,
+   git-ignored `artifacts/api-server/.env`, HTTP proxy on :8080, web build with `EXPO_PUBLIC_DOMAIN=localhost:8080`).
+2. Run `INTEGRATION_DATABASE_URL=postgres://viktorgnjatic@localhost:5432/schulsani_v2 pnpm run verify`, append M3 to the log.
+3. Start S3 (mission V2): migration `0029_einsatz_v2` adding `accepted_at`, `arrived_at`, `completed_at`,
+   `documentation_required`, `close_reason` to `missions`; `/arrive` and decision-based `/complete` in
+   `artifacts/api-server/src/routes/missions.ts`; stop writing `patient_info`/`notes`/`translations_json`; enforce
+   `missions.view_all` in `GET /missions`; move auto-archive into `jobs/scheduler.ts`.
 
 ## Resume Commands
 
