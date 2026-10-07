@@ -290,6 +290,11 @@ export interface IncidentReport {
   missionTitle?: string | null;
   authorId: string;
   status: ReportStatus;
+  /** Dokumentiert ein tatsaechliches Ereignis; geschuetzt vor der 30-Tage-Regel (D1). */
+  documentationRequired?: boolean;
+  documentationRequiredAt?: string | null;
+  archivedAt?: string | null;
+  archivedBy?: string | null;
   // Patient (restricted)
   patientType?: PatientType | null;
   patientFirstName?: string | null;

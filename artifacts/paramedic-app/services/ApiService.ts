@@ -161,8 +161,10 @@ async function getDek(version?: number): Promise<{ dek: Uint8Array; dekVersion: 
 }
 
 // Felder, die verschluesselt werden -- der komplette Gesundheitsinhalt.
+// `location` gehoert seit V2 in den Inhalt; aeltere Berichte tragen den Ort
+// noch als Klartext-Metadatum, das beim Entschluesseln darunter liegt.
 const ENCRYPTED_FIELDS = [
-  "title", "patientType", "patientFirstName", "patientLastName", "patientClass",
+  "title", "location", "patientType", "patientFirstName", "patientLastName", "patientClass",
   "patientAge", "patientSex", "patientBirthDate", "teacherName",
   "emergencyContactName", "emergencyContactPhone", "category",
   "description", "injurySites", "measures", "treatmentNotes", "pulseBpm", "spo2",
