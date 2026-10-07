@@ -97,3 +97,11 @@ Append-only milestone history for `feat/v2-simplification`. Newest entry last.
 - Bug found in browser smoke and fixed: a `useEffect` returned zustand's `set()` Promise → web app crash.
 - verify green: 491 API + 30 domain + 7 migration tests (translator tests removed). One unexplained flake in
   `login.http.test.ts`, not reproducible; follow-up proposed.
+
+## M10 — S8 legacy cleanup (2026-10-07)
+
+- Migration `0031`: global role rows deleted, `roles.school_id` NOT NULL; upgrade test; 0028 test pinned to 0028.
+- Removed unused generated packages (`api-client-react`, `api-spec`, orval), `ops/agents/`, old PDF script versions;
+  archived old audits/research under `docs/archive/`.
+- Items that would break pre-V2 apps are listed in the handoff and wait for the owner (minimum supported app version).
+- verify green: 491 API + 30 domain + 8 migration tests.

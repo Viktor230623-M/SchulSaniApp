@@ -9,7 +9,7 @@ auditability and data protection. Specification: `docs/product/*.md` (start with
 
 ## Current Phase
 
-S0–S7 complete and verified; owner decisions D1–D5 recorded. Next: S8 (legacy cleanup).
+S0–S8 complete and verified (S8: everything that is safe without an owner decision); D1–D5 recorded. Next: S9 (polish, D5 check).
 
 ## Repository / Worktree
 
@@ -31,14 +31,16 @@ See `git log --oneline f2bf4c5..HEAD`. Working tree clean after each milestone c
 
 ## Last Completed Milestone
 
-S7 consolidation (M9 in the log). Removed: machine translation (server `services/translator.ts`, `glossary.ts`,
-news/LOA calls, `LIBRETRANSLATE_URL` in README/.env.example/installer; legacy `translations_json` stays readable),
-the own activity log (screen, Settings section, client call; server `GET /activity/my` kept for pre-V2 apps until S8),
-colour themes (now System/Hell/Dunkel via `themePreference` in the store, legacy values mapped, teal unlock removed
-client and server), the device-local avatar (incl. `expo-image-picker` and the iOS photo-library permission string —
-takes effect with the next native build), the LOA appeal UI (replaced by "Erneut beantragen"; server endpoint and
-`appealed` status kept), unused tab labels. Demo data was already on V2 roles. Found and fixed: the new system-scheme
-effect returned zustand's `set()` Promise and crashed the web app ("s is not a function").
+S8 legacy cleanup (M10 in the log). Migration `0031_globale_rollen_entfernen` deletes the unread global role rows
+and makes `roles.school_id` NOT NULL (tested as upgrade from 0030; the 0028 upgrade test now stops at 0028). Removed
+`lib/api-client-react` and `lib/api-spec` (no imports; orval tree gone from the lockfile; `lib/api-zod` stays),
+`ops/agents/`, old `scripts/build_legal_pdfs_v*.py` (latest kept as `scripts/build_legal_pdfs.py`); readiness audits and
+research reports moved to `docs/archive/`. READMEs updated.
+
+**Waiting for an owner decision (pre-V2 app compatibility), deliberately not done:** stop accepting plaintext report
+`location`; remove `GET /activity/my`, `POST /loa/:id/appeal`, `translations_json` columns, `isLegacy` flag once legacy
+roles are merged; D2 backfill tooling and later the `missions.patient_info`/`notes` drop. Needs: the minimum app version
+that is still supported (force-update/`app/status`), then a migration + server change per item.
 
 ## Changes Made
 
@@ -101,9 +103,9 @@ verify gates.
 
 ## Database / Migration State
 
-Latest migration: `0030_bericht_v2` (additive + backfill + constraints). `0028`–`0030` tested fresh and as upgrade with V1 data
+Latest migration: `0031_globale_rollen_entfernen`. `0028`–`0031` tested fresh and as upgrade with V1 data
 (`lib/db/test/*.test.ts`; throwaway DBs `<db>_<label>_<pid>_<ts>`, dropped afterwards; mutation-checked).
-Local DBs `schulsani_v2` (integration) and `schulsani_v2_e2e` (web stack) migrated to 0030. Timestamp columns follow
+Local DBs `schulsani_v2` (integration) and `schulsani_v2_e2e` (web stack) migrated to 0031. Timestamp columns follow
 the existing convention (`timestamp` without time zone) so comparisons with `requested_at` stay consistent. Global role rows (`school_id IS NULL`) remain but are no longer read
 (removal planned in S8). Forward-only: code before 0028 cannot read V2 role keys.
 
@@ -113,7 +115,7 @@ the existing convention (`timestamp` without time zone) so comparisons with `req
 - One unexplained flake in a full verify run: `routes/login.http.test.ts` "verweigert die Identitätenliste ohne
   Bearer-Token" got 200 instead of 401; not reproducible in isolation or in 5 further full runs. That file mocks
   `requireAuth`, so the real auth path cannot produce it; a follow-up task to find the test-isolation cause was proposed.
-- `lib/domain`: 30/30. `lib/db` migration tests: 7/7 (mutation-checked).
+- `lib/domain`: 30/30. `lib/db` migration tests: 8/8 (mutation-checked).
 - API suite: 495/495 (400 at baseline; S1 +54, S3 +22, S4 +19). S4 guards mutation-checked (linked-mission
   protection on discard, write gate, mission-title tenant filter, retention record rule incl. tenant check). Key S3 guards mutation-checked (view_all scope, report-state
   tenant filter, assignee check on complete, retention protection).
@@ -127,7 +129,7 @@ the existing convention (`timestamp` without time zone) so comparisons with `req
 |---|---|
 | typecheck (all workspaces) | PASS |
 | domain tests | PASS 30/30 |
-| migration tests (fresh + upgrade) | PASS 7/7 |
+| migration tests (fresh + upgrade) | PASS 8/8 |
 | API suite | PASS 491/491 |
 | verify | PASS |
 
@@ -163,14 +165,13 @@ D4 no automatic legacy-role merge, Leitung merges in S6; D5 deletion-page wordin
 
 ## Next Exact Action
 
-1. S8 legacy cleanup (`V2_IMPLEMENTATION_ROADMAP.md` S8, `FEATURE_SIMPLIFICATION_MATRIX.md` §5–6): stop reading and
-   delete global role rows (`school_id IS NULL`, needs a migration `0031` + upgrade test), remove the legacy role
-   constant(s), remove `lib/api-client-react` / `lib/api-spec` after confirming no imports, old
-   `scripts/build_legal_pdfs*.py` versions (keep latest), `ops/agents/`, move old audit/research docs to `docs/archive/`.
-   Things that must wait for pre-V2 app versions to be unsupported (decide with the owner; do not do silently):
-   plaintext report `location`, `GET /activity/my`, LOA appeal endpoint, `translations_json` columns, mission
-   `patient_info`/`notes` (D2: verified backfill first). Do **not** drop data columns without owner sign-off.
-2. Then S9 polish incl. the D5 deletion-page check.
+1. S9 polish (`V2_IMPLEMENTATION_ROADMAP.md` S9): empty/loading/error states on the V2 screens, a11y labels,
+   terminology pass (de/en: "Bericht" vs. older "Protokoll" strings), tablet layout checks.
+2. D5: compare `landing-site/konto-loeschen.html` line by line with `POST /auth/account/delete`
+   (`artifacts/api-server/src/routes/auth.ts`) and the retained documentation (protected drafts, completed reports,
+   missions with documentation, discard log). Write the findings and a proposed wording into a doc; do **not** change
+   or publish the page (owner decision).
+3. Owner decisions listed under "Last Completed Milestone" (S8 leftovers).
 
 ### Local web stack (for click-throughs)
 
