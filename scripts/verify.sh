@@ -40,6 +40,9 @@ node scripts/check_secrets.mjs || fail "check_secrets"
 step "Abhaengigkeits-Audit (dokumentierte Allowlist)"
 node scripts/check_audit.mjs || fail "check_audit (neue/unbelegte CVEs)"
 
+step "Domaenen-Tests (Rechte, Rollenvorlagen, Berichtsschema)"
+(cd lib/domain && pnpm exec vitest run) || fail "vitest (domain)"
+
 step "API-Testsuite"
 (cd artifacts/api-server && pnpm exec vitest run) || fail "vitest (api-server)"
 
