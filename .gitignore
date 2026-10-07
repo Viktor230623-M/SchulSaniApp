@@ -69,6 +69,7 @@ landing-site/*
 # Ausnahme: Rechtstexte (Impressum/Datenschutz) sind release-kritisch und muessen versioniert sein
 !landing-site/impressum.html
 !landing-site/datenschutz.html
+!landing-site/konto-loeschen.html
 
 # graphify — lokale Artefakte, nicht committen
 .graphify/branch.json
