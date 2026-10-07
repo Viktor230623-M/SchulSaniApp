@@ -105,3 +105,9 @@ Append-only milestone history for `feat/v2-simplification`. Newest entry last.
   archived old audits/research under `docs/archive/`.
 - Items that would break pre-V2 apps are listed in the handoff and wait for the owner (minimum supported app version).
 - verify green: 491 API + 30 domain + 8 migration tests.
+
+## Recovery after interrupted session (2026-10-07)
+
+- New session after a quota cutoff. Git was authoritative: tree clean at `8b4e92c`; the in-flight work (deletion
+  pseudonymisation of V2 columns, D5 review, Bericht terminology) was already committed in `a67d993`, `6f60b5d`, `8b4e92c`.
+- Handoff updated with a recovery section; S9 continues (English terms, states/a11y, tablet, S5/S6 gaps).

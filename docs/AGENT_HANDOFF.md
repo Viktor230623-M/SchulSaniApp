@@ -1,5 +1,20 @@
 # SchulSaniApp Agent Handoff
 
+## Recovery (2026-10-07, after interrupted session)
+
+- Branch `feat/v2-simplification`, HEAD `8b4e92c`, working tree **clean**, no stash, no merge/rebase in progress.
+- The "~12 files modified" state seen before the quota cutoff had already been committed; nothing was lost.
+- Committed after the last handoff update (`425ae5d`), not previously recorded here:
+  - `a67d993` account deletion also clears `missions.completed_by`, `incident_reports.archived_by`,
+    `report_discard_log.actor_id` (+ test in `incidentReports.v2.http.test.ts`).
+  - `6f60b5d` D5 review `docs/product/D5_ACCOUNT_DELETION_REVIEW.md` (page unchanged; owner must approve wording).
+  - `8b4e92c` German UI: report-related "Protokoll" → "Bericht" (Änderungs-/Verwerfungsprotokoll kept).
+- Complete: S0–S8, S9 D5 review, S9 German terminology pass.
+- Remaining in S9: English terminology check, empty/loading/error states and a11y labels on the V2 screens,
+  tablet layout checks, S5/S6 polish gaps listed under Known Problems.
+- Uncertain: none found in Git; the `login.http.test.ts` flake stays documented below.
+- Baseline on recovery: typecheck PASS; `pnpm run verify` OK — 492 API + 30 domain + 8 migration tests.
+
 ## Current Objective
 
 Product simplification and V2 implementation: simpler navigation, roles, settings, live mission flow and
@@ -9,7 +24,7 @@ auditability and data protection. Specification: `docs/product/*.md` (start with
 
 ## Current Phase
 
-S0–S8 complete and verified (S8: everything that is safe without an owner decision); D1–D5 recorded. Next: S9 (polish, D5 check).
+S0–S8 complete and verified; S9 (polish) in progress — D5 review and German terminology pass done.
 
 ## Repository / Worktree
 
@@ -130,7 +145,7 @@ the existing convention (`timestamp` without time zone) so comparisons with `req
 | typecheck (all workspaces) | PASS |
 | domain tests | PASS 30/30 |
 | migration tests (fresh + upgrade) | PASS 8/8 |
-| API suite | PASS 491/491 |
+| API suite | PASS 492/492 |
 | verify | PASS |
 
 ## Known Problems
