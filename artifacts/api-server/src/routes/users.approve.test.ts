@@ -90,7 +90,6 @@ vi.mock("@workspace/db", async () => {
     sessionsTable: createMockTable("sessions"),
     roleChangeLogTable: createMockTable("role_change_log"),
     identityChangeLogTable: createMockTable("identity_change_log"),
-    userRoleEnum: { enumValues: ["owner", "admin", "sanitaeter_leitung_admin", "sanitaeter_leitung", "teacher", "sanitaeter"] },
   };
 });
 
@@ -99,11 +98,14 @@ vi.mock("@workspace/db", async () => {
 vi.mock("../lib/rolePermissions", async () => {
   // Rechte der Zielrolle fuer die Teilmengenregel (lib/roleAssignment.ts):
   // der mitgelieferte Katalog, wie ihn eine frisch eingerichtete Schule hat.
-  const { DEFAULT_ROLE_PERMISSIONS } = await vi.importActual<typeof import("../lib/permissions")>("../lib/permissions");
+  const { V2_ROLE_PERMISSIONS } = await vi.importActual<typeof import("../lib/permissionMatrix.fixture")>("../lib/permissionMatrix.fixture");
   return {
     assertAdminReachable: vi.fn(async () => {}),
+    assertOwnerRemains: vi.fn(async () => {}),
     LockoutError: class LockoutError extends Error {},
-    permissionsForRole: vi.fn(async (role: string) => [...(DEFAULT_ROLE_PERMISSIONS[role] ?? [])]),
+    permissionsForRole: vi.fn(async (role: string) => [...(V2_ROLE_PERMISSIONS[role] ?? [])]),
+    findTenantRole: vi.fn(async (_schoolId: string, key: string) =>
+      V2_ROLE_PERMISSIONS[key] ? { id: `rolle-${key}`, key, displayName: key, isActive: true, isSystem: true } : undefined),
   };
 });
 
@@ -112,7 +114,7 @@ vi.mock("../lib/roleChangeLog", () => ({
 }));
 
 // Testnutzer je ID: Rolle und Berechtigungen frei waehlbar, unabhaengig von
-// DEFAULT_ROLE_PERMISSIONS -- Berechtigungen sind pro Schule in der
+// den Vorlagen -- Berechtigungen sind pro Schule in der
 // Datenbank konfigurierbar, ein Test muss also auch Kombinationen abbilden
 // koennen, die der mitgelieferte Katalog aktuell nicht vergibt.
 let actors: Record<string, { role: string; permissions: string[]; schoolId: string }> = {};
@@ -148,13 +150,13 @@ vi.mock("express-rate-limit", () => ({
 import app from "../app";
 import type { Server } from "http";
 import { db } from "@workspace/db";
-import { DEFAULT_ROLE_PERMISSIONS } from "../lib/permissions";
+import { V2_ROLE_PERMISSIONS } from "../lib/permissionMatrix.fixture";
 
 // Ein admin aus dem mitgelieferten Katalog, wahlweise ohne users.assign_role.
 // Die Teilmengenregel verlangt, dass der Handelnde die Rechte der Zielrolle
 // selbst haelt -- ein Fixture mit nur "users.approve" waere kein realistischer
 // Freischalter mehr.
-const ADMIN_PERMS = [...DEFAULT_ROLE_PERMISSIONS["admin"]!];
+const ADMIN_PERMS = [...V2_ROLE_PERMISSIONS["admin"]!];
 const ADMIN_OHNE_ZUWEISUNG = ADMIN_PERMS.filter((p) => p !== "users.assign_role");
 
 describe("PATCH /api/users/:id/approve -- Rollenwechsel beim Freischalten", () => {

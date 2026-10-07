@@ -1,20 +1,18 @@
 import { Router } from "express";
 import { and, eq } from "drizzle-orm";
-import { db, deviceTokensTable, usersTable, type UserRole } from "@workspace/db";
+import { db, deviceTokensTable, usersTable } from "@workspace/db";
 import { requireAuth, requirePermission, schoolIdOf, invalidateUserCache, type AuthRequest } from "../middlewares/auth";
-import { assertAdminReachable, LockoutError } from "../lib/rolePermissions";
+import { assertAdminReachable, assertOwnerRemains, LockoutError } from "../lib/rolePermissions";
 import { logRoleChangeTx } from "../lib/roleChangeLog";
 import { logProfileChangeTx } from "../lib/profileChangeLog";
 import { validateProfileName } from "../lib/profileName";
-import { canAssignRole, canManageUserWithRole } from "../lib/roleAssignment";
+import { canManageAccount, checkAssignRole, type AssignCheck } from "../lib/roleAssignment";
 
-// Quelle der Rollen ist der Aufzaehlungstyp user_role (siehe
-// lib/db/src/schema/index.ts).
-const VALID_ROLES = ["owner", "admin", "sanitaeter_leitung_admin", "sanitaeter_leitung", "teacher", "sanitaeter"] as const satisfies readonly UserRole[];
-
-function isValidRole(value: string): value is (typeof VALID_ROLES)[number] {
-  return (VALID_ROLES as readonly string[]).includes(value);
-}
+const ASSIGN_ERRORS: Record<Exclude<AssignCheck, "ok">, [number, string]> = {
+  unknown_role: [400, "Invalid role"],
+  inactive_role: [400, "Diese Rolle ist deaktiviert."],
+  forbidden: [403, "Insufficient permissions to assign this role"],
+};
 
 const router = Router();
 function safeUser(u: typeof usersTable.$inferSelect) {
@@ -73,7 +71,7 @@ router.patch("/:id/approve", requireAuth, requirePermission("users.approve"), as
     res.status(403).json({ error: "Cannot approve your own account" }); return;
   }
 
-  if (role !== undefined && (typeof role !== "string" || !isValidRole(role))) {
+  if (role !== undefined && (typeof role !== "string" || role.length === 0)) {
     res.status(400).json({ error: "Invalid role" }); return;
   }
 
@@ -84,7 +82,7 @@ router.patch("/:id/approve", requireAuth, requirePermission("users.approve"), as
   // without this an admin could "approve" an owner account and demote it on the way.
   // Freischalten selbst verleiht die Rechte der bestehenden Rolle (z. B. per
   // OIDC-Gruppe vorbelegt) -- auch das darf nur, wer diese Rechte selbst hat.
-  if (!(await canManageUserWithRole(req.user!, existing.role ?? "sanitaeter", schoolId))) {
+  if (!(await canManageAccount(req.user!, existing, schoolId))) {
     res.status(403).json({ error: "Insufficient permissions to modify this user" }); return;
   }
 
@@ -94,12 +92,17 @@ router.patch("/:id/approve", requireAuth, requirePermission("users.approve"), as
     // "users.approve", um jede Rolle innerhalb der eigenen Rechte zu
     // vergeben -- auch ohne "users.assign_role" zu besitzen.
     const hasAssignPermission = (req.user!.permissions ?? []).includes("users.assign_role");
-    if (!hasAssignPermission || !(await canAssignRole(req.user!, role, schoolId))) {
+    if (!hasAssignPermission) {
       res.status(403).json({ error: "Insufficient permissions to assign this role" }); return;
+    }
+    const check = await checkAssignRole(req.user!, role, schoolId);
+    if (check !== "ok") {
+      const [status, error] = ASSIGN_ERRORS[check];
+      res.status(status).json({ error }); return;
     }
   }
 
-  const newRole: UserRole = role && isValidRole(role) ? role : existing.role ?? "sanitaeter";
+  const newRole = role ?? existing.role;
 
   // Derselbe Rahmen wie in /role: ein Rollenwechsel gehoert ins Protokoll, und
   // die Aussperrsicherung muss auch hier greifen. Die Route kann ein bereits
@@ -131,9 +134,9 @@ router.patch("/:id/approve", requireAuth, requirePermission("users.approve"), as
 
 router.patch("/:id/role", requireAuth, requirePermission("users.assign_role"), async (req: AuthRequest, res) => {
   const { id } = req.params as { id: string };
-  const { role } = req.body as { role: string };
+  const { role } = req.body as { role?: unknown };
 
-  if (!role || !isValidRole(role)) {
+  if (typeof role !== "string" || role.length === 0) {
     res.status(400).json({ error: "Invalid role" }); return;
   }
   if (req.user!.userId === id) {
@@ -145,10 +148,12 @@ router.patch("/:id/role", requireAuth, requirePermission("users.assign_role"), a
   if (!existing) { res.status(404).json({ error: "User not found" }); return; }
 
   // Requester must be allowed to modify this target AND allowed to assign the new role.
-  if (
-    !(await canManageUserWithRole(req.user!, existing.role ?? "sanitaeter", schoolId)) ||
-    !(await canAssignRole(req.user!, role, schoolId))
-  ) {
+  const check = await checkAssignRole(req.user!, role, schoolId);
+  if (check === "unknown_role" || check === "inactive_role") {
+    const [status, error] = ASSIGN_ERRORS[check];
+    res.status(status).json({ error }); return;
+  }
+  if (check !== "ok" || !(await canManageAccount(req.user!, existing, schoolId))) {
     res.status(403).json({ error: "Insufficient permissions to change this user's role" }); return;
   }
 
@@ -217,7 +222,7 @@ router.patch("/:id/profile", requireAuth, requirePermission("users.correct_profi
       correctionError = "not_found";
       return;
     }
-    if (!(await canManageUserWithRole(req.user!, locked.role ?? "sanitaeter", schoolId))) {
+    if (!(await canManageAccount(req.user!, locked, schoolId))) {
       correctionError = "forbidden";
       return;
     }
@@ -262,9 +267,9 @@ router.delete("/:id", requireAuth, requirePermission("users.delete"), async (req
   const { id } = req.params as { id: string };
   if (req.user!.userId === id) { res.status(403).json({ error: "Cannot delete your own account" }); return; }
   const schoolId = schoolIdOf(req);
-  const [target] = await db.select({ role: usersTable.role }).from(usersTable).where(and(eq(usersTable.id, id), eq(usersTable.schoolId, schoolId)));
+  const [target] = await db.select({ role: usersTable.role, isOwner: usersTable.isOwner }).from(usersTable).where(and(eq(usersTable.id, id), eq(usersTable.schoolId, schoolId)));
   if (!target) { res.status(404).json({ error: "User not found" }); return; }
-  if (!(await canManageUserWithRole(req.user!, target.role ?? "sanitaeter", schoolId))) {
+  if (!(await canManageAccount(req.user!, target, schoolId))) {
     res.status(403).json({ error: "Insufficient permissions to delete this user" }); return;
   }
   let geloescht = 0;
@@ -280,6 +285,7 @@ router.delete("/:id", requireAuth, requirePermission("users.delete"), async (req
           schoolId, actorId: req.user!.userId, targetUserId: id, action: "delete_user",
           before: target.role, after: null,
         });
+        if (target.isOwner) await assertOwnerRemains(tx, schoolId);
         await assertAdminReachable(tx, schoolId);
       }
     });
@@ -290,6 +296,47 @@ router.delete("/:id", requireAuth, requirePermission("users.delete"), async (req
   if (geloescht === 0) { res.status(404).json({ error: "User not found" }); return; }
   invalidateUserCache(id);
   res.status(204).send();
+});
+
+/**
+ * Eigentum vergeben oder entziehen. Nur Eigentuemer, nie am eigenen Konto,
+ * und die Schule behaelt mindestens einen Eigentuemer.
+ */
+router.post("/:id/owner", requireAuth, async (req: AuthRequest, res) => {
+  const { id } = req.params as { id: string };
+  const { isOwner } = req.body as { isOwner?: unknown };
+  if (typeof isOwner !== "boolean") { res.status(400).json({ error: "isOwner muss true oder false sein" }); return; }
+  if (!req.user!.isOwner) { res.status(403).json({ error: "Nur Eigentümer können Eigentum übertragen." }); return; }
+  if (req.user!.userId === id) { res.status(403).json({ error: "Eigenes Konto ist kein zulässiges Ziel" }); return; }
+
+  const schoolId = schoolIdOf(req);
+  let updated: typeof usersTable.$inferSelect | undefined;
+  let fehler: "not_found" | "not_approved" | undefined;
+  try {
+    await db.transaction(async (tx) => {
+      const [existing] = await tx.select().from(usersTable)
+        .where(and(eq(usersTable.id, id), eq(usersTable.schoolId, schoolId)))
+        .for("update");
+      if (!existing) { fehler = "not_found"; return; }
+      if (isOwner && !existing.isApproved) { fehler = "not_approved"; return; }
+      const rows = await tx.update(usersTable).set({ isOwner, updatedAt: new Date() })
+        .where(and(eq(usersTable.id, id), eq(usersTable.schoolId, schoolId)))
+        .returning();
+      updated = rows[0];
+      await logRoleChangeTx(tx, {
+        schoolId, actorId: req.user!.userId, targetUserId: id, action: isOwner ? "grant_owner" : "revoke_owner",
+        before: existing.isOwner, after: isOwner,
+      });
+      await assertOwnerRemains(tx, schoolId);
+    });
+  } catch (err) {
+    if (err instanceof LockoutError) { res.status(409).json({ error: err.message }); return; }
+    throw err;
+  }
+  if (fehler === "not_found") { res.status(404).json({ error: "User not found" }); return; }
+  if (fehler === "not_approved") { res.status(400).json({ error: "Nur freigeschaltete Konten können Eigentümer werden." }); return; }
+  invalidateUserCache(id);
+  res.json(safeUser(updated!));
 });
 
 export default router;

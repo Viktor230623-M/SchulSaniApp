@@ -1,30 +1,22 @@
 // Wer darf welche Rolle vergeben, und wessen Konto darf wer aendern?
 //
-// Grundsatz wie in PUT /roles/:id/permissions: Niemand verschafft einem
-// anderen Konto Rechte, die er selbst nicht hat. Massstab ist der
-// konfigurierbare Rechtekatalog der Schule, keine fest verdrahtete
-// Rangfolge -- die alte Liste liess sanitaeter_leitung_admin ein Konto zum
-// admin machen, obwohl admin mehr darf (users.approve, users.delete, news.*).
+// Niemand verschafft einem anderen Konto Rechte, die er selbst nicht hat.
+// Massstab ist der Rechtekatalog der eigenen Schule, keine Rangfolge.
+// Eigentum ist ein Merkmal des Kontos: nur Eigentuemer aendern Eigentuemer.
 //
-// Alle Routen, die eine Rolle setzen oder ein fremdes Konto aendern
-// (/users/:id/role, /approve, /profile, DELETE /users/:id), fragen hier.
-import { permissionsForRole } from "./rolePermissions";
-
-/**
- * Berechtigungen, die nur steuern, was ein Konto *empfaengt*, und weder
- * Daten noch Handlungen freischalten. Sie zaehlen bei der Teilmengenregel
- * nicht mit -- sonst koennte z. B. ein admin (ohne missions.receive_alerts)
- * niemanden mehr zum sanitaeter machen. Die Push-Nachricht eines Einsatzes
- * traegt nur Titel und Ort, die jeder angemeldete Nutzer ohnehin ueber
- * GET /missions sieht.
- */
-export const NON_PRIVILEGED_PERMISSIONS: ReadonlySet<string> = new Set(["missions.receive_alerts"]);
-
-const OWNER = "owner";
+// Alle Routen, die eine Rolle setzen oder ein fremdes Konto aendern, fragen
+// hier.
+import { NON_PRIVILEGED_PERMISSIONS } from "./permissions";
+import { findTenantRole, permissionsForRole } from "./rolePermissions";
 
 export interface Actor {
-  role: string;
+  isOwner?: boolean;
   permissions?: readonly string[];
+}
+
+export interface TargetAccount {
+  role: string;
+  isOwner: boolean;
 }
 
 /** Rechte der Zielrolle, die der Handelnde nicht selbst haelt (leer = erlaubt). */
@@ -32,28 +24,31 @@ export function permissionsBeyondActor(actorPermissions: readonly string[], targ
   return targetPermissions.filter((p) => !NON_PRIVILEGED_PERMISSIONS.has(p) && !actorPermissions.includes(p));
 }
 
-/**
- * Reine Regel ohne Datenbank: Liegt eine Rolle mit diesen Rechten innerhalb
- * der Befugnis des Handelnden? owner bleibt Sonderfall -- nur ein owner
- * vergibt owner oder aendert ein owner-Konto, auch wenn eine andere Rolle
- * per Katalog alle Rechte traegt.
- */
-export function roleWithinAuthority(actor: Actor, targetRole: string, targetPermissions: readonly string[]): boolean {
-  if (targetRole === OWNER) return actor.role === OWNER;
-  if (actor.role === OWNER) return true;
+/** Reine Regel ohne Datenbank: Liegt eine Rechteliste innerhalb der Befugnis des Handelnden? */
+export function withinAuthority(actor: Actor, targetPermissions: readonly string[]): boolean {
+  if (actor.isOwner) return true;
   return permissionsBeyondActor(actor.permissions ?? [], targetPermissions).length === 0;
 }
 
-/** Darf actor einem Konto die Rolle targetRole geben? */
-export async function canAssignRole(actor: Actor, targetRole: string, schoolId: string | null): Promise<boolean> {
-  return roleWithinAuthority(actor, targetRole, await permissionsForRole(targetRole, schoolId));
+export type AssignCheck = "ok" | "unknown_role" | "inactive_role" | "forbidden";
+
+/**
+ * Darf actor einem Konto die Rolle roleKey der Schule geben? Die Rolle muss
+ * in dieser Schule existieren und aktiv sein.
+ */
+export async function checkAssignRole(actor: Actor, roleKey: string, schoolId: string): Promise<AssignCheck> {
+  const role = await findTenantRole(schoolId, roleKey);
+  if (!role) return "unknown_role";
+  if (!role.isActive) return "inactive_role";
+  return withinAuthority(actor, await permissionsForRole(roleKey, schoolId)) ? "ok" : "forbidden";
 }
 
 /**
  * Darf actor ein Konto aendern (Rolle, Freischaltung, Profilkorrektur,
- * Loeschen), das aktuell existingRole traegt? Dieselbe Regel: Ein Konto, das
- * mehr darf als der Handelnde, ist kein zulaessiges Ziel.
+ * Loeschen)? Ein Konto, das mehr darf als der Handelnde, ist kein
+ * zulaessiges Ziel; ein Eigentuemer-Konto nur fuer Eigentuemer.
  */
-export async function canManageUserWithRole(actor: Actor, existingRole: string, schoolId: string | null): Promise<boolean> {
-  return canAssignRole(actor, existingRole, schoolId);
+export async function canManageAccount(actor: Actor, target: TargetAccount, schoolId: string): Promise<boolean> {
+  if (target.isOwner) return !!actor.isOwner;
+  return withinAuthority(actor, await permissionsForRole(target.role, schoolId));
 }

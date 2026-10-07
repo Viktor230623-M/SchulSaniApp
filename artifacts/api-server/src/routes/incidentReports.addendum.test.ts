@@ -58,6 +58,9 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
     await aufraeumen();
 
     const jetzt = new Date();
+    const { seedV2Roles } = await import("../lib/permissionMatrix.fixture");
+    await seedV2Roles(dbMod, ids.schuleA, "s1");
+    await seedV2Roles(dbMod, ids.schuleB, "s1");
     await db.insert(dbMod.usersTable).values([
       {
         id: ids.autorA, schoolId: ids.schuleA, role: "sanitaeter", username: "s1-a-autor",
@@ -131,6 +134,7 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
       DELETE FROM school_exports WHERE school_id IN ('s1-schule-a', 's1-schule-b');
       DELETE FROM school_settings WHERE school_id IN ('s1-schule-a', 's1-schule-b');
       DELETE FROM school_deks WHERE school_id IN ('s1-schule-a', 's1-schule-b');
+      DELETE FROM roles WHERE school_id IN ('s1-schule-a', 's1-schule-b');
       DELETE FROM sessions WHERE user_id LIKE 's1-%';
       DELETE FROM user_identities WHERE user_id LIKE 's1-%';
       DELETE FROM users WHERE id LIKE 's1-%';

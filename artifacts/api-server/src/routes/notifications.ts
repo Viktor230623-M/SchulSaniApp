@@ -34,10 +34,9 @@ const unregisterDeviceBody = z.object({
 router.get("/", requireAuth, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);
-  const canSeeAll = (req.user!.permissions ?? []).includes("notifications.view_all");
-  const items = canSeeAll
-    ? await db.select().from(notificationsTable).where(eq(notificationsTable.schoolId, schoolId)).orderBy(desc(notificationsTable.createdAt))
-    : await db.select().from(notificationsTable).where(and(eq(notificationsTable.userId, userId), eq(notificationsTable.schoolId, schoolId))).orderBy(desc(notificationsTable.createdAt));
+  const items = await db.select().from(notificationsTable)
+    .where(and(eq(notificationsTable.userId, userId), eq(notificationsTable.schoolId, schoolId)))
+    .orderBy(desc(notificationsTable.createdAt));
   res.json(items);
 });
 

@@ -12,7 +12,8 @@
     "migrate": "drizzle-kit migrate --config ./drizzle.config.ts",
     "drift": "tsx ./scripts/drift.ts",
     "push-unsicher": "drizzle-kit push --config ./drizzle.config.ts",
-    "check": "drizzle-kit check --config ./drizzle.config.ts"
+    "check": "drizzle-kit check --config ./drizzle.config.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "drizzle-orm": "catalog:",
@@ -24,6 +25,7 @@
     "@types/node": "catalog:",
     "@types/pg": "^8.18.0",
     "drizzle-kit": "^0.31.9",
-    "tsx": "catalog:"
+    "tsx": "catalog:",
+    "vitest": "^3.2.7"
   }
 }

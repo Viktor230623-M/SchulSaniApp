@@ -10,7 +10,6 @@ import {
   usersTable,
   rolesTable,
   sessionsTable,
-  userRoleEnum,
   userCryptoKeysTable,
   deviceTokensTable,
   notificationsTable,
@@ -32,9 +31,9 @@ import {
   identityChangeLogTable,
   cryptoGrantLogTable,
   missionsTable,
-  type UserRole,
 } from "@workspace/db";
-import { permissionsForRole } from "../lib/rolePermissions";
+import { ensureTenantRoles, findTenantRole, permissionsForUser } from "../lib/rolePermissions";
+import { BOOTSTRAP_ROLE, DEFAULT_MEMBER_ROLE } from "@workspace/domain";
 import {
   requireAuth,
   requireAuthAllowUnconfirmedProfile,
@@ -318,36 +317,23 @@ export function getLocalProvider(): PasswordAuthProvider {
   return localProvider;
 }
 
-function isUserRole(value: string): value is UserRole {
-  return (userRoleEnum.enumValues as readonly string[]).includes(value);
-}
-
 // Gruppe-zu-Rolle-Abbildung kommt je Anbieter aus der Provider-Konfiguration
 // (groupToRoleMap, siehe ../auth/registry), einmalig beim Start geladen und an
 // jedem Provider-Objekt haengend -- keine zentrale Datei, kein erneutes Lesen
 // bei jeder Anmeldung.
 //
 // Unbekannte oder fehlende Gruppe fuehrt zu keiner Rolle (kein Ruckfall mehr
-// auf "sanitaeter"). Der zugeordnete Rollenschluessel muss ausserdem als Rolle
-// in der roles-Tabelle existieren (schulweit oder global) -- ein Schluessel,
-// der nur im Postgres-Enum, aber nicht in der Tabelle steht, zaehlt nicht.
-async function getRoleForUser(groups: string[], providerKey: string, schoolId: string): Promise<UserRole | undefined> {
+// auf "sanitaeter"). Der zugeordnete Rollenschluessel muss als aktive Rolle
+// der Schule existieren. Eigentum vergibt nie eine Gruppe.
+async function getRoleForUser(groups: string[], providerKey: string, schoolId: string): Promise<string | undefined> {
   const provider = authProviders.find((p) => p.key === providerKey);
   const roleMap = provider?.groupToRoleMap ?? {};
 
   for (const group of groups) {
     const mapped = roleMap[group];
-    if (mapped === undefined || !isUserRole(mapped)) continue;
-
-    const roleRows = await db
-      .select({ id: rolesTable.id })
-      .from(rolesTable)
-      // "schulweit oder global": eine Rolle mit school_id der Installation
-      // zaehlt, eine ungebundene (school_id IS NULL) ebenso. Der Bestand liegt
-      // ungebunden vor, eine Abfrage nur auf die Schul-Kennung faende ihn nicht.
-      .where(and(eq(rolesTable.key, mapped), or(eq(rolesTable.schoolId, schoolId), isNull(rolesTable.schoolId))))
-      .limit(1);
-    if (roleRows.length > 0) return mapped;
+    if (typeof mapped !== "string") continue;
+    const role = await findTenantRole(schoolId, mapped);
+    if (role?.isActive) return mapped;
   }
 
   return undefined;
@@ -356,15 +342,17 @@ async function getRoleForUser(groups: string[], providerKey: string, schoolId: s
 // Baut die Nutzerprojektion, wie sie sowohl Login als auch Sitzungswiederherstellung
 // in der Antwort zurueckgeben. Die Rolle wird hier nicht vorbelegt — das bleibt
 // Sache der Aufrufer, da Login und Session unterschiedliche Standardwerte nutzen.
-async function buildUserResponse(user: { id: string; firstName: string | null; lastName: string | null; email: string | null; username?: string | null; role: string; schoolId: string | null; profileConfirmedAt: Date | null; mustChangePassword?: boolean; hasPassword?: boolean }) {
+async function buildUserResponse(user: { id: string; firstName: string | null; lastName: string | null; email: string | null; username?: string | null; role: string; schoolId: string | null; profileConfirmedAt: Date | null; mustChangePassword?: boolean; hasPassword?: boolean; isOwner?: boolean }) {
   // Die Rechte kommen mit der Anmeldeantwort, damit der Client nicht mehr aus
   // dem Rollennamen ableiten muss, was sichtbar ist. Bereich ist die Schule
   // der Nutzerzeile, nicht der globale Bereich -- sonst ueberschreibt eine
   // entzogene, schulgebundene Berechtigung nie die globale Voreinstellung.
-  const permissions = await permissionsForRole(user.role, user.schoolId);
+  const isOwner = user.isOwner ?? (await db.select({ isOwner: usersTable.isOwner }).from(usersTable).where(eq(usersTable.id, user.id)).limit(1))[0]?.isOwner ?? false;
+  const permissions = await permissionsForUser({ role: user.role, isOwner, schoolId: user.schoolId });
   return {
     user: {
       id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, username: user.username ?? null, role: user.role,
+      isOwner,
       profileConfirmedAt: user.profileConfirmedAt ? user.profileConfirmedAt.toISOString() : null,
       mustChangePassword: user.mustChangePassword ?? false,
       // Lokale Konten haben ein Passwort; OIDC-/Apple-Konten keins. Der Client
@@ -372,7 +360,7 @@ async function buildUserResponse(user: { id: string; firstName: string | null; l
       hasPassword: user.hasPassword ?? false,
     },
     permissions,
-    isTealUnlocked: user.role === "owner",
+    isTealUnlocked: isOwner,
   };
 }
 
@@ -641,7 +629,7 @@ router.post("/local/register", localAccountLimiter, async (req, res) => {
         lastName: registrationLastName,
         passwordHash,
         loginSalt,
-        role: "sanitaeter",
+        role: DEFAULT_MEMBER_ROLE,
         schoolId: registrationSchoolId,
         // Mit Schul-Zugangscode ist die Registrierung die Eintrittskarte: das
         // Konto ist sofort nutzbar (E-Mail-Bestaetigung kommt trotzdem).
@@ -917,7 +905,7 @@ router.post("/native-session", sessionLimiter, async (req, res) => {
     return;
   }
 
-  const role = user.role ?? "sanitaeter";
+  const role = user.role;
   const token = jwt.sign({
     userId: user.id,
     role,
@@ -1200,7 +1188,7 @@ router.get("/session", sessionLimiter, async (req, res) => {
     return;
   }
 
-  const role = user.role ?? "sanitaeter";
+  const role = user.role;
   const token = jwt.sign({
     userId: user.id,
     role,
@@ -1505,7 +1493,7 @@ async function reconcileAccount(
   subject: string,
   profile: AuthProfile,
   schoolId: string,
-): Promise<{ userId: string; role: UserRole; isApproved: boolean; firstName: string; lastName: string; email: string | null }> {
+): Promise<{ userId: string; role: string; isApproved: boolean; firstName: string; lastName: string; email: string | null }> {
   const kontoSpalten = {
     id: usersTable.id,
     role: usersTable.role,
@@ -1553,23 +1541,26 @@ async function reconcileAccount(
   // Installer-Schritt kommt hierher. Nur ein verifizierter externer Login
   // zaehlt; reconcileAccount laeuft ausschliesslich fuer OIDC und den nativen
   // Apple-Login, nie fuer ein ungeprueftes lokales Konto.
-  let role: UserRole;
+  let role: string;
   let isApproved: boolean;
+  let isOwner = false;
   if (account) {
     role = account.role;
     isApproved = account.isApproved;
   } else {
+    await ensureTenantRoles(schoolId);
     const [approvedOwner] = await db
       .select({ id: usersTable.id })
       .from(usersTable)
-      .where(and(eq(usersTable.schoolId, schoolId), eq(usersTable.role, "owner"), eq(usersTable.isApproved, true)))
+      .where(and(eq(usersTable.schoolId, schoolId), eq(usersTable.isOwner, true), eq(usersTable.isApproved, true)))
       .limit(1);
     if (approvedOwner) {
-      role = (await getRoleForUser(profile.groups ?? [], providerKey, schoolId)) ?? "sanitaeter";
+      role = (await getRoleForUser(profile.groups ?? [], providerKey, schoolId)) ?? DEFAULT_MEMBER_ROLE;
       isApproved = false;
     } else {
-      role = "owner";
+      role = BOOTSTRAP_ROLE;
       isApproved = true;
+      isOwner = true;
     }
   }
 
@@ -1609,6 +1600,7 @@ async function reconcileAccount(
       emailVerifiedAt,
       phone,
       role,
+      isOwner,
       isApproved,
       schoolId,
       createdAt: new Date(),
@@ -2046,7 +2038,7 @@ router.post("/join-code", authLimiter, async (req, res) => {
     return;
   }
 
-  const role = user.role ?? "sanitaeter";
+  const role = user.role;
   const token = jwt.sign({
     userId: user.id,
     role,

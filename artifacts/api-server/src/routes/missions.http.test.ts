@@ -27,9 +27,9 @@ const ids = {
 // auf DEFAULT_ROLE_PERMISSIONS zu verlassen: parallel laufende Dateien
 // koennen globale Rollen anlegen, schulgebundene gewinnen immer.
 const ROLLEN: Record<string, string[]> = {
-  teacher: ["missions.create", "missions.moderate", "missions.view_all", "reports.see_patient_info"],
-  sanitaeter_leitung: ["missions.create", "missions.moderate", "missions.view_all", "users.assign_role"],
-  sanitaeter: ["loa.create", "missions.receive_alerts"],
+  teacher: ["missions.create", "missions.respond", "missions.moderate", "missions.view_all", "reports.see_patient_info"],
+  sanitaeter_leitung: ["missions.create", "missions.respond", "missions.moderate", "missions.view_all", "users.assign_role"],
+  sanitaeter: ["loa.create", "missions.receive_alerts", "missions.respond"],
 };
 
 describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_info", () => {

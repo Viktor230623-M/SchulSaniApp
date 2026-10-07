@@ -92,6 +92,7 @@ vi.mock("@workspace/db", async () => {
     schoolSettingsTable: createMockTable("school_settings"),
     schoolExportsTable: createMockTable("school_exports"),
     reportAccessLogTable: createMockTable("report_access_log"),
+    privacyRequestsTable: createMockTable("privacy_requests"),
   };
 });
 
@@ -100,8 +101,9 @@ const mockLiveUsers: Record<string, { role: string; isApproved: boolean }> = {};
 
 vi.mock("../middlewares/auth", async () => {
   const mockLiveCache: Record<string, { role: string; isApproved: boolean; expires: number }> = {};
-  // Echte Rechtematrix, damit der Mock nicht von den Routen abweicht.
-  const { DEFAULT_ROLE_PERMISSIONS: mockRolePermissions } = await import("./permissions");
+  // Vorlagen aus dem gemeinsamen Paket plus die Altrollen im Stand nach
+  // Migration 0028, damit der Mock nicht von den Routen abweicht.
+  const { V2_ROLE_PERMISSIONS: mockRolePermissions } = await import("./permissionMatrix.fixture");
   return {
     signToken: (payload: any) => `mock-token-${payload.userId}-${payload.role}`,
     verifyToken: (token: string) => {
@@ -133,7 +135,7 @@ vi.mock("../middlewares/auth", async () => {
         res.status(401).json({ error: "Invalid or expired token" });
         return;
       }
-      req.user = { userId, role: mockEntry.role };
+      req.user = { userId, role: mockEntry.role, permissions: mockRolePermissions[mockEntry.role] ?? [] };
       next();
     }),
     requireAuthForPasswordChange: vi.fn(async (req: any, res: any, next: any) => {
@@ -150,7 +152,7 @@ vi.mock("../middlewares/auth", async () => {
         res.status(401).json({ error: "Invalid or expired token" });
         return;
       }
-      req.user = { userId, role: mockEntry.role };
+      req.user = { userId, role: mockEntry.role, permissions: mockRolePermissions[mockEntry.role] ?? [] };
       next();
     }),
     requireAuthForLogout: vi.fn(async (req: any, res: any, next: any) => {
@@ -167,7 +169,7 @@ vi.mock("../middlewares/auth", async () => {
         res.status(401).json({ error: "Invalid or expired token" });
         return;
       }
-      req.user = { userId, role: mockEntry.role };
+      req.user = { userId, role: mockEntry.role, permissions: mockRolePermissions[mockEntry.role] ?? [] };
       next();
     }),
     requirePermission: (...perms: string[]) => {
@@ -202,7 +204,7 @@ vi.mock("../middlewares/auth", async () => {
         res.status(401).json({ error: "Invalid or expired token" });
         return;
       }
-      req.user = { userId, role: mockEntry.role };
+      req.user = { userId, role: mockEntry.role, permissions: mockRolePermissions[mockEntry.role] ?? [] };
       next();
     }),
     invalidateUserCache: vi.fn(),
@@ -227,35 +229,39 @@ import app from "../app";
 import type { Server } from "http";
 
 const ROLES = [
-  "owner",
+  "leitung",
+  "sanitaeter",
+  "lehrkraft",
   "admin",
   "sanitaeter_leitung_admin",
   "sanitaeter_leitung",
   "teacher",
-  "sanitaeter",
 ] as const;
 
 type RoleKey = (typeof ROLES)[number];
 
-// EXPECTED-Tabelle abgeleitet aus routes/*.ts (Stand August 2026)
-// Format: Endpunkt -> [erlaubte Rollen] (403 sonst, 401 ohne Token)
+// Endpunkt -> erlaubte Rollen (403 sonst). Eigentuemer fehlen hier: sie
+// halten jedes Recht und sind in den Datenbank-Tests abgedeckt.
+const ALL: string[] = [...ROLES];
 const EXPECTED: Record<string, string[]> = {
-  "GET /api/users": ["admin", "owner", "sanitaeter_leitung_admin", "teacher"],
-  "GET /api/users/pending": ["admin", "owner"],
-  "PATCH /api/users/test-id/approve": ["admin", "owner"],
-  "PATCH /api/users/test-id/role": ["admin", "owner", "sanitaeter_leitung_admin"],
-  "DELETE /api/users/test-id": ["admin", "owner"],
-  "GET /api/news": ["owner", "admin", "teacher", "sanitaeter_leitung_admin", "sanitaeter_leitung", "sanitaeter"],
-  "POST /api/news/test-id/approve": ["admin", "teacher", "owner"],
-  "POST /api/news/test-id/reject": ["admin", "teacher", "owner"],
-  "GET /api/loa": ["owner", "admin", "teacher", "sanitaeter_leitung_admin", "sanitaeter_leitung", "sanitaeter"],
-  "POST /api/loa/test-id/approve": ["admin", "teacher", "sanitaeter_leitung", "sanitaeter_leitung_admin", "owner"],
-  "POST /api/loa/test-id/reject": ["admin", "teacher", "sanitaeter_leitung", "sanitaeter_leitung_admin", "owner"],
-  "GET /api/activity/users": ["admin", "owner", "sanitaeter_leitung", "sanitaeter_leitung_admin", "teacher"],
-  "GET /api/activity/user/test-id": ["admin", "owner", "sanitaeter_leitung", "sanitaeter_leitung_admin", "teacher"],
-  "GET /api/activity/my": ROLES.map((r) => r),
-  "GET /api/incident-reports/test-report-id": ["owner", "admin", "sanitaeter_leitung", "sanitaeter_leitung_admin", "teacher", "sanitaeter"],
-  "GET /api/incident-reports": ["owner", "admin", "sanitaeter_leitung", "sanitaeter_leitung_admin", "teacher", "sanitaeter"],
+  "GET /api/users": ["leitung", "admin", "sanitaeter_leitung_admin", "teacher"],
+  "GET /api/users/pending": ["leitung", "admin"],
+  "PATCH /api/users/test-id/approve": ["leitung", "admin"],
+  "PATCH /api/users/test-id/role": ["leitung", "admin", "sanitaeter_leitung_admin"],
+  "DELETE /api/users/test-id": ["leitung", "admin"],
+  "GET /api/news": ALL,
+  "POST /api/news/test-id/approve": ["leitung", "admin", "teacher"],
+  "POST /api/news/test-id/reject": ["leitung", "admin", "teacher"],
+  "GET /api/loa": ALL,
+  "POST /api/loa/test-id/approve": ["leitung", "admin", "teacher", "sanitaeter_leitung", "sanitaeter_leitung_admin"],
+  "POST /api/loa/test-id/reject": ["leitung", "admin", "teacher", "sanitaeter_leitung", "sanitaeter_leitung_admin"],
+  "GET /api/activity/users": ["leitung", "admin", "sanitaeter_leitung", "sanitaeter_leitung_admin", "teacher"],
+  "GET /api/activity/user/test-id": ["leitung", "admin", "sanitaeter_leitung", "sanitaeter_leitung_admin", "teacher"],
+  "GET /api/activity/my": ALL,
+  "GET /api/incident-reports/test-report-id": ALL,
+  "GET /api/incident-reports": ALL,
+  "POST /api/missions/test-id/accept": ["leitung", "sanitaeter", "admin", "sanitaeter_leitung_admin", "sanitaeter_leitung", "teacher"],
+  "PATCH /api/privacy/requests/test-id": ["leitung", "admin", "sanitaeter_leitung_admin", "teacher"],
 };
 
 const ENDPOINTS = Object.keys(EXPECTED);
@@ -268,9 +274,10 @@ const ENDPOINTS = Object.keys(EXPECTED);
 const REQUEST_BODIES: Record<string, Record<string, unknown>> = {
   "PATCH /api/users/test-id/role": { role: "sanitaeter" },
   "POST /api/news/test-id/reject": { reason: "Testgrund" },
+  "PATCH /api/privacy/requests/test-id": { status: "in_review" },
 };
 
-describe("Permission Matrix — IST-Zustand vor Umbau", () => {
+describe("Permission Matrix — Rollen V2", () => {
   let server: Server;
   let port: number;
 
@@ -304,10 +311,10 @@ describe("Permission Matrix — IST-Zustand vor Umbau", () => {
 
   // Patientendaten-Sichtbarkeit gesondert testen (incidentReports.ts)
   describe("Patientendaten-Sichtbarkeit (incidentReports)", () => {
-    const rolesCanSeePatient = ["admin", "owner", "sanitaeter_leitung", "sanitaeter_leitung_admin", "teacher"];
-    const rolesCannotSeePatient = ["sanitaeter"];
+    const rolesCanSeePatient = ["leitung", "admin", "sanitaeter_leitung", "sanitaeter_leitung_admin", "teacher"];
+    const rolesCannotSeePatient = ["sanitaeter", "lehrkraft"];
 
-    it("erlaubt Patientdaten fuer admin/owner/leitung/teacher", async () => {
+    it("erlaubt Patientdaten fuer Leitung und die Altrollen mit Berichtsrechten", async () => {
       for (const r of rolesCanSeePatient) {
         const t = buildToken(r, `patient-${r}`);
         const result = await fetchStatus("GET", "/api/incident-reports/test-report-id", t);
@@ -363,7 +370,7 @@ describe("Permission Matrix — IST-Zustand vor Umbau", () => {
       }
         const entries = Array.from(covered) as string[];
       expect(entries.length).toBeGreaterThan(0);
-      // Dokumentation: Alle 7 Rollen erscheinen mindestens einmal
+      // Dokumentation: Jede Rolle erscheint mindestens einmal
       for (const r of ROLES) {
         const hasRole = (entries as string[]).some((e) => (e as string).endsWith(`:${r}`));
         expect(hasRole).toBe(true);

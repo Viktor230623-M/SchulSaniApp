@@ -54,7 +54,7 @@ describe.skipIf(!DB_URL)("Antwortinhalte sensibler Lese-Endpunkte", () => {
     db = dbMod.db;
     signToken = (await import("../middlewares/auth")).signToken;
     const { createSession } = await import("../lib/sessions");
-    const { DEFAULT_ROLE_PERMISSIONS } = await import("../lib/permissions");
+    const { V2_ROLE_PERMISSIONS } = await import("../lib/permissionMatrix.fixture");
     app = (await import("../app")).default;
 
     await aufraeumen();
@@ -64,7 +64,7 @@ describe.skipIf(!DB_URL)("Antwortinhalte sensibler Lese-Endpunkte", () => {
       passwordHash: `HASH-${id}`, isApproved: true, profileConfirmedAt: jetzt,
       firstName: "Test", lastName: id, createdAt: jetzt, updatedAt: jetzt,
     })));
-    for (const [key, perms] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
+    for (const [key, perms] of Object.entries(V2_ROLE_PERMISSIONS)) {
       const roleId = `c1-rolle-${key}`;
       await db.insert(dbMod.rolesTable).values({ id: roleId, schoolId: SCHULE, key, displayName: key, isSystem: true });
       await db.insert(dbMod.rolePermissionsTable).values(perms.map((permission) => ({ id: randomUUID(), roleId, permission })));
@@ -131,7 +131,7 @@ describe.skipIf(!DB_URL)("Antwortinhalte sensibler Lese-Endpunkte", () => {
       expect(res.body.length).toBeGreaterThan(0);
       for (const r of res.body) {
         expect(Object.keys(r).sort()).toEqual(
-          ["color", "displayName", "displayNameEn", "id", "isSystem", "key", "sortOrder", "userCount"].sort(),
+          ["color", "displayName", "displayNameEn", "id", "isActive", "isLegacy", "isSystem", "key", "sortOrder", "templateKey", "userCount"].sort(),
         );
       }
       expect(JSON.stringify(res.body)).not.toContain("reports.see_patient_info");

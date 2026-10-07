@@ -152,7 +152,8 @@ describe.skipIf(!DB_URL)("Bearer-Ausstellung ueber OIDC-Handoff, Apple-nativ und
     const jetzt = new Date();
     await db.insert(dbMod.usersTable).values({
       id: "s3-joincode-owner",
-      role: "owner",
+      role: "leitung",
+      isOwner: true,
       isApproved: true,
       schoolId: schoolIds.joinCode,
       firstName: "Otto",

@@ -23,14 +23,6 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "mission_assigned", "mission_cancelled", "status_changed", "news", "loa_update",
   "reminder", "high_priority_alert", "mission_completed", "mission_created",
 ]);
-// "cto" und "student_paramedic" sind entfallen. Beide trugen keine Zeile mehr:
-// "cto" war laengst durch "owner" ersetzt, "student_paramedic" hatte dieselben
-// Berechtigungen und denselben Anzeigenamen wie "sanitaeter" und war damit ein
-// Duplikat.
-export const userRoleEnum = pgEnum("user_role", [
-  "sanitaeter", "sanitaeter_leitung", "sanitaeter_leitung_admin",
-  "teacher", "admin", "owner",
-]);
 
 // Schulen im Cloud-Betrieb (Mehrmandantenfaehigkeit).
 //
@@ -72,7 +64,12 @@ export const usersTable = pgTable("users", {
   emailVerifiedAt: timestamp("email_verified_at"),
   username: text("username"),
   phone: text("phone").default(""),
-  role: userRoleEnum("role").default("sanitaeter").notNull(),
+  // Schluessel einer Rolle der eigenen Schule (roles.key). Bewusst kein
+  // Aufzaehlungstyp mehr: Schulen legen eigene Rollen an.
+  role: text("role").default("sanitaeter").notNull(),
+  // Eigentum an der Schule, unabhaengig von der Rolle. Eigentuemer halten
+  // jedes Recht; nur sie aendern Eigentuemer-Konten (lib/roleAssignment).
+  isOwner: boolean("is_owner").default(false).notNull(),
   schoolId: text("school_id"),
   // Der Server sieht nie das Passwort: Der Client leitet daraus lokal zwei
   // unabhaengige Argon2id-Keys ab. password_hash speichert nur noch den Hash
@@ -584,7 +581,6 @@ export const schoolExportsTable = pgTable("school_exports", {
 ]);
 
 // Export types
-export type UserRole = (typeof userRoleEnum.enumValues)[number];
 export type User = typeof usersTable.$inferSelect;
 export type NewUser = typeof usersTable.$inferInsert;
 export type UserIdentity = typeof userIdentitiesTable.$inferSelect;
@@ -627,6 +623,11 @@ export const rolesTable = pgTable("roles", {
   color: text("color"),
   sortOrder: integer("sort_order").notNull().default(0),
   isSystem: boolean("is_system").notNull().default(false),
+  // Deaktivierte Rollen lassen sich nicht neu vergeben; ihre Traeger behalten
+  // die Rechte, bis sie umgehaengt sind.
+  isActive: boolean("is_active").notNull().default(true),
+  // Vorlage, aus der die Rolle entstand (leitung, sanitaeter, lehrkraft), sonst null.
+  templateKey: text("template_key"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (t) => [unique("roles_school_id_key_key").on(t.schoolId, t.key)]);

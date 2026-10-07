@@ -110,7 +110,7 @@ router.post("/", requireAuth, requirePermission("missions.create"), validate({ b
   res.status(201).json(serializeMission(created!, req.user!.permissions));
 });
 
-router.post("/:id/accept", requireAuth, async (req: AuthRequest, res) => {
+router.post("/:id/accept", requireAuth, requirePermission("missions.respond"), async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
   const missionId = req.params.id as string;
   // Pruefen und Schreiben in einer Anweisung: Zwei gleichzeitige Annahmen
@@ -142,7 +142,7 @@ router.post("/:id/accept", requireAuth, async (req: AuthRequest, res) => {
   res.json(serializeMission(m, req.user!.permissions));
 });
 
-router.post("/:id/dismiss", requireAuth, async (req: AuthRequest, res) => {
+router.post("/:id/dismiss", requireAuth, requirePermission("missions.respond"), async (req: AuthRequest, res) => {
   const missionId = req.params.id as string;
   const schoolId = schoolIdOf(req);
   const [existing] = await db.select({ id: missionsTable.id }).from(missionsTable).where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId)));
@@ -153,7 +153,7 @@ router.post("/:id/dismiss", requireAuth, async (req: AuthRequest, res) => {
   res.json({ success: true, missionId });
 });
 
-router.post("/:id/undismiss", requireAuth, async (req: AuthRequest, res) => {
+router.post("/:id/undismiss", requireAuth, requirePermission("missions.respond"), async (req: AuthRequest, res) => {
   const missionId = req.params.id as string;
   const schoolId = schoolIdOf(req);
   const [existing] = await db.select({ id: missionsTable.id }).from(missionsTable).where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId)));
@@ -180,8 +180,9 @@ router.post("/:id/complete", requireAuth, async (req: AuthRequest, res) => {
   if (!existing) { res.status(404).json({ error: "Not found" }); return; }
 
   const userId = req.user!.userId;
-  const isLeadership = (req.user!.permissions ?? []).includes("missions.view_all");
-  const isAssignedResponder = existing.assignedParamedicId === userId;
+  const perms = req.user!.permissions ?? [];
+  const isLeadership = perms.includes("missions.moderate");
+  const isAssignedResponder = existing.assignedParamedicId === userId && perms.includes("missions.respond");
   if (!isLeadership && !isAssignedResponder) {
     res.status(403).json({ error: "Forbidden – only the assigned responder or leadership can complete this mission" });
     return;

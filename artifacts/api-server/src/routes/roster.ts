@@ -3,6 +3,7 @@ import { Router } from "express";
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import { db, shiftsTable, shiftMembersTable, usersTable } from "@workspace/db";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
+import { loadRolePermissions } from "../lib/rolePermissions";
 
 const router = Router();
 
@@ -87,6 +88,22 @@ router.get("/", requireAuth, async (req: AuthRequest, res) => {
     return;
   }
   res.json(await loadShiftsWithMembers(schoolId, from, to));
+});
+
+// Wer Einsaetze uebernehmen kann, kommt fuer Schichten in Frage. Nach Rechten
+// statt nach Rollennamen, damit eigene Rollen und die Leitung mitzaehlen.
+router.get("/candidates", requireAuth, requirePermission("roster.manage"), async (req: AuthRequest, res) => {
+  const schoolId = schoolIdOf(req);
+  const [rows, permissions] = await Promise.all([
+    db.select({ id: usersTable.id, firstName: usersTable.firstName, lastName: usersTable.lastName, role: usersTable.role, isOwner: usersTable.isOwner })
+      .from(usersTable)
+      .where(and(eq(usersTable.schoolId, schoolId), eq(usersTable.isApproved, true))),
+    loadRolePermissions(schoolId),
+  ]);
+  res.json(rows
+    .filter((u) => u.isOwner || (permissions[u.role] ?? []).includes("missions.respond"))
+    .map((u) => ({ id: u.id, firstName: u.firstName ?? "", lastName: u.lastName ?? "" }))
+    .sort((a, b) => resolveName(a, a.id).localeCompare(resolveName(b, b.id), "de")));
 });
 
 router.post("/", requireAuth, requirePermission("roster.manage"), async (req: AuthRequest, res) => {

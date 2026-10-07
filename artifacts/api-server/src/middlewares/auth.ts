@@ -2,7 +2,7 @@ import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable, sessionsTable } from "@workspace/db";
-import { permissionsForRole } from "../lib/rolePermissions";
+import { permissionsForUser } from "../lib/rolePermissions";
 import { isSessionValid, type SessionTimestamps } from "../lib/sessionRules";
 
 const _jwtSecretRaw = process.env["JWT_SECRET"];
@@ -21,6 +21,8 @@ export interface JwtPayload {
   schoolId?: string | null;
   /** Primaerschluessel der sessions-Zeile, die dieses Token traegt und widerrufbar macht. */
   sid: string;
+  /** Aus der Datenbank, nie aus dem Token: Eigentum kann jederzeit wechseln. */
+  isOwner?: boolean;
 }
 
 export interface AuthRequest extends Request {
@@ -41,6 +43,7 @@ export function verifyToken(token: string): JwtPayload | null {
 
 interface LiveUser {
   role: string;
+  isOwner: boolean;
   isApproved: boolean;
   permissions: string[];
   profileConfirmedAt: Date | null;
@@ -75,6 +78,7 @@ async function getLiveUser(userId: string): Promise<LiveUser | null> {
   const rows = await db
     .select({
       role: usersTable.role,
+      isOwner: usersTable.isOwner,
       isApproved: usersTable.isApproved,
       schoolId: usersTable.schoolId,
       profileConfirmedAt: usersTable.profileConfirmedAt,
@@ -90,11 +94,11 @@ async function getLiveUser(userId: string): Promise<LiveUser | null> {
     userCache.delete(userId);
     return null;
   }
-  const role = row.role ?? "sanitaeter";
   const entry: LiveUser = {
-    role,
+    role: row.role,
+    isOwner: row.isOwner,
     isApproved: row.isApproved,
-    permissions: await permissionsForRole(role, row.schoolId),
+    permissions: await permissionsForUser(row),
     profileConfirmedAt: row.profileConfirmedAt,
     mustChangePassword: row.mustChangePassword,
     oneTimePasswordExpiresAt: row.oneTimePasswordExpiresAt,
@@ -187,6 +191,7 @@ async function authenticate(req: AuthRequest, res: Response, allowPasswordChange
     passwordVersion: live.passwordVersion,
     schoolId: live.schoolId,
     sid: payload.sid,
+    isOwner: live.isOwner,
   };
   return live;
 }

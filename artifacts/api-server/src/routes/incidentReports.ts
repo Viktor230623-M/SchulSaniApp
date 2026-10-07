@@ -3,7 +3,7 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { db, incidentAddendaTable, incidentReportsTable, missionsTable, schoolDeksTable } from "@workspace/db";
-import { requireAuth, schoolIdOf, type AuthRequest } from "../middlewares/auth";
+import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { notifyUser } from "../services/notifications";
 import { logReportAccess } from "../lib/reportAccessLog";
 import { withoutReportPlaintext } from "../lib/reportSerialization";
@@ -155,7 +155,7 @@ router.get("/:id", requireAuth, async (req: AuthRequest, res) => {
 
 // POST / — create draft. Der Client verschluesselt den gesamten Inhalt und
 // schickt nur Metadaten plus Chiffrat; der Titel liegt im Chiffrat.
-router.post("/", requireAuth, reportCreateLimiter, async (req: AuthRequest, res) => {
+router.post("/", requireAuth, requirePermission("reports.write"), reportCreateLimiter, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);
   const body = req.body as Record<string, unknown>;

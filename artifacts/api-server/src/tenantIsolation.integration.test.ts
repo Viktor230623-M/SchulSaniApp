@@ -55,6 +55,9 @@ describe.skipIf(!DB_URL)("Mandantentrennung", () => {
     const jetzt = new Date();
 
     // Zwei Schulen, jeweils mit freigeschaltetem Verwalter.
+    const { seedV2Roles } = await import("./lib/permissionMatrix.fixture");
+    await seedV2Roles(dbMod, "schule-a", "ti");
+    await seedV2Roles(dbMod, "schule-b", "ti");
     await db.insert(dbMod.usersTable).values([
       {
         id: ids.aAdmin, schoolId: "schule-a", role: "admin", username: "a-admin",
