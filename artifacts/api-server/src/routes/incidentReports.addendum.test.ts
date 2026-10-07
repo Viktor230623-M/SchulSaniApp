@@ -113,12 +113,12 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
     const jetzt = new Date();
     await db.insert(dbMod.incidentReportsTable).values([
       {
-        id: ids.protokollA, schoolId: ids.schuleA, authorId: ids.autorA, status: "submitted",
+        id: ids.protokollA, schoolId: ids.schuleA, authorId: ids.autorA, status: "submitted", documentationRequired: true,
         responderIdsJson: [ids.autorA], contentEncrypted: PROTOKOLL_CHIFFRAT, contentKeyVersion: 1,
         createdAt: jetzt, updatedAt: jetzt, submittedAt: jetzt,
       },
       {
-        id: ids.protokollB, schoolId: ids.schuleB, authorId: ids.adminB, status: "submitted",
+        id: ids.protokollB, schoolId: ids.schuleB, authorId: ids.adminB, status: "submitted", documentationRequired: true,
         responderIdsJson: [ids.adminB], contentEncrypted: PROTOKOLL_CHIFFRAT, contentKeyVersion: 1,
         createdAt: jetzt, updatedAt: jetzt, submittedAt: jetzt,
       },
@@ -465,7 +465,7 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
       const zweitesProtokoll = "s1-protokoll-a2";
       const jetzt = new Date();
       await db.insert(dbMod.incidentReportsTable).values({
-        id: zweitesProtokoll, schoolId: ids.schuleA, authorId: ids.autorA, status: "submitted",
+        id: zweitesProtokoll, schoolId: ids.schuleA, authorId: ids.autorA, status: "submitted", documentationRequired: true,
         responderIdsJson: [ids.autorA], contentEncrypted: PROTOKOLL_CHIFFRAT, contentKeyVersion: 1,
         createdAt: jetzt, updatedAt: jetzt, submittedAt: jetzt,
       });

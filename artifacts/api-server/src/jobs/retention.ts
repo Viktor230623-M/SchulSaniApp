@@ -11,6 +11,7 @@ import {
   notificationsTable,
   profileChangeLogTable,
   reportAccessLogTable,
+  reportDiscardLogTable,
   usersTable,
   roleChangeLogTable,
   sessionsTable,
@@ -33,23 +34,30 @@ export interface RetentionResult {
 export async function runRetention(now: Date = new Date()): Promise<RetentionResult[]> {
   const cutoffs = computeCutoffs(now);
   const results: RetentionResult[] = [];
+
+  // Dokumentation (Entscheidung D1): eingereicht, als Ereignis markiert oder an
+  // einem Einsatz mit Erste-Hilfe-Vermerk. Sie folgt der Frist eingereichter
+  // Protokolle, auch solange die Oberflaeche sie noch "Entwurf" nennt.
+  const isRecord = sql`(${incidentReportsTable.status} = 'submitted'
+    OR ${incidentReportsTable.documentationRequired}
+    OR exists (select 1 from missions m where m.id = ${incidentReportsTable.missionId}
+      and m.school_id = ${incidentReportsTable.schoolId} and m.documentation_required))`;
+
   const submitted = await db
     .delete(incidentReportsTable)
-    .where(and(
-      eq(incidentReportsTable.status, "submitted"),
-      lt(incidentReportsTable.createdAt, cutoffs.reportsSubmitted),
-    ))
+    .where(and(isRecord, lt(incidentReportsTable.createdAt, cutoffs.reportsSubmitted)))
     .returning({ id: incidentReportsTable.id });
-  results.push({ table: "incident_reports (eingereicht)", action: "deleted", count: submitted.length });
+  results.push({ table: "incident_reports (Dokumentation)", action: "deleted", count: submitted.length });
 
   const drafts = await db
     .delete(incidentReportsTable)
     .where(and(
       eq(incidentReportsTable.status, "draft"),
+      sql`not ${isRecord}`,
       lt(incidentReportsTable.updatedAt, cutoffs.reportsDraft),
     ))
     .returning({ id: incidentReportsTable.id });
-  results.push({ table: "incident_reports (Entwuerfe)", action: "deleted", count: drafts.length });
+  results.push({ table: "incident_reports (Entwuerfe ohne Ereignisbezug)", action: "deleted", count: drafts.length });
 
   // Nur Einsaetze ohne zugehoeriges Protokoll. Es gibt keinen Fremdschluessel,
   // deshalb wird die Zuordnung ueber eine Unterabfrage geprueft. Ein Einsatz mit
@@ -102,6 +110,12 @@ export async function runRetention(now: Date = new Date()): Promise<RetentionRes
     .where(lt(identityChangeLogTable.createdAt, cutoffs.identityChangeLog))
     .returning({ id: identityChangeLogTable.id });
   results.push({ table: "identity_change_log", action: "deleted", count: identityChanges.length });
+
+  const discardLog = await db
+    .delete(reportDiscardLogTable)
+    .where(lt(reportDiscardLogTable.createdAt, cutoffs.reportDiscardLog))
+    .returning({ id: reportDiscardLogTable.id });
+  results.push({ table: "report_discard_log", action: "deleted", count: discardLog.length });
 
   // Auth-Links: sieben Tage nach Ablauf entfernen (Loeschkonzept). Verbrauchte
   // wie abgelaufene Tokens, sobald der Stichtag passiert ist.

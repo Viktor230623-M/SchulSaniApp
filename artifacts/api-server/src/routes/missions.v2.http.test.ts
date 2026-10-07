@@ -110,7 +110,8 @@ describe.skipIf(!DB_URL)("Einsatz V2", () => {
   async function bericht(missionId: string, status: "draft" | "submitted", schoolId = A) {
     const id = randomUUID();
     await db.insert(dbMod.incidentReportsTable).values({
-      id, schoolId, missionId, authorId: ids.sani, status, contentEncrypted: "Y2lwaGVy", contentKeyVersion: 1,
+      id, schoolId, missionId, authorId: ids.sani, status, documentationRequired: status === "submitted",
+      contentEncrypted: "Y2lwaGVy", contentKeyVersion: 1,
       responderIdsJson: [ids.sani], createdAt: new Date(), updatedAt: new Date(),
     });
     return id;

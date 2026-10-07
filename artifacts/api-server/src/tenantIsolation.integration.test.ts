@@ -96,11 +96,11 @@ describe.skipIf(!DB_URL)("Mandantentrennung", () => {
 
     await db.insert(dbMod.incidentReportsTable).values([
       {
-        id: ids.reportA, schoolId: "schule-a", authorId: ids.aAdmin, status: "submitted",
+        id: ids.reportA, schoolId: "schule-a", authorId: ids.aAdmin, status: "submitted", documentationRequired: true,
         contentEncrypted: null, createdAt: jetzt, updatedAt: jetzt,
       },
       {
-        id: ids.reportB, schoolId: "schule-b", authorId: ids.bAdmin, status: "submitted",
+        id: ids.reportB, schoolId: "schule-b", authorId: ids.bAdmin, status: "submitted", documentationRequired: true,
         contentEncrypted: null, createdAt: jetzt, updatedAt: jetzt,
       },
     ]);

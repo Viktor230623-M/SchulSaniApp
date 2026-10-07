@@ -255,6 +255,17 @@ router.post("/:id/complete", requireAuth, validate({ body: missionCompleteBody }
     return;
   }
 
+  if (decision.firstAidGiven) {
+    // Schon angelegte Berichte zu diesem Einsatz werden damit Dokumentation (D1).
+    await db.update(incidentReportsTable)
+      .set({ documentationRequired: true, documentationRequiredAt: m.completedAt })
+      .where(and(
+        eq(incidentReportsTable.schoolId, schoolId),
+        eq(incidentReportsTable.missionId, m.id),
+        eq(incidentReportsTable.documentationRequired, false),
+      ));
+  }
+
   if (m.assignedParamedicId && m.assignedParamedicId !== userId) {
     notifyUser(m.assignedParamedicId, {
       schoolId,

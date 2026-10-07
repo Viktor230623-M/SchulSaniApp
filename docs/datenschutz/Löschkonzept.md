@@ -8,7 +8,9 @@ automatisierter Job umgesetzt (kein manuelles Löschen, keine Textbausteine).
 | Datenart | Frist | Aktion | Beleg |
 |---|---|---|---|
 | Einsatzprotokolle (eingereicht) | **5 Jahre** nach Erfassungsjahr | Löschung | `retentionRules.ts:38-53` |
-| Einsatzprotokoll-Entwürfe | **30 Tage** | Löschung | `retentionRules.ts` |
+| Einsatzprotokoll-Entwürfe ohne Ereignisbezug | **30 Tage** nach letzter Änderung | Löschung | `retentionRules.ts`, `jobs/retention.ts` |
+| Einsatzprotokoll-Entwürfe mit Ereignisbezug (als Erste-Hilfe-Fall markiert oder an einem Einsatz mit diesem Vermerk) | wie eingereichte Protokolle (**5 Jahre** nach Erfassungsjahr) | Löschung | `jobs/retention.ts` (Entwurf V2, Abstimmung mit den Schulen vor Auslieferung) |
+| Protokoll verworfener geschützter Entwürfe (wer, wann, Begründung; kein Inhalt) | **12 Monate** | Löschung | `retentionRules.ts` |
 | Missions/Einsätze ohne Protokoll | **12 Monate** nach Abschluss | Löschung | `retentionRules.ts`, `jobs/retention.ts` |
 | Einsätze mit Vermerk „Erste Hilfe geleistet", Protokoll fehlt noch | wie eingereichte Protokolle (**5 Jahre** nach Erfassungsjahr) | Löschung | `jobs/retention.ts` (Entwurf V2, Abstimmung mit den Schulen vor Auslieferung) |
 | Benachrichtigungen | **90 Tage** | Löschung | `retentionRules.ts` |

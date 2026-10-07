@@ -68,8 +68,8 @@ describe.skipIf(!DB_URL)("Hintergrundjobs fuer Einsaetze", () => {
     await einsatz("e3-j-jung", "completed", "2001-01-01 10:00", null);
     await einsatz("e3-j-mit-bericht", "completed", "1990-06-01 10:00", null);
     await db.execute(sql`
-      INSERT INTO incident_reports (id, school_id, mission_id, author_id, status, created_at, updated_at)
-      VALUES ('e3-j-bericht', 'e3-job', 'e3-j-mit-bericht', 'x', 'submitted', '2001-05-01', '2001-05-01')
+      INSERT INTO incident_reports (id, school_id, mission_id, author_id, status, documentation_required, created_at, updated_at)
+      VALUES ('e3-j-bericht', 'e3-job', 'e3-j-mit-bericht', 'x', 'submitted', true, '2001-05-01', '2001-05-01')
     `);
 
     await runRetention(new Date("2001-06-01T12:00:00Z"));
