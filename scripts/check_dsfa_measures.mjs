@@ -12,8 +12,16 @@ const root = path.resolve(import.meta.dirname, "..");
 const errors = [];
 const ok = [];
 
-const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const exists = (p) => fs.existsSync(path.join(root, p));
+// Eine fehlende Datei ist ein Befund, kein Absturz: sonst bricht der Check beim
+// ersten verschobenen Pfad ab und meldet die uebrigen Massnahmen gar nicht.
+const read = (p) => {
+  if (!exists(p)) {
+    errors.push(`${p} fehlt (Pfad veraltet oder Datei entfernt)`);
+    return "";
+  }
+  return fs.readFileSync(path.join(root, p), "utf8");
+};
 
 // B1 — Eltern-Einwilligungsformular (M1)
 const consentPath = "docs/datenschutz/Einwilligung_Minderjaehrige.md";
@@ -39,7 +47,8 @@ if (/restore.*test|wiederherstellung.*test|restore-test/i.test(backupReadme) || 
 } else errors.push("B6: kein Restore-Test dokumentiert");
 
 // B3/B4 — Fehlerzustaende (M3/M4)
-const missions = read("artifacts/paramedic-app/app/(tabs)/missions.tsx");
+// Seit dem Umbau der Tabs auf eigene Stacks liegt der Screen in einem Ordner.
+const missions = read("artifacts/paramedic-app/app/(tabs)/missions/index.tsx");
 if (/error|Fehler|Keine Verbindung|Retry|erneut/i.test(missions) && /finally|catch/.test(missions)) {
   ok.push("B3/B4: Missions-Screen mit Fehler-/Retry-Zustand");
 } else errors.push("B3/B4: Missions-Screen ohne sichtbaren Fehler-/Retry-Zustand");
