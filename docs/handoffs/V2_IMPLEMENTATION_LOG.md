@@ -58,3 +58,15 @@ Append-only milestone history for `feat/v2-simplification`. Newest entry last.
 - Retention: missions with "Erste Hilfe geleistet" are kept until the report deadline; Löschkonzept row added.
 - Client: live mission card and completion question; demo data without mission patient info.
 - verify green: 476 API + 30 domain + 5 migration tests. Browser click-through of the full flow as Leitung.
+
+## M6 — S4 report backend and D1 record protection (2026-10-07)
+
+- Migration `0030_bericht_v2` (record flag, archive, discard log, report vitals, two check constraints); all existing
+  reports protected; tested fresh and as upgrade (ciphertext and legacy plaintext untouched).
+- Retention split into disposable drafts (30 days) and records (5-year rule); tenant-correct mission link; discard log
+  12 months. Löschkonzept rows added (owner must agree the AVV annex change before deploy).
+- API: monotonic record flag, archive/unarchive, audited discard, `reports.write` gate on drafts, responder validation,
+  report vitals endpoints.
+- Found on the way: report mission titles were looked up without a tenant filter (fixed); the client sent report
+  `location` only as plaintext metadata, so the server must keep accepting it from older apps — V2 client now encrypts it.
+- verify green: 495 API + 30 domain + 7 migration tests.

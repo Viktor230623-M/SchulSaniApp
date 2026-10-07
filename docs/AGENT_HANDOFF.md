@@ -9,7 +9,7 @@ auditability and data protection. Specification: `docs/product/*.md` (start with
 
 ## Current Phase
 
-S0–S3 complete and verified; owner decisions D1–D5 recorded. Next: S4 (report backend incl. D1 record protection).
+S0–S4 complete and verified; owner decisions D1–D5 recorded. Next: S5 (report UI).
 
 ## Repository / Worktree
 
@@ -31,16 +31,17 @@ See `git log --oneline f2bf4c5..HEAD`. Working tree clean after each milestone c
 
 ## Last Completed Milestone
 
-S3 Mission V2 (M5 in the log). Migration `0029_einsatz_v2` (additive: `accepted_at`, `arrived_at`, `completed_at`,
-`completed_by`, `documentation_required`, `close_reason` + check constraint; indexes `missions(school_id, requested_at)`,
-`incident_reports(mission_id)`; timestamps backfilled from `mission_activity_log`, `documentation_required = true` for
-completed missions with a report). API: `POST /missions/:id/arrive`, `POST /missions/:id/complete`
-`{firstAidGiven: true} | {firstAidGiven: false, closeReason}` (atomic conditional update), `reject` only for open
-missions, `GET /missions` enforces `missions.view_all` and adds `reportState`, auto-archive moved to
-`jobs/missionArchive.ts` (hourly), report submit completes accepted/archived missions with `documentation_required`.
-No endpoint writes `patient_info`/`notes`/`translations_json` any more; old-client fields are accepted and discarded.
-Retention keeps missions with `documentation_required = true` until the report deadline (D1). Client: live mission
-card (Annehmen / Nicht verfügbar → Vor Ort → Abschließen with the first-aid question → report opens; "Bericht fehlt").
+S4 report backend (M6 in the log). Migration `0030_bericht_v2`: `incident_reports.documentation_required` (+ `_at`),
+`archived_at`/`archived_by`, check constraints (completed ⇒ record; only completed can be archived),
+`report_discard_log`, `school_settings.report_vitals`; every existing report backfilled as protected. Retention: drafts
+without event link are deleted after 30 days; records (completed, flagged, or linked to a mission with
+`documentation_required`, same tenant) follow the 5-year rule; discard log 12 months. API: flag set on create (client
+or linked mission), on save (`documentationRequired: true`, never false → 400), on submit, and on mission completion
+with first aid; `POST /incident-reports/:id/archive|unarchive` (`reports.read_all`, completed only), list hides archived
+unless `?archived=true`; `POST /incident-reports/:id/discard` (author for unprotected; `reports.read_all` + reason for
+protected, logged in the same transaction); drafts editable only by author with `reports.write` or `reports.read_all`;
+responder lists validated; mission titles only from the own tenant (was unfiltered); `GET/PUT /school-settings/report-vitals`.
+Client: `location` moved into the ciphertext; server keeps accepting plaintext `location` from older app versions (S8).
 
 ## Changes Made
 
@@ -68,6 +69,11 @@ card (Annehmen / Nicht verfügbar → Vor Ort → Abschließen with the first-ai
   `lib/missionSerialization.ts`, `jobs/missionArchive.ts`, `jobs/scheduler.ts`, `jobs/retention.ts`,
   `routes/incidentReports.ts` (submit); tests `routes/missions.v2.http.test.ts` (19), `jobs/missionJobs.db.test.ts` (2),
   `routes/missions.http.test.ts` adapted to D2; client `app/(tabs)/missions/index.tsx`, `models`, `ApiService`, demo.
+- S4: `lib/db/drizzle/0030_bericht_v2.sql` + test; `routes/incidentReports.ts`, `routes/schoolSettings.ts`,
+  `routes/missions.ts` (flag on completion), `jobs/retention.ts`, `lib/retentionRules.ts`; tests
+  `routes/incidentReports.v2.http.test.ts` (18), `jobs/reportRetention.db.test.ts` (1); fixtures inserting completed
+  reports now set `documentationRequired: true`; client `ENCRYPTED_FIELDS` + `IncidentReport` fields;
+  `docs/datenschutz/Löschkonzept.md` rows for drafts and the discard log.
 
 ## Architecture Decisions
 
@@ -90,16 +96,17 @@ verify gates.
 
 ## Database / Migration State
 
-Latest migration: `0029_einsatz_v2` (additive + backfill). `0028`/`0029` tested fresh and as upgrade with V1 data
+Latest migration: `0030_bericht_v2` (additive + backfill + constraints). `0028`–`0030` tested fresh and as upgrade with V1 data
 (`lib/db/test/*.test.ts`; throwaway DBs `<db>_<label>_<pid>_<ts>`, dropped afterwards; mutation-checked).
-Local DBs `schulsani_v2` (integration) and `schulsani_v2_e2e` (web stack) migrated to 0029. Timestamp columns follow
+Local DBs `schulsani_v2` (integration) and `schulsani_v2_e2e` (web stack) migrated to 0030. Timestamp columns follow
 the existing convention (`timestamp` without time zone) so comparisons with `requested_at` stay consistent. Global role rows (`school_id IS NULL`) remain but are no longer read
 (removal planned in S8). Forward-only: code before 0028 cannot read V2 role keys.
 
 ## Tests Run
 
-- `lib/domain`: 30/30. `lib/db` migration tests: 5/5 (mutation-checked).
-- API suite: 476/476 (400 at baseline; S1 +54, S3 +22). Key S3 guards mutation-checked (view_all scope, report-state
+- `lib/domain`: 30/30. `lib/db` migration tests: 7/7 (mutation-checked).
+- API suite: 495/495 (400 at baseline; S1 +54, S3 +22, S4 +19). S4 guards mutation-checked (linked-mission
+  protection on discard, write gate, mission-title tenant filter, retention record rule incl. tenant check). Key S3 guards mutation-checked (view_all scope, report-state
   tenant filter, assignee check on complete, retention protection).
 - S3 browser click-through as Leitung: create → accept → Vor Ort → Abschließen/"Erste Hilfe" → report editor opens with
   mission link → card shows "Bericht fehlt"; DB row has no plaintext.
@@ -111,8 +118,8 @@ the existing convention (`timestamp` without time zone) so comparisons with `req
 |---|---|
 | typecheck (all workspaces) | PASS |
 | domain tests | PASS 30/30 |
-| migration tests (fresh + upgrade) | PASS 5/5 |
-| API suite | PASS 476/476 |
+| migration tests (fresh + upgrade) | PASS 7/7 |
+| API suite | PASS 495/495 |
 | verify | PASS |
 
 ## Known Problems
@@ -139,12 +146,14 @@ D4 no automatic legacy-role merge, Leitung merges in S6; D5 deletion-page wordin
 
 ## Next Exact Action
 
-1. S4 report backend (`docs/product/V2_IMPLEMENTATION_ROADMAP.md`, `INCIDENT_REPORT_V2.md` §2 and §8): migration
-   `0030_bericht_v2` — `incident_reports.documentation_required` (+ `_at`), backfill all existing drafts to protected,
-   `archived_at`/`archived_by`, `school_settings.report_vitals`; retention: drafts protected by flag or by a linked
-   mission with `documentation_required`, protected drafts follow the 5-year rule; audited discard for `reports.read_all`;
-   archive/unarchive; stop accepting plaintext `location`; update `Löschkonzept.md` draft row and `retentionRules.ts` doc.
-2. Then S5 (report UI).
+1. S5 report UI (`INCIDENT_REPORT_V2.md` §3–§6): sectioned editor on the V2 payload (`@workspace/domain`
+   `ReportContentV2`, `fromV1`, `validateForCompletion`), vitals series from `GET /school-settings/report-vitals`,
+   timeline, handover, responders, progress + completion check, read-only view with addenda/corrections, V1 conversion
+   on read, PDF for V2. For reports without a mission ask "Wurde Erste Hilfe geleistet?" once and send
+   `documentationRequired: true`. Reports list: "Offen"/completed/archive filter (`?archived=true`) and archive actions
+   for `reports.read_all`. Entry points: `app/report/[id].tsx`, `app/(tabs)/reports/index.tsx`,
+   `services/ApiService.ts` (`ENCRYPTED_FIELDS`, encrypt/decrypt), `services/reportPdfClient.ts`.
+2. Then S6 (administration incl. overdue protected drafts, legacy-role merge).
 
 ### Local web stack (for click-throughs)
 
