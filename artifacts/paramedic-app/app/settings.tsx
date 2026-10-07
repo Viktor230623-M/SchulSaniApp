@@ -7,10 +7,6 @@ function formatFullName(firstName?: string, lastName?: string): string {
   return `${formatName(firstName)} ${formatName(lastName)}`;
 }
 
-type ActivityFeedItem =
-  | ({ type: "mission" } & Mission)
-  | ({ type: "loa" } & LOARequest);
-
 import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as Linking from "expo-linking";
@@ -81,9 +77,6 @@ export default function SettingsScreen() {
   const [identityError, setIdentityError] = useState(false);
 
 
-  const [showActivityLog, setShowActivityLog] = useState(false);
-  const [activityLogData, setActivityLogData] = useState<ActivityFeedItem[]>([]);
-  const [loadingActivityLog, setLoadingActivityLog] = useState(false);
 
   const [showCryptoDetails, setShowCryptoDetails] = useState(false);
 
@@ -174,31 +167,6 @@ export default function SettingsScreen() {
     setPushState(result === "denied" ? "denied" : result === "granted" ? "granted" : pushState);
   }
 
-  useEffect(() => {
-    if (showActivityLog && user) {
-      setLoadingActivityLog(true);
-      Promise.allSettled([
-        ApiService.getMissions(),
-        ApiService.getLOARequests(),
-      ])
-        .then(([missionsResult, loaResult]) => {
-          const missions = missionsResult.status === "fulfilled" ? missionsResult.value : [];
-          const loaRequests = loaResult.status === "fulfilled" ? loaResult.value : [];
-          if (missionsResult.status === "rejected") console.error("Failed to load missions:", missionsResult.reason);
-          if (loaResult.status === "rejected") console.error("Failed to load LOA requests:", loaResult.reason);
-          const activities: ActivityFeedItem[] = [
-            ...(Array.isArray(missions) ? missions.map((m) => ({ type: "mission" as const, ...m })) : []),
-            ...(Array.isArray(loaRequests) ? loaRequests.map((l) => ({ type: "loa" as const, ...l })) : []),
-          ].sort((a, b) => {
-            const dateA = new Date(a.type === "mission" ? a.requestedAt : a.createdAt).getTime();
-            const dateB = new Date(b.type === "mission" ? b.requestedAt : b.createdAt).getTime();
-            return dateB - dateA;
-          }).slice(0, 20);
-          setActivityLogData(activities);
-        })
-        .finally(() => setLoadingActivityLog(false));
-    }
-  }, [showActivityLog, user]);
 
   async function handlePickImage() {
     if (!user) return;
@@ -461,46 +429,6 @@ export default function SettingsScreen() {
             </Pressable>
           );
         })}
-      </View>
-
-      <View style={[styles.section, appleCardStyle(theme)]}>
-        <Pressable onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          setShowActivityLog(!showActivityLog);
-        }} style={styles.sectionHeaderRow}>
-          <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
-            {t("settings.activityLog", lang)}
-          </Text>
-          <Ionicons name={showActivityLog ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
-        </Pressable>
-        {showActivityLog && (
-          loadingActivityLog ? (
-            <ActivityIndicator color={theme.tint} />
-          ) : activityLogData.length === 0 ? (
-            <Text style={[styles.emptyText, { color: theme.textTertiary }]}>{t("activityLog.noActivity", lang)}</Text>
-          ) : (
-            activityLogData.map((item, index) => (
-              <View key={item.id || index} style={[styles.activityRow, { borderTopColor: theme.cardBorder }]}>
-                <View style={[styles.activityIcon, { backgroundColor: item.type === "mission" ? withAlpha("#DC2626", 0.14) : withAlpha("#2563EB", 0.14) }]}>
-                  <Ionicons name={item.type === "mission" ? "medical" : "calendar-outline"} size={14} color={item.type === "mission" ? "#DC2626" : "#2563EB"} />
-                </View>
-                <View style={styles.activityInfo}>
-                  <Text style={[styles.activityTitle, { color: theme.text }]} numberOfLines={1}>
-                    {item.type === "mission" ? item.title : item.reason}
-                  </Text>
-                  <Text style={[styles.activityDate, { color: theme.textTertiary }]}>
-                    {item.type === "mission" ? new Date(item.requestedAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB") : `${new Date(item.fromDate).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB")} - ${new Date(item.toDate).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB")}`}
-                  </Text>
-                </View>
-                <View style={[styles.statusBadge, { backgroundColor: withAlpha(item.type === "mission" ? (item.status === "completed" ? "#16A34A" : "#D97706") : (item.status === "approved" ? "#16A34A" : "#D97706"), 0.14) }]}>
-                  <Text style={[styles.statusText, { color: item.type === "mission" ? (item.status === "completed" ? (istDunklesThema(theme.background) ? "#4ADE80" : "#16A34A") : (istDunklesThema(theme.background) ? "#FBBF24" : "#D97706")) : (item.status === "approved" ? (istDunklesThema(theme.background) ? "#4ADE80" : "#16A34A") : (istDunklesThema(theme.background) ? "#FBBF24" : "#D97706")) }]}>
-                    {item.type === "mission" ? (item.status === "completed" ? t("missions.completed", lang) : item.status === "accepted" ? t("missions.accepted", lang) : t("missions.pending", lang)) : (item.status === "approved" ? t("loa.approved", lang) : item.status === "rejected" ? t("loa.rejected", lang) : t("loa.pending", lang))}
-                  </Text>
-                </View>
-              </View>
-            ))
-          )
-        )}
       </View>
 
       <View style={[styles.section, appleCardStyle(theme)]}>

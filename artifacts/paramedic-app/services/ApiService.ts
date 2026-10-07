@@ -1321,15 +1321,6 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return resp.json();
   },
 
-  async getMyActivity(): Promise<MissionActivityLog[]> {
-    const resp = await apiFetch(`${API_BASE}/activity/my`, { headers: headers() });
-    if (!resp.ok) {
-      const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error ?? "Aktivitäten konnten nicht geladen werden");
-    }
-    return resp.json();
-  },
-
   async getUserActivity(userId: string): Promise<MissionActivityLog[]> {
     const resp = await apiFetch(`${API_BASE}/activity/user/${userId}`, { headers: headers() });
     if (!resp.ok) {
