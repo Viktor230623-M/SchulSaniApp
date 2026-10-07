@@ -74,8 +74,14 @@ describe.skipIf(!DB_URL)("GET /auth/params verraet keine Konten", () => {
   });
 
   it("unbekannte Kennung sieht aus wie ein eingerichtetes Konto", async () => {
-    const unbekannt = (await params("p1-niemand")).body;
-    const bekannt = (await params("p1-mit-paar")).body;
+    const unbekanntRes = await params("p1-niemand");
+    const bekanntRes = await params("p1-mit-paar");
+    // Einmal kam hier im Gesamtlauf ein leerer Body fuer das bekannte Konto
+    // (nicht reproduzierbar); Status und Rohtext machen den naechsten Fall lesbar.
+    expect(bekanntRes.status, bekanntRes.text).toBe(200);
+    expect(unbekanntRes.status, unbekanntRes.text).toBe(200);
+    const unbekannt = unbekanntRes.body;
+    const bekannt = bekanntRes.body;
     expect(Object.keys(unbekannt).sort()).toEqual(Object.keys(bekannt).sort());
     expect(unbekannt.hasKeypair).toBe(true);
     // Gleiches Format wie ein echtes 16-Byte-Salz in Base64.
