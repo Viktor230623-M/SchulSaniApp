@@ -19,6 +19,7 @@ import {
   type Skin,
   type VitalKey,
   type VitalsEntry,
+  sectionHasContent,
 } from "@workspace/domain";
 import BodyMap, { BODY_REGION_KEYS } from "@/components/BodyMap";
 import { DatePickerField } from "@/components/DatePickerField";
@@ -73,6 +74,8 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
     keys.map((k) => ({ key: k, label: t(`report.v2.${group}.${k}`, lang) }));
   const [opened, setOpened] = useState<Set<SectionKey>>(new Set());
   const [moreOpen, setMoreOpen] = useState<Set<string>>(new Set());
+  // Lesend leere Abschnitte weglassen; beim Schreiben bleiben alle sichtbar.
+  const shown = (s: SectionKey) => editable || sectionHasContent(c, s);
   const isOpen = (s: SectionKey) => ALWAYS_OPEN.has(s) || opened.has(s) || focusSection === s || !editable;
   const toggle = (s: SectionKey) => setOpened((prev) => {
     const next = new Set(prev);
@@ -124,131 +127,139 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
   return (
     <View style={{ gap: 12 }}>
       {/* 1 Betroffene Person */}
-      <Section title={tr("sections.patient")} open={isOpen("patient")} onLayout={layout("patient")}>
-        {withTitle && (
-          <Field label={tr("reportTitle")} value={c.title} editable={editable} onChange={(v) => set("title", text(v))}
-            placeholder={t("report.walkinNamePlaceholder", lang)} />
-        )}
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <View style={{ flex: 1 }}>
-            <Field label={tr("firstName")} value={c.patient.firstName} editable={editable} onChange={(v) => patient({ firstName: text(v) })} />
+      {shown("patient") && (
+        <Section title={tr("sections.patient")} open={isOpen("patient")} onLayout={layout("patient")}>
+          {withTitle && (
+            <Field label={tr("reportTitle")} value={c.title} editable={editable} onChange={(v) => set("title", text(v))}
+              placeholder={t("report.walkinNamePlaceholder", lang)} />
+          )}
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Field label={tr("firstName")} value={c.patient.firstName} editable={editable} onChange={(v) => patient({ firstName: text(v) })} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Field label={tr("lastName")} value={c.patient.lastName} editable={editable} onChange={(v) => patient({ lastName: text(v) })} />
+            </View>
           </View>
-          <View style={{ flex: 1 }}>
-            <Field label={tr("lastName")} value={c.patient.lastName} editable={editable} onChange={(v) => patient({ lastName: text(v) })} />
-          </View>
-        </View>
-        <YesNo label={tr("identityUnknown")} yes={tr("yes")} no={tr("no")} editable={editable}
-          value={c.patient.identityUnknown} onChange={(v) => patient({ identityUnknown: v })} />
-        <Field label={tr("group")} value={c.patient.group} editable={editable} onChange={(v) => patient({ group: text(v) })}
-          placeholder={t("report.placeholders.patientClass", lang)} />
-        <Choice<PersonType> label={tr("personType")} options={opts(["student", "staff", "visitor", "other"] as const, "personTypes")}
-          value={c.patient.type} editable={editable} onChange={(v) => patient({ type: v })} />
-        {moreToggle("patient")}
-        {more("patient") && (
-          <NumberField label={tr("age")} value={c.patient.age} editable={editable} range={[0, 120]} onChange={(v) => patient({ age: v })} />
-        )}
-      </Section>
+          <YesNo label={tr("identityUnknown")} yes={tr("yes")} no={tr("no")} editable={editable}
+            value={c.patient.identityUnknown} onChange={(v) => patient({ identityUnknown: v })} />
+          <Field label={tr("group")} value={c.patient.group} editable={editable} onChange={(v) => patient({ group: text(v) })}
+            placeholder={t("report.placeholders.patientClass", lang)} />
+          <Choice<PersonType> label={tr("personType")} options={opts(["student", "staff", "visitor", "other"] as const, "personTypes")}
+            value={c.patient.type} editable={editable} onChange={(v) => patient({ type: v })} />
+          {moreToggle("patient")}
+          {more("patient") && (
+            <NumberField label={tr("age")} value={c.patient.age} editable={editable} range={[0, 120]} onChange={(v) => patient({ age: v })} />
+          )}
+        </Section>
+      )}
 
       {/* 2 Ereignis */}
-      <Section title={tr("sections.incident")} open={isOpen("incident")} onLayout={layout("incident")}>
-        {editable ? (
-          <View style={{ gap: 8 }}>
-            <DatePickerField
-              label={tr("occurredAt")}
-              value={base ? new Date(base) : new Date()}
-              onChange={(d) => {
-                const prev = base ? new Date(base) : new Date();
-                d.setHours(prev.getHours(), prev.getMinutes(), 0, 0);
-                incident({ occurredAt: d.toISOString() });
-              }}
-            />
-            <TimeField label={tr("time")} value={base} base={base} editable nowLabel={tr("now")}
-              onChange={(v) => incident({ occurredAt: v })} />
-          </View>
-        ) : base ? (
-          <ReadOnly label={tr("occurredAt")} value={new Date(base).toLocaleString(lang === "de" ? "de-DE" : "en-GB", { dateStyle: "medium", timeStyle: "short" })} />
-        ) : null}
-        <Field label={tr("location")} value={c.incident.location} editable={editable} onChange={(v) => incident({ location: text(v) })}
-          placeholder={t("report.placeholders.location", lang)} />
-        <MultiChips label={tr("categories")} options={categoryOptions} values={c.incident.categories} editable={editable}
-          onChange={(v) => incident({ categories: v })} freePlaceholder={t("report.categoryPlaceholder", lang)} />
-        <Field label={tr("mechanism")} value={c.incident.mechanism} editable={editable} multiline
-          placeholder={tr("mechanismPlaceholder")} onChange={(v) => incident({ mechanism: text(v) })} />
-        <Field label={tr("injuryDescription")} value={c.incident.injuryDescription} editable={editable} multiline
-          onChange={(v) => incident({ injuryDescription: text(v) })} />
-        {editable ? (
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: theme.textSecondary }]}>{tr("bodyRegions")}</Text>
-            <BodyMap
-              value={c.incident.bodyRegions.map(regionLabel).join(", ")}
-              labelFor={regionLabel}
-              frontLabel={t("report.bodyFront", lang)}
-              backLabel={t("report.bodyBack", lang)}
-              onChange={(next) => {
-                const labels = next.split(",").map((s) => s.trim()).filter(Boolean);
-                incident({
-                  bodyRegions: labels.map((l) => BODY_REGION_KEYS.find((k) => regionLabel(k) === l) ?? l),
-                });
-              }}
-            />
-          </View>
-        ) : c.incident.bodyRegions.length > 0 ? (
-          <ReadOnly label={tr("bodyRegions")} value={c.incident.bodyRegions.map((k) => { const l = regionLabel(k); return l.startsWith("report.") ? k : l; }).join(", ")} />
-        ) : null}
-        <Field label={tr("witnesses")} value={c.incident.witnesses} editable={editable && !c.incident.noWitnesses}
-          onChange={(v) => incident({ witnesses: text(v) })} placeholder={t("report.witnessesPlaceholder", lang)} />
-        <YesNo label={tr("noWitnesses")} yes={tr("yes")} no={tr("no")} editable={editable}
-          value={c.incident.noWitnesses} onChange={(v) => incident({ noWitnesses: v, ...(v ? { witnesses: undefined } : {}) })} />
-        {moreToggle("incident")}
-        {more("incident") && (
-          <Field label={tr("supervisingTeacher")} value={c.incident.supervisingTeacher} editable={editable}
-            onChange={(v) => incident({ supervisingTeacher: text(v) })} placeholder={t("report.placeholders.teacherName", lang)} />
-        )}
-      </Section>
+      {shown("incident") && (
+        <Section title={tr("sections.incident")} open={isOpen("incident")} onLayout={layout("incident")}>
+          {editable ? (
+            <View style={{ gap: 8 }}>
+              <DatePickerField
+                label={tr("occurredAt")}
+                value={base ? new Date(base) : new Date()}
+                onChange={(d) => {
+                  const prev = base ? new Date(base) : new Date();
+                  d.setHours(prev.getHours(), prev.getMinutes(), 0, 0);
+                  incident({ occurredAt: d.toISOString() });
+                }}
+              />
+              <TimeField label={tr("time")} value={base} base={base} editable nowLabel={tr("now")}
+                onChange={(v) => incident({ occurredAt: v })} />
+            </View>
+          ) : base ? (
+            <ReadOnly label={tr("occurredAt")} value={new Date(base).toLocaleString(lang === "de" ? "de-DE" : "en-GB", { dateStyle: "medium", timeStyle: "short" })} />
+          ) : null}
+          <Field label={tr("location")} value={c.incident.location} editable={editable} onChange={(v) => incident({ location: text(v) })}
+            placeholder={t("report.placeholders.location", lang)} />
+          <MultiChips label={tr("categories")} options={categoryOptions} values={c.incident.categories} editable={editable}
+            onChange={(v) => incident({ categories: v })} freePlaceholder={t("report.categoryPlaceholder", lang)} />
+          <Field label={tr("mechanism")} value={c.incident.mechanism} editable={editable} multiline
+            placeholder={tr("mechanismPlaceholder")} onChange={(v) => incident({ mechanism: text(v) })} />
+          <Field label={tr("injuryDescription")} value={c.incident.injuryDescription} editable={editable} multiline
+            onChange={(v) => incident({ injuryDescription: text(v) })} />
+          {editable ? (
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>{tr("bodyRegions")}</Text>
+              <BodyMap
+                value={c.incident.bodyRegions.map(regionLabel).join(", ")}
+                labelFor={regionLabel}
+                frontLabel={t("report.bodyFront", lang)}
+                backLabel={t("report.bodyBack", lang)}
+                onChange={(next) => {
+                  const labels = next.split(",").map((s) => s.trim()).filter(Boolean);
+                  incident({
+                    bodyRegions: labels.map((l) => BODY_REGION_KEYS.find((k) => regionLabel(k) === l) ?? l),
+                  });
+                }}
+              />
+            </View>
+          ) : c.incident.bodyRegions.length > 0 ? (
+            <ReadOnly label={tr("bodyRegions")} value={c.incident.bodyRegions.map((k) => { const l = regionLabel(k); return l.startsWith("report.") ? k : l; }).join(", ")} />
+          ) : null}
+          <Field label={tr("witnesses")} value={c.incident.witnesses} editable={editable && !c.incident.noWitnesses}
+            onChange={(v) => incident({ witnesses: text(v) })} placeholder={t("report.witnessesPlaceholder", lang)} />
+          <YesNo label={tr("noWitnesses")} yes={tr("yes")} no={tr("no")} editable={editable}
+            value={c.incident.noWitnesses} onChange={(v) => incident({ noWitnesses: v, ...(v ? { witnesses: undefined } : {}) })} />
+          {moreToggle("incident")}
+          {more("incident") && (
+            <Field label={tr("supervisingTeacher")} value={c.incident.supervisingTeacher} editable={editable}
+              onChange={(v) => incident({ supervisingTeacher: text(v) })} placeholder={t("report.placeholders.teacherName", lang)} />
+          )}
+        </Section>
+      )}
 
       {/* 3 Ersteinschaetzung */}
-      <Section title={tr("sections.assessment")} open={isOpen("assessment")} onLayout={layout("assessment")}>
-        <YesNo label={tr("majorBleeding")} yes={tr("yes")} no={tr("no")} editable={editable}
-          value={c.assessment.majorBleeding} onChange={(v) => assessment({ majorBleeding: v })} />
-        <YesNo label={tr("airwayClear")} yes={tr("yes")} no={tr("no")} editable={editable}
-          value={c.assessment.airwayClear} onChange={(v) => assessment({ airwayClear: v })} />
-        <Choice<Breathing> label={tr("breathing")} options={opts(["normal", "difficult", "hyperventilation", "absent"] as const, "breathingOptions")}
-          value={c.assessment.breathing} editable={editable} onChange={(v) => assessment({ breathing: v })} />
-        <Choice<Skin> label={tr("skin")} options={opts(["normal", "pale", "flushed", "cyanotic", "sweaty"] as const, "skinOptions")}
-          value={c.assessment.skin} editable={editable} onChange={(v) => assessment({ skin: v })} />
-        <Choice<Avpu> label={tr("avpu")} options={(["A", "V", "P", "U"] as const).map((k) => ({ key: k, label: k }))}
-          value={c.assessment.avpu} editable={editable} onChange={(v) => assessment({ avpu: v })} />
-        <Choice<Orientation> label={tr("orientation")} options={opts(["oriented", "partly", "disoriented"] as const, "orientationOptions")}
-          value={c.assessment.orientation} editable={editable} onChange={(v) => assessment({ orientation: v })} />
-        <Choice<string> label={tr("painScore")}
-          options={Array.from({ length: 11 }, (_, i) => ({ key: String(i), label: String(i) }))}
-          value={c.assessment.painScore === undefined ? undefined : String(c.assessment.painScore)}
-          editable={editable} onChange={(v) => assessment({ painScore: v === undefined ? undefined : Number(v) })} />
-        <Field label={tr("painLocation")} value={c.assessment.painLocation} editable={editable}
-          onChange={(v) => assessment({ painLocation: text(v) })} />
-        {moreToggle("assessment")}
-        {more("assessment") && (
-          <>
-            <Field label={tr("symptoms")} value={c.assessment.symptoms} editable={editable} multiline onChange={(v) => assessment({ symptoms: text(v) })} />
-            <Field label={tr("allergies")} value={c.assessment.allergies} editable={editable} onChange={(v) => assessment({ allergies: text(v) })} />
-            <Field label={tr("medications")} value={c.assessment.medications} editable={editable} onChange={(v) => assessment({ medications: text(v) })} />
-            <Field label={tr("observations")} value={c.assessment.observations} editable={editable} multiline onChange={(v) => assessment({ observations: text(v) })} />
-          </>
-        )}
-      </Section>
+      {shown("assessment") && (
+        <Section title={tr("sections.assessment")} open={isOpen("assessment")} onLayout={layout("assessment")}>
+          <YesNo label={tr("majorBleeding")} yes={tr("yes")} no={tr("no")} editable={editable}
+            value={c.assessment.majorBleeding} onChange={(v) => assessment({ majorBleeding: v })} />
+          <YesNo label={tr("airwayClear")} yes={tr("yes")} no={tr("no")} editable={editable}
+            value={c.assessment.airwayClear} onChange={(v) => assessment({ airwayClear: v })} />
+          <Choice<Breathing> label={tr("breathing")} options={opts(["normal", "difficult", "hyperventilation", "absent"] as const, "breathingOptions")}
+            value={c.assessment.breathing} editable={editable} onChange={(v) => assessment({ breathing: v })} />
+          <Choice<Skin> label={tr("skin")} options={opts(["normal", "pale", "flushed", "cyanotic", "sweaty"] as const, "skinOptions")}
+            value={c.assessment.skin} editable={editable} onChange={(v) => assessment({ skin: v })} />
+          <Choice<Avpu> label={tr("avpu")} options={(["A", "V", "P", "U"] as const).map((k) => ({ key: k, label: k }))}
+            value={c.assessment.avpu} editable={editable} onChange={(v) => assessment({ avpu: v })} />
+          <Choice<Orientation> label={tr("orientation")} options={opts(["oriented", "partly", "disoriented"] as const, "orientationOptions")}
+            value={c.assessment.orientation} editable={editable} onChange={(v) => assessment({ orientation: v })} />
+          <Choice<string> label={tr("painScore")}
+            options={Array.from({ length: 11 }, (_, i) => ({ key: String(i), label: String(i) }))}
+            value={c.assessment.painScore === undefined ? undefined : String(c.assessment.painScore)}
+            editable={editable} onChange={(v) => assessment({ painScore: v === undefined ? undefined : Number(v) })} />
+          <Field label={tr("painLocation")} value={c.assessment.painLocation} editable={editable}
+            onChange={(v) => assessment({ painLocation: text(v) })} />
+          {moreToggle("assessment")}
+          {more("assessment") && (
+            <>
+              <Field label={tr("symptoms")} value={c.assessment.symptoms} editable={editable} multiline onChange={(v) => assessment({ symptoms: text(v) })} />
+              <Field label={tr("allergies")} value={c.assessment.allergies} editable={editable} onChange={(v) => assessment({ allergies: text(v) })} />
+              <Field label={tr("medications")} value={c.assessment.medications} editable={editable} onChange={(v) => assessment({ medications: text(v) })} />
+              <Field label={tr("observations")} value={c.assessment.observations} editable={editable} multiline onChange={(v) => assessment({ observations: text(v) })} />
+            </>
+          )}
+        </Section>
+      )}
 
       {/* 4 Massnahmen */}
-      <Section title={tr("sections.care")} open={isOpen("care")} onLayout={layout("care")}>
-        <TimeField label={tr("careStartedAt")} value={c.care.startedAt} base={base} editable={editable} nowLabel={tr("now")}
-          onChange={(v) => care({ startedAt: v })} />
-        <MultiChips label={tr("measures")} options={measureOptions} values={c.care.measures} editable={editable}
-          onChange={(v) => care({ measures: v })} freePlaceholder={t("report.measuresPlaceholder", lang)} />
-        <Field label={tr("measuresNotes")} value={c.care.measuresNotes} editable={editable} multiline
-          onChange={(v) => care({ measuresNotes: text(v) })} />
-      </Section>
+      {shown("care") && (
+        <Section title={tr("sections.care")} open={isOpen("care")} onLayout={layout("care")}>
+          <TimeField label={tr("careStartedAt")} value={c.care.startedAt} base={base} editable={editable} nowLabel={tr("now")}
+            onChange={(v) => care({ startedAt: v })} />
+          <MultiChips label={tr("measures")} options={measureOptions} values={c.care.measures} editable={editable}
+            onChange={(v) => care({ measures: v })} freePlaceholder={t("report.measuresPlaceholder", lang)} />
+          <Field label={tr("measuresNotes")} value={c.care.measuresNotes} editable={editable} multiline
+            onChange={(v) => care({ measuresNotes: text(v) })} />
+        </Section>
+      )}
 
       {/* 5 Vitalwerte */}
-      {(editable || c.vitals.length > 0) && (
+      {shown("vitals") && (
         <Section
           title={tr("sections.vitals")}
           summary={c.vitals.length > 0 ? `${c.vitals.length} × · ${fmtTime(c.vitals[c.vitals.length - 1]!.at, lang)}` : undefined}
@@ -311,7 +322,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
       )}
 
       {/* 6 Verlauf */}
-      {(editable || c.timeline.length > 0) && (
+      {shown("timeline") && (
         <Section
           title={tr("sections.timeline")}
           summary={c.timeline.length > 0 ? `${c.timeline.length} ×` : undefined}
@@ -347,70 +358,74 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
       )}
 
       {/* 7 Ausgang & Uebergabe */}
-      <Section title={tr("sections.outcome")} open={isOpen("outcome")} onLayout={layout("outcome")}>
-        <Choice<Disposition> label={tr("disposition")} options={opts(DISPOSITIONS, "dispositions")}
-          value={c.outcome.disposition} editable={editable} onChange={(v) => outcome({ disposition: v })} />
-        {c.outcome.disposition && EMERGENCY_SERVICE_DISPOSITIONS.has(c.outcome.disposition) && (
-          <>
-            <TimeField label={tr("emsCalledAt")} value={c.outcome.emergencyServices?.calledAt} base={base} editable={editable} nowLabel={tr("now")}
-              onChange={(v) => ems({ calledAt: v })} />
-            <TimeField label={tr("emsArrivedAt")} value={c.outcome.emergencyServices?.arrivedAt} base={base} editable={editable} nowLabel={tr("now")}
-              onChange={(v) => ems({ arrivedAt: v })} />
-            <TimeField label={tr("emsHandoverAt")} value={c.outcome.emergencyServices?.handoverAt} base={base} editable={editable} nowLabel={tr("now")}
-              onChange={(v) => ems({ handoverAt: v })} />
-          </>
-        )}
-        {(c.patient.type === "student" || c.outcome.guardiansInformed !== undefined) && (
-          <YesNo label={tr("guardiansInformed")} yes={tr("yes")} no={tr("no")} editable={editable}
-            value={c.outcome.guardiansInformed}
-            onChange={(v) => outcome({ guardiansInformed: v, guardiansInformedAt: v ? (c.outcome.guardiansInformedAt ?? new Date().toISOString()) : undefined })} />
-        )}
-        <TimeField label={tr("endedAt")} value={c.outcome.endedAt} base={base} editable={editable} nowLabel={tr("now")}
-          onChange={(v) => outcome({ endedAt: v })} />
-        {moreToggle("outcome")}
-        {more("outcome") && (
-          <>
-            <YesNo label={tr("careRefused")} yes={tr("yes")} no={tr("no")} editable={editable}
-              value={c.outcome.careRefused} onChange={(v) => outcome({ careRefused: v })} />
-            <Field label={tr("handedOverTo")} value={c.outcome.handedOverTo} editable={editable} onChange={(v) => outcome({ handedOverTo: text(v) })} />
-            <Field label={tr("accompaniedBy")} value={c.outcome.accompaniedBy} editable={editable}
-              placeholder={t("report.placeholders.accompaniedBy", lang)} onChange={(v) => outcome({ accompaniedBy: text(v) })} />
-            <Field label={tr("belongings")} value={c.outcome.belongings} editable={editable} onChange={(v) => outcome({ belongings: text(v) })} />
-            <Field label={tr("outcomeNotes")} value={c.outcome.notes} editable={editable} multiline onChange={(v) => outcome({ notes: text(v) })} />
-          </>
-        )}
-      </Section>
+      {shown("outcome") && (
+        <Section title={tr("sections.outcome")} open={isOpen("outcome")} onLayout={layout("outcome")}>
+          <Choice<Disposition> label={tr("disposition")} options={opts(DISPOSITIONS, "dispositions")}
+            value={c.outcome.disposition} editable={editable} onChange={(v) => outcome({ disposition: v })} />
+          {c.outcome.disposition && EMERGENCY_SERVICE_DISPOSITIONS.has(c.outcome.disposition) && (
+            <>
+              <TimeField label={tr("emsCalledAt")} value={c.outcome.emergencyServices?.calledAt} base={base} editable={editable} nowLabel={tr("now")}
+                onChange={(v) => ems({ calledAt: v })} />
+              <TimeField label={tr("emsArrivedAt")} value={c.outcome.emergencyServices?.arrivedAt} base={base} editable={editable} nowLabel={tr("now")}
+                onChange={(v) => ems({ arrivedAt: v })} />
+              <TimeField label={tr("emsHandoverAt")} value={c.outcome.emergencyServices?.handoverAt} base={base} editable={editable} nowLabel={tr("now")}
+                onChange={(v) => ems({ handoverAt: v })} />
+            </>
+          )}
+          {(c.patient.type === "student" || c.outcome.guardiansInformed !== undefined) && (
+            <YesNo label={tr("guardiansInformed")} yes={tr("yes")} no={tr("no")} editable={editable}
+              value={c.outcome.guardiansInformed}
+              onChange={(v) => outcome({ guardiansInformed: v, guardiansInformedAt: v ? (c.outcome.guardiansInformedAt ?? new Date().toISOString()) : undefined })} />
+          )}
+          <TimeField label={tr("endedAt")} value={c.outcome.endedAt} base={base} editable={editable} nowLabel={tr("now")}
+            onChange={(v) => outcome({ endedAt: v })} />
+          {moreToggle("outcome")}
+          {more("outcome") && (
+            <>
+              <YesNo label={tr("careRefused")} yes={tr("yes")} no={tr("no")} editable={editable}
+                value={c.outcome.careRefused} onChange={(v) => outcome({ careRefused: v })} />
+              <Field label={tr("handedOverTo")} value={c.outcome.handedOverTo} editable={editable} onChange={(v) => outcome({ handedOverTo: text(v) })} />
+              <Field label={tr("accompaniedBy")} value={c.outcome.accompaniedBy} editable={editable}
+                placeholder={t("report.placeholders.accompaniedBy", lang)} onChange={(v) => outcome({ accompaniedBy: text(v) })} />
+              <Field label={tr("belongings")} value={c.outcome.belongings} editable={editable} onChange={(v) => outcome({ belongings: text(v) })} />
+              <Field label={tr("outcomeNotes")} value={c.outcome.notes} editable={editable} multiline onChange={(v) => outcome({ notes: text(v) })} />
+            </>
+          )}
+        </Section>
+      )}
 
       {/* 8 Helfer */}
-      <Section title={tr("sections.responders")} open={isOpen("responders")} onLayout={layout("responders")}>
-        {c.responders.map((r, i) => (
-          <View key={`${r.userId ?? "frei"}-${i}`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              {r.userId || !editable ? (
-                <ReadOnly label={tr("responderName")} value={r.name} />
-              ) : (
-                <Field label={tr("responderName")} value={r.name} editable
-                  onChange={(v) => set("responders", c.responders.map((x, j) => (j === i ? { ...x, name: v } : x)))} />
+      {shown("responders") && (
+        <Section title={tr("sections.responders")} open={isOpen("responders")} onLayout={layout("responders")}>
+          {c.responders.map((r, i) => (
+            <View key={`${r.userId ?? "frei"}-${i}`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                {r.userId || !editable ? (
+                  <ReadOnly label={tr("responderName")} value={r.name} />
+                ) : (
+                  <Field label={tr("responderName")} value={r.name} editable
+                    onChange={(v) => set("responders", c.responders.map((x, j) => (j === i ? { ...x, name: v } : x)))} />
+                )}
+              </View>
+              {editable && (
+                <ActionLink label={tr("removeEntry")} icon="close-circle-outline"
+                  onPress={() => set("responders", c.responders.filter((_, j) => j !== i))} />
               )}
             </View>
-            {editable && (
-              <ActionLink label={tr("removeEntry")} icon="close-circle-outline"
-                onPress={() => set("responders", c.responders.filter((_, j) => j !== i))} />
-            )}
-          </View>
-        ))}
-        {editable && (
-          <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap" }}>
-            {me && !c.responders.some((r) => r.userId === me.userId) && (
-              <ActionLink label={tr("addMe")} icon="person-add-outline" onPress={() => set("responders", [...c.responders, { userId: me.userId, name: me.name }])} />
-            )}
-            <ActionLink label={tr("addResponder")} icon="add-circle-outline" onPress={() => set("responders", [...c.responders, { name: "" }])} />
-          </View>
-        )}
-      </Section>
+          ))}
+          {editable && (
+            <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap" }}>
+              {me && !c.responders.some((r) => r.userId === me.userId) && (
+                <ActionLink label={tr("addMe")} icon="person-add-outline" onPress={() => set("responders", [...c.responders, { userId: me.userId, name: me.name }])} />
+              )}
+              <ActionLink label={tr("addResponder")} icon="add-circle-outline" onPress={() => set("responders", [...c.responders, { name: "" }])} />
+            </View>
+          )}
+        </Section>
+      )}
 
       {/* 9 Notizen */}
-      {(editable || c.notes) && (
+      {shown("notes") && (
         <Section title={tr("sections.notes")} summary={c.notes} open={isOpen("notes")}
           onToggle={editable ? () => toggle("notes") : undefined} onLayout={layout("notes")}>
           <Field label={tr("notes")} value={c.notes} editable={editable} multiline onChange={(v) => set("notes", text(v))} />

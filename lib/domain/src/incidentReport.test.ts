@@ -4,6 +4,8 @@ import {
   fromV1,
   isV1Content,
   normalizeReportContent,
+  SECTION_KEYS,
+  sectionHasContent,
   validateForCompletion,
   type ReportContentV2,
 } from "./incidentReport";
@@ -160,5 +162,43 @@ describe("normalizeReportContent", () => {
 
   it("liefert fuer Unbrauchbares einen leeren Inhalt", () => {
     expect(normalizeReportContent(null)).toEqual(emptyReportContent());
+  });
+});
+
+describe("sectionHasContent", () => {
+  it("is false for every section of an empty report", () => {
+    const c = emptyReportContent();
+    for (const s of SECTION_KEYS) expect(sectionHasContent(c, s)).toBe(false);
+  });
+
+  it("ignores whitespace-only text", () => {
+    const c = emptyReportContent();
+    c.outcome.notes = "   ";
+    c.notes = "\n";
+    expect(sectionHasContent(c, "outcome")).toBe(false);
+    expect(sectionHasContent(c, "notes")).toBe(false);
+  });
+
+  it("counts a documented 'no' and zero as content", () => {
+    const c = emptyReportContent();
+    c.outcome.guardiansInformed = false;
+    c.assessment.painScore = 0;
+    expect(sectionHasContent(c, "outcome")).toBe(true);
+    expect(sectionHasContent(c, "assessment")).toBe(true);
+  });
+
+  it("finds nested values and list entries", () => {
+    const c = emptyReportContent();
+    c.outcome.emergencyServices = { calledAt: "2026-10-07T10:00:00.000Z" };
+    c.timeline.push({ id: "t1", at: "2026-10-07T10:00:00.000Z", text: "Kühlung" });
+    expect(sectionHasContent(c, "outcome")).toBe(true);
+    expect(sectionHasContent(c, "timeline")).toBe(true);
+    expect(sectionHasContent(c, "vitals")).toBe(false);
+  });
+
+  it("treats the report title as part of the patient section", () => {
+    const c = emptyReportContent();
+    c.title = "Sturz Pausenhof";
+    expect(sectionHasContent(c, "patient")).toBe(true);
   });
 });

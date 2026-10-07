@@ -170,6 +170,21 @@ export function emptyReportContent(): ReportContentV2 {
   };
 }
 
+function hasValue(v: unknown): boolean {
+  if (v === undefined || v === null) return false;
+  if (typeof v === "string") return v.trim().length > 0;
+  if (typeof v === "number" || typeof v === "boolean") return true;
+  if (Array.isArray(v)) return v.some(hasValue);
+  if (typeof v === "object") return Object.values(v).some(hasValue);
+  return false;
+}
+
+/** Ob ein Abschnitt etwas enthaelt. Ein dokumentiertes "Nein" (false) und 0 zaehlen als Inhalt. */
+export function sectionHasContent(c: ReportContentV2, section: SectionKey): boolean {
+  if (section === "patient") return hasValue(c.patient) || hasValue(c.title);
+  return hasValue(c[section]);
+}
+
 // --- V1 -> V2 -------------------------------------------------------------
 
 /** Flache Felder eines V1-Berichts, so wie sie im Chiffrat oder als Entwurf vorliegen. */
