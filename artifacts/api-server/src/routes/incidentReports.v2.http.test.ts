@@ -378,7 +378,7 @@ describe.skipIf(!DB_URL)("Bericht V2", () => {
       // Gespeicherte Kennungen (z. B. "geloescht" nach Kontoloeschung) bleiben erlaubt.
       await db.update(dbMod.incidentReportsTable).set({ responderIdsJson: [ids.sani, "geloescht"] })
         .where(eq(dbMod.incidentReportsTable.id, ok.body.id));
-      const stand = (await zeile(ok.body.id))!.updatedAt.toISOString();
+      const stand = (await zeile(ok.body.id))!.updatedAt!.toISOString();
       const fremd = await api(ids.sani, "put", `/incident-reports/${ok.body.id}`, { responders: [ids.sani, "geloescht", ids.leitungB], updatedAt: stand });
       expect(fremd.status).toBe(400);
       const behalten = await api(ids.sani, "put", `/incident-reports/${ok.body.id}`, { responders: [ids.sani, "geloescht"], updatedAt: stand });
