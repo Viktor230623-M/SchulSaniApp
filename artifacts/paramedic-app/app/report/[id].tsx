@@ -109,6 +109,13 @@ export default function ReportScreen() {
   const needsFirstAidAnswer = canEdit && !missionId && !isProtected;
   const check = useMemo(() => validateForCompletion(content), [content]);
 
+  const [team, setTeam] = useState<{ userId: string; name: string }[]>([]);
+  useEffect(() => {
+    if (!canWrite) return;
+    // Ohne Liste bleiben "Mich hinzufuegen" und freie Namen; kein Fehlerhinweis noetig.
+    ApiService.getResponderCandidates().then(setTeam).catch(() => {});
+  }, [canWrite]);
+
   useEffect(() => {
     ApiService.getReportVitals()
       .then((v) => setVitalKeys(v.filter(isVitalKey)))
@@ -547,6 +554,7 @@ export default function ReportScreen() {
             lang={lang}
             vitalKeys={vitalKeys}
             me={me}
+            team={team}
             withTitle={!missionId}
             focusSection={focusSection}
             onSectionLayout={(s, y) => { sectionY.current[s] = y; }}

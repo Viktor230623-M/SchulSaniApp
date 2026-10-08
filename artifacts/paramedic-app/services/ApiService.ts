@@ -1495,6 +1495,13 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     }
   },
 
+  /** Mitglieder, die als Helfer im Bericht eingetragen werden koennen (nur Kennung und Name). */
+  async getResponderCandidates(): Promise<{ userId: string; name: string }[]> {
+    const resp = await apiFetch(`${API_BASE}/incident-reports/responder-candidates`, { headers: headers() });
+    if (!resp.ok) throw new Error("Team konnte nicht geladen werden");
+    return ((await resp.json()) as { id: string; name: string }[]).map((m) => ({ userId: m.id, name: m.name }));
+  },
+
   async getReportVitals(): Promise<string[]> {
     const resp = await apiFetch(`${API_BASE}/school-settings/report-vitals`, { headers: headers() });
     if (!resp.ok) throw new Error("Vitalwerte konnten nicht geladen werden");

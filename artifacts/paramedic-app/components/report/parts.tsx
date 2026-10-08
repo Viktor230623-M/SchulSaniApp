@@ -150,7 +150,7 @@ export function ReadOnly({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Chip({ label, selected, onPress, editable }: { label: string; selected: boolean; onPress: () => void; editable: boolean }) {
+export function Chip({ label, selected, onPress, editable }: { label: string; selected: boolean; onPress: () => void; editable: boolean }) {
   const theme = useTheme();
   return (
     <Pressable

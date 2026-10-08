@@ -185,6 +185,9 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
   }
 
   if (bereich === "incident-reports") {
+    if (zweites === "responder-candidates") {
+      return [ICH, ...TEAM].map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}` }));
+    }
     if (!zweites) {
       if (methode === "POST") {
         const neu = {

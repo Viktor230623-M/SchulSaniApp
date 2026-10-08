@@ -29,6 +29,7 @@ import type { AppLanguage } from "@/models";
 import { useAppStore } from "@/store/useAppStore";
 import {
   ActionLink,
+  Chip,
   Choice,
   Field,
   MultiChips,
@@ -54,6 +55,8 @@ export interface ReportFormProps {
   vitalKeys: readonly VitalKey[];
   /** Name des angemeldeten Kontos fuer "Mich hinzufuegen". */
   me?: { userId: string; name: string };
+  /** Auswahl aus dem Team (reduzierte Liste: nur Kennung und Name). */
+  team?: readonly { userId: string; name: string }[];
   /** Meldet die Position jedes Abschnitts, damit die Fehlerliste dorthin springen kann. */
   onSectionLayout?: (section: SectionKey, y: number) => void;
   /** Von aussen geoeffneter Abschnitt (Sprung aus der Fehlerliste). */
@@ -67,7 +70,7 @@ function fmtTime(iso: string | undefined, lang: AppLanguage): string {
   return new Date(iso).toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-export default function ReportForm({ content: c, onChange, editable, lang, vitalKeys, me, onSectionLayout, focusSection, withTitle }: ReportFormProps) {
+export default function ReportForm({ content: c, onChange, editable, lang, vitalKeys, me, team, onSectionLayout, focusSection, withTitle }: ReportFormProps) {
   const theme = getTheme(useAppStore((s) => s.theme));
   const tr = (k: string) => t(`report.v2.${k}`, lang);
   const opts = <T extends string>(keys: readonly T[], group: string): Option<T>[] =>
@@ -421,6 +424,21 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
               <ActionLink label={tr("addResponder")} icon="add-circle-outline" onPress={() => set("responders", [...c.responders, { name: "" }])} />
             </View>
           )}
+          {editable && (() => {
+            const open = (team ?? []).filter((m) => m.userId !== me?.userId && !c.responders.some((r) => r.userId === m.userId));
+            if (open.length === 0) return null;
+            return (
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>{tr("addFromTeam")}</Text>
+                <View style={styles.chipRow}>
+                  {open.map((m) => (
+                    <Chip key={m.userId} label={m.name} selected={false} editable
+                      onPress={() => set("responders", [...c.responders, { userId: m.userId, name: m.name }])} />
+                  ))}
+                </View>
+              </View>
+            );
+          })()}
         </Section>
       )}
 
