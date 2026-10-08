@@ -39,6 +39,7 @@ interface TabOptionen {
   title?: string | undefined;
   tabBarLabel?: unknown;
   tabBarAccessibilityLabel?: string | undefined;
+  tabBarItemStyle?: unknown;
   tabBarIcon?: ((props: { color: string; focused: boolean; size: number }) => React.ReactNode) | undefined;
 }
 
@@ -57,7 +58,7 @@ export const LEISTE_PLATZ = Platform.OS === "web" ? HOEHE + 24 : 0;
 const MIN_LABEL_GROESSE = 7.5;
 const MAX_LABEL_GROESSE = 10;
 // Gemessene mittlere Zeichenbreite von Inter_600SemiBold (0.57-0.61em je
-// Zeichen) plus Puffer: schmal, damit lange Labels wie "Abwesenheit" auf
+// Zeichen) plus Puffer: schmal, damit lange Labels wie "Verwaltung" auf
 // schmalen Geraeten nicht umkippen. adjustsFontSizeToFit schrumpft nur auf
 // iOS; hier rechnet jede Plattform selbst.
 const ZEICHENBREITE = 0.63;
@@ -91,11 +92,16 @@ export function GlasTabLeiste({
   const insets = useSafeAreaInsets();
   const { width: fensterBreite } = useWindowDimensions();
   const dunkel = istDunklesThema(theme.background);
+  // expo-router setzt fuer `href: null` display:none; ohne diesen Filter
+  // zeigte die Leiste auch Tabs, fuer die die Rechte fehlen.
+  const routen = state.routes.filter(
+    (r) => (descriptors[r.key]?.options.tabBarItemStyle as { display?: string } | undefined)?.display !== "none",
+  );
   // Textbreite pro Tab: Fenster minus Seitenraender und Pille-Innenabstand,
   // geteilt durch die Tabs, minus Feld-Padding. 2px Extra-Puffer: schon ein
   // Pixel Ueberlauf schaltet die Ellipse ein.
   const textBreiteProTab =
-    (fensterBreite - SEITENRAND * 2 - 6) / Math.max(state.routes.length, 1) - 4 - 2;
+    (fensterBreite - SEITENRAND * 2 - 6) / Math.max(routen.length, 1) - 4 - 2;
 
   return (
     <View
@@ -110,7 +116,7 @@ export function GlasTabLeiste({
         style={styles.hauptPille}
         innerStyle={styles.pilleInnen}
       >
-        {state.routes.map((route) => (
+        {routen.map((route) => (
           <Feld
             key={route.key}
             route={route}
@@ -386,7 +392,7 @@ const styles = StyleSheet.create({
   },
   // Die aktive Pille liegt als Hintergrund unter Icon und Label und nimmt
   // die volle Feldbreite: So sitzt sie bei kurzen Labels wie "News" genauso
-  // sauber wie bei langen wie "Abwesenheit". Icon und Label bleiben immer
+  // sauber wie bei langen wie "Verwaltung". Icon und Label bleiben immer
   // sichtbar; nur die Pille blendet bei inaktiven Tabs aus.
   aktivePille: {
     borderRadius: 18,

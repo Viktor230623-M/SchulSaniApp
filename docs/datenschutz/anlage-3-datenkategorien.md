@@ -57,7 +57,9 @@ ist erforderlich (vgl. AVV § 8 Abs. 3).
 | Daten | Speicherdauer | Löschmechanismus |
 |---|---|---|
 | Eingereichte Einsatzprotokolle | konfigurierbar je Schule; Standard gemäß Schulvorgabe; vor Löschung Export an die Schule | automatisierter Job |
-| Protokoll-Entwürfe | kürzere Frist (Standard: 90 Tage ohne Bearbeitung) | automatisierter Job |
+| Protokoll-Entwürfe ohne Ereignisbezug (kein Erste-Hilfe-Fall markiert, kein Einsatz mit diesem Vermerk) | 30 Tage nach letzter Änderung | automatisierter Job |
+| Protokoll-Entwürfe mit Ereignisbezug (Erste-Hilfe-Fall, auch wenn noch nicht abgeschlossen) | wie eingereichte Einsatzprotokolle; werden nicht als Entwurf gelöscht (Fassung V2 (Entscheidung D1), vor Auslieferung mit den Schulen abzustimmen) | automatisierter Job |
+| Einsätze mit Vermerk „Erste Hilfe geleistet“, Protokoll fehlt noch | wie eingereichte Einsatzprotokolle (Fassung V2 (Entscheidung D1), vor Auslieferung mit den Schulen abzustimmen) | automatisierter Job |
 | Zugriffs-/Rollen-/Profil-/Identitäts-Protokolle | 12 Monate | automatisierter Job |
 | Abwesenheitsanträge, Einsätze | bis zur Löschung gemäß Schulvorgabe | Löschung durch Verwalter:innen |
 | Geräte-Tokens | bis zur Abmeldung des Geräts; ungültige Tokens unverzüglich | Löschung bei Abmeldung/Fehlercode |

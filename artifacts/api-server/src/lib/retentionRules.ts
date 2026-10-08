@@ -9,9 +9,12 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface RetentionCutoffs {
-  /** Eingereichte Protokolle: 5 Jahre nach Ende des Erfassungsjahres. */
+  /**
+   * Eingereichte Protokolle und geschuetzte Entwuerfe (Ereignisbezug,
+   * Entscheidung D1): 5 Jahre nach Ende des Erfassungsjahres.
+   */
   reportsSubmitted: Date;
-  /** Entwuerfe: 30 Tage nach letzter Aenderung. */
+  /** Entwuerfe ohne Ereignisbezug: 30 Tage nach letzter Aenderung. */
   reportsDraft: Date;
   /** Einsaetze ohne zugehoeriges Protokoll: 12 Monate nach Abschluss. */
   missions: Date;
@@ -29,6 +32,8 @@ export interface RetentionCutoffs {
   profileChangeLog: Date;
   /** Protokoll von Kontoverknuepfungen: 12 Monate, wie role_change_log. */
   identityChangeLog: Date;
+  /** Protokoll verworfener geschuetzter Entwuerfe: 12 Monate, wie role_change_log. */
+  reportDiscardLog: Date;
   /** Sitzungen: 30 Tage nach Widerruf. */
   sessionsRevoked: Date;
   /** Auth-Links: sieben Tage nach Ablauf. */
@@ -71,6 +76,7 @@ export function computeCutoffs(now: Date): RetentionCutoffs {
     roleChangeLog: minusMonths(now, 12),
     profileChangeLog: minusMonths(now, 12),
     identityChangeLog: minusMonths(now, 12),
+    reportDiscardLog: minusMonths(now, 12),
     sessionsRevoked: minusDays(now, 30),
     authTokens: minusDays(now, 7),
     unverifiedAccounts: minusDays(now, 30),

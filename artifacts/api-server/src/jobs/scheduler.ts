@@ -1,4 +1,5 @@
 import { runRetention } from "./retention";
+import { archiveStaleMissions } from "./missionArchive";
 import { runSchoolExports } from "./exports";
 import { runHealthMonitor, startHealthMonitor } from "./healthMonitor";
 import { db } from "@workspace/db";
@@ -11,6 +12,16 @@ function checkDbHealth(): Promise<unknown> {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+async function archiveTick(): Promise<void> {
+  try {
+    const n = await archiveStaleMissions();
+    if (n > 0) console.log(`[missions] ${n} Einsaetze archiviert`);
+  } catch (err) {
+    console.error("[missions] Archivierung fehlgeschlagen:", err);
+  }
+}
 
 async function tick(): Promise<void> {
   try {
@@ -46,6 +57,9 @@ export function startScheduler(): void {
   void tick();
   const timer = setInterval(() => void tick(), DAY_MS);
   timer.unref();
+  void archiveTick();
+  const archiveTimer = setInterval(() => void archiveTick(), HOUR_MS);
+  archiveTimer.unref();
   // Health-Monitor: DB-Ausfall innerhalb weniger Minuten per Mail melden.
   startHealthMonitor(checkDbHealth);
 }

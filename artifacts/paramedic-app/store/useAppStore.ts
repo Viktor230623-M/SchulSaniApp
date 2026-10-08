@@ -1,10 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { Appearance } from "react-native";
 
 import type {
   AppLanguage,
   AppTheme,
+  ThemePreference,
   DutyStatus,
   LOARequest,
   Mission,
@@ -42,10 +44,14 @@ interface AppState {
   cryptoLocked: boolean;
   setCryptoLocked: (locked: boolean) => void;
 
+  /** Aufgeloestes Erscheinungsbild; alle Bildschirme lesen nur diesen Wert. */
   theme: AppTheme;
+  themePreference: ThemePreference;
   language: AppLanguage;
   setTheme: (theme: AppTheme) => void;
-  setDefaultTheme: (theme: AppTheme) => void;
+  setDefaultTheme: (preference: ThemePreference) => void;
+  /** Vom Wurzel-Layout bei geaendertem System-Erscheinungsbild aufgerufen. */
+  applySystemScheme: (scheme: "light" | "dark" | null | undefined) => void;
   setLanguage: (lang: AppLanguage) => void;
 
   dutyStatus: DutyStatus["status"];
@@ -81,8 +87,6 @@ interface AppState {
   setNotificationsLoading: (loading: boolean) => void;
   markAllNotificationsRead: () => void;
 
-  avatarUriMap: Record<string, string>;
-  setAvatarUri: (userId: string, uri: string | null) => void;
 
   /** Ziel aus einem Benachrichtigungs-Tap, das auf die Entsperrung wartet. */
   pendingNotificationRoute: string | null;
@@ -94,6 +98,17 @@ interface AppState {
    */
   selectedSchool: { id: string; name: string } | null;
   setSelectedSchool: (school: { id: string; name: string } | null) => void;
+}
+
+function resolveTheme(preference: ThemePreference): AppTheme {
+  if (preference !== "system") return preference;
+  return Appearance.getColorScheme() === "dark" ? "dark" : "light";
+}
+
+/** Gespeicherte Farbthemen aus V1 auf Hell oder Dunkel abbilden. */
+function legacyPreference(theme: string | undefined): ThemePreference {
+  if (theme === undefined) return "system";
+  return theme === "dark" || theme === "crimson" || theme === "midnight" ? "dark" : "light";
 }
 
 export const useAppStore = create<AppState>()(
@@ -110,7 +125,7 @@ export const useAppStore = create<AppState>()(
           authStatus: "anon",
           token: null,
           cryptoLocked: false,
-          theme: s.theme === "teal" ? "light" : s.theme,
+          theme: s.theme,
           dutyStatus: "off_duty",
           missions: [],
           news: [],
@@ -123,16 +138,12 @@ export const useAppStore = create<AppState>()(
       cryptoLocked: false,
       setCryptoLocked: (cryptoLocked) => set({ cryptoLocked }),
 
-      theme: "light",
+      theme: resolveTheme("system"),
+      themePreference: "system",
       language: "de",
       setTheme: (theme) => set({ theme }),
-      setDefaultTheme: (theme) => {
-        set({ theme });
-        const userId = useAppStore.getState().user?.id;
-        if (userId) {
-          AsyncStorage.setItem(`user_theme_${userId}`, theme).catch(() => {});
-        }
-      },
+      setDefaultTheme: (themePreference) => set({ themePreference, theme: resolveTheme(themePreference) }),
+      applySystemScheme: (scheme) => set((s) => (s.themePreference === "system" ? { theme: scheme === "dark" ? "dark" : "light" } : {})),
       setLanguage: (language) => set({ language }),
 
       dutyStatus: "off_duty",
@@ -185,16 +196,6 @@ export const useAppStore = create<AppState>()(
           notifications: s.notifications.map((n) => ({ ...n, isRead: true })),
         })),
 
-      avatarUriMap: {},
-      setAvatarUri: (userId, uri) =>
-        set((s) => ({
-          avatarUriMap: uri
-            ? { ...s.avatarUriMap, [userId]: uri }
-            : Object.fromEntries(
-                Object.entries(s.avatarUriMap).filter(([k]) => k !== userId)
-              ),
-        })),
-
       pendingNotificationRoute: null,
       setPendingNotificationRoute: (route) => set({ pendingNotificationRoute: route }),
 
@@ -205,16 +206,21 @@ export const useAppStore = create<AppState>()(
       name: "paramedic-store-v3",
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({
-        theme: state.theme,
+        themePreference: state.themePreference,
         language: state.language,
-        avatarUriMap: state.avatarUriMap,
         selectedSchool: state.selectedSchool,
       }),
-      merge: (persistedState, currentState) => ({
-        ...currentState,
-        ...(persistedState as Partial<AppState>),
-        cryptoLocked: false,
-      }),
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState ?? {}) as Partial<AppState> & { theme?: string };
+        const themePreference = persisted.themePreference ?? legacyPreference(persisted.theme);
+        return {
+          ...currentState,
+          ...persisted,
+          themePreference,
+          theme: resolveTheme(themePreference),
+          cryptoLocked: false,
+        };
+      },
     }
   )
 );

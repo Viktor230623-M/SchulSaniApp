@@ -1,5 +1,6 @@
 import { Redirect } from "expo-router";
 import { useAppStore } from "@/store/useAppStore";
+import { HOME_ROUTE } from "@/constants/routes";
 
 export default function Index() {
   const authStatus = useAppStore((s) => s.authStatus);
@@ -24,5 +25,5 @@ export default function Index() {
   if (user?.mustChangePassword) return <Redirect href="/passwort-wechseln" />;
   if (cryptoLocked) return <Redirect href="/entsperren" />;
   if (user?.profileConfirmedAt === null) return <Redirect href="/name-bestaetigen" />;
-  return <Redirect href="/(tabs)/news" />;
+  return <Redirect href={HOME_ROUTE} />;
 }

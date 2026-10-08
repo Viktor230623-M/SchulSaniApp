@@ -18,6 +18,7 @@ import webhooksRouter from "./webhooks";
 import appleNotificationsRouter from "./appleNotifications";
 import privacyRequestsRouter from "./privacyRequests";
 import crashReportsRouter from "./crashReports";
+import schoolSettingsRouter from "./schoolSettings";
 
 const router: IRouter = Router();
 
@@ -37,6 +38,7 @@ router.use("/roster", rosterRouter);
 router.use("/exports", exportsRouter);
 router.use("/crypto", cryptoRouter);
 router.use("/privacy/requests", privacyRequestsRouter);
+router.use("/school-settings", schoolSettingsRouter);
 router.use(crashReportsRouter);
 router.use(webhooksRouter);
 router.use(appleNotificationsRouter);

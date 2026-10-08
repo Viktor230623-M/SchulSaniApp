@@ -579,6 +579,13 @@ export default function NewsScreen() {
                 <Ionicons name="add" size={22} color={theme.tint} />
               </HeaderIconButton>
               <HeaderIconButton
+                testID="news-notifications"
+                onPress={() => router.push("/(tabs)/news/notifications")}
+                accessibilityLabel={t("tabs.notifications", lang)}
+              >
+                <Ionicons name="notifications-outline" size={20} color={theme.textSecondary} />
+              </HeaderIconButton>
+              <HeaderIconButton
                 testID="header-settings"
                 onPress={() => router.push("/settings")}
                 accessibilityLabel={t("tabs.settings", lang)}
@@ -614,6 +621,15 @@ export default function NewsScreen() {
               }
               actions={
                 <>
+                  <Pressable
+                    testID="news-notifications-web"
+                    onPress={() => router.push("/(tabs)/news/notifications")}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("tabs.notifications", lang)}
+                    style={[styles.markAllBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
+                  >
+                    <Ionicons name="notifications-outline" size={18} color={theme.textSecondary} />
+                  </Pressable>
                   {unread > 0 && (
                     <Pressable
                       onPress={handleMarkAllRead}
@@ -735,7 +751,7 @@ export default function NewsScreen() {
         <View style={[styles.modal, { backgroundColor: theme.background }]}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.newArticle", lang)}</Text>
-            <Pressable onPress={() => setShowCreate(false)}>
+            <Pressable onPress={() => setShowCreate(false)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} hitSlop={10}>
               <Ionicons name="close" size={24} color={theme.text} />
             </Pressable>
           </View>
@@ -857,7 +873,7 @@ export default function NewsScreen() {
         <View style={[styles.modal, { backgroundColor: theme.background }]}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.rejectTitle", lang)}</Text>
-            <Pressable onPress={() => setRejectNewsId(null)}>
+            <Pressable onPress={() => setRejectNewsId(null)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} hitSlop={10}>
               <Ionicons name="close" size={24} color={theme.text} />
             </Pressable>
           </View>
@@ -887,7 +903,7 @@ export default function NewsScreen() {
         <View style={[styles.modal, { backgroundColor: theme.background }]}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.editTitle", lang)}</Text>
-            <Pressable onPress={() => setEditItem(null)}>
+            <Pressable onPress={() => setEditItem(null)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} hitSlop={10}>
               <Ionicons name="close" size={24} color={theme.text} />
             </Pressable>
           </View>

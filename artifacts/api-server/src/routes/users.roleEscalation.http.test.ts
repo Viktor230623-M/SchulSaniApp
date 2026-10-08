@@ -12,9 +12,10 @@ const DB_URL = process.env["INTEGRATION_DATABASE_URL"] ?? "";
 // Konto zum admin machen. Die Tests pruefen Status UND gespeicherten Zustand:
 // eine abgelehnte Aenderung darf nichts geschrieben haben.
 //
-// Schule A nutzt den mitgelieferten Katalog, Schule B einen umkonfigurierten
-// (teacher traegt dort users.assign_role) -- die Regel folgt dem Katalog,
-// nicht einer festen Rangfolge.
+// Schule A nutzt die Rechte nach Migration 0028, Schule B einen
+// umkonfigurierten Katalog (teacher traegt dort users.assign_role) -- die
+// Regel folgt dem Katalog, nicht einer festen Rangfolge. Eigentuemer sind
+// Konten mit is_owner und der Tagesrolle leitung.
 const A = "r1-schule-a";
 const B = "r1-schule-b";
 
@@ -25,9 +26,10 @@ describe.skipIf(!DB_URL)("Rollenvergabe: keine Rechte ueber die eigenen hinaus",
   let signToken: typeof import("../middlewares/auth").signToken;
   const sid: Record<string, string> = {};
 
-  // id -> [Schule, Rolle, freigeschaltet]
-  const konten: Record<string, [string, string, boolean]> = {
-    "r1-owner": [A, "owner", true],
+  // id -> [Schule, Rolle, freigeschaltet, Eigentuemer]
+  const konten: Record<string, [string, string, boolean, boolean?]> = {
+    "r1-owner": [A, "leitung", true, true],
+    "r1-leitung": [A, "leitung", true],
     "r1-admin": [A, "admin", true],
     "r1-admin2": [A, "admin", true],
     "r1-sla": [A, "sanitaeter_leitung_admin", true],
@@ -38,7 +40,7 @@ describe.skipIf(!DB_URL)("Rollenvergabe: keine Rechte ueber die eigenen hinaus",
     "r1-pending": [A, "sanitaeter", false],
     "r1-b-teacher": [B, "teacher", true],
     "r1-b-sani": [B, "sanitaeter", true],
-    "r1-b-owner": [B, "owner", true],
+    "r1-b-owner": [B, "leitung", true, true],
     "r1-b-sla": [B, "sanitaeter_leitung_admin", true],
     "r1-b-pending-admin": [B, "admin", false],
   };
@@ -67,8 +69,8 @@ describe.skipIf(!DB_URL)("Rollenvergabe: keine Rechte ueber die eigenen hinaus",
   async function kontenAnlegen() {
     await db.execute(sql`DELETE FROM sessions WHERE user_id LIKE 'r1-%'; DELETE FROM users WHERE id LIKE 'r1-%';`);
     const jetzt = new Date();
-    await db.insert(dbMod.usersTable).values(Object.entries(konten).map(([id, [schoolId, role, isApproved]]) => ({
-      id, schoolId, role: role as "admin", isApproved, username: id, email: `${id}@test.local`,
+    await db.insert(dbMod.usersTable).values(Object.entries(konten).map(([id, [schoolId, role, isApproved, isOwner]]) => ({
+      id, schoolId, role, isApproved, isOwner: isOwner ?? false, username: id, email: `${id}@test.local`,
       profileConfirmedAt: jetzt, firstName: "Test", lastName: id, createdAt: jetzt, updatedAt: jetzt,
     })));
     const { createSession } = await import("../lib/sessions");
@@ -85,16 +87,16 @@ describe.skipIf(!DB_URL)("Rollenvergabe: keine Rechte ueber die eigenen hinaus",
     dbMod = await import("@workspace/db");
     db = dbMod.db;
     signToken = (await import("../middlewares/auth")).signToken;
-    const { DEFAULT_ROLE_PERMISSIONS } = await import("../lib/permissions");
+    const { V2_ROLE_PERMISSIONS } = await import("../lib/permissionMatrix.fixture");
     app = (await import("../app")).default;
 
     await aufraeumen();
     const katalogB: Record<string, readonly string[]> = {
-      ...DEFAULT_ROLE_PERMISSIONS,
-      teacher: [...DEFAULT_ROLE_PERMISSIONS["teacher"]!, "users.assign_role"],
-      sanitaeter_leitung_admin: [...DEFAULT_ROLE_PERMISSIONS["sanitaeter_leitung_admin"]!, "users.approve"],
+      ...V2_ROLE_PERMISSIONS,
+      teacher: [...V2_ROLE_PERMISSIONS["teacher"]!, "users.assign_role"],
+      sanitaeter_leitung_admin: [...V2_ROLE_PERMISSIONS["sanitaeter_leitung_admin"]!, "users.approve"],
     };
-    for (const [schule, katalog] of [[A, DEFAULT_ROLE_PERMISSIONS], [B, katalogB]] as const) {
+    for (const [schule, katalog] of [[A, V2_ROLE_PERMISSIONS], [B, katalogB]] as const) {
       for (const [key, perms] of Object.entries(katalog)) {
         const roleId = `r1-rolle-${schule}-${key}`;
         await db.insert(dbMod.rolesTable).values({ id: roleId, schoolId: schule, key, displayName: key, isSystem: true });
@@ -131,12 +133,24 @@ describe.skipIf(!DB_URL)("Rollenvergabe: keine Rechte ueber die eigenen hinaus",
       expect((await rolleVon("r1-admin"))!.role).toBe("admin");
     });
 
-    it("admin darf sanitaeter vergeben, aber nie owner, und kein owner-Konto aendern", async () => {
+    it("admin darf sanitaeter vergeben, aber keine Leitung (roles.manage fehlt) und kein Eigentuemer-Konto aendern", async () => {
       expect((await request(app).patch("/api/users/r1-teacher/role").set("Authorization", token("r1-admin")).send({ role: "sanitaeter" })).status).toBe(200);
-      expect((await request(app).patch("/api/users/r1-sani/role").set("Authorization", token("r1-admin")).send({ role: "owner" })).status).toBe(403);
+      expect((await request(app).patch("/api/users/r1-sani/role").set("Authorization", token("r1-admin")).send({ role: "leitung" })).status).toBe(403);
       expect((await rolleVon("r1-sani"))!.role).toBe("sanitaeter");
       expect((await request(app).patch("/api/users/r1-owner/role").set("Authorization", token("r1-admin")).send({ role: "admin" })).status).toBe(403);
-      expect((await rolleVon("r1-owner"))!.role).toBe("owner");
+      expect((await rolleVon("r1-owner"))!.role).toBe("leitung");
+    });
+
+    it("die Rolle owner gibt es nicht mehr: 400, nichts geschrieben", async () => {
+      const res = await request(app).patch("/api/users/r1-sani/role").set("Authorization", token("r1-owner")).send({ role: "owner" });
+      expect(res.status).toBe(400);
+      expect((await rolleVon("r1-sani"))!.role).toBe("sanitaeter");
+    });
+
+    it("Leitung darf ein Eigentuemer-Konto nicht aendern, obwohl sie dieselbe Rolle traegt", async () => {
+      const res = await request(app).patch("/api/users/r1-owner/role").set("Authorization", token("r1-leitung")).send({ role: "sanitaeter" });
+      expect(res.status).toBe(403);
+      expect((await rolleVon("r1-owner"))!.role).toBe("leitung");
     });
 
     it("owner darf jede Rolle vergeben", async () => {
@@ -174,9 +188,9 @@ describe.skipIf(!DB_URL)("Rollenvergabe: keine Rechte ueber die eigenen hinaus",
       expect(await rolleVon("r1-b-pending-admin")).toEqual({ role: "admin", isApproved: false });
     });
 
-    it("PATCH /approve: owner nie ueber approve vergeben; admin-Peer darf vorbelegtes admin-Konto freischalten", async () => {
-      const ownerVergabe = await request(app).patch("/api/users/r1-pending/approve").set("Authorization", token("r1-admin")).send({ role: "owner" });
-      expect(ownerVergabe.status).toBe(403);
+    it("PATCH /approve: keine Leitung ueber approve durch admin; admin-Peer darf vorbelegtes admin-Konto freischalten", async () => {
+      const leitungVergabe = await request(app).patch("/api/users/r1-pending/approve").set("Authorization", token("r1-admin")).send({ role: "leitung" });
+      expect(leitungVergabe.status).toBe(403);
       expect(await rolleVon("r1-pending")).toEqual({ role: "sanitaeter", isApproved: false });
       const ok = await request(app).patch("/api/users/r1-pending-admin/approve").set("Authorization", token("r1-admin")).send({});
       expect(ok.status).toBe(200);
@@ -190,7 +204,7 @@ describe.skipIf(!DB_URL)("Rollenvergabe: keine Rechte ueber die eigenen hinaus",
     });
 
     it("eigenes Konto per /approve -> 403", async () => {
-      const res = await request(app).patch("/api/users/r1-admin/approve").set("Authorization", token("r1-admin")).send({ role: "owner" });
+      const res = await request(app).patch("/api/users/r1-admin/approve").set("Authorization", token("r1-admin")).send({ role: "leitung" });
       expect(res.status).toBe(403);
       expect((await rolleVon("r1-admin"))!.role).toBe("admin");
     });

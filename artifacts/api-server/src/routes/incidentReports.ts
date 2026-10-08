@@ -1,12 +1,15 @@
 import { randomUUID } from "crypto";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
-import { db, incidentAddendaTable, incidentReportsTable, missionsTable, schoolDeksTable } from "@workspace/db";
-import { requireAuth, schoolIdOf, type AuthRequest } from "../middlewares/auth";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { db, incidentAddendaTable, incidentReportsTable, missionsTable, reportDiscardLogTable, schoolDeksTable, usersTable } from "@workspace/db";
+import { z } from "@workspace/api-zod";
+import { validate } from "../middlewares/validate";
+import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { notifyUser } from "../services/notifications";
 import { logReportAccess } from "../lib/reportAccessLog";
 import { withoutReportPlaintext } from "../lib/reportSerialization";
+import { loadRolePermissions } from "../lib/rolePermissions";
 
 // Der Server sieht den Inhalt eines Einsatzprotokolls nie im Klartext: Alle
 // Gesundheitsfelder liegen nur als Chiffrat (content_encrypted) vor, das der
@@ -43,10 +46,45 @@ function canAccessReport(
   return report.authorId === userId || responderIds.includes(userId);
 }
 
+// Entwurf bearbeiten, einreichen oder verwerfen: Autor mit reports.write oder
+// reports.read_all. Wer das Schreibrecht verloren hat, aendert nichts mehr.
+function canWriteDraft(
+  report: typeof incidentReportsTable.$inferSelect,
+  userId: string,
+  perms: readonly string[]
+): boolean {
+  if (perms.includes("reports.read_all")) return true;
+  return report.authorId === userId && perms.includes("reports.write");
+}
+
+const MAX_RESPONDERS = 30;
+
+/** Helfer-IDs aus dem Rumpf; null bei ungueltiger Form. */
+function parseResponders(value: unknown, fallback: string): string[] | null {
+  if (!Array.isArray(value)) return [fallback];
+  if (value.length > MAX_RESPONDERS) return null;
+  if (!value.every((v) => typeof v === "string" && v.length > 0 && v.length <= 100)) return null;
+  return [...new Set(value as string[])];
+}
+
+// Neu hinzugefuegte Helfer muessen zur Schule gehoeren. Bereits gespeicherte
+// Kennungen bleiben erlaubt, damit ein Bericht nach einer Kontoloeschung
+// (Pseudonym "geloescht") weiter bearbeitet werden kann.
+async function respondersInSchool(schoolId: string, responders: string[], alreadyStored: string[] = []): Promise<boolean> {
+  const added = responders.filter((id) => !alreadyStored.includes(id));
+  if (added.length === 0) return true;
+  const found = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(and(eq(usersTable.schoolId, schoolId), inArray(usersTable.id, added)));
+  return found.length === added.length;
+}
+
 // Hangt den Missionstitel an, damit der Client "Protokoll <Einsatztitel>"
 // anzeigen kann, ohne die Mission separat laden zu muessen.
 type ReportLike = { missionId?: string | null };
 async function withMissionTitles<T extends ReportLike>(
+  schoolId: string,
   reports: T[]
 ): Promise<(T & { missionTitle: string | null })[]> {
   const missionIds = [...new Set(reports.map((r) => r.missionId).filter((m): m is string => !!m))];
@@ -55,7 +93,7 @@ async function withMissionTitles<T extends ReportLike>(
   const missions = await db
     .select({ id: missionsTable.id, title: missionsTable.title })
     .from(missionsTable)
-    .where(inArray(missionsTable.id, missionIds));
+    .where(and(eq(missionsTable.schoolId, schoolId), inArray(missionsTable.id, missionIds)));
   const byId = new Map(missions.map((m) => [m.id, m.title]));
   return reports.map((r) => ({ ...r, missionTitle: r.missionId ? (byId.get(r.missionId) ?? null) : null }));
 }
@@ -98,12 +136,16 @@ router.get("/", requireAuth, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);
   const perms: readonly string[] = req.user!.permissions ?? [];
-  const { missionId, status, mine } = req.query;
+  const { missionId, status, mine, archived } = req.query;
 
+  // Archiv ist ein Filter, keine Loeschung: ohne ?archived=true nur aktive Berichte.
   let all = await db
     .select()
     .from(incidentReportsTable)
-    .where(eq(incidentReportsTable.schoolId, schoolId))
+    .where(and(
+      eq(incidentReportsTable.schoolId, schoolId),
+      archived === "true" ? isNotNull(incidentReportsTable.archivedAt) : isNull(incidentReportsTable.archivedAt),
+    ))
     .orderBy(desc(incidentReportsTable.createdAt));
 
   if (missionId) all = all.filter((r) => r.missionId === missionId);
@@ -124,11 +166,30 @@ router.get("/", requireAuth, async (req: AuthRequest, res) => {
     count: accessible.length,
   });
 
-  const withTitles = await withMissionTitles(accessible);
+  const withTitles = await withMissionTitles(schoolId, accessible);
   res.json(withTitles.map((report) => withoutReportPlaintext(report)));
 });
 
 // GET /:id — single report
+// Auswahl der Helfer im Bericht. Bewusst nicht /users: wer Berichte schreibt,
+// sieht nur Kennung und Namen der Mitglieder, die Einsaetze uebernehmen oder
+// Berichte schreiben -- keine E-Mail, Rolle, Rechte oder Kontodaten.
+router.get("/responder-candidates", requireAuth, requirePermission("reports.write"), async (req: AuthRequest, res) => {
+  const schoolId = schoolIdOf(req);
+  const [rows, permissions] = await Promise.all([
+    db.select({ id: usersTable.id, firstName: usersTable.firstName, lastName: usersTable.lastName, role: usersTable.role, isOwner: usersTable.isOwner })
+      .from(usersTable)
+      .where(and(eq(usersTable.schoolId, schoolId), eq(usersTable.isApproved, true))),
+    loadRolePermissions(schoolId),
+  ]);
+  const candidates = rows
+    .filter((u) => u.isOwner || (permissions[u.role] ?? []).some((p) => p === "missions.respond" || p === "reports.write"))
+    .map((u) => ({ id: u.id, name: `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() }))
+    .filter((u) => u.name.length > 0)
+    .sort((a, b) => a.name.localeCompare(b.name, "de"));
+  res.json(candidates);
+});
+
 router.get("/:id", requireAuth, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);
@@ -149,13 +210,13 @@ router.get("/:id", requireAuth, async (req: AuthRequest, res) => {
     patientVisible: false,
   });
 
-  const [withTitle] = await withMissionTitles([report]);
+  const [withTitle] = await withMissionTitles(schoolId, [report]);
   res.json({ ...withoutReportPlaintext(withTitle), addenda: await addendaOf(report.id) });
 });
 
 // POST / — create draft. Der Client verschluesselt den gesamten Inhalt und
 // schickt nur Metadaten plus Chiffrat; der Titel liegt im Chiffrat.
-router.post("/", requireAuth, reportCreateLimiter, async (req: AuthRequest, res) => {
+router.post("/", requireAuth, requirePermission("reports.write"), reportCreateLimiter, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);
   const body = req.body as Record<string, unknown>;
@@ -192,17 +253,23 @@ router.post("/", requireAuth, reportCreateLimiter, async (req: AuthRequest, res)
         res.status(409).json({ error: "clientDraftId wird bereits verwendet." });
         return;
       }
-      const [withTitle] = await withMissionTitles([existing]);
+      const [withTitle] = await withMissionTitles(schoolId, [existing]);
       res.json(withoutReportPlaintext(withTitle));
       return;
     }
   }
 
-  // If linked to a mission, verify it exists and user has some relation to it
+  let missionNeedsDocumentation = false;
   if (missionId) {
     const [mission] = await db.select().from(missionsTable).where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId)));
     if (!mission) { res.status(404).json({ error: "Mission not found" }); return; }
+    missionNeedsDocumentation = mission.documentationRequired === true;
   }
+  if (body["documentationRequired"] !== undefined && body["documentationRequired"] !== true) {
+    res.status(400).json({ error: "documentationRequired kann nur gesetzt, nicht zurueckgenommen werden." });
+    return;
+  }
+  const documentationRequired = body["documentationRequired"] === true || missionNeedsDocumentation;
 
   const now = new Date();
   const id = clientDraftId ?? randomUUID();
@@ -213,7 +280,12 @@ router.post("/", requireAuth, reportCreateLimiter, async (req: AuthRequest, res)
     return;
   }
 
-  const responders = Array.isArray(body["responders"]) ? body["responders"] as string[] : [userId];
+  const responders = parseResponders(body["responders"], userId);
+  if (!responders) { res.status(400).json({ error: "responders muss eine Liste von Nutzer-IDs sein." }); return; }
+  if (!(await respondersInSchool(schoolId, responders))) {
+    res.status(400).json({ error: "responders enthaelt Konten, die nicht zu dieser Schule gehoeren." });
+    return;
+  }
 
   const report: typeof incidentReportsTable.$inferInsert = {
     id,
@@ -229,10 +301,12 @@ router.post("/", requireAuth, reportCreateLimiter, async (req: AuthRequest, res)
     createdAt: now,
     updatedAt: now,
     submittedAt: null,
+    documentationRequired,
+    documentationRequiredAt: documentationRequired ? now : null,
   };
 
   await db.insert(incidentReportsTable).values(report);
-  const [withTitle] = await withMissionTitles([report]);
+  const [withTitle] = await withMissionTitles(schoolId, [report]);
   res.status(201).json(withoutReportPlaintext(withTitle));
 });
 
@@ -249,11 +323,13 @@ router.put("/:id", requireAuth, async (req: AuthRequest, res) => {
   if (!existing) { res.status(404).json({ error: "Not found" }); return; }
   if (existing.status !== "draft") { res.status(400).json({ error: "Report is already submitted and locked" }); return; }
 
-  const isAuthor = existing.authorId === userId;
-  const isLeadership = perms.includes("reports.read_all");
-  if (!isAuthor && !isLeadership) { res.status(403).json({ error: "Forbidden" }); return; }
+  if (!canWriteDraft(existing, userId, perms)) { res.status(403).json({ error: "Forbidden" }); return; }
 
   const body = req.body as Record<string, unknown>;
+  if (body["documentationRequired"] !== undefined && body["documentationRequired"] !== true) {
+    res.status(400).json({ error: "documentationRequired kann nur gesetzt, nicht zurueckgenommen werden." });
+    return;
+  }
   const expectedUpdatedAt = typeof body["updatedAt"] === "string" ? new Date(body["updatedAt"]) : null;
   if (!expectedUpdatedAt || isNaN(expectedUpdatedAt.getTime())) {
     res.status(400).json({ error: "updatedAt ist fuer Entwurfsaenderungen erforderlich." });
@@ -283,7 +359,19 @@ router.put("/:id", requireAuth, async (req: AuthRequest, res) => {
     }
     updates.incidentAt = incidentAt;
   }
-  if (body["responders"] !== undefined) updates.responderIdsJson = Array.isArray(body["responders"]) ? body["responders"] as string[] : [userId];
+  if (body["responders"] !== undefined) {
+    const responders = parseResponders(body["responders"], userId);
+    if (!responders) { res.status(400).json({ error: "responders muss eine Liste von Nutzer-IDs sein." }); return; }
+    if (!(await respondersInSchool(schoolId, responders, (existing.responderIdsJson as string[] | null) ?? []))) {
+      res.status(400).json({ error: "responders enthaelt Konten, die nicht zu dieser Schule gehoeren." });
+      return;
+    }
+    updates.responderIdsJson = responders;
+  }
+  if (body["documentationRequired"] === true && !existing.documentationRequired) {
+    updates.documentationRequired = true;
+    updates.documentationRequiredAt = updates.updatedAt;
+  }
 
   const [updated] = await db
     .update(incidentReportsTable)
@@ -300,7 +388,7 @@ router.put("/:id", requireAuth, async (req: AuthRequest, res) => {
     return;
   }
 
-  const [withTitle] = await withMissionTitles([updated]);
+  const [withTitle] = await withMissionTitles(schoolId, [updated]);
   res.json(withoutReportPlaintext(withTitle));
 });
 
@@ -318,9 +406,7 @@ router.post("/:id/submit", requireAuth, async (req: AuthRequest, res) => {
   if (!existing) { res.status(404).json({ error: "Not found" }); return; }
   if (existing.status !== "draft") { res.status(400).json({ error: "Already submitted" }); return; }
 
-  const isAuthor = existing.authorId === userId;
-  const isLeadership = perms.includes("reports.read_all");
-  if (!isAuthor && !isLeadership) { res.status(403).json({ error: "Forbidden" }); return; }
+  if (!canWriteDraft(existing, userId, perms)) { res.status(403).json({ error: "Forbidden" }); return; }
 
   if (!existing.contentEncrypted) {
     res.status(400).json({ error: "Inhalt ist noch nicht verschluesselt." });
@@ -331,7 +417,11 @@ router.post("/:id/submit", requireAuth, async (req: AuthRequest, res) => {
 
   const [report] = await db
     .update(incidentReportsTable)
-    .set({ status: "submitted", submittedAt: now, updatedAt: now })
+    .set({
+      status: "submitted", submittedAt: now, updatedAt: now,
+      documentationRequired: true,
+      documentationRequiredAt: sql`coalesce(${incidentReportsTable.documentationRequiredAt}, ${now})`,
+    })
     .where(and(
       eq(incidentReportsTable.id, (req.params.id as string)),
       eq(incidentReportsTable.schoolId, schoolId),
@@ -351,13 +441,17 @@ router.post("/:id/submit", requireAuth, async (req: AuthRequest, res) => {
       .from(missionsTable)
       .where(and(eq(missionsTable.id, report.missionId), eq(missionsTable.schoolId, schoolId)));
 
-    if (mission && mission.status === "accepted") {
-      // Die Einsatznotizen liegen verschluesselt vor; der Server uebernimmt
-      // nur den Statusabschluss, keine Inhalte.
+    if (mission && (mission.status === "accepted" || mission.status === "archived")) {
+      // Ein eingereichter Bericht belegt Erste Hilfe. Der Server uebernimmt nur
+      // Status und Zeitpunkte, keine Inhalte.
       await db
         .update(missionsTable)
-        .set({ status: "completed" })
-        .where(and(eq(missionsTable.id, report.missionId), eq(missionsTable.schoolId, schoolId)));
+        .set({ status: "completed", completedAt: now, completedBy: userId, documentationRequired: true, closeReason: null })
+        .where(and(
+          eq(missionsTable.id, report.missionId),
+          eq(missionsTable.schoolId, schoolId),
+          inArray(missionsTable.status, ["accepted", "archived"]),
+        ));
 
       // Notify leadership that the mission has a report
       notifyUser(mission.requestedBy ?? "unknown", {
@@ -371,6 +465,76 @@ router.post("/:id/submit", requireAuth, async (req: AuthRequest, res) => {
   }
 
   res.json(withoutReportPlaintext(report));
+});
+
+// Archiv: nur abgeschlossene Berichte, nur reports.read_all, umkehrbar. Die
+// Aufbewahrung bleibt davon unberuehrt.
+async function setArchived(req: AuthRequest, res: import("express").Response, archive: boolean) {
+  const schoolId = schoolIdOf(req);
+  const reportId = req.params.id as string;
+  const [report] = await db
+    .update(incidentReportsTable)
+    .set(archive ? { archivedAt: new Date(), archivedBy: req.user!.userId } : { archivedAt: null, archivedBy: null })
+    .where(and(
+      eq(incidentReportsTable.id, reportId),
+      eq(incidentReportsTable.schoolId, schoolId),
+      eq(incidentReportsTable.status, "submitted"),
+      archive ? isNull(incidentReportsTable.archivedAt) : isNotNull(incidentReportsTable.archivedAt),
+    ))
+    .returning();
+  if (!report) {
+    const [existing] = await db.select({ id: incidentReportsTable.id }).from(incidentReportsTable)
+      .where(and(eq(incidentReportsTable.id, reportId), eq(incidentReportsTable.schoolId, schoolId)));
+    if (!existing) { res.status(404).json({ error: "Not found" }); return; }
+    res.status(409).json({ error: archive ? "Nur abgeschlossene, nicht archivierte Berichte koennen archiviert werden." : "Der Bericht ist nicht archiviert." });
+    return;
+  }
+  const [withTitle] = await withMissionTitles(schoolId, [report]);
+  res.json(withoutReportPlaintext(withTitle));
+}
+
+router.post("/:id/archive", requireAuth, requirePermission("reports.read_all"), (req: AuthRequest, res) => setArchived(req, res, true));
+router.post("/:id/unarchive", requireAuth, requirePermission("reports.read_all"), (req: AuthRequest, res) => setArchived(req, res, false));
+
+// POST /:id/discard — Entwurf verwerfen. Ein Entwurf ohne Ereignisbezug gehoert
+// dem Autor. Ein geschuetzter Entwurf (Entscheidung D1) ist Dokumentation: nur
+// reports.read_all mit Begruendung, die im Verwerfungsprotokoll bleibt.
+const discardBody = z.object({ reason: z.string().trim().min(3).max(500).optional() });
+
+router.post("/:id/discard", requireAuth, validate({ body: discardBody }), async (req: AuthRequest, res) => {
+  const { userId } = req.user!;
+  const schoolId = schoolIdOf(req);
+  const perms: readonly string[] = req.user!.permissions ?? [];
+  const reportId = req.params.id as string;
+  const { reason } = req.body as z.infer<typeof discardBody>;
+
+  const outcome = await db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(incidentReportsTable)
+      .where(and(eq(incidentReportsTable.id, reportId), eq(incidentReportsTable.schoolId, schoolId)))
+      .for("update");
+    if (!existing) return { status: 404, error: "Not found" } as const;
+    if (!canWriteDraft(existing, userId, perms)) return { status: 403, error: "Forbidden" } as const;
+    if (existing.status !== "draft") return { status: 409, error: "Abgeschlossene Berichte koennen nicht verworfen werden." } as const;
+
+    const [linked] = existing.missionId
+      ? await tx.select({ doc: missionsTable.documentationRequired }).from(missionsTable)
+        .where(and(eq(missionsTable.id, existing.missionId), eq(missionsTable.schoolId, schoolId)))
+      : [];
+    const isProtected = existing.documentationRequired || linked?.doc === true;
+    if (isProtected) {
+      if (!perms.includes("reports.read_all")) return { status: 403, error: "Geschuetzte Entwuerfe verwirft nur die Leitung." } as const;
+      if (!reason) return { status: 400, error: "Fuer geschuetzte Entwuerfe ist eine Begruendung erforderlich." } as const;
+      await tx.insert(reportDiscardLogTable).values({
+        id: randomUUID(), schoolId, reportId, missionId: existing.missionId, actorId: userId, reason, createdAt: new Date(),
+      });
+    }
+    await tx.delete(incidentReportsTable)
+      .where(and(eq(incidentReportsTable.id, reportId), eq(incidentReportsTable.schoolId, schoolId)));
+    return { status: 200 } as const;
+  });
+
+  if (outcome.status !== 200) { res.status(outcome.status).json({ error: outcome.error }); return; }
+  res.json({ success: true, id: reportId });
 });
 
 // POST /:id/addendum — Nachtrag nach dem Sperren. Der Nachtrag wird als
@@ -436,7 +600,7 @@ router.post("/:id/addendum", requireAuth, addendumLimiter, async (req: AuthReque
     throw err;
   }
 
-  const [withTitle] = await withMissionTitles([existing]);
+  const [withTitle] = await withMissionTitles(schoolId, [existing]);
   res.json({ ...withoutReportPlaintext(withTitle), addenda: await addendaOf(existing.id) });
 });
 

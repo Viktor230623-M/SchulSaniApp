@@ -12,7 +12,7 @@ SchulSaniApp ist eine App für Schulsanitätsdienste an weiterführenden Schulen
 - Abwesenheitsanträge mit Genehmigung, Ablehnung und Einspruch
 - Ende-zu-Ende-Verschlüsselung: Der Server speichert nur Chiffrat, Gesundheitsdaten (Art. 9 DSGVO) sind für den Server nie lesbar
 - DSGVO-konform: Die Schule ist Verantwortlicher, die Verarbeitung läuft über einen Auftragsverarbeitungsvertrag nach Art. 28 DSGVO
-- Hosting in der EU (Frankfurt am Main), kein Drittland-Transfer von Gesundheitsdaten
+- Hosting in der EU (Rechenzentrum Wien, Österreich), kein Drittland-Transfer von Gesundheitsdaten
 - Anmeldung per E-Mail oder über Apple-, Google-, Microsoft-Konto
 - Kostenlos nutzbar
 

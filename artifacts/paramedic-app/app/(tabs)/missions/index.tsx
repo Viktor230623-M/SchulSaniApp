@@ -24,8 +24,9 @@ import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
-import type { AppLanguage, Mission, MissionPriority, MissionStatus } from "@/models";
+import type { AppLanguage, Mission, MissionCompletion, MissionPriority, MissionStatus } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
+import { useTabAllowed } from "@/hooks/useTabAllowed";
 import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
 import { localized } from "@/utils/localize";
@@ -62,52 +63,79 @@ function StatusBadge({ status, lang }: { status: MissionStatus; lang: AppLanguag
 
 interface MissionCardProps {
   mission: Mission;
-  onAccept: () => Promise<void>;
-  onReject: () => Promise<void>;
+  onChanged: (m: Mission) => void;
+  onDismissed: () => void;
   theme: ThemeColors;
   lang: AppLanguage;
   currentUserId?: string;
-  canViewAllMissions: boolean;
+  canRespond: boolean;
+  canModerate: boolean;
 }
 
-function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, canViewAllMissions }: MissionCardProps) {
-  const [loading, setLoading] = useState(false);
+function openReport(mission: Mission) {
+  // Ein angefangener Bericht liegt in der Berichtsliste; ein neuer startet mit Ort und Einsatz.
+  if (mission.reportState === "draft") {
+    router.push("/(tabs)/reports");
+    return;
+  }
+  router.push({ pathname: "/report/[id]", params: { id: "new", missionId: mission.id, location: mission.location, alarmAt: mission.requestedAt } });
+}
 
-  async function doAccept() {
+function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUserId, canRespond, canModerate }: MissionCardProps) {
+  const [loading, setLoading] = useState(false);
+  const [completeOpen, setCompleteOpen] = useState(false);
+  const isMine = !!currentUserId && mission.assignedParamedicId === currentUserId;
+  const canComplete =
+    (mission.status === "accepted" && (canModerate || (isMine && canRespond))) ||
+    (mission.status === "pending" && canModerate);
+  const reportOpen = mission.documentationRequired === true && mission.reportState !== "completed";
+
+  // M4: Spinner darf nie haengen bleiben — Fehler melden, Zustand zuruecksetzen.
+  async function run(action: () => Promise<void>) {
     setLoading(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      await onAccept();
+      await action();
     } catch (err) {
-      // M4: Spinner darf nie haengen bleiben — Fehler melden, Zustand zuruecksetzen.
-      console.error("Failed to accept mission:", err);
-      const message = err instanceof Error ? err.message : t("missions.acceptError", lang);
-      notify(t("common.error", lang), message);
+      console.error("Mission action failed:", err);
+      notify(t("common.error", lang), err instanceof Error ? err.message : t("missions.actionError", lang));
     } finally {
       setLoading(false);
     }
   }
 
-  async function doReject() {
+  function doAccept() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    void run(async () => onChanged(await ApiService.acceptMission(mission.id)));
+  }
+
+  async function doDismiss() {
     const confirmed = await confirmAction({
-      title: t("missions.reject", lang),
-      message: t("missions.rejectConfirm", lang),
-      confirmLabel: t("missions.reject", lang),
+      title: t("missions.notAvailable", lang),
+      message: t("missions.notAvailableConfirm", lang),
+      confirmLabel: t("missions.notAvailable", lang),
       cancelLabel: t("common.cancel", lang),
-      destructive: true,
     });
     if (!confirmed) return;
-    setLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    try {
-      await onReject();
-    } catch (err) {
-      // M4: Spinner nie haengen lassen; onReject zeigt bereits eine Meldung,
-      // hier nur loggen und zuruecksetzen.
-      console.error("Failed to reject mission:", err);
-    } finally {
-      setLoading(false);
-    }
+    void run(async () => {
+      await ApiService.dismissMission(mission.id);
+      onDismissed();
+    });
+  }
+
+  function doArrive() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    void run(async () => onChanged(await ApiService.arriveMission(mission.id)));
+  }
+
+  function doComplete(decision: MissionCompletion) {
+    setCompleteOpen(false);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    void run(async () => {
+      const done = await ApiService.completeMission(mission.id, decision);
+      onChanged(done);
+      if (decision.firstAidGiven) openReport(done);
+    });
   }
 
   function fmt(iso: string) {
@@ -120,6 +148,13 @@ function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, 
         <View style={styles.badges}>
           <PriorityBadge priority={mission.priority} lang={lang} />
           <StatusBadge status={mission.status} lang={lang} />
+          {reportOpen && (
+            <View style={[styles.statusBadge, { backgroundColor: withAlpha(theme.danger, 0.14) }]}>
+              <Text style={[styles.statusBadgeText, { color: theme.danger }]}>
+                {t(mission.reportState === "draft" ? "missions.reportDraft" : "missions.reportMissing", lang)}
+              </Text>
+            </View>
+          )}
         </View>
         <View>
           <Text style={[styles.timeText, { color: theme.text }]}>{fmt(mission.requestedAt)}</Text>
@@ -130,43 +165,53 @@ function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, 
       </View>
 
       <Text style={[styles.missionTitle, { color: theme.text }]}>{localized(mission, "title", lang, mission.title)}</Text>
-      <Text style={[styles.missionDesc, { color: theme.textSecondary }]}>{localized(mission, "description", lang, mission.description)}</Text>
+      {!!mission.description && (
+        <Text style={[styles.missionDesc, { color: theme.textSecondary }]}>{localized(mission, "description", lang, mission.description)}</Text>
+      )}
 
       <View style={styles.metaRow}>
         <Feather name="map-pin" size={13} color={theme.textTertiary} />
         <Text style={[styles.metaText, { color: theme.textTertiary }]}>{mission.location}</Text>
       </View>
-      {mission.patientInfo && (
+      {mission.status === "pending" && (
+        <View style={styles.metaRow}>
+          <Ionicons name="time-outline" size={13} color={theme.textTertiary} />
+          <Text style={[styles.metaText, { color: theme.textTertiary }]}>{t("missions.waiting", lang)}</Text>
+        </View>
+      )}
+      {!!mission.acceptedAt && (
+        <View style={styles.metaRow}>
+          <Ionicons name="walk-outline" size={13} color={theme.textTertiary} />
+          <Text style={[styles.metaText, { color: theme.textTertiary }]}>
+            {t("missions.acceptedAt", lang)} {fmt(mission.acceptedAt)}
+            {mission.arrivedAt ? ` · ${t("missions.arrivedAt", lang)} ${fmt(mission.arrivedAt)}` : ""}
+          </Text>
+        </View>
+      )}
+      {!!mission.patientInfo && (
         <View style={styles.metaRow}>
           <Ionicons name="person-outline" size={13} color={theme.textTertiary} />
-          <Text style={[styles.metaText, { color: theme.textTertiary }]}>{mission.patientInfo}</Text>
+          <Text style={[styles.metaText, { color: theme.textTertiary }]}>
+            {t("missions.legacyPatientInfo", lang)}: {mission.patientInfo}
+          </Text>
         </View>
       )}
 
-      {mission.status === "pending" && (
+      {mission.status === "pending" && canRespond && (
         <View style={styles.actionRow}>
           <Pressable
-            onPress={doReject}
+            onPress={doDismiss}
             disabled={loading}
-            style={({ pressed }) => [
-              styles.rejectBtn,
-              { opacity: pressed ? 0.7 : 1, borderColor: theme.danger },
-            ]}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.rejectBtn, { opacity: pressed ? 0.7 : 1, borderColor: theme.textTertiary }]}
           >
-            {loading ? <ActivityIndicator size="small" color={theme.danger} /> : (
-              <>
-                <Ionicons name="close" size={16} color={theme.danger} />
-                <Text style={[styles.rejectBtnText, { color: theme.danger }]}>{t("missions.reject", lang)}</Text>
-              </>
-            )}
+            <Text style={[styles.rejectBtnText, { color: theme.textSecondary }]}>{t("missions.notAvailable", lang)}</Text>
           </Pressable>
           <Pressable
             onPress={doAccept}
             disabled={loading}
-            style={({ pressed }) => [
-              styles.acceptBtn,
-              { opacity: pressed ? 0.7 : 1, backgroundColor: theme.tint },
-            ]}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.acceptBtn, { opacity: pressed ? 0.7 : 1, backgroundColor: theme.tint }]}
           >
             {loading ? <ActivityIndicator size="small" color="#fff" /> : (
               <>
@@ -178,28 +223,105 @@ function MissionCard({ mission, onAccept, onReject, theme, lang, currentUserId, 
         </View>
       )}
 
-      {mission.status === "accepted" && (
-        (mission.assignedParamedicId === currentUserId || canViewAllMissions)
-      ) && (
+      {(canComplete || (mission.status === "accepted" && isMine && !mission.arrivedAt)) && (
+        <View style={styles.actionRow}>
+          {mission.status === "accepted" && isMine && canRespond && !mission.arrivedAt && (
+            <Pressable
+              onPress={doArrive}
+              disabled={loading}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.rejectBtn, { opacity: pressed ? 0.7 : 1, borderColor: theme.tint }]}
+            >
+              <Ionicons name="location-outline" size={16} color={theme.tint} />
+              <Text style={[styles.rejectBtnText, { color: theme.tint }]}>{t("missions.arrive", lang)}</Text>
+            </Pressable>
+          )}
+          {canComplete && (
+            <Pressable
+              onPress={() => setCompleteOpen(true)}
+              disabled={loading}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.acceptBtn, { opacity: pressed ? 0.7 : 1, backgroundColor: theme.tint }]}
+            >
+              {loading ? <ActivityIndicator size="small" color="#fff" /> : (
+                <Text style={styles.acceptBtnText}>{t("missions.complete", lang)}</Text>
+              )}
+            </Pressable>
+          )}
+        </View>
+      )}
+
+      {reportOpen && isMine && (
         <Pressable
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            router.push({
-              pathname: "/report/[id]",
-              params: {
-                id: "new",
-                missionId: mission.id,
-                location: mission.location,
-              },
-            });
+            openReport(mission);
           }}
+          accessibilityRole="button"
           style={[styles.documentBtn, { backgroundColor: theme.tint + "15", borderColor: theme.tint + "40" }]}
         >
           <Ionicons name="document-text-outline" size={16} color={theme.tint} />
-          <Text style={[styles.documentBtnText, { color: theme.tint }]}>{t("report.documentAndComplete", lang)}</Text>
+          <Text style={[styles.documentBtnText, { color: theme.tint }]}>
+            {t(mission.reportState === "draft" ? "missions.continueReport" : "missions.writeReport", lang)}
+          </Text>
         </Pressable>
       )}
+
+      <CompleteMissionModal
+        visible={completeOpen}
+        onClose={() => setCompleteOpen(false)}
+        onDecide={doComplete}
+        theme={theme}
+        lang={lang}
+      />
     </View>
+  );
+}
+
+function CompleteMissionModal({
+  visible,
+  onClose,
+  onDecide,
+  theme,
+  lang,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onDecide: (decision: MissionCompletion) => void;
+  theme: ThemeColors;
+  lang: AppLanguage;
+}) {
+  const option = (label: string, decision: MissionCompletion, primary = false, hint?: string) => (
+    <Pressable
+      onPress={() => onDecide(decision)}
+      accessibilityRole="button"
+      accessibilityHint={hint}
+      style={({ pressed }) => [
+        styles.decisionBtn,
+        primary
+          ? { backgroundColor: theme.tint, borderColor: theme.tint }
+          : { backgroundColor: theme.card, borderColor: theme.cardBorder },
+        { opacity: pressed ? 0.8 : 1 },
+      ]}
+    >
+      <Text style={[styles.decisionText, { color: primary ? "#fff" : theme.text }]}>{label}</Text>
+      {!!hint && <Text style={[styles.decisionHint, { color: primary ? "#fff" : theme.textSecondary }]}>{hint}</Text>}
+    </Pressable>
+  );
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.decisionBackdrop} onPress={onClose} accessibilityLabel={t("common.cancel", lang)}>
+        <Pressable style={[styles.decisionSheet, { backgroundColor: theme.background }]} onPress={() => {}}>
+          <Text style={[styles.modalTitle, { color: theme.text, textAlign: "center" }]}>{t("missions.completeQuestion", lang)}</Text>
+          {option(t("missions.completeFirstAid", lang), { firstAidGiven: true }, true, t("missions.completeFirstAidHint", lang))}
+          {option(t("missions.closeNoHelp", lang), { firstAidGiven: false, closeReason: "no_help_needed" })}
+          {option(t("missions.closeFalseAlarm", lang), { firstAidGiven: false, closeReason: "false_alarm" })}
+          <Pressable onPress={onClose} accessibilityRole="button" style={styles.decisionCancel}>
+            <Text style={[styles.modalCancel, { color: theme.textSecondary }]}>{t("common.cancel", lang)}</Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -219,7 +341,6 @@ function CreateMissionModal({
   const [title, setTitle] = useState("");
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
-  const [patientInfo, setPatientInfo] = useState("");
   const [priority, setPriority] = useState<MissionPriority>("medium");
   const [submitting, setSubmitting] = useState(false);
 
@@ -227,7 +348,6 @@ function CreateMissionModal({
     setTitle("");
     setLocation("");
     setDescription("");
-    setPatientInfo("");
     setPriority("medium");
   }
 
@@ -242,7 +362,6 @@ function CreateMissionModal({
         title: title.trim(),
         location: location.trim(),
         description: description.trim() || undefined,
-        patientInfo: patientInfo.trim() || undefined,
         priority,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -347,17 +466,7 @@ function CreateMissionModal({
             style={[styles.input, styles.textarea, { backgroundColor: theme.card, color: theme.text, borderColor: theme.cardBorder }]}
           />
 
-          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{t("missions.fieldPatient", lang)}</Text>
-          <TextInput
-            value={patientInfo}
-            onChangeText={setPatientInfo}
-            placeholder={t("missions.fieldPatientPlaceholder", lang)}
-            placeholderTextColor={theme.textTertiary}
-            multiline
-            numberOfLines={3}
-            style={[styles.input, styles.textarea, { backgroundColor: theme.card, color: theme.text, borderColor: theme.cardBorder }]}
-          />
-        </ScrollView>
+</ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -382,7 +491,9 @@ export default function MissionsScreen() {
   const [loadError, setLoadError] = useState(false);
 
   const canCreate = has("missions.create");
-  const canViewAllMissions = has("missions.view_all");
+  const canRespond = has("missions.respond");
+  const canModerate = has("missions.moderate");
+  const canOpenReports = useTabAllowed("reports");
 
   useEffect(() => { load(); }, []);
 
@@ -420,16 +531,18 @@ export default function MissionsScreen() {
         options={{
           headerRight: () => (
             <View style={styles.headerBtns}>
+              {canOpenReports && (
               <HeaderIconButton
                 testID="missions-doc-btn"
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  router.push("/report");
+                  router.push("/(tabs)/reports");
                 }}
                 accessibilityLabel={t("report.documentAndComplete", lang)}
               >
                 <Ionicons name="document-text-outline" size={20} color={theme.tint} />
               </HeaderIconButton>
+              )}
               {canCreate && (
                 <HeaderIconButton
                   onPress={() => {
@@ -475,11 +588,14 @@ export default function MissionsScreen() {
               }
               actions={
                 <>
+                {canOpenReports && (
                 <Pressable
                   testID="missions-doc-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("tabs.reports", lang)}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    router.push("/report");
+                    router.push("/(tabs)/reports");
                   }}
                   style={({ pressed }) => [
                     styles.iconBtn,
@@ -488,12 +604,15 @@ export default function MissionsScreen() {
                 >
                   <Ionicons name="document-text-outline" size={20} color={theme.tint} />
                 </Pressable>
+                )}
                 {canCreate && (
                   <Pressable
                     onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                       setCreateOpen(true);
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("missions.createTitle", lang)}
                     style={({ pressed }) => [
                       styles.iconBtn,
                       { backgroundColor: theme.tint, opacity: pressed ? 0.8 : 1 },
@@ -544,24 +663,13 @@ export default function MissionsScreen() {
         renderItem={({ item }) => (
           <MissionCard
             mission={item}
-            onAccept={async () => {
-              await ApiService.acceptMission(item.id);
-              updateMission(item.id, { status: "accepted" });
-            }}
-            onReject={async () => {
-              try {
-                await ApiService.dismissMission(item.id);
-                removeMission(item.id);
-              } catch (err) {
-                console.error("Failed to dismiss mission:", err);
-                const message = err instanceof Error ? err.message : t("missions.dismissError", lang);
-                notify(t("common.error", lang), message);
-              }
-            }}
+            onChanged={(m) => updateMission(item.id, m)}
+            onDismissed={() => removeMission(item.id)}
             theme={theme}
             lang={lang}
             currentUserId={user?.id}
-            canViewAllMissions={canViewAllMissions}
+            canRespond={canRespond}
+            canModerate={canModerate}
           />
         )}
         showsVerticalScrollIndicator={false}
@@ -582,11 +690,17 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   headerBtns: { flexDirection: "row", alignItems: "center" },
-  countBadge: { borderRadius: 12, minWidth: 24, height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  countBadgeNative: { alignSelf: "flex-start", marginBottom: 8 },
+  countBadge: { alignSelf: "flex-start", borderRadius: 12, minWidth: 24, height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  countBadgeNative: { marginBottom: 8 },
   countText: { color: "#fff", fontSize: 12, fontFamily: "Inter_700Bold" },
   iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   card: { padding: 16, gap: 8 },
+  decisionBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", padding: 16 },
+  decisionSheet: { borderRadius: 20, padding: 20, gap: 12, width: "100%", maxWidth: 420, alignSelf: "center" },
+  decisionBtn: { borderRadius: 14, borderWidth: 1, paddingVertical: 14, paddingHorizontal: 16, minHeight: 48, justifyContent: "center" },
+  decisionText: { fontSize: 16, fontFamily: "Inter_600SemiBold", textAlign: "center" },
+  decisionHint: { fontSize: 12, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 2 },
+  decisionCancel: { alignItems: "center", paddingVertical: 8, minHeight: 44, justifyContent: "center" },
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   badges: { flexDirection: "row", gap: 6, flexWrap: "wrap", flex: 1 },
   timeText: { fontSize: 13, fontFamily: "Inter_600SemiBold", textAlign: "right" },

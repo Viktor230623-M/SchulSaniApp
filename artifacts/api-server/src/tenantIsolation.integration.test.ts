@@ -55,6 +55,9 @@ describe.skipIf(!DB_URL)("Mandantentrennung", () => {
     const jetzt = new Date();
 
     // Zwei Schulen, jeweils mit freigeschaltetem Verwalter.
+    const { seedV2Roles } = await import("./lib/permissionMatrix.fixture");
+    await seedV2Roles(dbMod, "schule-a", "ti");
+    await seedV2Roles(dbMod, "schule-b", "ti");
     await db.insert(dbMod.usersTable).values([
       {
         id: ids.aAdmin, schoolId: "schule-a", role: "admin", username: "a-admin",
@@ -93,11 +96,11 @@ describe.skipIf(!DB_URL)("Mandantentrennung", () => {
 
     await db.insert(dbMod.incidentReportsTable).values([
       {
-        id: ids.reportA, schoolId: "schule-a", authorId: ids.aAdmin, status: "submitted",
+        id: ids.reportA, schoolId: "schule-a", authorId: ids.aAdmin, status: "submitted", documentationRequired: true,
         contentEncrypted: null, createdAt: jetzt, updatedAt: jetzt,
       },
       {
-        id: ids.reportB, schoolId: "schule-b", authorId: ids.bAdmin, status: "submitted",
+        id: ids.reportB, schoolId: "schule-b", authorId: ids.bAdmin, status: "submitted", documentationRequired: true,
         contentEncrypted: null, createdAt: jetzt, updatedAt: jetzt,
       },
     ]);

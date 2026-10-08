@@ -55,8 +55,8 @@ gemäß AVV (vgl. Anlage 3, Ziffer 5 „Speicherdauer und Löschung“).
 
 ## 3. Ort der Verarbeitung
 
-- Hauptverarbeitung (App- und Datenbankserver): `[Deutschland / Standort
-  des vom AN betriebenen Servers — bitte eintragen]`.
+- Hauptverarbeitung (App- und Datenbankserver): Österreich (Rechenzentrum
+  Wien der netcup GmbH), innerhalb der EU.
 - Native Push-Benachrichtigungen laufen über die zentralen Konten des AN
   bei Firebase Cloud Messaging (Google) und Apple Push Notification
   Service (Apple). Dabei ist eine Verarbeitung in Drittländern (insb.

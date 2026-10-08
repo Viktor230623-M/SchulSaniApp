@@ -5,7 +5,6 @@ import { and, desc, eq } from "drizzle-orm";
 import { db, newsTable, newsReadsTable, usersTable } from "@workspace/db";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { notifySanitaeters, notifyUser } from "../services/notifications";
-import { translateToLanguages } from "../services/translator";
 import { z } from "@workspace/api-zod";
 import { validate } from "../middlewares/validate";
 
@@ -123,17 +122,6 @@ router.post("/", requireAuth, validate({ body: newsCreateBody }), async (req: Au
     meetingSignupsJson: null,
   };
   await db.insert(newsTable).values(newItem);
-
-  // Uebersetzung ist Beiwerk: Der Beitrag darf nicht auf den MT-Dienst warten.
-  // Fehler und Zeitueberschreitungen (3 s) landen im Nichts, die Antwort kommt
-  // sofort.
-  void translateToLanguages({ title, summary: newItem.summary ?? "", content }, "de")
-    .then((t) => {
-      if (Object.keys(t).length === 0) return;
-      return db.update(newsTable).set({ translationsJson: JSON.stringify(t) })
-        .where(and(eq(newsTable.id, newItem.id), eq(newsTable.schoolId, schoolId)));
-    })
-    .catch(() => {});
 
   res.status(201).json({ ...newItem, isRead: false });
 });

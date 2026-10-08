@@ -100,7 +100,6 @@ vi.mock("@workspace/db", async () => {
     roleChangeLogTable: createMockTable("role_change_log"),
     profileChangeLogTable: createMockTable("profile_change_log"),
     identityChangeLogTable: createMockTable("identity_change_log"),
-    userRoleEnum: { enumValues: ["owner", "admin", "sanitaeter_leitung_admin", "sanitaeter_leitung", "teacher", "sanitaeter"] },
   };
 });
 

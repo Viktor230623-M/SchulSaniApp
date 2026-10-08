@@ -10,6 +10,9 @@ export function canSeeMissionPatientInfo(permissions: readonly string[] | undefi
   return (permissions ?? []).includes(PATIENT_INFO_PERMISSION);
 }
 
+/** Stand der Dokumentation eines Einsatzes mit Erste-Hilfe-Vermerk, nur aus Metadaten. */
+export type ReportState = "none" | "draft" | "completed";
+
 export interface MissionResponse {
   id: string;
   title: string;
@@ -19,10 +22,19 @@ export interface MissionResponse {
   status: Mission["status"];
   requestedAt: Date;
   requestedBy: string | null;
+  // Fuer ausgelieferte App-Versionen; V2 setzt den Wert nicht mehr.
   scheduledFor: Date;
   assignedParamedicId: string | null;
   translationsJson: string | null;
-  // Nur mit reports.see_patient_info. Abschlussnotizen sind ebenso
+  acceptedAt: Date | null;
+  arrivedAt: Date | null;
+  completedAt: Date | null;
+  completedBy: string | null;
+  documentationRequired: boolean | null;
+  closeReason: string | null;
+  // Nur bei documentationRequired = true.
+  reportState?: ReportState;
+  // Altangaben, nur mit reports.see_patient_info. Abschlussnotizen sind ebenso
   // Freitext ueber den Patienten und folgen derselben Regel.
   patientInfo?: string | null;
   notes?: string | null;
@@ -30,7 +42,11 @@ export interface MissionResponse {
 
 // Allow-List statt Feld-Loeschen: eine kuenftig ergaenzte Spalte erscheint
 // erst in der Antwort, wenn sie hier bewusst eingetragen wird.
-export function serializeMission(m: Mission, permissions: readonly string[] | undefined): MissionResponse {
+export function serializeMission(
+  m: Mission,
+  permissions: readonly string[] | undefined,
+  reportState?: ReportState,
+): MissionResponse {
   const out: MissionResponse = {
     id: m.id,
     title: m.title,
@@ -43,7 +59,14 @@ export function serializeMission(m: Mission, permissions: readonly string[] | un
     scheduledFor: m.scheduledFor,
     assignedParamedicId: m.assignedParamedicId,
     translationsJson: m.translationsJson,
+    acceptedAt: m.acceptedAt,
+    arrivedAt: m.arrivedAt,
+    completedAt: m.completedAt,
+    completedBy: m.completedBy,
+    documentationRequired: m.documentationRequired,
+    closeReason: m.closeReason,
   };
+  if (m.documentationRequired) out.reportState = reportState ?? "none";
   if (canSeeMissionPatientInfo(permissions)) {
     out.patientInfo = m.patientInfo;
     out.notes = m.notes;

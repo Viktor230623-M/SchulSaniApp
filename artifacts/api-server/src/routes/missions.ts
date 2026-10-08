@@ -1,14 +1,13 @@
 import { randomUUID } from "crypto";
 import { Router } from "express";
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
-import { db, missionsTable, missionActivityLogTable, usersTable } from "@workspace/db";
+import { and, desc, eq, inArray, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { db, incidentReportsTable, missionsTable, missionActivityLogTable, usersTable, type Mission } from "@workspace/db";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { z } from "@workspace/api-zod";
 import { validate } from "../middlewares/validate";
 import { addDismissal, getDismissedFor, removeDismissal } from "../data/dismissals";
 import { notifyOnDutyUsers, notifyUser } from "../services/notifications";
-import { translateToLanguages } from "../services/translator";
-import { serializeMission } from "../lib/missionSerialization";
+import { serializeMission, type ReportState } from "../lib/missionSerialization";
 
 
 async function logMissionAction(
@@ -37,66 +36,76 @@ async function logMissionAction(
 
 const router = Router();
 
+/** Dokumentationsstand je Einsatz mit Erste-Hilfe-Vermerk, aus den verknuepften Berichten. */
+export async function reportStatesFor(schoolId: string, missions: readonly Mission[]): Promise<Map<string, ReportState>> {
+  const ids = missions.filter((m) => m.documentationRequired).map((m) => m.id);
+  const states = new Map<string, ReportState>();
+  if (ids.length === 0) return states;
+  const rows = await db
+    .select({
+      missionId: incidentReportsTable.missionId,
+      completed: sql<boolean>`bool_or(${incidentReportsTable.status} = 'submitted')`,
+    })
+    .from(incidentReportsTable)
+    .where(and(eq(incidentReportsTable.schoolId, schoolId), inArray(incidentReportsTable.missionId, ids)))
+    .groupBy(incidentReportsTable.missionId);
+  for (const r of rows) if (r.missionId) states.set(r.missionId, r.completed ? "completed" : "draft");
+  return states;
+}
+
+async function respond(req: AuthRequest, m: Mission) {
+  const states = await reportStatesFor(schoolIdOf(req), [m]);
+  return serializeMission(m, req.user!.permissions, states.get(m.id));
+}
+
 router.get("/", requireAuth, async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
+  const { userId } = req.user!;
+  const perms = req.user!.permissions ?? [];
 
-  // Auto-archive pending/accepted missions from previous calendar days
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-  await db.update(missionsTable)
-    .set({ status: "archived" })
-    .where(
-      sql`${missionsTable.schoolId} = ${schoolId} AND ${missionsTable.status} IN ('pending', 'accepted') AND ${missionsTable.requestedAt} < ${todayStart}`
-    );
-
-  const all = await db.select().from(missionsTable).where(eq(missionsTable.schoolId, schoolId)).orderBy(desc(missionsTable.requestedAt));
-  const dismissed = await getDismissedFor(req.user!.userId, schoolId);
-  const visible = all
-    .filter((m) => m.status !== "rejected" && m.status !== "archived" && !dismissed.has(m.id))
-    .map((m) => serializeMission(m, req.user!.permissions));
-  res.json(visible);
+  // Ohne missions.view_all: eigene Alarme, mir zugewiesene Einsaetze und, wer
+  // Einsaetze uebernehmen darf, offene Alarme.
+  const mine: SQL[] = [eq(missionsTable.requestedBy, userId), eq(missionsTable.assignedParamedicId, userId)];
+  if (perms.includes("missions.respond")) mine.push(eq(missionsTable.status, "pending"));
+  const all = await db.select().from(missionsTable)
+    .where(and(
+      eq(missionsTable.schoolId, schoolId),
+      notInArray(missionsTable.status, ["rejected", "archived"]),
+      perms.includes("missions.view_all") ? undefined : or(...mine),
+    ))
+    .orderBy(desc(missionsTable.requestedAt));
+  const dismissed = await getDismissedFor(userId, schoolId);
+  const visible = all.filter((m) => !dismissed.has(m.id));
+  const states = await reportStatesFor(schoolId, visible);
+  res.json(visible.map((m) => serializeMission(m, perms, states.get(m.id))));
 });
 
+// patientInfo und scheduledFor schicken nur noch aeltere App-Versionen. Sie
+// werden angenommen und verworfen (Entscheidung D2), damit ein Alarm nie an
+// einem alten Client scheitert.
 const missionCreateBody = z.object({
   title: z.string().min(1).max(200),
   description: z.string().max(2000).optional(),
   location: z.string().min(1).max(200),
-  priority: z.string().optional(),
-  scheduledFor: z.string().refine((s) => !Number.isNaN(new Date(s).getTime()), "scheduledFor muss ein gueltiges Datum sein").optional(),
-  patientInfo: z.string().trim().max(500).nullable().optional(),
+  priority: z.enum(["high", "medium", "low"]).optional(),
+  scheduledFor: z.unknown().optional(),
+  patientInfo: z.unknown().optional(),
 });
 
 router.post("/", requireAuth, requirePermission("missions.create"), validate({ body: missionCreateBody }), async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
-  const { title, description, location, priority, scheduledFor, patientInfo } = req.body;
-  const parsedScheduledFor: Date | undefined = scheduledFor ? new Date(scheduledFor) : undefined;
-  const m: typeof missionsTable.$inferInsert = {
+  const { title, description, location, priority } = req.body as z.infer<typeof missionCreateBody>;
+  const [created] = await db.insert(missionsTable).values({
     id: randomUUID(),
     title,
     description: description ?? "",
     location,
     priority: priority ?? "medium",
-    status: "pending" as const,
+    status: "pending",
     requestedAt: new Date(),
     requestedBy: req.user!.userId,
     schoolId,
-    scheduledFor: parsedScheduledFor ?? new Date(Date.now() + 30 * 60000),
-    patientInfo: patientInfo || null,
-    assignedParamedicId: null,
-    notes: null,
-  };
-  const [created] = await db.insert(missionsTable).values(m).returning();
-
-  // Uebersetzung ist Beiwerk: Der Einsatz darf nicht auf den MT-Dienst warten.
-  // Fehler und Zeitueberschreitungen (3 s) landen im Nichts, die Antwort kommt
-  // sofort.
-  void translateToLanguages({ title, description: description ?? "", location }, "de")
-    .then((t) => {
-      if (Object.keys(t).length === 0) return;
-      return db.update(missionsTable).set({ translationsJson: JSON.stringify(t) })
-        .where(and(eq(missionsTable.id, m.id), eq(missionsTable.schoolId, schoolId)));
-    })
-    .catch(() => {});
+  }).returning();
 
   notifyOnDutyUsers({
     schoolId,
@@ -104,13 +113,13 @@ router.post("/", requireAuth, requirePermission("missions.create"), validate({ b
     title: "Neue Mission",
     body: `${title} - ${location}`,
     priority: priority === "high" ? "high" : "normal",
-    relatedId: m.id,
+    relatedId: created!.id,
   }).catch(console.error);
 
   res.status(201).json(serializeMission(created!, req.user!.permissions));
 });
 
-router.post("/:id/accept", requireAuth, async (req: AuthRequest, res) => {
+router.post("/:id/accept", requireAuth, requirePermission("missions.respond"), async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
   const missionId = req.params.id as string;
   // Pruefen und Schreiben in einer Anweisung: Zwei gleichzeitige Annahmen
@@ -118,7 +127,7 @@ router.post("/:id/accept", requireAuth, async (req: AuthRequest, res) => {
   // schreiben. Die zweite UPDATE wartet auf die Zeilensperre der ersten,
   // prueft die Bedingung danach erneut und trifft keine Zeile mehr.
   const [m] = await db.update(missionsTable)
-    .set({ status: "accepted", assignedParamedicId: req.user!.userId })
+    .set({ status: "accepted", assignedParamedicId: req.user!.userId, acceptedAt: new Date() })
     .where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId), eq(missionsTable.status, "pending")))
     .returning();
   if (!m) {
@@ -142,7 +151,7 @@ router.post("/:id/accept", requireAuth, async (req: AuthRequest, res) => {
   res.json(serializeMission(m, req.user!.permissions));
 });
 
-router.post("/:id/dismiss", requireAuth, async (req: AuthRequest, res) => {
+router.post("/:id/dismiss", requireAuth, requirePermission("missions.respond"), async (req: AuthRequest, res) => {
   const missionId = req.params.id as string;
   const schoolId = schoolIdOf(req);
   const [existing] = await db.select({ id: missionsTable.id }).from(missionsTable).where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId)));
@@ -153,7 +162,7 @@ router.post("/:id/dismiss", requireAuth, async (req: AuthRequest, res) => {
   res.json({ success: true, missionId });
 });
 
-router.post("/:id/undismiss", requireAuth, async (req: AuthRequest, res) => {
+router.post("/:id/undismiss", requireAuth, requirePermission("missions.respond"), async (req: AuthRequest, res) => {
   const missionId = req.params.id as string;
   const schoolId = schoolIdOf(req);
   const [existing] = await db.select({ id: missionsTable.id }).from(missionsTable).where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId)));
@@ -162,47 +171,115 @@ router.post("/:id/undismiss", requireAuth, async (req: AuthRequest, res) => {
   res.json({ success: true, missionId });
 });
 
-router.post("/:id/reject", requireAuth, requirePermission("missions.moderate"), async (req: AuthRequest, res) => {
+router.post("/:id/arrive", requireAuth, requirePermission("missions.respond"), async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
-  const [m] = await db.update(missionsTable).set({ status: "rejected" }).where(and(eq(missionsTable.id, req.params.id as string), eq(missionsTable.schoolId, schoolId))).returning();
-  if (!m) { res.status(404).json({ error: "Not found" }); return; }
-  res.json(serializeMission(m, req.user!.permissions));
+  const { userId } = req.user!;
+  const missionId = req.params.id as string;
+  const [m] = await db.update(missionsTable)
+    .set({ arrivedAt: new Date() })
+    .where(and(
+      eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId), eq(missionsTable.status, "accepted"),
+      eq(missionsTable.assignedParamedicId, userId), sql`${missionsTable.arrivedAt} IS NULL`,
+    ))
+    .returning();
+  if (m) { res.json(await respond(req, m)); return; }
+
+  const [existing] = await db.select().from(missionsTable)
+    .where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId)));
+  if (!existing) { res.status(404).json({ error: "Not found" }); return; }
+  if (existing.assignedParamedicId !== userId) { res.status(403).json({ error: "Forbidden" }); return; }
+  if (existing.status !== "accepted") { res.status(409).json({ error: "Mission is not accepted" }); return; }
+  // Bereits vor Ort: wiederholtes Tippen aendert den ersten Zeitpunkt nicht.
+  res.json(await respond(req, existing));
 });
 
-router.post("/:id/complete", requireAuth, async (req: AuthRequest, res) => {
-  const notes = req.body.notes ?? null;
-  if (notes !== null && (typeof notes !== "string" || notes.length > 2000)) {
-    res.status(400).json({ error: "notes max 2000 characters" });
-    return;
-  }
+router.post("/:id/reject", requireAuth, requirePermission("missions.moderate"), async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
-  const [existing] = await db.select().from(missionsTable).where(and(eq(missionsTable.id, req.params.id as string), eq(missionsTable.schoolId, schoolId)));
+  const missionId = req.params.id as string;
+  const [m] = await db.update(missionsTable).set({ status: "rejected" })
+    .where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId), inArray(missionsTable.status, ["pending", "accepted"])))
+    .returning();
+  if (m) { res.json(serializeMission(m, req.user!.permissions)); return; }
+  const [existing] = await db.select({ id: missionsTable.id }).from(missionsTable)
+    .where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId)));
   if (!existing) { res.status(404).json({ error: "Not found" }); return; }
+  res.status(409).json({ error: "Mission is already closed" });
+});
 
-  const userId = req.user!.userId;
-  const isLeadership = (req.user!.permissions ?? []).includes("missions.view_all");
-  const isAssignedResponder = existing.assignedParamedicId === userId;
-  if (!isLeadership && !isAssignedResponder) {
-    res.status(403).json({ error: "Forbidden – only the assigned responder or leadership can complete this mission" });
+// Abschluss mit einer Entscheidung: Erste Hilfe geleistet (dann ist ein Bericht
+// faellig) oder ein Grund, warum keine noetig war. Freitext nimmt der Einsatz
+// nicht mehr auf; aeltere Clients schicken `notes`, das verworfen wird.
+const missionCompleteBody = z.discriminatedUnion("firstAidGiven", [
+  z.object({ firstAidGiven: z.literal(true) }),
+  z.object({ firstAidGiven: z.literal(false), closeReason: z.enum(["no_help_needed", "false_alarm"]) }),
+]);
+
+router.post("/:id/complete", requireAuth, validate({ body: missionCompleteBody }), async (req: AuthRequest, res) => {
+  const schoolId = schoolIdOf(req);
+  const { userId } = req.user!;
+  const missionId = req.params.id as string;
+  const perms = req.user!.permissions ?? [];
+  const isModerator = perms.includes("missions.moderate");
+  const canRespond = perms.includes("missions.respond");
+  if (!isModerator && !canRespond) { res.status(403).json({ error: "Forbidden" }); return; }
+  const decision = req.body as z.infer<typeof missionCompleteBody>;
+
+  // Pruefen und Schreiben in einer Anweisung, wie beim Annehmen: ein zweiter
+  // Abschluss trifft keine Zeile mehr und ueberschreibt die Entscheidung nicht.
+  const [m] = await db.update(missionsTable)
+    .set({
+      status: "completed",
+      completedAt: new Date(),
+      completedBy: userId,
+      documentationRequired: decision.firstAidGiven,
+      closeReason: decision.firstAidGiven ? null : decision.closeReason,
+    })
+    .where(and(
+      eq(missionsTable.id, missionId),
+      eq(missionsTable.schoolId, schoolId),
+      isModerator
+        ? inArray(missionsTable.status, ["pending", "accepted"])
+        : and(eq(missionsTable.status, "accepted"), eq(missionsTable.assignedParamedicId, userId)),
+    ))
+    .returning();
+
+  if (!m) {
+    const [existing] = await db.select().from(missionsTable)
+      .where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId)));
+    if (!existing) { res.status(404).json({ error: "Not found" }); return; }
+    if (!isModerator && existing.assignedParamedicId !== userId) {
+      res.status(403).json({ error: "Forbidden – only the assigned responder or leadership can complete this mission" });
+      return;
+    }
+    res.status(409).json({ error: "Mission cannot be completed in its current state" });
     return;
   }
 
-  const [m] = await db.update(missionsTable).set({ status: "completed", notes }).where(and(eq(missionsTable.id, req.params.id as string), eq(missionsTable.schoolId, schoolId))).returning();
-  if (!m) { res.status(404).json({ error: "Not found" }); return; }
-  
-  notifyUser(m.assignedParamedicId ?? "unknown", {
-    schoolId,
-    type: "mission_completed",
-    title: "Mission abgeschlossen",
-    body: `Die Mission "${m.title}" wurde abgeschlossen`,
-    relatedId: m.id,
-  }).catch(console.error);
+  if (decision.firstAidGiven) {
+    // Schon angelegte Berichte zu diesem Einsatz werden damit Dokumentation (D1).
+    await db.update(incidentReportsTable)
+      .set({ documentationRequired: true, documentationRequiredAt: m.completedAt })
+      .where(and(
+        eq(incidentReportsTable.schoolId, schoolId),
+        eq(incidentReportsTable.missionId, m.id),
+        eq(incidentReportsTable.documentationRequired, false),
+      ));
+  }
 
+  if (m.assignedParamedicId && m.assignedParamedicId !== userId) {
+    notifyUser(m.assignedParamedicId, {
+      schoolId,
+      type: "mission_completed",
+      title: "Mission abgeschlossen",
+      body: `Die Mission "${m.title}" wurde abgeschlossen`,
+      relatedId: m.id,
+    }).catch(console.error);
+  }
   if (m.assignedParamedicId) {
     logMissionAction(m.assignedParamedicId, m.id, m.title, "completed", schoolId).catch(console.error);
   }
 
-  res.json(serializeMission(m, req.user!.permissions));
+  res.json(await respond(req, m));
 });
 
 export default router;

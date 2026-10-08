@@ -29,7 +29,7 @@ import { appleCardStyle } from "@/components/AppleSurface";
 import { DatePickerField } from "@/components/DatePickerField";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
-import type { AppLanguage, Shift, User } from "@/models";
+import type { AppLanguage, RosterCandidate, Shift, User } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
@@ -77,7 +77,7 @@ function dateWithTime(d: Date, time: string): Date {
 interface ShiftModalProps {
   shift: Shift | null;
   defaultDate: Date;
-  paramedics: User[];
+  paramedics: RosterCandidate[];
   lang: AppLanguage;
   theme: ReturnType<typeof getTheme>;
   onClose: () => void;
@@ -96,7 +96,7 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
   const [error, setError] = useState<string | null>(null);
 
   const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
-  const displayName = (u: User) =>
+  const displayName = (u: RosterCandidate) =>
     u.firstName && u.lastName
       ? `${u.firstName.charAt(0).toUpperCase() + u.firstName.slice(1).toLowerCase()} ${u.lastName.charAt(0).toUpperCase() + u.lastName.slice(1).toLowerCase()}`
       : u.id.replace("iserv-", "");
@@ -292,7 +292,7 @@ export default function DutyScreen() {
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [rosterLoading, setRosterLoading] = useState(false);
   const [modal, setModal] = useState<{ shift: Shift | null } | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
+  const [candidates, setCandidates] = useState<RosterCandidate[]>([]);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [busyShiftId, setBusyShiftId] = useState<string | null>(null);
   const userId = user?.id;
@@ -302,7 +302,7 @@ export default function DutyScreen() {
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   const canManage = (user?.permissions ?? []).includes("roster.manage");
-  const paramedics = users.filter((u) => (u.role ?? "").startsWith("sanitaeter"));
+  const canSeeAbsences = ["loa.create", "loa.moderate"].some((p) => (user?.permissions ?? []).includes(p));
 
   useEffect(() => {
     // sync own duty status from backend so it's correct after app reopen
@@ -365,9 +365,9 @@ export default function DutyScreen() {
 
   function openModal(shift: Shift | null) {
     setModal({ shift });
-    if (users.length === 0) {
-      ApiService.getAllUsers()
-        .then(setUsers)
+    if (candidates.length === 0) {
+      ApiService.getRosterCandidates()
+        .then(setCandidates)
         .catch(() => {});
     }
   }
@@ -463,6 +463,13 @@ export default function DutyScreen() {
               >
                 <Ionicons name="call" size={20} color={theme.danger} />
               </HeaderIconButton>
+              {canSeeAbsences && <HeaderIconButton
+                testID="duty-absences"
+                onPress={() => router.push("/(tabs)/duty/absences")}
+                accessibilityLabel={t("loa.title", lang)}
+              >
+                <Ionicons name="calendar-outline" size={20} color={theme.textSecondary} />
+              </HeaderIconButton>}
               <HeaderIconButton
                 testID="header-settings"
                 onPress={() => router.push("/settings")}
@@ -504,6 +511,17 @@ export default function DutyScreen() {
             </>
           }
         />
+
+        {canSeeAbsences && <Pressable
+          testID="duty-absences-row"
+          onPress={() => router.push("/(tabs)/duty/absences")}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.absenceRow, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: pressed ? 0.8 : 1 }]}
+        >
+          <Ionicons name="calendar-outline" size={20} color={theme.tint} />
+          <Text style={[styles.absenceRowText, { color: theme.text }]}>{t("loa.title", lang)}</Text>
+          <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />
+        </Pressable>}
 
         <View style={{ alignItems: "center", gap: 24 }}>
           <MedicalCross size={80} color={isOnDuty ? theme.tint : theme.textTertiary} animate={isOnDuty} />
@@ -558,13 +576,13 @@ export default function DutyScreen() {
             )}
           </View>
           <View style={styles.rosterWeekRow}>
-            <Pressable onPress={() => moveWeek(-1)} hitSlop={10} style={styles.weekNav}>
+            <Pressable onPress={() => moveWeek(-1)} accessibilityRole="button" accessibilityLabel={t("duty.prevWeek", lang)} hitSlop={10} style={styles.weekNav}>
               <Ionicons name="chevron-back" size={20} color={theme.tint} />
             </Pressable>
             <Text style={[styles.rosterWeekLabel, { color: theme.text }]}>
               {t("duty.rosterWeekShort", lang)} {isoWeek(weekStart)} · {weekRange}
             </Text>
-            <Pressable onPress={() => moveWeek(1)} hitSlop={10} style={styles.weekNav}>
+            <Pressable onPress={() => moveWeek(1)} accessibilityRole="button" accessibilityLabel={t("duty.nextWeek", lang)} hitSlop={10} style={styles.weekNav}>
               <Ionicons name="chevron-forward" size={20} color={theme.tint} />
             </Pressable>
           </View>
@@ -692,7 +710,7 @@ export default function DutyScreen() {
                         </Pressable>
                       )}
                       {canManage && (
-                        <Pressable onPress={() => openModal(s)} hitSlop={8}>
+                        <Pressable onPress={() => openModal(s)} accessibilityRole="button" accessibilityLabel={t("common.edit", lang)} hitSlop={8}>
                           <Ionicons name="pencil" size={16} color={theme.textTertiary} />
                         </Pressable>
                       )}
@@ -751,7 +769,7 @@ export default function DutyScreen() {
         <ShiftModal
           shift={modal.shift}
           defaultDate={weekStart}
-          paramedics={paramedics}
+          paramedics={candidates}
           lang={lang}
           theme={theme}
           onClose={() => setModal(null)}
@@ -794,6 +812,8 @@ export default function DutyScreen() {
 }
 
 const styles = StyleSheet.create({
+  absenceRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1 },
+  absenceRowText: { flex: 1, fontSize: 16, fontFamily: "Inter_600SemiBold" },
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   headerBtns: { flexDirection: "row", alignItems: "center" },

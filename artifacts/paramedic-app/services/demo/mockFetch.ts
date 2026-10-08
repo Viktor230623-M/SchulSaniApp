@@ -80,7 +80,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
 
   if (bereich === "auth") {
     if (zweites === "session") {
-      return { token: "demo", user: ICH, permissions: ICH.permissions, isTealUnlocked: true };
+      return { token: "demo", user: ICH, permissions: ICH.permissions };
     }
     if (zweites === "providers") {
       return { providers: [{ key: "local", displayName: "E-Mail", type: "local" }], joinCodeRequired: false };
@@ -130,6 +130,17 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
     if (drittes === "accept") {
       m.status = "accepted";
       m.assignedParamedicId = ICH.id;
+      m.acceptedAt = jetzt();
+    }
+    if (drittes === "arrive") m.arrivedAt = m.arrivedAt ?? jetzt();
+    if (drittes === "complete") {
+      const ersteHilfe = koerper.firstAidGiven === true;
+      m.status = "completed";
+      m.completedAt = jetzt();
+      m.completedBy = ICH.id;
+      m.documentationRequired = ersteHilfe;
+      m.closeReason = ersteHilfe ? null : (koerper.closeReason as Mission["closeReason"]) ?? null;
+      m.reportState = ersteHilfe ? "none" : undefined;
     }
     if (drittes === "reject") m.status = "rejected";
     if (drittes === "dismiss") m.status = "archived";
@@ -137,6 +148,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
   }
 
   if (bereich === "roster") {
+    if (zweites === "candidates") return TEAM.map(({ id, firstName, lastName }) => ({ id, firstName, lastName }));
     if (!zweites) {
       if (methode === "POST") {
         const neu: Shift = {
@@ -173,6 +185,9 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
   }
 
   if (bereich === "incident-reports") {
+    if (zweites === "responder-candidates") {
+      return [ICH, ...TEAM].map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}` }));
+    }
     if (!zweites) {
       if (methode === "POST") {
         const neu = {

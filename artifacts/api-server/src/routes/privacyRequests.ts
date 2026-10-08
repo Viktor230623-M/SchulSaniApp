@@ -48,7 +48,7 @@ function publicRequest(row: typeof privacyRequestsTable.$inferSelect) {
 
 router.get("/", requireAuth, async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
-  const canManage = req.user!.permissions?.includes("users.read_all") === true;
+  const canManage = req.user!.permissions?.includes("privacy.manage") === true;
   const rows = await db
     .select()
     .from(privacyRequestsTable)
@@ -89,7 +89,7 @@ router.post("/", requireAuth, requestLimiter, validate({ body: createRequestBody
   res.status(201).json(publicRequest(created!));
 });
 
-router.patch("/:id", requireAuth, requirePermission("users.read_all"), validate({ body: updateRequestBody }), async (req: AuthRequest, res) => {
+router.patch("/:id", requireAuth, requirePermission("privacy.manage"), validate({ body: updateRequestBody }), async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
   const status = req.body.status as (typeof requestStatuses)[number];
   const resolvedAt = status === "fulfilled" || status === "rejected" ? new Date() : null;

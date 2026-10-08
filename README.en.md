@@ -17,9 +17,8 @@ with role-based access control.
   Drizzle Kit.
 - **Sign-in**: OIDC providers with server-side sessions via httpOnly cookie.
 - **Notifications**: web push over VAPID, plus Expo push for native apps.
-- **API contract**: OpenAPI spec (`lib/api-spec`), from which Zod schemas
-  (`lib/api-zod`) and a typed React client (`lib/api-client-react`) are
-  generated.
+- **Shared domain logic**: `lib/domain` (permission catalog, role templates, report schema) for server and app;
+  Zod validation via `lib/api-zod`.
 
 ## Monorepo layout
 
@@ -30,9 +29,8 @@ Managed with pnpm workspaces (`pnpm-workspace.yaml`).
 | `artifacts/api-server`      | Express backend (routes, middleware, jobs, services)              |
 | `artifacts/paramedic-app`   | Expo app (app and web build), screens under `app/`                |
 | `lib/db`                    | Drizzle schema, migrations, DB client                             |
-| `lib/api-spec`              | OpenAPI source of the interface                                   |
-| `lib/api-zod`               | Zod validation generated from the OpenAPI spec                    |
-| `lib/api-client-react`      | React Query client generated from the OpenAPI spec                |
+| `lib/domain`                | Shared domain logic (permissions, role templates, report schema V2) |
+| `lib/api-zod`               | Zod for server-side input validation                              |
 | `scripts`                   | Repo-internal helper scripts                                      |
 | `ops/backup`                | Backup-related operations scripts                                 |
 | `ops/install`               | Installer: system part + setup wizard (principles: `ops/install/README.md`) |
@@ -69,7 +67,6 @@ Backend (`artifacts/api-server/.env`):
 | `APNS_TEAM_ID`       | Optional: provider's Apple team ID (APNs)                               |
 | `APNS_BUNDLE_ID`     | Optional: app bundle ID (APNs)                                          |
 | `APNS_ENV`           | Optional: `production` or `sandbox` (APNs)                              |
-| `LIBRETRANSLATE_URL` | Optional: URL of a LibreTranslate instance for translations           |
 
 App (`artifacts/paramedic-app/.env`):
 

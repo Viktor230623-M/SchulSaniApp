@@ -23,6 +23,7 @@ import { t } from "@/constants/i18n";
 import { getTheme, withAlpha } from "@/constants/theme";
 import ApiService from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
+import { HOME_ROUTE } from "@/constants/routes";
 
 export default function PasswortWechselnScreen() {
   const insets = useSafeAreaInsets();
@@ -58,7 +59,7 @@ export default function PasswortWechselnScreen() {
       const token = await ApiService.changePassword(currentPassword, newPassword);
       useAppStore.getState().setToken(token);
       login(user ? { ...user, mustChangePassword: false } : user!);
-      router.replace(user?.profileConfirmedAt === null ? "/name-bestaetigen" : "/(tabs)/news");
+      router.replace(user?.profileConfirmedAt === null ? "/name-bestaetigen" : HOME_ROUTE);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.passwordChangeFailed", lang));
     } finally {

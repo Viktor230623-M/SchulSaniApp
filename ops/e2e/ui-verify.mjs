@@ -311,7 +311,7 @@ async function runMobileFlow(browser) {
   // Rollen-Screen braucht roles.manage: Das frische Konto wird direkt in der
   // e2e-DB zum Owner gemacht, damit der Login mit den Rechten antwortet.
   try {
-    execFileSync("psql", ["-d", "schulsani_e2e", "-c", `UPDATE users SET role='owner' WHERE email='${EMAIL}';`], { stdio: "ignore" });
+    execFileSync("psql", ["-d", "schulsani_e2e", "-c", `UPDATE users SET role='leitung', is_owner=true WHERE email='${EMAIL}';`], { stdio: "ignore" });
   } catch (e) {
     console.log("Hinweis: Rolle konnte nicht gesetzt werden:", String(e.message).slice(0, 80));
   }

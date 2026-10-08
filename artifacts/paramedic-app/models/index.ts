@@ -1,10 +1,5 @@
-export type UserRole =
-  | "owner"
-  | "sanitaeter"
-  | "sanitaeter_leitung"
-  | "sanitaeter_leitung_admin"
-  | "admin"
-  | "teacher";
+/** Schluessel einer Rolle der eigenen Schule (GET /roles); Schulen legen eigene an. */
+export type UserRole = string;
 
 export interface User {
   id: string;
@@ -15,6 +10,8 @@ export interface User {
   /** Vom Server mitgeliefert; zeigt an, ob die Adresse bestaetigt ist. */
   phone: string;
   role: UserRole;
+  /** Eigentum an der Schule, unabhaengig von der Rolle. */
+  isOwner?: boolean;
   schoolId: string;
   isApproved?: boolean;
   /** Vom Server mit der Anmeldeantwort geliefert; einzige Quelle fuer Sichtbarkeit im Client. */
@@ -37,7 +34,19 @@ export interface RoleInfo {
   color: string | null;
   sortOrder: number;
   isSystem: boolean;
+  /** Deaktivierte Rollen lassen sich nicht neu vergeben. */
+  isActive: boolean;
+  templateKey: string | null;
+  /** Rolle aus der Zeit vor V2, zum Zusammenfuehren vorgemerkt. */
+  isLegacy: boolean;
   userCount: number;
+}
+
+/** Mitglied, das fuer eine Schicht in Frage kommt (GET /roster/candidates). */
+export interface RosterCandidate {
+  id: string;
+  firstName: string;
+  lastName: string;
 }
 
 /** Zeile aus GET /roles/permissions — Berechtigungskatalog mit deutscher Beschreibung. */
@@ -60,11 +69,24 @@ export interface Mission {
   status: MissionStatus;
   requestedAt: string;
   scheduledFor: string;
+  requestedBy?: string | null;
   assignedParamedicId?: string;
+  acceptedAt?: string | null;
+  arrivedAt?: string | null;
+  completedAt?: string | null;
+  completedBy?: string | null;
+  /** null bis zum Abschluss; true = Erste Hilfe geleistet, ein Bericht ist faellig. */
+  documentationRequired?: boolean | null;
+  closeReason?: MissionCloseReason | null;
+  reportState?: "none" | "draft" | "completed";
+  /** Altangaben, nur mit reports.see_patient_info und nur bei alten Einsaetzen. */
   patientInfo?: string;
   notes?: string;
   translationsJson?: string | null;
 }
+
+export type MissionCloseReason = "no_help_needed" | "false_alarm";
+export type MissionCompletion = { firstAidGiven: true } | { firstAidGiven: false; closeReason: MissionCloseReason };
 
 export type DutyStatusType = "on_duty" | "off_duty";
 
@@ -211,7 +233,9 @@ export interface ActivitySummary {
   lastActivity: string | null;
 }
 
-export type AppTheme = "light" | "dark" | "red" | "teal" | "crimson" | "midnight" | "sunset" | "amethyst";
+export type AppTheme = "light" | "dark";
+/** Wahl in den Einstellungen; "system" folgt dem Erscheinungsbild des Geraets. */
+export type ThemePreference = "system" | AppTheme;
 export type AppLanguage = "de" | "en";
 
 // Category, measures and injury sites are free text. These lists only drive the
@@ -256,6 +280,9 @@ export interface ReportAddendum {
   authorName: string;
   text: string;
   createdAt: string;
+  /** "correction" benennt den korrigierten Abschnitt; aeltere Nachtraege sind "addendum". */
+  kind?: "addendum" | "correction";
+  section?: import("@workspace/domain").SectionKey;
 }
 
 export interface IncidentReport {
@@ -268,6 +295,13 @@ export interface IncidentReport {
   missionTitle?: string | null;
   authorId: string;
   status: ReportStatus;
+  /** Inhalt im V2-Schema; V1-Berichte werden beim Entschluesseln im Speicher umgewandelt. */
+  content?: import("@workspace/domain").ReportContentV2;
+  /** Dokumentiert ein tatsaechliches Ereignis; geschuetzt vor der 30-Tage-Regel (D1). */
+  documentationRequired?: boolean;
+  documentationRequiredAt?: string | null;
+  archivedAt?: string | null;
+  archivedBy?: string | null;
   // Patient (restricted)
   patientType?: PatientType | null;
   patientFirstName?: string | null;

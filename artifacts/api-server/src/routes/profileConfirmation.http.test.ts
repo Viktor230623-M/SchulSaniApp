@@ -168,7 +168,21 @@ vi.mock("@workspace/db", async () => {
     roleChangeLogTable: createMockTable("role_change_log"),
     profileChangeLogTable: profileChangeLogTableMock,
     identityChangeLogTable: createMockTable("identity_change_log"),
-    userRoleEnum: { enumValues: ["owner", "admin", "sanitaeter_leitung_admin", "sanitaeter_leitung", "teacher", "sanitaeter"] },
+  };
+});
+
+// Die Attrappen-Datenbank kennt keine Rollenzeilen: die Rechte kommen aus dem
+// Stand nach Migration 0028.
+vi.mock("../lib/rolePermissions", async (importOriginal) => {
+  const echt = await importOriginal<typeof import("../lib/rolePermissions")>();
+  const { V2_ROLE_PERMISSIONS } = await import("../lib/permissionMatrix.fixture");
+  const { PERMISSION_KEYS } = await import("@workspace/domain");
+  return {
+    ...echt,
+    loadRolePermissions: async () => V2_ROLE_PERMISSIONS,
+    permissionsForRole: async (role: string) => [...(V2_ROLE_PERMISSIONS[role] ?? [])],
+    permissionsForUser: async (u: { role: string; isOwner?: boolean }) =>
+      u.isOwner ? [...PERMISSION_KEYS] : [...(V2_ROLE_PERMISSIONS[u.role] ?? [])],
   };
 });
 

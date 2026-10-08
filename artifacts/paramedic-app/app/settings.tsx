@@ -7,15 +7,10 @@ function formatFullName(firstName?: string, lastName?: string): string {
   return `${formatName(firstName)} ${formatName(lastName)}`;
 }
 
-type ActivityFeedItem =
-  | ({ type: "mission" } & Mission)
-  | ({ type: "loa" } & LOARequest);
-
 import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import * as ImagePicker from "expo-image-picker";
 import Constants from "expo-constants";
 import { IMPRESSUM_URL, PRIVACY_URL, SCHOOL_NAME } from "@/constants/appConfig";
 import { router, useLocalSearchParams } from "expo-router";
@@ -23,13 +18,11 @@ import type { Href } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Image,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -39,11 +32,13 @@ import { appleCardStyle } from "@/components/AppleSurface";
 import { useRoles } from "@/hooks/useRoles";
 import { t } from "@/constants/i18n";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
-import type { AppLanguage, AppTheme, User, Mission, LOARequest } from "@/models";
+import type { AppLanguage, ThemePreference, User } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService, { type AuthIdentityInfo } from "@/services/ApiService";
+import { hasIncidentDraftsForUser } from "@/services/incidentDraftStore";
 import { enableWebPush, webPushState } from "@/services/WebPushService";
 import { has, useAppStore } from "@/store/useAppStore";
+import { HOME_ROUTE } from "@/constants/routes";
 
 function RoleBadgeLarge({ label, bg, text }: { label: string; bg: string; text: string }) {
   return (
@@ -59,16 +54,13 @@ export default function SettingsScreen() {
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
   const user = useAppStore((s) => s.user);
-  const avatarUriMap = useAppStore((s) => s.avatarUriMap);
-  const setTheme = useAppStore((s) => s.setTheme);
   const setDefaultTheme = useAppStore((s) => s.setDefaultTheme);
+  const themePreference = useAppStore((s) => s.themePreference);
   const setLanguage = useAppStore((s) => s.setLanguage);
-  const setAvatarUri = useAppStore((s) => s.setAvatarUri);
   const logout = useAppStore((s) => s.logout);
   const roles = useRoles();
-  const linkParams = useLocalSearchParams<{ link?: string }>();
+  const linkParams = useLocalSearchParams<{ link?: string; section?: string }>();
 
-  const avatarUri = user ? (avatarUriMap[user.id] ?? null) : null;
 
   const [pushState, setPushState] = useState<
     "unsupported" | "needs-install" | "denied" | "granted" | "default"
@@ -80,39 +72,9 @@ export default function SettingsScreen() {
   const [removingIdentity, setRemovingIdentity] = useState<string | null>(null);
   const [identityError, setIdentityError] = useState(false);
 
-  const [allUsers, setAllUsers] = useState<User[]>([]);
-  const [loadingUsers, setLoadingUsers] = useState(false);
-  const [showUsers, setShowUsers] = useState(false);
-  const canSeeAllUsers = has("users.read_all");
 
-  const [showActivityLog, setShowActivityLog] = useState(false);
-  const [activityLogData, setActivityLogData] = useState<ActivityFeedItem[]>([]);
-  const [loadingActivityLog, setLoadingActivityLog] = useState(false);
 
-  const [showSaniActivity, setShowSaniActivity] = useState(false);
-  const [saniActivityData, setSaniActivityData] = useState<(Mission & { assignedUser: User | null })[]>([]);
-  const [loadingSaniActivity, setLoadingSaniActivity] = useState(false);
-
-  const isAdmin = has("users.read_pending");
-  const canAssignRole = has("users.assign_role");
-  const canDeleteUsers = has("users.delete");
-  const canManageRoleCatalog = has("roles.manage");
-  const canCorrectProfile = has("users.correct_profile");
-  const canManageRoles = canAssignRole || canDeleteUsers || isAdmin || canManageRoleCatalog || canCorrectProfile;
-  const canExportData = has("reports.read_all") && has("reports.see_patient_info");
-  // Gleiche Berechtigung wie der Crypto-Verwaltungs-Screen (admin/crypto).
-  const canManageCrypto = has("reports.read_all") && has("reports.see_patient_info");
   const [showCryptoDetails, setShowCryptoDetails] = useState(false);
-  const [showAdmin, setShowAdmin] = useState(false);
-  const [pendingUsers, setPendingUsers] = useState<User[]>([]);
-  const [loadingPending, setLoadingPending] = useState(false);
-  const [pendingRoles, setPendingRoles] = useState<Record<string, string>>({});
-  const [adminProcessing, setAdminProcessing] = useState<string | null>(null);
-
-  const [correctingId, setCorrectingId] = useState<string | null>(null);
-  const [correctFirstName, setCorrectFirstName] = useState("");
-  const [correctLastName, setCorrectLastName] = useState("");
-  const [correctBusy, setCorrectBusy] = useState(false);
 
   useEffect(() => {
     webPushState().then(setPushState);
@@ -201,192 +163,15 @@ export default function SettingsScreen() {
     setPushState(result === "denied" ? "denied" : result === "granted" ? "granted" : pushState);
   }
 
-  useEffect(() => {
-    if (canSeeAllUsers && user) {
-      setLoadingUsers(true);
-      ApiService.getAllUsers()
-        .then((data) => {
-          setAllUsers(Array.isArray(data) ? data : []);
-        })
-        .catch((err) => console.error("Failed to load all users:", err))
-        .finally(() => setLoadingUsers(false));
-    }
-  }, [canSeeAllUsers, user]);
-
-  useEffect(() => {
-    if (showActivityLog && user) {
-      setLoadingActivityLog(true);
-      Promise.allSettled([
-        ApiService.getMissions(),
-        ApiService.getLOARequests(),
-      ])
-        .then(([missionsResult, loaResult]) => {
-          const missions = missionsResult.status === "fulfilled" ? missionsResult.value : [];
-          const loaRequests = loaResult.status === "fulfilled" ? loaResult.value : [];
-          if (missionsResult.status === "rejected") console.error("Failed to load missions:", missionsResult.reason);
-          if (loaResult.status === "rejected") console.error("Failed to load LOA requests:", loaResult.reason);
-          const activities: ActivityFeedItem[] = [
-            ...(Array.isArray(missions) ? missions.map((m) => ({ type: "mission" as const, ...m })) : []),
-            ...(Array.isArray(loaRequests) ? loaRequests.map((l) => ({ type: "loa" as const, ...l })) : []),
-          ].sort((a, b) => {
-            const dateA = new Date(a.type === "mission" ? a.requestedAt : a.createdAt).getTime();
-            const dateB = new Date(b.type === "mission" ? b.requestedAt : b.createdAt).getTime();
-            return dateB - dateA;
-          }).slice(0, 20);
-          setActivityLogData(activities);
-        })
-        .finally(() => setLoadingActivityLog(false));
-    }
-  }, [showActivityLog, user]);
-
-  useEffect(() => {
-    if (showSaniActivity && user) {
-      setLoadingSaniActivity(true);
-      Promise.all([
-        ApiService.getMissions(),
-        ApiService.getAllUsers(),
-      ])
-        .then(([missions, users]) => {
-          const completedMissions = Array.isArray(missions) ? missions.filter((m) => m.status === "completed" || m.status === "accepted") : [];
-          const userMap = new Map((Array.isArray(users) ? users : []).map((u) => [u.id, u]));
-          const activities: (Mission & { assignedUser: User | null })[] = completedMissions.map((m) => {
-            const assigned = m.assignedParamedicId ? userMap.get(m.assignedParamedicId) ?? null : null;
-            return { ...m, assignedUser: assigned };
-          }).slice(0, 20);
-          setSaniActivityData(activities);
-        })
-        .catch((err) => console.error("Failed to load sani activity:", err))
-        .finally(() => setLoadingSaniActivity(false));
-    }
-  }, [showSaniActivity, user]);
-
-  useEffect(() => {
-    if (isAdmin && user) {
-      setLoadingPending(true);
-      ApiService.getPendingUsers()
-        .then((data) => {
-          const list = Array.isArray(data) ? data : [];
-          setPendingUsers(list);
-          const defaults: Record<string, string> = {};
-          list.forEach((u) => { defaults[u.id] = "sanitaeter"; });
-          setPendingRoles(defaults);
-        })
-        .catch((err) => console.error("Failed to load pending users:", err))
-        .finally(() => setLoadingPending(false));
-    }
-  }, [isAdmin, user?.id]);
-
-  async function handleApproveUser(userId: string) {
-    const role = pendingRoles[userId] ?? "sanitaeter";
-    setAdminProcessing(userId);
-    try {
-      const updated = await ApiService.approveUser(userId, role);
-      setPendingUsers((prev) => prev.filter((u) => u.id !== userId));
-      setAllUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, ...updated } : u)));
-      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
-    } catch (err) {
-      notify(t("common.error", lang), err instanceof Error ? err.message : t("settings.approveFailed", lang));
-    } finally {
-      setAdminProcessing(null);
-    }
-  }
-
-  async function handleChangeRole(userId: string, role: string) {
-    try {
-      const updated = await ApiService.updateUserRole(userId, role);
-      setAllUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, ...updated } : u)));
-      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
-    } catch (err) {
-      notify(t("common.error", lang), err instanceof Error ? err.message : t("settings.roleChangeFailed", lang));
-    }
-  }
-
-  async function handleDeleteUser(userId: string, name: string) {
-    const confirmed = await confirmAction({
-      title: t("settings.deleteUserTitle", lang),
-      message: t("settings.deleteUserConfirm", lang).replace("{name}", name),
-      confirmLabel: t("common.delete", lang),
-      cancelLabel: t("common.cancel", lang),
-      destructive: true,
-    });
-    if (!confirmed) return;
-    try {
-      await ApiService.deleteUser(userId);
-      setAllUsers((prev) => prev.filter((u) => u.id !== userId));
-      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); } catch {}
-    } catch (err) {
-      await notify(t("common.error", lang), err instanceof Error ? err.message : t("common.error", lang));
-    }
-  }
-
-  function startCorrect(u: User) {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setCorrectingId(u.id);
-    setCorrectFirstName(u.firstName);
-    setCorrectLastName(u.lastName);
-  }
-
-  async function handleCorrect(u: User) {
-    const firstName = correctFirstName.trim();
-    const lastName = correctLastName.trim();
-    if (!firstName || !lastName) return;
-    const nameChanged = firstName !== u.firstName || lastName !== u.lastName;
-    if (!nameChanged) {
-      setCorrectingId(null);
-      return;
-    }
-    const lines = [];
-    if (nameChanged) {
-      lines.push(
-        t("settings.correctNameConfirm", lang)
-          .replace("{name}", formatFullName(u.firstName, u.lastName))
-          .replace("{firstName}", firstName)
-          .replace("{lastName}", lastName),
-      );
-    }
-    const confirmed = await confirmAction({
-      title: t("settings.correctProfileTitle", lang),
-      message: lines.join("\n"),
-      confirmLabel: t("common.save", lang),
-      cancelLabel: t("common.cancel", lang),
-    });
-    if (!confirmed) return;
-    setCorrectBusy(true);
-    try {
-      const updated = await ApiService.correctUserProfile(u.id, firstName, lastName);
-      setAllUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, ...updated } : x)));
-      setCorrectingId(null);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (err) {
-      await notify(t("common.error", lang), err instanceof Error ? err.message : t("settings.correctProfileFailed", lang));
-    } finally {
-      setCorrectBusy(false);
-    }
-  }
-
-  async function handlePickImage() {
-    if (!user) return;
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      notify(t("settings.photoPermissionTitle", lang), t("settings.photoPermissionMessage", lang));
-      return;
-    }
-     const result = await ImagePicker.launchImageLibraryAsync({
-       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-       allowsEditing: true,
-       aspect: [1, 1],
-       quality: 0.8,
-     });
-     if (!result.canceled && result.assets && result.assets.length > 0) {
-       setAvatarUri(user.id, result.assets[0].uri);
-       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-     }
-  }
 
   async function handleLogout() {
+    // Lokale Berichtsentwuerfe sind mit dem KEK verschluesselt und gehen beim
+    // Abmelden verloren. Ein Erste-Hilfe-Fall darf nicht unbemerkt seine
+    // einzige Dokumentation verlieren (D1), deshalb wird vorher gewarnt.
+    const unsaved = user?.id ? await hasIncidentDraftsForUser(user.id).catch(() => false) : false;
     const confirmed = await confirmAction({
       title: t("settings.logout", lang),
-      message: t("settings.logoutConfirm", lang),
+      message: t(unsaved ? "settings.logoutUnsavedReports" : "settings.logoutConfirm", lang),
       confirmLabel: t("settings.logout", lang),
       cancelLabel: t("common.cancel", lang),
       destructive: true,
@@ -429,21 +214,11 @@ export default function SettingsScreen() {
     }
   }
 
-  const baseThemes: { key: AppTheme; label: string; color: string; border: string }[] = [
+  const themes: { key: ThemePreference; label: string; color: string; border: string }[] = [
+    { key: "system", label: t("settings.themeSystem", lang), color: "#9CA3AF", border: "#D1D5DB" },
     { key: "light", label: t("settings.themeLight", lang), color: "#F9FAFB", border: "#E5E7EB" },
     { key: "dark", label: t("settings.themeDark", lang), color: "#1A1A1A", border: "#374151" },
-    { key: "red", label: t("settings.themeRed", lang), color: "#EF4444", border: "#FECACA" },
   ];
-
-  const exclusiveThemes: { key: AppTheme; label: string; color: string; border: string }[] = [
-    { key: "teal", label: t("settings.themeTeal", lang), color: "#0D9488", border: "#99F6E4" },
-    { key: "crimson", label: t("settings.themeCrimson", lang), color: "#E8001C", border: "#3D0000" },
-    { key: "midnight", label: t("settings.themeMidnight", lang), color: "#0A1628", border: "#1A3055" },
-    { key: "sunset", label: t("settings.themeSunset", lang), color: "#F97316", border: "#FDDBA6" },
-    { key: "amethyst", label: t("settings.themeAmethyst", lang), color: "#8B5CF6", border: "#D8B4FE" },
-  ];
-
-  const themes = [...baseThemes, ...exclusiveThemes];
 
   const langs: { key: AppLanguage; label: string; flag: string }[] = [
     { key: "de", label: "Deutsch", flag: "🇩🇪" },
@@ -458,7 +233,7 @@ export default function SettingsScreen() {
   // Startseite statt ins Leere.
   const handleBack = () => {
     if (router.canGoBack()) router.back();
-    else router.replace("/(tabs)/news");
+    else router.replace(HOME_ROUTE);
   };
 
   return (
@@ -487,20 +262,11 @@ export default function SettingsScreen() {
       </View>
 
       <View style={[styles.profileCard, appleCardStyle(theme)]}>
-        <Pressable onPress={handlePickImage} style={styles.avatarWrap}>
-          {avatarUri ? (
-            <Image source={{ uri: avatarUri }} style={styles.avatar} />
-          ) : (
-            <View style={[styles.avatarPlaceholder, { backgroundColor: theme.tintLight }]}>
-              <Text style={[styles.avatarInitials, { color: theme.tint }]}>
-                {user ? `${formatName(user.firstName)[0]}${formatName(user.lastName)[0]}` : "??"}
-              </Text>
-            </View>
-          )}
-          <View style={[styles.avatarEdit, { backgroundColor: theme.tint }]}>
-            <Feather name="camera" size={12} color="#fff" />
-          </View>
-        </Pressable>
+        <View style={[styles.avatarPlaceholder, { backgroundColor: theme.tintLight }]} accessibilityElementsHidden>
+          <Text style={[styles.avatarInitials, { color: theme.tint }]}>
+            {user ? `${formatName(user.firstName)[0]}${formatName(user.lastName)[0]}` : "??"}
+          </Text>
+        </View>
 
         <View style={styles.profileInfo}>
           <Text style={[styles.profileName, { color: theme.text }]}>
@@ -628,46 +394,6 @@ export default function SettingsScreen() {
       </View>
 
       <View style={[styles.section, appleCardStyle(theme)]}>
-        <Pressable onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          setShowActivityLog(!showActivityLog);
-        }} style={styles.sectionHeaderRow}>
-          <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
-            {t("settings.activityLog", lang)}
-          </Text>
-          <Ionicons name={showActivityLog ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
-        </Pressable>
-        {showActivityLog && (
-          loadingActivityLog ? (
-            <ActivityIndicator color={theme.tint} />
-          ) : activityLogData.length === 0 ? (
-            <Text style={[styles.emptyText, { color: theme.textTertiary }]}>{t("activityLog.noActivity", lang)}</Text>
-          ) : (
-            activityLogData.map((item, index) => (
-              <View key={item.id || index} style={[styles.activityRow, { borderTopColor: theme.cardBorder }]}>
-                <View style={[styles.activityIcon, { backgroundColor: item.type === "mission" ? withAlpha("#DC2626", 0.14) : withAlpha("#2563EB", 0.14) }]}>
-                  <Ionicons name={item.type === "mission" ? "medical" : "calendar-outline"} size={14} color={item.type === "mission" ? "#DC2626" : "#2563EB"} />
-                </View>
-                <View style={styles.activityInfo}>
-                  <Text style={[styles.activityTitle, { color: theme.text }]} numberOfLines={1}>
-                    {item.type === "mission" ? item.title : item.reason}
-                  </Text>
-                  <Text style={[styles.activityDate, { color: theme.textTertiary }]}>
-                    {item.type === "mission" ? new Date(item.requestedAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB") : `${new Date(item.fromDate).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB")} - ${new Date(item.toDate).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB")}`}
-                  </Text>
-                </View>
-                <View style={[styles.statusBadge, { backgroundColor: withAlpha(item.type === "mission" ? (item.status === "completed" ? "#16A34A" : "#D97706") : (item.status === "approved" ? "#16A34A" : "#D97706"), 0.14) }]}>
-                  <Text style={[styles.statusText, { color: item.type === "mission" ? (item.status === "completed" ? (istDunklesThema(theme.background) ? "#4ADE80" : "#16A34A") : (istDunklesThema(theme.background) ? "#FBBF24" : "#D97706")) : (item.status === "approved" ? (istDunklesThema(theme.background) ? "#4ADE80" : "#16A34A") : (istDunklesThema(theme.background) ? "#FBBF24" : "#D97706")) }]}>
-                    {item.type === "mission" ? (item.status === "completed" ? t("missions.completed", lang) : item.status === "accepted" ? t("missions.accepted", lang) : t("missions.pending", lang)) : (item.status === "approved" ? t("loa.approved", lang) : item.status === "rejected" ? t("loa.rejected", lang) : t("loa.pending", lang))}
-                  </Text>
-                </View>
-              </View>
-            ))
-          )
-        )}
-      </View>
-
-      <View style={[styles.section, appleCardStyle(theme)]}>
         <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
           {t("settings.language", lang)}
         </Text>
@@ -707,15 +433,15 @@ export default function SettingsScreen() {
             style={[
               styles.themeBtn,
               {
-                borderColor: themeKey === th.key ? theme.tint : theme.cardBorder,
-                backgroundColor: themeKey === th.key ? theme.tintLight : "transparent",
-                borderWidth: themeKey === th.key ? 2 : 1,
+                borderColor: themePreference === th.key ? theme.tint : theme.cardBorder,
+                backgroundColor: themePreference === th.key ? theme.tintLight : "transparent",
+                borderWidth: themePreference === th.key ? 2 : 1,
               },
             ]}
           >
             <View style={[styles.themePreview, { backgroundColor: th.color, borderColor: th.border }]} />
             <Text style={[styles.themeLabel, { color: theme.text }]}>{th.label}</Text>
-            {themeKey === th.key && (
+            {themePreference === th.key && (
               <Ionicons name="checkmark-circle" size={18} color={theme.tint} />
             )}
           </Pressable>
@@ -758,365 +484,6 @@ export default function SettingsScreen() {
               <Ionicons name="notifications-outline" size={16} color="#fff" />
               <Text style={styles.approveBtnText}>{t("settings.notificationsEnable", lang)}</Text>
             </Pressable>
-          )}
-        </View>
-      )}
-
-      {canSeeAllUsers && (
-        <View style={[styles.section, appleCardStyle(theme)]}>
-          <Pressable onPress={() => setShowUsers(!showUsers)} style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
-              {t("settings.allUsers", lang)}
-            </Text>
-            <View style={styles.rowRight}>
-              <View style={[styles.countBadge, { backgroundColor: theme.tintLight }]}>
-                <Text style={[styles.countText, { color: theme.tint }]}>{allUsers.length}</Text>
-              </View>
-              <Ionicons name={showUsers ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
-            </View>
-          </Pressable>
-          {showUsers && (
-            loadingUsers ? (
-              <ActivityIndicator color={theme.tint} />
-            ) : (
-              allUsers.map((u) => {
-                const cfg = roles.colors(u.role);
-                return (
-                  <View key={u.id} style={[styles.userRow, { borderTopColor: theme.cardBorder }]}>
-                    <View style={[styles.userAvatar, { backgroundColor: cfg.bg }]}>
-                      <Text style={[styles.userAvatarText, { color: cfg.text }]}>
-                        {formatName(u.firstName || "")[0]}{formatName(u.lastName || "")[0]}
-                      </Text>
-                    </View>
-                    <View style={styles.userInfo}>
-                      <Text style={[styles.userName, { color: theme.text }]}>
-                        {formatFullName(u.firstName, u.lastName)}
-                      </Text>
-                      <Text style={[styles.userEmail, { color: theme.textTertiary }]}>{u.email}</Text>
-                    </View>
-                    <View style={[styles.smallRoleBadge, { backgroundColor: cfg.bg }]}>
-                      <Text style={[styles.smallRoleText, { color: cfg.text }]}>{roles.displayName(u.role, lang)}</Text>
-                    </View>
-                  </View>
-                );
-              })
-            )
-          )}
-        </View>
-      )}
-
-      {canSeeAllUsers && (
-        <View style={[styles.section, appleCardStyle(theme)]}>
-          <Pressable onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setShowSaniActivity(!showSaniActivity);
-          }} style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
-              {t("settings.saniActivity", lang)}
-            </Text>
-            <Ionicons name={showSaniActivity ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
-          </Pressable>
-          {showSaniActivity && (
-            loadingSaniActivity ? (
-              <ActivityIndicator color={theme.tint} />
-            ) : saniActivityData.length === 0 ? (
-              <Text style={[styles.emptyText, { color: theme.textTertiary }]}>{t("settings.noSaniActivities", lang)}</Text>
-            ) : (
-              saniActivityData.map((item, index) => (
-                <View key={item.id || index} style={[styles.saniActivityRow, { borderTopColor: theme.cardBorder }]}>
-                  <View style={[styles.saniAvatar, { backgroundColor: item.assignedUser ? withAlpha("#16A34A", 0.14) : theme.backgroundTertiary }]}>
-                    <Text style={[styles.saniAvatarText, { color: item.assignedUser ? "#16A34A" : theme.textTertiary }]}>
-                      {item.assignedUser ? `${formatName(item.assignedUser.firstName || "")[0]}${formatName(item.assignedUser.lastName || "")[0]}` : "?"}
-                    </Text>
-                  </View>
-                  <View style={styles.saniInfo}>
-                    <Text style={[styles.saniName, { color: theme.text }]}>
-                      {item.assignedUser ? formatFullName(item.assignedUser.firstName, item.assignedUser.lastName) : t("missions.unassigned", lang)}
-                    </Text>
-                    <Text style={[styles.saniMission, { color: theme.textTertiary }]} numberOfLines={1}>
-                      {item.title}
-                    </Text>
-                  </View>
-                  <Text style={[styles.saniTime, { color: theme.textTertiary }]}>
-                    {item.scheduledFor ? new Date(item.scheduledFor).toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "--:--"}
-                  </Text>
-                </View>
-              ))
-            )
-          )}
-        </View>
-      )}
-
-      {canManageRoles && (
-        <View style={[styles.section, appleCardStyle(theme)]}>
-          {/* ── Section Header (collapsible) ── */}
-          {canManageRoleCatalog && (
-            <Pressable
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push("/admin/roles");
-              }}
-              style={styles.sectionHeaderRow}
-            >
-              <View style={styles.adminHeaderLeft}>
-                <Ionicons name="key-outline" size={13} color={theme.textTertiary} />
-                <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>Rollen</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={theme.textTertiary} />
-            </Pressable>
-          )}
-
-          {canExportData && (
-            <Pressable
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push("/admin/exports");
-              }}
-              style={styles.sectionHeaderRow}
-            >
-              <View style={styles.adminHeaderLeft}>
-                <Ionicons name="archive-outline" size={13} color={theme.textTertiary} />
-                <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("settings.dataExport", lang)}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={theme.textTertiary} />
-            </Pressable>
-          )}
-
-          <Pressable
-            onPress={() => {
-              setShowAdmin((v) => !v);
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            }}
-            style={styles.sectionHeaderRow}
-          >
-            <View style={styles.adminHeaderLeft}>
-              <Ionicons name="shield-checkmark-outline" size={13} color={theme.textTertiary} />
-              <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("settings.userManagement", lang)}</Text>
-            </View>
-            <View style={styles.rowRight}>
-              {pendingUsers.length > 0 && (
-                <View style={styles.pendingCountBadge}>
-                  <Text style={styles.pendingCountText}>{pendingUsers.length}</Text>
-                </View>
-              )}
-              <Ionicons name={showAdmin ? "chevron-up" : "chevron-down"} size={16} color={theme.textTertiary} />
-            </View>
-          </Pressable>
-
-          {showAdmin && (
-            <>
-              {/* ── Pending Approvals (admin/owner only) ── */}
-              {isAdmin && (
-              <><View style={[styles.adminSubHeader, { borderTopColor: theme.cardBorder }]}>
-                <Text style={[styles.adminSubtitle, { color: theme.text }]}>{t("settings.pendingApprovals", lang)}</Text>
-                {!loadingPending && pendingUsers.length > 0 && (
-                  <View style={styles.amberCountBadge}>
-                    <Text style={styles.amberCountText}>{pendingUsers.length}</Text>
-                  </View>
-                )}
-              </View>
-
-              {loadingPending ? (
-                <View style={styles.adminLoadingRow}>
-                  <ActivityIndicator color={theme.tint} size="small" />
-                  <Text style={[styles.adminLoadingText, { color: theme.textTertiary }]}>{t("settings.loadingRequests", lang)}</Text>
-                </View>
-              ) : pendingUsers.length === 0 ? (
-                <View style={styles.adminEmptyRow}>
-                  <View style={styles.adminEmptyIcon}>
-                    <Ionicons name="checkmark-circle-outline" size={20} color="#16A34A" />
-                  </View>
-                  <Text style={[styles.emptyText, { color: theme.textTertiary }]}>{t("settings.allAccountsApproved", lang)}</Text>
-                </View>
-              ) : (
-                pendingUsers.map((u) => {
-                  const pendingRoleBtns = roles.roles;
-                  const selectedRole = pendingRoles[u.id] ?? "sanitaeter";
-                  const isProcessing = adminProcessing === u.id;
-                  return (
-                    <View key={u.id} style={[styles.pendingCard, { borderColor: "#F59E0B", backgroundColor: theme.backgroundTertiary }]}>
-                      <View style={styles.adminCardHeader}>
-                        <View style={[styles.userAvatar, { backgroundColor: withAlpha("#F59E0B", 0.16) }]}>
-                          <Text style={[styles.userAvatarText, { color: istDunklesThema(theme.background) ? "#FBBF24" : "#B45309" }]}>
-                            {formatName(u.firstName || "")[0]}{formatName(u.lastName || "")[0]}
-                          </Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.userName, { color: theme.text }]}>{formatFullName(u.firstName, u.lastName)}</Text>
-                          <Text style={[styles.userEmail, { color: theme.textTertiary }]}>{u.iservUsername ?? u.email}</Text>
-                        </View>
-                        <View style={styles.pendingStatusPill}>
-                          <Text style={[styles.pendingStatusText, { color: istDunklesThema(theme.background) ? "#FBBF24" : "#B45309" }]}>{t("settings.pending", lang)}</Text>
-                        </View>
-                      </View>
-                      <View style={styles.rolePicker}>
-                        {pendingRoleBtns.map((r) => {
-                          const selected = selectedRole === r.key;
-                          return (
-                            <Pressable
-                              key={r.key}
-                              onPress={() => {
-                                setPendingRoles((prev) => ({ ...prev, [u.id]: r.key }));
-                                Haptics.selectionAsync();
-                              }}
-                              style={({ pressed }) => [
-                                styles.roleChip,
-                                {
-                                  backgroundColor: selected ? theme.tint : theme.backgroundTertiary,
-                                  borderColor: selected ? theme.tint : theme.cardBorder,
-                                  opacity: pressed ? 0.7 : 1,
-                                },
-                              ]}
-                            >
-                              <Text style={[styles.roleChipText, { color: selected ? "#fff" : theme.textSecondary }]}>{roles.displayName(r.key, lang)}</Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                      <Pressable
-                        onPress={() => handleApproveUser(u.id)}
-                        disabled={isProcessing}
-                        style={({ pressed }) => [
-                          styles.approveBtn,
-                          { backgroundColor: "#16A34A", opacity: isProcessing || pressed ? 0.7 : 1 },
-                        ]}
-                      >
-                        {isProcessing ? (
-                          <ActivityIndicator color="#fff" size="small" />
-                        ) : (
-                          <>
-                            <Ionicons name="checkmark-circle-outline" size={16} color="#fff" />
-                            <Text style={styles.approveBtnText}>{t("settings.approve", lang)}</Text>
-                          </>
-                        )}
-                      </Pressable>
-                    </View>
-                  );
-                })
-              )}
-
-              </>)}
-              {/* ── Role Management ── */}
-              <View style={[styles.adminSubHeader, { borderTopColor: theme.cardBorder, marginTop: 4 }]}>
-                <Text style={[styles.adminSubtitle, { color: theme.text }]}>{t("settings.manageRoles", lang)}</Text>
-              </View>
-
-              {loadingUsers ? (
-                <View style={styles.adminLoadingRow}>
-                  <ActivityIndicator color={theme.tint} size="small" />
-                  <Text style={[styles.adminLoadingText, { color: theme.textTertiary }]}>{t("settings.loadingUsers", lang)}</Text>
-                </View>
-              ) : (
-                allUsers.map((u) => {
-                  const cfg = roles.colors(u.role);
-                  const isCurrentUser = u.id === user?.id;
-                  const roleManageBtns = roles.roles;
-                  const canEditRole = !isCurrentUser && canAssignRole;
-                  const canRemove = !isCurrentUser && canDeleteUsers;
-                  return (
-                    <View key={u.id} style={[styles.adminCard, { borderColor: theme.cardBorder }]}>
-                      <View style={styles.adminCardHeader}>
-                        <View style={[styles.userAvatar, { backgroundColor: cfg.bg }]}>
-                          <Text style={[styles.userAvatarText, { color: cfg.text }]}>
-                            {formatName(u.firstName || "")[0]}{formatName(u.lastName || "")[0]}
-                          </Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.userName, { color: theme.text }]}>{formatFullName(u.firstName, u.lastName)}</Text>
-                          <View style={[styles.smallRoleBadge, { backgroundColor: cfg.bg, alignSelf: "flex-start", marginTop: 2 }]}>
-                            <Text style={[styles.smallRoleText, { color: cfg.text }]}>{roles.displayName(u.role, lang)}</Text>
-                          </View>
-                        </View>
-                        <View style={styles.rowRight}>
-                          {canCorrectProfile && !isCurrentUser && (
-                            <Pressable
-                              onPress={() => startCorrect(u)}
-                              style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
-                            >
-                              <Ionicons name="pencil-outline" size={16} color={theme.textSecondary} />
-                            </Pressable>
-                          )}
-                          {canRemove ? (
-                            <Pressable
-                              onPress={() => handleDeleteUser(u.id, formatFullName(u.firstName, u.lastName))}
-                              style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
-                            >
-                              <Ionicons name="trash-outline" size={16} color={theme.danger} />
-                            </Pressable>
-                          ) : (
-                            <View style={[styles.selfTag, { backgroundColor: theme.backgroundTertiary }]}>
-                              <Text style={[styles.selfTagText, { color: theme.textTertiary }]}>{isCurrentUser ? t("common.you", lang) : ""}</Text>
-                            </View>
-                          )}
-                        </View>
-                      </View>
-                      {correctingId === u.id && (
-                        <View style={[styles.correctBox, { borderTopColor: theme.cardBorder }]}>
-                          <View style={styles.correctField}>
-                            <Text style={[styles.correctLabel, { color: theme.textSecondary }]}>{t("common.firstName", lang)}</Text>
-                            <TextInput
-                              value={correctFirstName}
-                              onChangeText={setCorrectFirstName}
-                              placeholder={t("common.firstName", lang)}
-                              placeholderTextColor={theme.textTertiary}
-                              style={[styles.correctInput, { backgroundColor: theme.backgroundTertiary, color: theme.text }]}
-                            />
-                          </View>
-                          <View style={styles.correctField}>
-                            <Text style={[styles.correctLabel, { color: theme.textSecondary }]}>{t("common.lastName", lang)}</Text>
-                            <TextInput
-                              value={correctLastName}
-                              onChangeText={setCorrectLastName}
-                              placeholder={t("common.lastName", lang)}
-                              placeholderTextColor={theme.textTertiary}
-                              style={[styles.correctInput, { backgroundColor: theme.backgroundTertiary, color: theme.text }]}
-                            />
-                          </View>
-                          <Text style={[styles.correctHint, { color: theme.textTertiary }]}>
-                            {t("settings.correctHint", lang)}
-                          </Text>
-                          <View style={styles.editActions}>
-                            <Pressable onPress={() => setCorrectingId(null)} style={[styles.secondaryBtn, { borderColor: theme.cardBorder }]}>
-                              <Text style={[styles.secondaryBtnText, { color: theme.textSecondary }]}>{t("common.cancel", lang)}</Text>
-                            </Pressable>
-                            <Pressable
-                              onPress={() => handleCorrect(u)}
-                              disabled={correctBusy || !correctFirstName.trim() || !correctLastName.trim()}
-                              style={[styles.primaryBtn, { backgroundColor: theme.tint, opacity: correctBusy || !correctFirstName.trim() || !correctLastName.trim() ? 0.5 : 1 }]}
-                            >
-                              {correctBusy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.primaryBtnText}>{t("common.save", lang)}</Text>}
-                            </Pressable>
-                          </View>
-                        </View>
-                      )}
-                      {canEditRole && (
-                        <View style={styles.rolePicker}>
-                          {roleManageBtns.map((r) => {
-                            const selected = u.role === r.key;
-                            return (
-                              <Pressable
-                                key={r.key}
-                                onPress={() => handleChangeRole(u.id, r.key)}
-                                style={({ pressed }) => [
-                                  styles.roleChip,
-                                  {
-                                    backgroundColor: selected ? theme.tint : theme.backgroundTertiary,
-                                    borderColor: selected ? theme.tint : theme.cardBorder,
-                                    opacity: pressed ? 0.7 : 1,
-                                  },
-                                ]}
-                              >
-                                <Text style={[styles.roleChipText, { color: selected ? "#fff" : theme.textSecondary }]}>{roles.displayName(r.key, lang)}</Text>
-                              </Pressable>
-                            );
-                          })}
-                        </View>
-                      )}
-                    </View>
-                  );
-                })
-              )}
-            </>
           )}
         </View>
       )}
@@ -1176,16 +543,6 @@ export default function SettingsScreen() {
           <Text style={[styles.cryptoDetails, { color: theme.textTertiary }]}>{t("crypto.settingsDetails", lang)}</Text>
         )}
 
-        {canManageCrypto && (
-          <Pressable
-            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push("/admin/crypto"); }}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.cryptoManageBtn, { borderColor: theme.tint, opacity: pressed ? 0.7 : 1 }]}
-          >
-            <Ionicons name="key-outline" size={16} color={theme.tint} />
-            <Text style={[styles.cryptoManageBtnText, { color: theme.tint }]}>{t("crypto.settingsManage", lang)}</Text>
-          </Pressable>
-        )}
       </View>
 
       <View style={[styles.privacySection, appleCardStyle(theme)]}>
@@ -1276,11 +633,8 @@ const styles = StyleSheet.create({
   },
   cryptoManageBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   profileCard: { padding: 16, flexDirection: "row", alignItems: "flex-start", gap: 16 },
-  avatarWrap: { position: "relative" },
-  avatar: { width: 72, height: 72, borderRadius: 20 },
   avatarPlaceholder: { width: 72, height: 72, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   avatarInitials: { fontSize: 22, fontFamily: "Inter_700Bold" },
-  avatarEdit: { position: "absolute", bottom: -2, right: -2, width: 24, height: 24, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   profileInfo: { flex: 1, gap: 4 },
   profileName: { fontSize: 18, fontFamily: "Inter_700Bold" },
   profileEmail: { fontSize: 13, fontFamily: "Inter_400Regular" },

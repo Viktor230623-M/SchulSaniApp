@@ -111,7 +111,7 @@ export default function CryptoScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + topPad }]}>
-        <Pressable onPress={() => router.back()} hitSlop={8} style={styles.backBtn}>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t("common.back", lang)} hitSlop={8} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={26} color={theme.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: theme.text }]}>{t("crypto.title", lang)}</Text>

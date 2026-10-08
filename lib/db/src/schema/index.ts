@@ -1,4 +1,4 @@
-import { pgTable, pgEnum, index, unique, uniqueIndex, text, timestamp, json, boolean, integer, primaryKey, uuid } from "drizzle-orm/pg-core";
+import { pgTable, pgEnum, index, unique, uniqueIndex, check, text, timestamp, json, boolean, integer, primaryKey, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 
@@ -22,14 +22,6 @@ export const privacyRequestStatusEnum = pgEnum("privacy_request_status", [
 export const notificationTypeEnum = pgEnum("notification_type", [
   "mission_assigned", "mission_cancelled", "status_changed", "news", "loa_update",
   "reminder", "high_priority_alert", "mission_completed", "mission_created",
-]);
-// "cto" und "student_paramedic" sind entfallen. Beide trugen keine Zeile mehr:
-// "cto" war laengst durch "owner" ersetzt, "student_paramedic" hatte dieselben
-// Berechtigungen und denselben Anzeigenamen wie "sanitaeter" und war damit ein
-// Duplikat.
-export const userRoleEnum = pgEnum("user_role", [
-  "sanitaeter", "sanitaeter_leitung", "sanitaeter_leitung_admin",
-  "teacher", "admin", "owner",
 ]);
 
 // Schulen im Cloud-Betrieb (Mehrmandantenfaehigkeit).
@@ -72,7 +64,12 @@ export const usersTable = pgTable("users", {
   emailVerifiedAt: timestamp("email_verified_at"),
   username: text("username"),
   phone: text("phone").default(""),
-  role: userRoleEnum("role").default("sanitaeter").notNull(),
+  // Schluessel einer Rolle der eigenen Schule (roles.key). Bewusst kein
+  // Aufzaehlungstyp mehr: Schulen legen eigene Rollen an.
+  role: text("role").default("sanitaeter").notNull(),
+  // Eigentum an der Schule, unabhaengig von der Rolle. Eigentuemer halten
+  // jedes Recht; nur sie aendern Eigentuemer-Konten (lib/roleAssignment).
+  isOwner: boolean("is_owner").default(false).notNull(),
   schoolId: text("school_id"),
   // Der Server sieht nie das Passwort: Der Client leitet daraus lokal zwei
   // unabhaengige Argon2id-Keys ab. password_hash speichert nur noch den Hash
@@ -177,11 +174,23 @@ export const missionsTable = pgTable("missions", {
   requestedAt: timestamp("requested_at").defaultNow().notNull(),
   requestedBy: text("requested_by"),
   scheduledFor: timestamp("scheduled_for").defaultNow().notNull(),
+  // Altspalten (Entscheidung D2): werden nicht mehr beschrieben, bleiben bis zur
+  // geprueften Uebernahme in verschluesselte Berichte lesbar.
   patientInfo: text("patient_info"),
   assignedParamedicId: text("assigned_paramedic_id"),
   notes: text("notes"),
   translationsJson: text("translations_json"),
-});
+  acceptedAt: timestamp("accepted_at"),
+  arrivedAt: timestamp("arrived_at"),
+  completedAt: timestamp("completed_at"),
+  completedBy: text("completed_by"),
+  // null bis zum Abschluss (und bei Alt-Einsaetzen ohne Angabe).
+  documentationRequired: boolean("documentation_required"),
+  closeReason: text("close_reason"), // no_help_needed | false_alarm
+}, (t) => [
+  index("missions_school_requested_idx").on(t.schoolId, t.requestedAt),
+  check("missions_close_reason_check", sql`${t.closeReason} IS NULL OR (${t.closeReason} IN ('no_help_needed', 'false_alarm') AND ${t.documentationRequired} = false)`),
+]);
 
 // Notifications table
 export const notificationsTable = pgTable("notifications", {
@@ -350,7 +359,30 @@ export const incidentReportsTable = pgTable("incident_reports", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   submittedAt: timestamp("submitted_at"),
-});
+  // Dokumentiert ein tatsaechliches Erste-Hilfe-Ereignis (Entscheidung D1):
+  // geschuetzter Datensatz, den die 30-Tage-Regel fuer Entwuerfe nie trifft.
+  // Wird nur von false auf true gesetzt.
+  documentationRequired: boolean("documentation_required").default(false).notNull(),
+  documentationRequiredAt: timestamp("documentation_required_at"),
+  archivedAt: timestamp("archived_at"),
+  archivedBy: text("archived_by"),
+}, (t) => [
+  index("incident_reports_mission_idx").on(t.missionId),
+  check("incident_reports_archive_check", sql`${t.archivedAt} IS NULL OR ${t.status} = 'submitted'`),
+  check("incident_reports_record_check", sql`${t.status} <> 'submitted' OR ${t.documentationRequired}`),
+]);
+
+// Verworfene geschuetzte Entwuerfe: wer, wann, warum -- nie Inhalte.
+// Aufbewahrung 12 Monate, wie role_change_log.
+export const reportDiscardLogTable = pgTable("report_discard_log", {
+  id: uuid("id").primaryKey(),
+  schoolId: text("school_id").notNull(),
+  reportId: text("report_id").notNull(),
+  missionId: text("mission_id"),
+  actorId: text("actor_id").notNull(),
+  reason: text("reason").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [index("report_discard_log_created_idx").on(t.createdAt)]);
 
 // Nachtraege zu einem Einsatzprotokoll. Eigene, unveraenderliche Zeilen: ein
 // eingereichtes Protokoll behaelt sein Chiffrat Byte fuer Byte, ein Nachtrag
@@ -562,6 +594,9 @@ export const schoolSettingsTable = pgTable("school_settings", {
   // faellig wird der naechste, sobald die Frist seit diesem Zeitpunkt
   // abgelaufen ist.
   lastExportAt: timestamp("last_export_at"),
+  // Vitalwerte, die der Bericht anbietet (Schluessel aus @workspace/domain VITAL_KEYS).
+  reportVitals: text("report_vitals").array().notNull()
+    .default(sql`ARRAY['pulse', 'respRate', 'spo2', 'bloodPressure', 'temperature']::text[]`),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -584,7 +619,6 @@ export const schoolExportsTable = pgTable("school_exports", {
 ]);
 
 // Export types
-export type UserRole = (typeof userRoleEnum.enumValues)[number];
 export type User = typeof usersTable.$inferSelect;
 export type NewUser = typeof usersTable.$inferInsert;
 export type UserIdentity = typeof userIdentitiesTable.$inferSelect;
@@ -620,13 +654,18 @@ export type IdentityChangeLog = typeof identityChangeLogTable.$inferSelect;
 export type NewIdentityChangeLog = typeof identityChangeLogTable.$inferInsert;
 export const rolesTable = pgTable("roles", {
   id: text("id").primaryKey(),
-  schoolId: text("school_id"),
+  schoolId: text("school_id").notNull(),
   key: text("key").notNull(),
   displayName: text("display_name").notNull(),
   displayNameEn: text("display_name_en"),
   color: text("color"),
   sortOrder: integer("sort_order").notNull().default(0),
   isSystem: boolean("is_system").notNull().default(false),
+  // Deaktivierte Rollen lassen sich nicht neu vergeben; ihre Traeger behalten
+  // die Rechte, bis sie umgehaengt sind.
+  isActive: boolean("is_active").notNull().default(true),
+  // Vorlage, aus der die Rolle entstand (leitung, sanitaeter, lehrkraft), sonst null.
+  templateKey: text("template_key"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (t) => [unique("roles_school_id_key_key").on(t.schoolId, t.key)]);

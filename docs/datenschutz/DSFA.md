@@ -22,7 +22,7 @@
 |---|---|---|---|---|
 | V1 | Konten- und Berechtigungsverwaltung (Registrierung, Freischaltung durch Schule, Rollen) | Name, E-Mail, Benutzername, Rolle, Schule, Anmeldeweg | Server (Netcup, Wien/EU) | bis Kontolöschung |
 | V2 | Einsatzorganisation und Alarmierung | Einsatz (Titel, Ort, Zeit, Priorität, Status), Geräte-Tokens, Push-Signale (inhaltsleer) | Server; APNs (Apple), FCM (Google) — nur leere Payloads + Token | Einsätze 12 Monate ohne Protokoll; Token bis Abmeldung |
-| V3 | **Einsatzprotokollierung (Gesundheitsdaten)** | Patientendaten (Name, Klasse, Alter, Notfallkontakt), Beschwerdebild, Vitalzeichen, Maßnahmen, Behandlungsnotizen, Ergebnis, Nachträge, Zeugen | Server — **nur als Chiffrat (E2E)**; Klartext nur auf Endgeräten berechtigter Nutzer | eingereicht max. 5 Jahre (konfigurierbar, vor Löschung Export an Schule); Entwürfe 90 Tage |
+| V3 | **Einsatzprotokollierung (Gesundheitsdaten)** | Patientendaten (Name, Klasse, Alter, Notfallkontakt), Beschwerdebild, Vitalzeichen, Maßnahmen, Behandlungsnotizen, Ergebnis, Nachträge, Zeugen | Server — **nur als Chiffrat (E2E)**; Klartext nur auf Endgeräten berechtigter Nutzer | eingereicht max. 5 Jahre (konfigurierbar, vor Löschung Export an Schule); Entwürfe ohne Ereignisbezug 30 Tage, Entwürfe zu einem Erste-Hilfe-Fall wie eingereichte Protokolle (D1) |
 | V4 | Dienstplan, Abwesenheiten, Nachrichten | Schichten, Dienststatus, Abwesenheitsanträge, Nachrichten, Meeting-Anmeldungen | Server | nach Fristen (Anlage 3) |
 | V5 | Rechenschafts- und Sicherheitsprotokolle | Zugriffsprotokolle, Rollen-/Profil-/Identitätsänderungen, Sitzungs-Hashes, IP-Adressen | Server | 12 Monate |
 
@@ -41,7 +41,8 @@ Siehe `docs/datenschutz/anlage-3-datenkategorien.md`. Daten werden direkt von de
 
 Automatisierter Lösch-Job (`artifacts/api-server/src/jobs/retention.ts` mit Fristen in `lib/retentionRules.ts`):
 - Eingereichte Protokolle: max. 5 Jahre nach Ende des Erfassungsjahres (Export an Schule vor Löschung; Schule kann kürzere Frist konfigurieren)
-- Entwürfe: 90 Tage ohne Bearbeitung · Einsätze ohne Protokoll: 12 Monate
+- Entwürfe ohne Ereignisbezug: 30 Tage nach letzter Änderung · Entwürfe zu einem Erste-Hilfe-Fall: wie eingereichte Protokolle (D1, Fassung V2 (Entscheidung D1), vor Auslieferung mit den Schulen abzustimmen)
+- Einsätze ohne Protokoll: 12 Monate · Einsätze mit Vermerk „Erste Hilfe geleistet“: wie eingereichte Protokolle
 - Benachrichtigungen: 90 Tage · Abwesenheiten: Schuljahresende + 24 Monate
 - Zugriffs-/Änderungs-/Identitätslogs: 12 Monate · Sitzungen: 30 Tage nach Widerruf · unbestätigte Konten: 30 Tage
 

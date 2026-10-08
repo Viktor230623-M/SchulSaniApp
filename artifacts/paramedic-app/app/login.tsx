@@ -24,6 +24,7 @@ import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
 import ApiService, { AuthError, syncCryptoLockState, type AuthProviderInfo, type PublicSchool } from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
+import { HOME_ROUTE } from "@/constants/routes";
 
 async function createHandoffVerifier(): Promise<string> {
   const bytes = await Crypto.getRandomBytesAsync(32);
@@ -204,7 +205,7 @@ export default function LoginScreen() {
       // Apple/OIDC ist ohne Passwort: Die Verschluesselung muss separat
       // entsperrt werden (Entsperr-Code) -- der Zustand entscheidet den Guard.
       await syncCryptoLockState();
-      router.replace(restored.user.profileConfirmedAt === null ? "/name-bestaetigen" : "/(tabs)/news");
+      router.replace(restored.user.profileConfirmedAt === null ? "/name-bestaetigen" : HOME_ROUTE);
     } catch (err) {
       if (err && typeof err === "object" && "code" in err && err.code === "ERR_REQUEST_CANCELED") {
         // Nutzer hat den Dialog abgebrochen -- kein Fehler, kein Text.
@@ -239,7 +240,7 @@ export default function LoginScreen() {
       const restored = await ApiService.loginLocal(selectedProvider.key, username, password, selectedSchoolId);
       setToken(restored.token);
       login(restored.user);
-      router.replace(restored.user.mustChangePassword ? "/passwort-wechseln" : restored.user.profileConfirmedAt === null ? "/name-bestaetigen" : "/(tabs)/news");
+      router.replace(restored.user.mustChangePassword ? "/passwort-wechseln" : restored.user.profileConfirmedAt === null ? "/name-bestaetigen" : HOME_ROUTE);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
       if (msg.includes("Freischaltung")) {
@@ -309,7 +310,7 @@ export default function LoginScreen() {
       setToken(restored.token);
       login(restored.user);
       await syncCryptoLockState();
-      router.replace(restored.user.profileConfirmedAt === null ? "/name-bestaetigen" : "/(tabs)/news");
+      router.replace(restored.user.profileConfirmedAt === null ? "/name-bestaetigen" : HOME_ROUTE);
     } catch {
       setRedirecting(false);
       setRedirectError(t("auth.redirectFailed", lang));

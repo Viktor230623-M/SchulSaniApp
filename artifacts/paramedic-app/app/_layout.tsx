@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -27,6 +27,7 @@ import {
   registerForPushNotificationsAsync,
 } from "@/services/PushNotificationService";
 import { useAppStore } from "@/store/useAppStore";
+import { APP_ORIGIN } from "@/constants/routes";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -39,16 +40,16 @@ if (process.env["EXPO_PUBLIC_DEMO"] === "1") {
 
 const queryClient = new QueryClient();
 
-function notificationTarget(type: string): 
+function notificationTarget(type: string):
   | "/(tabs)/missions"
   | "/(tabs)/news"
-  | "/(tabs)/loa"
-  | "/(tabs)/notifications"
+  | "/(tabs)/duty/absences"
+  | "/(tabs)/news/notifications"
   | null {
   if (type.startsWith("mission_") || type === "high_priority_alert") return "/(tabs)/missions";
   if (type === "news") return "/(tabs)/news";
-  if (type === "loa_update") return "/(tabs)/loa";
-  return "/(tabs)/notifications";
+  if (type === "loa_update") return "/(tabs)/duty/absences";
+  return "/(tabs)/news/notifications";
 }
 
 function RootLayoutNav() {
@@ -65,6 +66,9 @@ function RootLayoutNav() {
   const login = useAppStore((s) => s.login);
   const setToken = useAppStore((s) => s.setToken);
   const theme = getTheme(useAppStore((s) => s.theme));
+  const systemScheme = useColorScheme();
+  const applySystemScheme = useAppStore((s) => s.applySystemScheme);
+  useEffect(() => { applySystemScheme(systemScheme); }, [systemScheme, applySystemScheme]);
   const user = useAppStore((s) => s.user);
   const cryptoLocked = useAppStore((s) => s.cryptoLocked);
   const profileConfirmedAt = user?.profileConfirmedAt;
@@ -88,7 +92,7 @@ function RootLayoutNav() {
         // Anonyme Crash-Metadaten nach Login an den eigenen Server melden
         // (kein Drittanbieter, keine Inhalte). Best-effort, nie blockierend.
         void uploadCrashLog(
-          `https://${process.env.EXPO_PUBLIC_DOMAIN}`,
+          APP_ORIGIN,
           restored.token,
         ).catch(() => {});
       } else {
@@ -175,13 +179,14 @@ function RootLayoutNav() {
     >
       <Stack.Protected guard={authStatus === "authed" && !needsPasswordChange && !cryptoLocked && !needsProfileConfirmation}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="report/index" options={{ headerShown: false }} />
         <Stack.Screen name="report/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="admin/sani-activity" options={{ headerShown: false }} />
         <Stack.Screen name="admin/roles" options={{ headerShown: false }} />
         <Stack.Screen name="admin/exports" options={{ headerShown: false }} />
         <Stack.Screen name="admin/crypto" options={{ headerShown: false }} />
-        <Stack.Screen name="activity-log" />
+        <Stack.Screen name="admin/members" options={{ headerShown: false }} />
+        <Stack.Screen name="admin/report-settings" options={{ headerShown: false }} />
+        <Stack.Screen name="privacy-request" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ headerShown: false }} />
         <Stack.Screen name="konto-loeschen" options={{ headerShown: false }} />
       </Stack.Protected>

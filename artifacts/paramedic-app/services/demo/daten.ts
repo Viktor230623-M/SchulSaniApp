@@ -1,3 +1,4 @@
+import { templatePermissions } from "@workspace/domain";
 import type {
   IncidentReport,
   Mission,
@@ -46,19 +47,8 @@ export const ICH: User = {
   role: "sanitaeter",
   schoolId: SCHULE,
   isApproved: true,
-  permissions: [
-    "missions.view",
-    "missions.create",
-    "missions.accept",
-    "reports.view",
-    "reports.create",
-    "reports.submit",
-    "roster.view",
-    "roster.join",
-    "roster.manage",
-    "news.view",
-    "status.set",
-  ],
+  // Wie die Sanitaeter-Vorlage, plus Dienstplan: die Demo zeigt das Planen.
+  permissions: [...templatePermissions("sanitaeter"), "roster.manage"],
   profileConfirmedAt: heute(7, 40, -30),
   createdAt: heute(8, 0, -120),
   updatedAt: heute(7, 40, -30),
@@ -88,8 +78,8 @@ export const TEAM: User[] = [
     firstName: "Thomas",
     lastName: "Bauer",
     email: "t.bauer@demo-schule.de",
-    role: "teacher",
-    permissions: [...(ICH.permissions ?? []), "users.view", "reports.viewAll", "roster.manage"],
+    role: "leitung",
+    permissions: templatePermissions("leitung"),
   },
 ];
 
@@ -103,7 +93,6 @@ export const EINSAETZE: Mission[] = [
     status: "pending",
     requestedAt: heute(9, 12),
     scheduledFor: heute(9, 12),
-    patientInfo: "11. Klasse, hatte heute nichts gegessen",
   },
   {
     id: "m-2",
@@ -115,7 +104,7 @@ export const EINSAETZE: Mission[] = [
     requestedAt: heute(8, 41),
     scheduledFor: heute(8, 41),
     assignedParamedicId: ICH.id,
-    patientInfo: "9. Klasse, kurze Bewusstlosigkeit unklar",
+    acceptedAt: heute(8, 42),
   },
   {
     id: "m-3",
@@ -138,6 +127,8 @@ export const EINSAETZE: Mission[] = [
     requestedAt: heute(11, 20, -1),
     scheduledFor: heute(11, 20, -1),
     assignedParamedicId: ICH.id,
+    documentationRequired: true,
+    reportState: "none",
   },
   {
     id: "m-5",
@@ -346,24 +337,7 @@ export const BENACHRICHTIGUNGEN: NotificationItem[] = [
 ];
 
 export const ROLLEN: RoleInfo[] = [
-  {
-    id: "rl-1",
-    key: "sanitaeter",
-    displayName: "Sanitäter:in",
-    displayNameEn: "Paramedic",
-    color: "#22C55E",
-    sortOrder: 10,
-    isSystem: true,
-    userCount: 3,
-  },
-  {
-    id: "rl-2",
-    key: "teacher",
-    displayName: "Betreuende Lehrkraft",
-    displayNameEn: "Supervisor",
-    color: "#0EA5E9",
-    sortOrder: 20,
-    isSystem: true,
-    userCount: 1,
-  },
+  { id: "rl-1", key: "leitung", displayName: "Leitung", displayNameEn: "Lead", color: "#2563EB", sortOrder: 10, isSystem: true, isActive: true, templateKey: "leitung", isLegacy: false, userCount: 1 },
+  { id: "rl-2", key: "sanitaeter", displayName: "Sanitäter", displayNameEn: "First aider", color: "#16A34A", sortOrder: 20, isSystem: true, isActive: true, templateKey: "sanitaeter", isLegacy: false, userCount: 3 },
+  { id: "rl-3", key: "lehrkraft", displayName: "Lehrkraft", displayNameEn: "Teacher", color: "#EA580C", sortOrder: 30, isSystem: true, isActive: true, templateKey: "lehrkraft", isLegacy: false, userCount: 0 },
 ];

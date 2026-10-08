@@ -41,7 +41,7 @@
 ## 4. PDF-Export & Ablage (2 Min)
 
 - Protokoll → „Als PDF exportieren" zeigen (in der Live-Demo der Button im Protokoll; falls im Demo-Modus deaktiviert, kurz erklären: funktioniert im echten Betrieb, Export bündelt alle Protokolle).
-- Erklären Ablage-Modell: Schule bekommt Protokolle als PDF-Bündel (halbjährlich/jährlich/nach 5 Jahren — die Schule wählt), nach Download werden die Daten bei mir gelöscht. Server in Frankfurt/EU.
+- Erklären Ablage-Modell: Schule bekommt Protokolle als PDF-Bündel (halbjährlich/jährlich/nach 5 Jahren — die Schule wählt), nach Download werden die Daten bei mir gelöscht. Server in Wien/EU.
 
 ## 5. Dienstplan & Vertretung (3 Min)
 
@@ -59,7 +59,7 @@
 ## 7. Datenschutz (2 Min) — der wichtigste Teil
 
 - Schule = Verantwortliche, ich = Auftragsverarbeiter, Art. 28 DSGVO-Vertrag.
-- Server in der EU (Frankfurt), Daten nach Download bei mir gelöscht.
+- Server in der EU (Wien), Daten nach Download bei mir gelöscht.
 - Self-Hosting möglich: Schule kann die App auf eigenen Servern betreiben, Löschung bleibt aktiv.
 
 ## Abschluss (2 Min)

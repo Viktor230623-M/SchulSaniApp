@@ -27,9 +27,9 @@ const ids = {
 // auf DEFAULT_ROLE_PERMISSIONS zu verlassen: parallel laufende Dateien
 // koennen globale Rollen anlegen, schulgebundene gewinnen immer.
 const ROLLEN: Record<string, string[]> = {
-  teacher: ["missions.create", "missions.moderate", "missions.view_all", "reports.see_patient_info"],
-  sanitaeter_leitung: ["missions.create", "missions.moderate", "missions.view_all", "users.assign_role"],
-  sanitaeter: ["loa.create", "missions.receive_alerts"],
+  teacher: ["missions.create", "missions.respond", "missions.moderate", "missions.view_all", "reports.see_patient_info"],
+  sanitaeter_leitung: ["missions.create", "missions.respond", "missions.moderate", "missions.view_all", "users.assign_role"],
+  sanitaeter: ["loa.create", "missions.receive_alerts", "missions.respond"],
 };
 
 describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_info", () => {
@@ -111,32 +111,38 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
     expect(JSON.stringify(body)).not.toContain("TESTNOTIZ");
   }
 
-  describe("POST /missions", () => {
-    it("liefert patientInfo an Ersteller mit Berechtigung zurueck", async () => {
+  describe("POST /missions (Entscheidung D2: keine neuen Patientenangaben im Einsatz)", () => {
+    it("verwirft patientInfo eines aelteren Clients; der Alarm gelingt trotzdem", async () => {
       const res = await request(app).post("/api/missions").set("Authorization", token(ids.lehrer))
         .send({ title: "T", location: "Hof", patientInfo: PATIENT });
       expect(res.status).toBe(201);
-      expect(res.body.patientInfo).toBe(PATIENT);
+      expect(res.body.patientInfo).toBeNull();
+      const [row] = await db.select().from(dbMod.missionsTable).where(eq(dbMod.missionsTable.id, res.body.id));
+      expect(row!.patientInfo).toBeNull();
+      expect(row!.translationsJson).toBeNull();
     });
 
-    it("liefert patientInfo nicht an Ersteller ohne Berechtigung, speichert sie aber", async () => {
+    it("liefert auch ohne Berechtigung keine Patientenfelder", async () => {
       const res = await request(app).post("/api/missions").set("Authorization", token(ids.leitung))
         .send({ title: "T", location: "Hof", patientInfo: PATIENT });
       expect(res.status).toBe(201);
       ohnePatientendaten(res.body);
-      const [row] = await db.select().from(dbMod.missionsTable).where(eq(dbMod.missionsTable.id, res.body.id));
-      expect(row!.patientInfo).toBe(PATIENT);
     });
 
-    it("lehnt nicht-textuelle oder zu lange patientInfo mit 400 ab", async () => {
-      const objekt = await request(app).post("/api/missions").set("Authorization", token(ids.lehrer))
-        .send({ title: "T", location: "Hof", patientInfo: { name: "x" } });
-      expect(objekt.status).toBe(400);
-      const lang = await request(app).post("/api/missions").set("Authorization", token(ids.lehrer))
-        .send({ title: "T", location: "Hof", patientInfo: "x".repeat(501) });
-      expect(lang.status).toBe(400);
-      const [{ n }] = (await db.execute(sql`SELECT count(*)::int AS n FROM missions WHERE school_id = 'm1-schule'`)).rows as [{ n: number }];
-      expect(n).toBe(0);
+    it("nimmt beliebige Altfelder an, ohne sie zu speichern", async () => {
+      for (const alt of [{ patientInfo: { name: "x" } }, { patientInfo: "x".repeat(501) }, { scheduledFor: "kein Datum" }]) {
+        const res = await request(app).post("/api/missions").set("Authorization", token(ids.lehrer))
+          .send({ title: "T", location: "Hof", ...alt });
+        expect(res.status).toBe(201);
+      }
+      const rows = (await db.execute(sql`SELECT count(*)::int AS n FROM missions WHERE school_id = 'm1-schule' AND patient_info IS NOT NULL`)).rows as [{ n: number }];
+      expect(rows[0].n).toBe(0);
+    });
+
+    it("lehnt eine unbekannte Prioritaet mit 400 ab statt mit einem Datenbankfehler", async () => {
+      const res = await request(app).post("/api/missions").set("Authorization", token(ids.lehrer))
+        .send({ title: "T", location: "Hof", priority: "dringend" });
+      expect(res.status).toBe(400);
     });
   });
 
@@ -236,21 +242,22 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
   });
 
   describe("POST /missions/:id/complete", () => {
-    it("zugewiesener Sanitaeter bekommt weder patientInfo noch Notizen zurueck; Notiz wird gespeichert", async () => {
-      const id = await einsatz({ status: "accepted", assignedParamedicId: ids.sani });
+    it("speichert keine neuen Notizen; Altnotizen bleiben unveraendert und geschuetzt", async () => {
+      const id = await einsatz({ status: "accepted", assignedParamedicId: ids.sani, notes: NOTIZ });
       const res = await request(app).post(`/api/missions/${id}/complete`).set("Authorization", token(ids.sani))
-        .send({ notes: NOTIZ });
+        .send({ firstAidGiven: true, notes: "neue Notiz" });
       expect(res.status).toBe(200);
       expect(res.body.status).toBe("completed");
       ohnePatientendaten(res.body);
       const [row] = await db.select().from(dbMod.missionsTable).where(eq(dbMod.missionsTable.id, id));
       expect(row!.notes).toBe(NOTIZ);
+      expect(row!.patientInfo).toBe(PATIENT);
     });
 
-    it("Leitung mit Berechtigung bekommt beides", async () => {
-      const id = await einsatz({ status: "accepted", assignedParamedicId: ids.sani });
+    it("Leitung mit Berechtigung sieht die Altangaben weiterhin", async () => {
+      const id = await einsatz({ status: "accepted", assignedParamedicId: ids.sani, notes: NOTIZ });
       const res = await request(app).post(`/api/missions/${id}/complete`).set("Authorization", token(ids.lehrer))
-        .send({ notes: NOTIZ });
+        .send({ firstAidGiven: false, closeReason: "no_help_needed" });
       expect(res.status).toBe(200);
       expect(res.body.patientInfo).toBe(PATIENT);
       expect(res.body.notes).toBe(NOTIZ);

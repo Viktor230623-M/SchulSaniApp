@@ -51,7 +51,8 @@ router.get("/users", requireAuth, requirePermission("activity.view"), async (req
   }
 });
 
-// GET /activity/my - returns activities for the current user
+// GET /activity/my: eigene Historie fuer App-Versionen vor V2 (dort ein eigener Bildschirm).
+// V2 zeigt sie nicht mehr; entfaellt in S8, sobald diese Versionen nicht mehr unterstuetzt werden.
 router.get("/my", requireAuth, async (req: AuthRequest, res) => {
   try {
     const userId = req.user!.userId;

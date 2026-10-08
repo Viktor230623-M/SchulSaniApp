@@ -105,18 +105,13 @@ export async function notifySanitaeters(data: {
   // Empfaengerkreis kommt aus derselben Rechteermittlung wie ueberall sonst
   // (lib/rolePermissions.ts), nicht aus einer zweiten, fest verdrahteten Liste.
   const allUsers = await db
-    .select({ id: usersTable.id, role: usersTable.role, schoolId: usersTable.schoolId })
+    .select({ id: usersTable.id, role: usersTable.role, isOwner: usersTable.isOwner })
     .from(usersTable)
     .where(eq(usersTable.schoolId, data.schoolId));
 
-  const schoolIds = Array.from(new Set(allUsers.map((u) => u.schoolId ?? null)));
-  const rolePermsBySchool = new Map<string | null, Record<string, string[]>>();
-  for (const schoolId of schoolIds) {
-    rolePermsBySchool.set(schoolId, await loadRolePermissions(schoolId));
-  }
-
+  const rolePerms = await loadRolePermissions(data.schoolId);
   const userIds = allUsers
-    .filter((u) => (rolePermsBySchool.get(u.schoolId ?? null)?.[u.role] ?? []).includes("missions.receive_alerts"))
+    .filter((u) => u.isOwner || (rolePerms[u.role] ?? []).includes("missions.receive_alerts"))
     .map((u) => u.id);
 
   if (userIds.length === 0) {

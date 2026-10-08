@@ -203,7 +203,6 @@ vi.mock("@workspace/db", async () => {
     profileChangeLogTable: createMockTable("profile_change_log"),
     identityChangeLogTable: createMockTable("identity_change_log"),
     authTokensTable: createMockTable("auth_tokens"),
-    userRoleEnum: { enumValues: ["owner", "admin", "sanitaeter_leitung_admin", "sanitaeter_leitung", "teacher", "sanitaeter"] },
   };
 });
 

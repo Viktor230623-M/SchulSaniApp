@@ -2,7 +2,7 @@
 "use strict";
 
 // Einrichtungsassistent fuer SchulSani — Schritte 5 (Konfiguration) und 6
-// (Geheimnisse) der Roadmap, plus Anlegen des ersten Eigentuemer-Kontos (Rolle "owner").
+// (Geheimnisse) der Roadmap, plus Anlegen des ersten Eigentuemer-Kontos (Rolle "leitung", Eigentuemer).
 // Wird von ops/install/install.sh am Ende des Systemteils gestartet, laeuft
 // nur so lange, wie die Einrichtung dauert, und beendet sich danach selbst.
 //
@@ -108,7 +108,8 @@ const SCHOOL_ID_RE = /^[a-z0-9_-]{1,40}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SMTP_HOST_RE = /^(?:[a-z0-9][a-z0-9.-]{0,253}|\[?[0-9a-f:]+\]?)$/i;
 const SCHULSANI_PRIVATE_DIR = "/etc/schulsani/";
-const INSTALLER_ROLE_KEYS = new Set(["owner", "admin", "sanitaeter_leitung_admin", "sanitaeter_leitung", "teacher", "sanitaeter"]);
+// Vorlagenrollen einer neuen Schule (lib/domain). Eigentum vergibt nie eine Gruppe.
+const INSTALLER_ROLE_KEYS = new Set(["leitung", "sanitaeter", "lehrkraft"]);
 const SMTP_PASSWORD_MAX_LENGTH = 1000;
 const LOCAL_PASSWORD_MIN_LENGTH = 10;
 
@@ -646,7 +647,6 @@ function buildBackendEnv(cfg, secrets) {
     "APNS_TEAM_ID=",
     "APNS_BUNDLE_ID=",
     "APNS_ENV=production",
-    "LIBRETRANSLATE_URL=",
     "",
   ].join("\n");
 }
@@ -704,9 +704,8 @@ function schoolIdTaken(schoolId, ownerAccountId, configuredSchoolId) {
   }
 }
 
-// Rolle "owner" ist die schulische Hoechstrolle (vormals "cto", siehe R5
-// Schritt 1 — der Enum-Wert "cto" bleibt in der Datenbank bestehen, wird
-// hier aber nicht mehr vergeben).
+// Das erste Konto ist Eigentuemer (users.is_owner) mit der Tagesrolle Leitung.
+// Die Vorlagenrollen legt der Server beim ersten Rechte-Abruf der Schule an.
 async function upsertOwner(externalSubject, cfg) {
   const id = cfg.ownerAccountId;
   const providerKey = cfg.ownerProviderKey || cfg.providerKey;
@@ -739,10 +738,10 @@ async function upsertOwner(externalSubject, cfg) {
   const loginSaltSql = local ? sqlQuote(loginSalt) : "NULL";
   const verifiedSql = local ? "now()" : "NULL";
   const userSql =
-    `INSERT INTO users (id, auth_provider, external_subject, email, email_verified_at, password_hash, login_salt, first_name, last_name, role, school_id, is_approved, profile_confirmed_at, created_at, updated_at) ` +
-    `VALUES (${ownerIdSql}, ${providerSql}, ${subjectSql}, ${emailSql}, ${verifiedSql}, ${passwordSql}, ${loginSaltSql}, 'Eigentuemer', 'Konto', 'owner', ${schoolIdSql}, true, NULL, now(), now()) ` +
+    `INSERT INTO users (id, auth_provider, external_subject, email, email_verified_at, password_hash, login_salt, first_name, last_name, role, is_owner, school_id, is_approved, profile_confirmed_at, created_at, updated_at) ` +
+    `VALUES (${ownerIdSql}, ${providerSql}, ${subjectSql}, ${emailSql}, ${verifiedSql}, ${passwordSql}, ${loginSaltSql}, 'Eigentuemer', 'Konto', 'leitung', true, ${schoolIdSql}, true, NULL, now(), now()) ` +
     `ON CONFLICT (id) DO UPDATE SET auth_provider = ${providerSql}, external_subject = ${subjectSql}, ` +
-    `email = ${emailSql}, email_verified_at = ${verifiedSql}, password_hash = ${passwordSql}, login_salt = ${loginSaltSql}, role = 'owner', is_approved = true, updated_at = now();`;
+    `email = ${emailSql}, email_verified_at = ${verifiedSql}, password_hash = ${passwordSql}, login_salt = ${loginSaltSql}, role = 'leitung', is_owner = true, is_approved = true, updated_at = now();`;
   execFileSync("psql", [DATABASE_URL, "-c", userSql], { encoding: "utf-8", timeout: 15000 });
   const identitySql =
     `INSERT INTO user_identities (id, user_id, school_id, auth_provider, external_subject, last_used_at) ` +
