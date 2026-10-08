@@ -1,0 +1,116 @@
+// HTTP-Verhalten der Hauptdomain: Content-Negotiation, echte 404, Vertrauensseiten.
+// Laeuft gegen SITE_URL, normalerweise ueber public-site/test/local-nginx.mjs.
+// Ohne SITE_URL werden die Tests uebersprungen.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+const base = process.env.SITE_URL;
+const skip = base ? false : "SITE_URL nicht gesetzt";
+
+const get = (path, headers = {}) => fetch(`${base}${path}`, { headers, redirect: "manual" });
+const MD = { Accept: "text/markdown" };
+const HTML = { Accept: "text/html" };
+
+function assertSecurityHeaders(res) {
+  assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+  assert.match(res.headers.get("strict-transport-security") ?? "", /max-age=/);
+}
+
+test("/ liefert HTML mit Inhalt fuer Browser", { skip }, async () => {
+  const res = await get("/", HTML);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type"), /^text\/html; charset=utf-8/);
+  assert.match(res.headers.get("vary"), /Accept/);
+  assertSecurityHeaders(res);
+  const body = await res.text();
+  assert.match(body, /<h1>SchulSaniApp/);
+  assert.match(body, /application\/ld\+json/);
+});
+
+test("/ ohne Accept-Header liefert HTML", { skip }, async () => {
+  const res = await get("/");
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type"), /^text\/html/);
+});
+
+test("/ liefert Markdown bei Accept: text/markdown", { skip }, async () => {
+  for (const accept of ["text/markdown", "text/markdown, text/html;q=0.9", "text/html;q=0.5, text/markdown"]) {
+    const res = await get("/", { Accept: accept });
+    assert.equal(res.status, 200, accept);
+    assert.equal(res.headers.get("content-type"), "text/markdown; charset=utf-8", accept);
+    assert.match(res.headers.get("vary"), /Accept/);
+    assert.match(await res.text(), /^# SchulSaniApp/);
+  }
+});
+
+test("text/markdown;q=0 wird nicht als Markdown-Wunsch gelesen", { skip }, async () => {
+  const res = await get("/", { Accept: "text/html, text/markdown;q=0" });
+  assert.match(res.headers.get("content-type"), /^text\/html/);
+});
+
+test("/ mit Sitzungscookie liefert die App", { skip }, async () => {
+  const res = await get("/", { ...HTML, Cookie: "theme=dark; sani-session=abc123" });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("vary"), /Cookie/);
+  assert.match(await res.text(), /noindex, nofollow/);
+});
+
+test("Unbekannte Pfade: echte 404 als HTML", { skip }, async () => {
+  for (const path of ["/this-page-definitely-does-not-exist", "/fehlt/tief/verschachtelt", "/fehlt.png", "/_sitemap", "/(tabs)/missions"]) {
+    const res = await get(path, HTML);
+    assert.equal(res.status, 404, path);
+    assert.match(res.headers.get("content-type"), /^text\/html/, path);
+    assert.match(await res.text(), /Seite nicht gefunden/, path);
+  }
+});
+
+test("Unbekannte Pfade: echte 404 als Markdown", { skip }, async () => {
+  const res = await get("/this-page-definitely-does-not-exist", MD);
+  assert.equal(res.status, 404);
+  assert.equal(res.headers.get("content-type"), "text/markdown; charset=utf-8");
+  assert.match(res.headers.get("vary"), /Accept/);
+  const body = await res.text();
+  assert.match(body, /^# Seite nicht gefunden/);
+  assert.match(body, /sitemap\.xml/);
+});
+
+test("App-Routen funktionieren weiter", { skip }, async () => {
+  for (const path of ["/login", "/missions", "/admin/members", "/report/3f2a9c"]) {
+    const res = await get(path, HTML);
+    assert.equal(res.status, 200, path);
+  }
+});
+
+test("/about und /contact verhandeln HTML und Markdown", { skip }, async () => {
+  for (const path of ["/about", "/contact"]) {
+    const html = await get(path, HTML);
+    assert.equal(html.status, 200, path);
+    assert.match(await html.text(), /<h1>/);
+    const md = await get(path, MD);
+    assert.equal(md.headers.get("content-type"), "text/markdown; charset=utf-8", path);
+    assert.match(await md.text(), /^# /);
+  }
+});
+
+test("/privacy liefert die bestehende Datenschutzerklaerung", { skip }, async () => {
+  const res = await get("/privacy");
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type"), /^text\/html/);
+  assert.match(res.headers.get("link"), /datenschutz\.html>; rel="canonical"/);
+  assertSecurityHeaders(res);
+  assert.match(await res.text(), /<title>Datenschutzerklärung/);
+});
+
+test("Discovery-Dateien", { skip }, async () => {
+  for (const [path, type] of [["/llms.txt", /^text\/plain; charset=utf-8$/], ["/robots.txt", /^text\/plain; charset=utf-8$/], ["/sitemap.xml", /^text\/xml; charset=utf-8$/]]) {
+    const res = await get(path);
+    assert.equal(res.status, 200, path);
+    assert.match(res.headers.get("content-type"), type, path);
+  }
+});
+
+test("Interne Pfade sind nicht direkt erreichbar", { skip }, async () => {
+  for (const path of ["/__site/index.html", "/__site/app-shell", "/__site/not-found"]) {
+    assert.equal((await get(path)).status, 404, path);
+  }
+});
