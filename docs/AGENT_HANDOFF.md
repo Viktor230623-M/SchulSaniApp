@@ -1,19 +1,33 @@
 # SchulSaniApp Agent Handoff
 
-## Recovery (2026-10-07, after interrupted session)
+## Session 2026-10-07 (evening): owner decisions → cleanup → release readiness
 
-- Branch `feat/v2-simplification`, HEAD `8b4e92c`, working tree **clean**, no stash, no merge/rebase in progress.
-- The "~12 files modified" state seen before the quota cutoff had already been committed; nothing was lost.
-- Committed after the last handoff update (`425ae5d`), not previously recorded here:
-  - `a67d993` account deletion also clears `missions.completed_by`, `incident_reports.archived_by`,
-    `report_discard_log.actor_id` (+ test in `incidentReports.v2.http.test.ts`).
-  - `6f60b5d` D5 review `docs/product/D5_ACCOUNT_DELETION_REVIEW.md` (page unchanged; owner must approve wording).
-  - `8b4e92c` German UI: report-related "Protokoll" → "Bericht" (Änderungs-/Verwerfungsprotokoll kept).
-- Complete: S0–S8, S9 D5 review, S9 German terminology pass.
-- Remaining in S9: English terminology check, empty/loading/error states and a11y labels on the V2 screens,
-  tablet layout checks, S5/S6 polish gaps listed under Known Problems.
-- Uncertain: none found in Git; the `login.http.test.ts` flake stays documented below.
-- Baseline on recovery: typecheck PASS; `pnpm run verify` OK — 492 API + 30 domain + 8 migration tests.
+Status: **COMPLETE** — release-readiness audit in `docs/product/V2_RELEASE_READINESS.md` (recommendation: READY FOR PR;
+production blocked by BLOCKER-1 legal sign-off). Worktree `~/dev/personal/SchulSaniApp-v2`, branch `feat/v2-simplification`, base of this session
+`43cde75`. Nothing pushed/deployed; no production access used.
+
+Done in this session (commits after `43cde75`):
+- **D1** `bc8b1df` logout warns when unsaved report input exists on the device (local drafts are deleted on sign-out);
+  `2c94f53`/`efc5778` Löschkonzept, Anlage 1/3, DSFA, VVT: disposable drafts 30 days vs. drafts about a first-aid event
+  = documentation (5 years). Legal-review points listed in `docs/datenschutz/Löschkonzept.md` §5.
+- **D5** `b3896b1` self-deletion of the **last owner** now 409 `LAST_OWNER` (before: school left without owner → next
+  verified OIDC/Apple login bootstrapped as owner); also pseudonymises `approved_by`, `loa.reviewed_by`, DEK `granted_by`,
+  export `downloaded_by`. `ae0b2a3` `landing-site/konto-loeschen.html` + `datenschutz.html` §7 rewritten to match the
+  implementation (not published). Review: `docs/product/D5_ACCOUNT_DELETION_REVIEW.md` §2–3.
+- **Member visibility** `77ec849` `GET /incident-reports/responder-candidates` (`reports.write`) → `[{id,name}]`
+  only, tenant-scoped; new responder ids must belong to the school (stored ids stay allowed). Tests + mutation checks.
+- **Responder picker** `9e5382f` chips "Aus dem Team hinzufügen"; `80efb8e` empty responder list is now sent on update
+  (removed responders lost no read access before).
+- **Min app version**: not decidable from the repo (see `docs/product/V2_RELEASE_READINESS.md`); compat paths kept.
+- **D2**: verified no write path to `missions.patient_info`/`notes`; columns kept.
+- `fix(app): fehlende beschriftungen …` measure labels "monitoring"/"emergency_call" (raw keys in editor/PDF).
+- No new migrations (latest still `0031`).
+- Gates: `pnpm run verify` PASS twice (35 domain, 8 migration, 496 API); backend + web build PASS; browser smoke as a
+  throwaway Sanitäter (`v2-smoke-sani`, local DB `schulsani_v2_e2e` only; password in this session's scratchpad, not
+  kept): picker lists Leitung/Sanitäter only, adding works, logout warning shown.
+- Flakes (`login.http`, `auth.params`) did not recur.
+- Local stack restarted from this worktree (proxy :8080, backend :3002, SMTP sink :2525) with the new build.
+
 
 ## Current Objective
 
@@ -24,7 +38,8 @@ auditability and data protection. Specification: `docs/product/*.md` (start with
 
 ## Current Phase
 
-S0–S9 complete and verified (S9 = polish, M11). Everything left needs an owner decision or is an enhancement (see Next Exact Action).
+S0–S9 complete; owner decisions D1/D5/member visibility implemented (M12); release-readiness audit done. Remaining work
+needs production information or legal/owner sign-off (see Next Exact Action).
 
 ## Repository / Worktree
 
@@ -161,7 +176,7 @@ the existing convention (`timestamp` without time zone) so comparisons with `req
 | typecheck (all workspaces) | PASS |
 | domain tests | PASS 35/35 |
 | migration tests (fresh + upgrade) | PASS 8/8 |
-| API suite | PASS 492/492 (verify ×2 after S9) |
+| API suite | PASS 496/496 (verify ×2, M12) |
 | verify | PASS |
 
 ## Known Problems
@@ -199,13 +214,14 @@ D4 no automatic legacy-role merge, Leitung merges in S6; D5 deletion-page wordin
 
 ## Next Exact Action
 
-The roadmap S0–S9 is done. Remaining work is owner-gated:
-1. Owner: approve the D5 wording (`docs/product/D5_ACCOUNT_DELETION_REVIEW.md`) and the Löschkonzept/AVV change for D1.
-2. Owner: minimum supported app version → then the S8 leftovers (plaintext report `location`, `GET /activity/my`,
-   `POST /loa/:id/appeal`, `translations_json`, `isLegacy`), each a migration + server change.
-3. D2 phase 2 (backfill tooling, then `missions.patient_info`/`notes` drop) only after a production check.
-4. Product decision: team picker for responders (member list visibility for Sanitäter).
-5. Optional without decisions: tablet two-column report editor; investigate the two integration-test flakes if they recur.
+1. Owner/legal: sign off BLOCKER-1 (D1 Löschkonzept/AVV annex + `konto-loeschen.html`/`datenschutz.html` §7) and
+   HIGH-1 (hosting location Frankfurt vs. Wien). See `docs/product/V2_RELEASE_READINESS.md`.
+2. Owner: open the PR for `feat/v2-simplification` (nothing pushed yet).
+3. Before any production deploy: `pnpm release` to give V2 its own version; backup + restore test; installed-version
+   data from App Store Connect / Play Console → then set `APP_MIN_VERSION_*` and remove the compat paths (list in the
+   readiness doc).
+4. D2 production query (readiness doc "Production Checks"), then backfill tooling, then a drop migration.
+5. Follow-up: pseudonymisation in admin removal `DELETE /users/:id` (MEDIUM).
 
 ### Local web stack (for click-throughs)
 

@@ -122,3 +122,17 @@ Append-only milestone history for `feat/v2-simplification`. Newest entry last.
 - Browser smoke (local stack, fresh local test account): error states + retry, role rename, tablet 768 px.
 - One non-reproducible flake in `auth.params.http.test.ts` (empty body for the known account); test made diagnosable.
 - verify green twice: 492 API + 35 domain + 8 migration tests.
+
+## M12 — Owner decisions and release readiness (2026-10-07)
+
+- D1: logout warns about unsaved local reports; Löschkonzept, Anlage 1/3, DSFA, VVT split disposable drafts (30 days)
+  from first-aid documentation (5 years); legal-review list in Löschkonzept §5.
+- D5: self-deletion of the last owner refused (409 `LAST_OWNER`; before, the school was open to bootstrap takeover by
+  the next verified external login); four more user references pseudonymised; deletion page and privacy policy §7
+  rewritten to match the implementation (unpublished).
+- Member visibility: `GET /incident-reports/responder-candidates` (`reports.write`, id + name, tenant-scoped); new
+  responder ids must belong to the school; responder picker in the report editor; removed responders now lose access.
+- Minimum app version not decidable without store data; compat paths kept, candidate cutoff and required data in
+  `V2_RELEASE_READINESS.md`. D2: no write path confirmed, columns kept.
+- Missing measure labels fixed.
+- verify green twice: 496 API + 35 domain + 8 migration tests; builds and browser smoke OK. Recommendation READY FOR PR.
