@@ -6,6 +6,7 @@ import { assertAdminReachable, LockoutError } from "../lib/rolePermissions";
 import { logRoleChangeTx } from "../lib/roleChangeLog";
 import { logProfileChangeTx } from "../lib/profileChangeLog";
 import { validateProfileName } from "../lib/profileName";
+import { canAssignRole, canManageUserWithRole } from "../lib/roleAssignment";
 
 // Quelle der Rollen ist der Aufzaehlungstyp user_role (siehe
 // lib/db/src/schema/index.ts).
@@ -19,22 +20,6 @@ const router = Router();
 function safeUser(u: typeof usersTable.$inferSelect) {
   const { passwordHash: _, ...rest } = u;
   return rest;
-}
-
-// Which roles a requester is permitted to assign. Only the Owner (owner) may grant owner.
-function allowedTargetRoles(requester: string): string[] {
-  if (requester === "owner") return [...VALID_ROLES];
-  if (requester === "admin") return ["admin", "sanitaeter_leitung", "sanitaeter"];
-  if (requester === "sanitaeter_leitung_admin") return ["admin", "sanitaeter_leitung", "sanitaeter"];
-  return [];
-}
-
-// Whether a requester may modify (change role of / delete) a user who currently holds existingRole.
-function canModifyTarget(requester: string, existingRole: string): boolean {
-  if (requester === "owner") return true;
-  if (requester === "admin") return !["owner", "teacher", "sanitaeter_leitung_admin"].includes(existingRole);
-  if (requester === "sanitaeter_leitung_admin") return !["owner", "teacher"].includes(existingRole);
-  return false;
 }
 
 router.get("/", requireAuth, requirePermission("users.read_all"), async (req: AuthRequest, res) => {
@@ -88,22 +73,28 @@ router.patch("/:id/approve", requireAuth, requirePermission("users.approve"), as
     res.status(403).json({ error: "Cannot approve your own account" }); return;
   }
 
+  if (role !== undefined && (typeof role !== "string" || !isValidRole(role))) {
+    res.status(400).json({ error: "Invalid role" }); return;
+  }
+
   const schoolId = schoolIdOf(req);
   const [existing] = await db.select().from(usersTable).where(and(eq(usersTable.id, id), eq(usersTable.schoolId, schoolId)));
   if (!existing) { res.status(404).json({ error: "User not found" }); return; }
   // Same gate as /role and DELETE: approving carries an optional role change, so
   // without this an admin could "approve" an owner account and demote it on the way.
-  if (!canModifyTarget(req.user!.role, existing.role ?? "sanitaeter")) {
+  // Freischalten selbst verleiht die Rechte der bestehenden Rolle (z. B. per
+  // OIDC-Gruppe vorbelegt) -- auch das darf nur, wer diese Rechte selbst hat.
+  if (!(await canManageUserWithRole(req.user!, existing.role ?? "sanitaeter", schoolId))) {
     res.status(403).json({ error: "Insufficient permissions to modify this user" }); return;
   }
 
   if (role) {
     // Ein Rollenwechsel ist hier derselbe Vorgang wie in /role und verlangt
     // deshalb dieselbe Berechtigung. Ohne diese Pruefung reicht allein
-    // "users.approve", um jede nach allowedTargetRoles erlaubte Rolle zu
+    // "users.approve", um jede Rolle innerhalb der eigenen Rechte zu
     // vergeben -- auch ohne "users.assign_role" zu besitzen.
     const hasAssignPermission = (req.user!.permissions ?? []).includes("users.assign_role");
-    if (!hasAssignPermission || !allowedTargetRoles(req.user!.role).includes(role)) {
+    if (!hasAssignPermission || !(await canAssignRole(req.user!, role, schoolId))) {
       res.status(403).json({ error: "Insufficient permissions to assign this role" }); return;
     }
   }
@@ -141,7 +132,6 @@ router.patch("/:id/approve", requireAuth, requirePermission("users.approve"), as
 router.patch("/:id/role", requireAuth, requirePermission("users.assign_role"), async (req: AuthRequest, res) => {
   const { id } = req.params as { id: string };
   const { role } = req.body as { role: string };
-  const requestorRole = req.user!.role;
 
   if (!role || !isValidRole(role)) {
     res.status(400).json({ error: "Invalid role" }); return;
@@ -155,7 +145,10 @@ router.patch("/:id/role", requireAuth, requirePermission("users.assign_role"), a
   if (!existing) { res.status(404).json({ error: "User not found" }); return; }
 
   // Requester must be allowed to modify this target AND allowed to assign the new role.
-  if (!canModifyTarget(requestorRole, existing.role ?? "sanitaeter") || !allowedTargetRoles(requestorRole).includes(role)) {
+  if (
+    !(await canManageUserWithRole(req.user!, existing.role ?? "sanitaeter", schoolId)) ||
+    !(await canAssignRole(req.user!, role, schoolId))
+  ) {
     res.status(403).json({ error: "Insufficient permissions to change this user's role" }); return;
   }
 
@@ -224,7 +217,7 @@ router.patch("/:id/profile", requireAuth, requirePermission("users.correct_profi
       correctionError = "not_found";
       return;
     }
-    if (!canModifyTarget(req.user!.role, locked.role ?? "sanitaeter")) {
+    if (!(await canManageUserWithRole(req.user!, locked.role ?? "sanitaeter", schoolId))) {
       correctionError = "forbidden";
       return;
     }
@@ -271,7 +264,7 @@ router.delete("/:id", requireAuth, requirePermission("users.delete"), async (req
   const schoolId = schoolIdOf(req);
   const [target] = await db.select({ role: usersTable.role }).from(usersTable).where(and(eq(usersTable.id, id), eq(usersTable.schoolId, schoolId)));
   if (!target) { res.status(404).json({ error: "User not found" }); return; }
-  if (!canModifyTarget(req.user!.role, target.role ?? "sanitaeter")) {
+  if (!(await canManageUserWithRole(req.user!, target.role ?? "sanitaeter", schoolId))) {
     res.status(403).json({ error: "Insufficient permissions to delete this user" }); return;
   }
   let geloescht = 0;

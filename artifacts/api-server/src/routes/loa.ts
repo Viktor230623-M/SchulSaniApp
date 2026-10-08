@@ -74,6 +74,16 @@ router.post("/:id/approve", requireAuth, requirePermission("loa.moderate"), asyn
     return;
   }
   const schoolId = schoolIdOf(req);
+  const loaId = req.params.id as string;
+  // Den eigenen Antrag genehmigt nur, wer loa.self_approve traegt -- sonst
+  // genuegte loa.moderate, um sich selbst freizugeben.
+  const [antrag] = await db.select({ userId: loaTable.userId }).from(loaTable)
+    .where(and(eq(loaTable.id, loaId), eq(loaTable.schoolId, schoolId)));
+  if (!antrag) { res.status(404).json({ error: "Not found" }); return; }
+  if (antrag.userId === req.user!.userId && !(req.user!.permissions ?? []).includes("loa.self_approve")) {
+    res.status(403).json({ error: "Den eigenen Antrag kann nur genehmigen, wer dafuer freigeschaltet ist." });
+    return;
+  }
   const [r] = await db.update(loaTable).set({
     status: "approved",
     adminNote: note ?? null,

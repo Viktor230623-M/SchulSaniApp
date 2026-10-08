@@ -16,6 +16,9 @@ fail() { printf "\033[1;31mVERIFY FAILED: %s\033[0m\n" "$1"; exit 1; }
 step "Typecheck (alle Workspaces)"
 pnpm run typecheck || fail "Typecheck"
 
+step "Selbsttest der Compliance-Checks (schlagen sie bei Fehlern an?)"
+node --test scripts/compliance-checks.test.mjs || fail "compliance-checks.test"
+
 step "Rechtstext-Links (Impressum/Datenschutz/Kontoloeschung)"
 node scripts/check_legal_links.mjs || fail "check_legal_links"
 

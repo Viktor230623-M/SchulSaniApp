@@ -78,8 +78,12 @@ overrides:
   # Patched versions for vulnerable transitive deps of express (GHSA advisories: qs DoS, path-to-regexp ReDoS)
   "qs@>=6.11.1 <6.16.0": "^6.16.0"
   "path-to-regexp@>=8.0.0 <8.4.0": "^8.4.0"
+  # GHSA-jqcg-44mw-7w3h (IPv4-mapped-IPv6 trust bypass) und GHSA-vc2v-76pw-4v95
+  # (Speicherleck bei abgebrochener Antwort). Patch-Spruenge innerhalb der Major.
+  "proxy-addr@<2.0.8": "^2.0.8"
+  "compression@<1.8.2": "^1.8.2"
   # Patched versions for vulnerable transitive deps of the expo toolchain (all within-major bumps)
-  "shell-quote@<1.9.0": "^1.9.0"
+  "shell-quote@<1.11.0": "^1.11.0"
   "fast-uri@>=3 <3.1.2": "^3.1.2"
   "node-forge@<1.4.0": "^1.4.0"
   "picomatch@>=2 <2.3.2": "^2.3.2"
@@ -87,9 +91,9 @@ overrides:
   "picomatch@>=4 <4.0.4": "^4.0.4"
   "@xmldom/xmldom@>=0.8.0 <0.8.15": "^0.8.15"
   "browserslist@>=4 <4.28.7": "^4.28.7"
-  "brace-expansion@<1.1.18": "^1.1.18"
-  "brace-expansion@>=2 <2.1.4": "^2.1.4"
-  "brace-expansion@>=5 <5.0.9": "^5.0.9"
+  "brace-expansion@<1.1.21": "^1.1.21"
+  "brace-expansion@>=2 <2.1.7": "^2.1.7"
+  "brace-expansion@>=5 <5.0.12": "^5.0.12"
   "postcss@>=8 <8.5.23": "^8.5.23"
   "ws@>=6 <6.2.4": "^6.2.4"
   "ws@>=7 <7.5.11": "^7.5.11"
@@ -98,7 +102,8 @@ overrides:
   "yaml@>=2 <2.8.3": "^2.8.3"
   "uuid@<11.1.1": "^11.1.1"
   "tar@<7.5.21": "^7.5.21"
-  "undici@<6.28.0": "^6.28.0"
+  "undici@<6.28.1": "^6.28.1"
+  "source-map-js@>=1 <1.2.2": "^1.2.2"
   "js-yaml@<4": "^3.15.2"
   "js-yaml@>=4 <4.3.2": "^4.3.2"
   "nanoid@<3.3.18": "^3.3.18"

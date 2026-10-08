@@ -65,11 +65,15 @@ beforeAll(async () => {
 
 describe("HTTP-Grundgeruest", () => {
   it("GET /api/healthz meldet error, wenn die Datenbank nicht erreichbar ist", async () => {
-    // health.ts greift ueber ein zusaetzliches require("@workspace/db") auf
-    // usersTable zu, nicht ueber den oben gemockten Import -- der Handler
-    // laeuft hier also gegen die echte DB-Verbindung. DATABASE_URL zeigt im
-    // Testlauf (vitest.config.ts) auf einen nicht erreichbaren Port, das
-    // Ergebnis ist deshalb deterministisch der Fehlerzweig.
+    // Die gemockte Datenbank antwortet sonst immer; fuer diesen Fall wirft die
+    // Abfrage wie bei einer verweigerten Verbindung. (Frueher landete der
+    // Handler nur zufaellig im Fehlerzweig: health.ts rief require() auf, das
+    // es im ESM-Lauf nicht gibt. Den Erfolgsfall prueft health.http.test.ts
+    // gegen eine echte Datenbank.)
+    const { db } = await import("@workspace/db");
+    vi.spyOn(db, "select").mockImplementationOnce(() => {
+      throw new Error("connect ECONNREFUSED");
+    });
     const res = await request(app).get("/api/healthz");
 
     expect(res.status).toBe(503);
