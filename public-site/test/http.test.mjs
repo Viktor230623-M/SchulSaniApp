@@ -14,6 +14,7 @@ const HTML = { Accept: "text/html" };
 function assertSecurityHeaders(res) {
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
   assert.match(res.headers.get("strict-transport-security") ?? "", /max-age=/);
+  assert.equal(res.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
 }
 
 test("/ liefert HTML mit Inhalt fuer Browser", { skip }, async () => {
@@ -112,5 +113,24 @@ test("Discovery-Dateien", { skip }, async () => {
 test("Interne Pfade sind nicht direkt erreichbar", { skip }, async () => {
   for (const path of ["/__site/index.html", "/__site/app-shell", "/__site/not-found"]) {
     assert.equal((await get(path)).status, 404, path);
+  }
+});
+
+// nginx erbt add_header nur, wenn eine Location selbst keines setzt. Die Asset-Location
+// setzt Cache-Control und verlor deshalb HSTS, nosniff und Referrer-Policy.
+test("Statische Assets behalten die Sicherheitsheader", { skip }, async () => {
+  for (const path of ["/_expo/static/js/web/entry-0c48b0be.js", "/_expo/static/css/web-1a2b3c.css", "/favicon.ico", "/assets/icon.png", "/assets/logo.svg"]) {
+    const res = await get(path);
+    assert.equal(res.status, 200, path);
+    assertSecurityHeaders(res);
+    assert.match(res.headers.get("cache-control") ?? "", /immutable/, path);
+  }
+});
+
+test("Fehlende Assets und 404-Seiten tragen die Sicherheitsheader", { skip }, async () => {
+  for (const path of ["/fehlt.png", "/this-page-definitely-does-not-exist"]) {
+    const res = await get(path, HTML);
+    assert.equal(res.status, 404, path);
+    assertSecurityHeaders(res);
   }
 });

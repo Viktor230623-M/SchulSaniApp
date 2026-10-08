@@ -38,6 +38,9 @@ function fixtureDist() {
   for (const file of ["index.html", "login.html", "missions/index.html", "admin/members.html", "report/[id].html", "_sitemap.html", "+not-found.html", "(tabs)/missions/index.html"]) {
     write(path.join(dist, file), shell);
   }
+  for (const file of ["_expo/static/js/web/entry-0c48b0be.js", "_expo/static/css/web-1a2b3c.css", "favicon.ico", "assets/icon.png", "assets/logo.svg"]) {
+    write(path.join(dist, file), "x");
+  }
   for (const file of ["robots.txt", "sitemap.xml", "llms.txt"]) {
     fs.copyFileSync(path.join(repo, "artifacts/paramedic-app/public", file), path.join(dist, file));
   }
