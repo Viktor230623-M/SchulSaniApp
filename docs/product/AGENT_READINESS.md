@@ -1,6 +1,6 @@
 # SchulSaniApp Agent Readiness
 
-Status: implemented on `fix/agent-readiness` (based on `feat/v2-simplification` at `d9eb3c8`). Not deployed.
+Status: implemented on `fix/agent-readiness`, rebased onto `main@1687749` (V2 merged). Not deployed.
 Only local tests and curl runs against a local nginx have checked it. No new score is claimed until
 production is rescanned.
 
@@ -70,8 +70,9 @@ of the public page. Crawlers and anonymous visitors get the same public page, so
   and security, how a school starts, technology, contact). About 4,000 characters of visible text.
 - landmarks: skip link, `<header>` with `<nav aria-label="Hauptnavigation">`, one `<main>`, `<footer>` with
   a second labelled `<nav>`. `aria-current="page"` marks the active page.
-- link colour `#15803D` on white, at least 4.5:1 contrast. The legal pages use `#16A34A` (about 3.3:1);
-  those pages were left unchanged. There is a dark-mode variant. The layout has no horizontal scroll at
+- link colour `#15803D` on white, at least 4.5:1 contrast. The legal pages now use the same colour for links
+  and the eyebrow label (was `#16A34A`, 3.3:1) and `#6B7280` for footer text (was `#9CA3AF`, 2.5:1);
+  `site.test.mjs` computes the contrast. The legal pages have no dark mode (white background in both schemes). There is a dark-mode variant. The layout has no horizontal scroll at
   375 px; checked in a browser.
 
 Every statement is taken from the product docs, the published privacy policy or the imprint. Left out on
@@ -234,22 +235,21 @@ Not affected: `demo.schulsaniapp.com` and `review.schulsaniapp.com`, which have 
 
 ## Remaining Issues
 
-- **Release coupling:** the branch is based on V2, which must not go to production until BLOCKER-1 is
-  signed off. The public site does not depend on V2 code. The copy describes features that exist in both
-  versions, except that teachers raising the alarm and seeing that someone is coming is the V2 flow. To
-  ship it earlier, cherry-pick the commits onto `main` and check that sentence. The nginx route list comes
-  from the export itself, so V1 routes (`/chat`, `/loa`, …) keep working with a V1 export.
-- **Legal (open, not touched):** BLOCKER-1 (retention and deletion wording), HIGH-1 (hosting location).
-- **Contact addresses** are inconsistent in existing texts: `support@` (imprint), `info@` (privacy policy
-  §8 and footer), `team@` (license requests in the app). The new pages use `support@` and `team@` and
-  point privacy requests to the privacy policy. Someone should confirm which mailboxes are monitored.
-- **Legal pages** (`impressum.html`, `datenschutz.html`) still use link colour `#16A34A` (about 3.3:1,
-  below WCAG AA), and the privacy page has `og:url` pointing to `demo.schulsaniapp.com`. Fixing either
-  means editing files that are under legal review, so both were left as they are.
-- **Static assets lose security headers on prod today:** the existing location
-  `~* \.(css|js|…)$` sets `add_header Cache-Control`, so nginx does not apply the server-level HSTS,
-  `nosniff` and Referrer-Policy headers there. This was already the case before this branch and is not
-  changed here.
+- **Release coupling:** production still runs pre-V2. This site describes the V2 flow in one sentence (teachers
+  raise the alarm and see that someone is coming), so deploy it together with V2 (V3 release).
+- **Legal (open):** BLOCKER-1 (retention and deletion wording). Hosting location is settled (Vienna).
+- **Contact addresses — resolved:** one model. `support@schulsaniapp.com` for help and data-protection requests
+  (as the imprint and privacy policy §1 already said), `team@schulsaniapp.com` for school/licence requests
+  (`LICENSE_EMAIL`). Privacy policy §8, the footers and the in-app privacy request (`impressum@`) used
+  `info@`/`impressum@` and now say `support@`. The owner should confirm that `support@` is monitored and decide
+  whether `info@` should forward there. Both legal pages are part of the BLOCKER-1 review anyway.
+- **Static-asset security headers — resolved:** the asset location in `locations.conf` sets
+  `add_header Cache-Control`, so nginx dropped the server-level HSTS, `nosniff` and Referrer-Policy there
+  (measured on production: the JS bundle had none of them). `canonical-site.conf` now has its own asset
+  location with the same caching plus `security-headers.conf`. It comes first, so on the main domain it wins
+  and the old block in `locations.conf` no longer matches. No CSP is set at server level, so none is lost.
+  Covered by `http.test.mjs`. Self-hosted installs (`ops/install`) have no server-level headers and are unchanged.
+- **Privacy page `og:url`** still points to `demo.schulsaniapp.com` (legal file, left for the BLOCKER-1 review).
 - **No English public pages.** `inLanguage` lists `de` and `en` for the app UI only.
 - **Rich results:** no software rich result without public pricing and ratings (see Structured Data).
 - **Markdown q-values:** see the limitation under Markdown Negotiation.
