@@ -1,5 +1,85 @@
 # SchulSaniApp Agent Handoff
 
+## Merge status (2026-10-08)
+
+- History cleanup before the first push: AI co-author trailers removed from the 25 stabilization commits; all 95
+  commits rebuilt with identical trees/authors/dates (`docs/handoffs/COMMIT_MAP_2026-10-07.md`; SHAs in older docs are
+  pre-cleanup). Local backup refs `refs/backup/pre-trailer-strip/{stab,v2}` (not pushed).
+- PR 1 https://github.com/Viktor230623-M/SchulSaniApp/pull/92 (`fix/audit-security-stabilization` → `main`): CI green
+  (verify, audit, tenant-isolation), merged with a merge commit `f19374f`.
+- PR 2 https://github.com/Viktor230623-M/SchulSaniApp/pull/93 (`feat/v2-simplification`): retargeted to `main` after
+  PR 1 (diff = V2 only: 70 commits, 207 files); this handoff commit is its last commit. Merge SHA and the resulting
+  `main` HEAD: see the PR on GitHub (they cannot be recorded inside the merged commit itself).
+- Not done (by design): no deploy, no production migration, no `pnpm release`, no `v3.0.0` tag, no store build.
+- **Next action:** fix and verify Apple Sign In against the merged V2 `main` (section below) while the separate
+  agent-readiness PR is completed.
+
+### Production release checklist (V3 = 3.0.0)
+
+- [ ] Apple Sign In fixed and tested on a device
+- [ ] agent-readiness branch reviewed and merged
+- [ ] D1 / AVV / account-deletion legal-owner sign-off
+- [x] hosting documentation consistently says Vienna
+- [x] netcup address consistently Karlsruhe (Emmy-Noether-Straße 10, 76131)
+- [ ] production DB backup created and restore actually tested
+- [ ] migrations 0028–0031 approved for production
+- [ ] D2 production patient-data query performed
+- [ ] minimum supported client version reviewed (store/installed-version data)
+- [ ] version explicitly set to 3.0.0 (`pnpm release --major` / `--as 3.0.0`)
+- [ ] final `main` CI green
+
+## Apple Sign In Release Blocker
+
+Must be fixed and tested on a real device before the V3 production release. No symptom is documented in the
+repository; get the exact symptom from the owner first. Do not guess Team ID, Key ID, Service ID or key material.
+
+**Two flows**
+- **iOS native** (`Platform.OS === "ios"` with provider key `apple`): `app/login.tsx` `handleAppleNative` →
+  `ApiService.startAppleNative()` → `POST /api/auth/apple/native/start` (nonce) → `expo-apple-authentication`
+  `signInAsync({ nonce })` → `ApiService.completeAppleNative()` → `POST /api/auth/apple/native/complete`
+  (`routes/auth.ts`). Falls back to the redirect flow when `isAvailableAsync()` is false (simulator, Expo Go).
+- **Web / Android / fallback** (OIDC redirect): `GET /api/auth/:provider/start` … `POST /api/auth/:provider/callback`
+  (`responseMode: "form_post"`), via the central callback domain `AUTH_RELAY_BASE_URL` (`config.ts`, `ops/relay/`).
+  Native redirect logins return through a one-time `nativeHandoffs` code; app scheme `paramedic-app` (`app.json`).
+
+**Backend files**: `artifacts/api-server/src/routes/auth.ts` (native start/complete ~L1858–1990, `reconcileAccount`,
+bootstrap/owner logic, join-code handoff), `src/auth/providers/oidc.ts` (`verifyNativeToken` ~L398: JWKS
+`https://appleid.apple.com/auth/keys`, `issuer` Apple, `audience = appleNativeClientId`, nonce claim must equal the
+nonce sent; client secret JWT ES256 from the `.p8`), `src/auth/registry.ts` (config validation), `src/config.ts`.
+**Frontend files**: `app/login.tsx`, `services/ApiService.ts` (`startAppleNative`, `completeAppleNative`),
+`app.config.ts` (`usesAppleSignIn: true`, `bundleIdentifier: "com.schulsaniapp.app"`), `app.json`
+(`expo-apple-authentication` plugin), `app/schul-code.tsx` (join-code handoff), `app/name-bestaetigen.tsx`.
+
+**Configuration** (`/etc/schulsani/auth-providers.json`, example `ops/install/auth-providers.example.json`; env
+`AUTH_PROVIDERS_PATH`, `AUTH_RELAY_BASE_URL`): provider `key: "apple"`, `type: "oidc-redirect"`,
+`issuerUrl: https://appleid.apple.com`, `clientId` (Services ID), `redirectUri`, `clientSecretMode: "apple-jwt"`,
+`appleTeamId`, `appleKeyId`, `applePrivateKeyPath` (file mode 600, checked at start), `appleNativeClientId`
+(must equal the iOS bundle id `com.schulsaniapp.app`), `responseMode: "form_post"`, `enabled`.
+
+**Tests**: `src/auth/providers/oidc.test.ts`, `src/auth/registry.test.ts`, `src/routes/auth.tokenIssuance.test.ts`
+(Apple native paths, mocked JWKS). No device/E2E test exists.
+
+**Evidence in the code (not a diagnosis)**
+- The native nonce store `appleNativeNonces` and `nativeHandoffs` are in-process `Map`s. Safe only with one API
+  process (`ops/install/ecosystem.config.js`: `instances: 1`, `fork`). A restart between start and complete, or a
+  second instance, gives 401 "Anmeldung fehlgeschlagen".
+- Every native failure returns the same 401 text; the cause is only in the server log line
+  `Apple-Anmeldung abgebrochen: <error>` (audience mismatch, nonce mismatch, JWKS/network) or
+  `Apple-Anmeldung: Kontoabgleich fehlgeschlagen:`.
+- `/native/complete` needs `schoolId` in the body (school context); missing → 400 "Schulkontext fehlt".
+- A school with a join code answers 403 `JOIN_CODE_REQUIRED` with a handoff for new accounts (expected, not a bug).
+
+**First investigation step**: reproduce once on a physical iPhone against a test instance and read the API log line
+above. That single line tells whether the token audience (`appleNativeClientId` vs. bundle id), the nonce claim, JWKS
+fetching or the account reconciliation fails. Then compare the redirect flow on web.
+
+## Agent-readiness (separate session)
+
+Branch `fix/agent-readiness`, worktree `~/dev/personal/SchulSaniApp-agent-readiness`. It was cut from the V2 commit that
+was `d9eb3c8` before the history cleanup (now `48c3dcf`, same content; see `docs/handoffs/COMMIT_MAP_2026-10-07.md`).
+At the time of the merge it had no own commits, only untracked `public-site/`. Rebase it onto the new `main`
+(`git rebase --onto origin/main d9eb3c8 fix/agent-readiness`) before opening its PR. Not touched here.
+
 ## Pre-PR review (2026-10-07, latest)
 
 - Branch `feat/v2-simplification`, reviewed at `d9eb3c8`; HEAD = the commit adding `docs/product/V2_PR_REVIEW.md`.
