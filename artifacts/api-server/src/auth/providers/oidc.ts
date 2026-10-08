@@ -1,6 +1,6 @@
 import { randomBytes, createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from "jose";
+import { createRemoteJWKSet, errors as joseErrors, importPKCS8, jwtVerify, SignJWT } from "jose";
 import type { RedirectAuthProvider, AuthResult } from "../types";
 
 /**
@@ -93,6 +93,76 @@ export interface OidcRedirectProviderConfig {
   emailsAreVerified?: boolean;
 }
 
+const APPLE_ISSUER = "https://appleid.apple.com";
+
+/**
+ * Pruefschritt, an dem eine Apple-Anmeldung gescheitert ist. Der Client sieht
+ * immer dieselbe Meldung; das Log bekommt die Kategorie, damit ein einzelner
+ * Fehlversuch zeigt, ob Signatur, Zielgruppe, Nonce oder Code-Tausch hakt.
+ */
+export type AppleAuthErrorCode =
+  | "APPLE_CONFIG_INVALID"
+  | "APPLE_TOKEN_MALFORMED"
+  | "APPLE_SIGNATURE_INVALID"
+  | "APPLE_KEYS_UNAVAILABLE"
+  | "APPLE_ISSUER_INVALID"
+  | "APPLE_AUDIENCE_INVALID"
+  | "APPLE_TOKEN_EXPIRED"
+  | "APPLE_CLAIMS_INVALID"
+  | "APPLE_NONCE_INVALID"
+  | "APPLE_SUBJECT_MISSING"
+  | "APPLE_CODE_EXCHANGE_FAILED";
+
+export class AppleAuthError extends Error {
+  readonly code: AppleAuthErrorCode;
+  constructor(code: AppleAuthErrorCode, message: string) {
+    super(message);
+    this.name = "AppleAuthError";
+    this.code = code;
+  }
+}
+
+function appleErrorFromJose(err: unknown): AppleAuthError {
+  if (err instanceof AppleAuthError) return err;
+  if (err instanceof joseErrors.JWTExpired) {
+    return new AppleAuthError("APPLE_TOKEN_EXPIRED", "Apple-Token ist abgelaufen.");
+  }
+  if (err instanceof joseErrors.JWTClaimValidationFailed) {
+    if (err.claim === "iss") return new AppleAuthError("APPLE_ISSUER_INVALID", "Apple-Token hat einen fremden Aussteller.");
+    if (err.claim === "aud") {
+      return new AppleAuthError("APPLE_AUDIENCE_INVALID", "Apple-Token ist fuer eine andere Client-ID ausgestellt.");
+    }
+    return new AppleAuthError("APPLE_CLAIMS_INVALID", `Apple-Token-Anspruch "${err.claim}" ist ungueltig (${err.reason}).`);
+  }
+  if (
+    err instanceof joseErrors.JWSSignatureVerificationFailed ||
+    err instanceof joseErrors.JWKSNoMatchingKey ||
+    err instanceof joseErrors.JWKSMultipleMatchingKeys ||
+    err instanceof joseErrors.JOSEAlgNotAllowed
+  ) {
+    return new AppleAuthError("APPLE_SIGNATURE_INVALID", "Apple-Token-Signatur ist nicht gueltig.");
+  }
+  if (err instanceof joseErrors.JWSInvalid || err instanceof joseErrors.JWTInvalid) {
+    return new AppleAuthError("APPLE_TOKEN_MALFORMED", "Apple-Token ist kein gueltiges JWT.");
+  }
+  // Uebrig bleiben Abruf- und Formatfehler der Apple-Schluessel (Timeout, Netz,
+  // unlesbares JWKS) -- dann liegt es nicht am Token.
+  const detail = err instanceof Error ? err.name : "unbekannt";
+  return new AppleAuthError("APPLE_KEYS_UNAVAILABLE", `Apple-Schluessel nicht abrufbar (${detail}).`);
+}
+
+/**
+ * Einzeilige Logbeschreibung eines Anmeldefehlers. Bewusst nicht das
+ * Fehlerobjekt selbst: jose-Fehler tragen den kompletten Token-Payload (sub,
+ * E-Mail) als Eigenschaft, und console.error wuerde ihn mitschreiben.
+ */
+export function authFailureSummary(err: unknown): string {
+  if (err instanceof AppleAuthError) return `${err.code}: ${err.message}`;
+  if (err instanceof joseErrors.JOSEError) return `${err.code}: ${err.message}`;
+  if (err instanceof Error) return `${err.name}: ${err.message}`;
+  return "unbekannter Fehler";
+}
+
 function generateCodeVerifier(): string {
   // RFC 7636: 43-128 Zeichen aus [A-Z a-z 0-9 - . _ ~]. base64url liefert
   // genau dieses Alphabet (ohne Padding) und 43 Zeichen aus 32 Byte Entropie.
@@ -127,7 +197,7 @@ export function createOidcRedirectProvider(cfg: OidcRedirectProviderConfig): Red
   const callbackUri = relayCallbackUri ?? redirectUri;
   const normalizedIssuer = issuerUrl.replace(/\/$/, "");
   const isGoogle = normalizedIssuer === "https://accounts.google.com";
-  const isApple = normalizedIssuer === "https://appleid.apple.com";
+  const isApple = normalizedIssuer === APPLE_ISSUER;
   // Microsoft v2.0 kennt neben festen Tenants auch die uebergreifenden
   // Authorities common/organizations/consumers. Deren Discovery-Dokument
   // nennt den Issuer als Platzhalter "{tenantid}" -- das echte ID-Token
@@ -303,6 +373,17 @@ export function createOidcRedirectProvider(cfg: OidcRedirectProviderConfig): Red
         body: tokenBody.toString(),
       });
       if (!tokenResp.ok) {
+        if (isApple) {
+          // Apples OAuth-Fehlercode (invalid_client, invalid_grant, ...) ist kein
+          // Geheimnis und unterscheidet Schluessel-/Client-ID-Fehler von einem
+          // verbrauchten Code.
+          const body = (await tokenResp.json().catch(() => ({}))) as { error?: unknown };
+          const oauthError = typeof body.error === "string" ? body.error.slice(0, 64) : "ohne Fehlercode";
+          throw new AppleAuthError(
+            "APPLE_CODE_EXCHANGE_FAILED",
+            `Token-Austausch bei Apple fehlgeschlagen (${tokenResp.status}, ${oauthError}).`,
+          );
+        }
         throw new Error(`Token-Austausch fuer Anmeldeweg "${key}" fehlgeschlagen (${tokenResp.status}).`);
       }
       const tokenSet = (await tokenResp.json()) as { id_token?: string };
@@ -316,6 +397,8 @@ export function createOidcRedirectProvider(cfg: OidcRedirectProviderConfig): Red
         // Muster; der doc.issuer ist dort nur ein Platzhalter.
         ...(isMicrosoftWildcard ? {} : { issuer: doc.issuer }),
         audience: clientId,
+      }).catch((err: unknown) => {
+        throw isApple ? appleErrorFromJose(err) : err;
       });
       if (isMicrosoftWildcard) {
         const issuer = payload.iss;
@@ -325,7 +408,8 @@ export function createOidcRedirectProvider(cfg: OidcRedirectProviderConfig): Red
       }
 
       if (payload["nonce"] !== pending.nonce) {
-        throw new Error("Nonce im ID-Token stimmt nicht mit der Anfrage ueberein -- Anmeldung abgebrochen.");
+        const message = "Nonce im ID-Token stimmt nicht mit der Anfrage ueberein -- Anmeldung abgebrochen.";
+        throw isApple ? new AppleAuthError("APPLE_NONCE_INVALID", message) : new Error(message);
       }
 
       const sub = payload.sub;
@@ -397,21 +481,26 @@ export function createOidcRedirectProvider(cfg: OidcRedirectProviderConfig): Red
     // Zielgruppe statt der Services-ID des Web-Clients.
     async verifyNativeToken({ identityToken, nonce, fullName, email: claimedEmail }) {
       if (!cfg.appleNativeClientId) {
-        throw new Error(`Apple-Anmeldeweg "${key}" hat keine appleNativeClientId.`);
+        throw new AppleAuthError("APPLE_CONFIG_INVALID", `Apple-Anmeldeweg "${key}" hat keine appleNativeClientId.`);
       }
       if (!appleNativeJwks) {
-        appleNativeJwks = createRemoteJWKSet(new URL("https://appleid.apple.com/auth/keys"));
+        appleNativeJwks = createRemoteJWKSet(new URL(`${APPLE_ISSUER}/auth/keys`));
       }
       const { payload } = await jwtVerify(identityToken, appleNativeJwks, {
-        issuer: "https://appleid.apple.com",
+        issuer: APPLE_ISSUER,
         audience: cfg.appleNativeClientId,
+        algorithms: ["RS256"],
+      }).catch((err: unknown) => {
+        throw appleErrorFromJose(err);
       });
-      if (payload["nonce"] !== nonce) {
-        throw new Error("Nonce im Apple-Token stimmt nicht ueberein -- Anmeldung abgebrochen.");
+      // Apple uebernimmt den Nonce der App unveraendert ins Token
+      // (expo-apple-authentication reicht ihn ungehasht an ASAuthorization weiter).
+      if (typeof payload["nonce"] !== "string" || payload["nonce"] !== nonce) {
+        throw new AppleAuthError("APPLE_NONCE_INVALID", "Nonce im Apple-Token stimmt nicht ueberein -- Anmeldung abgebrochen.");
       }
       const sub = payload.sub;
       if (!sub || typeof sub !== "string") {
-        throw new Error("Apple-Token enthaelt keinen sub-Claim.");
+        throw new AppleAuthError("APPLE_SUBJECT_MISSING", "Apple-Token enthaelt keinen sub-Claim.");
       }
       // Die Adresse kommt aus dem verifizierten Token, nicht aus dem Client:
       // der schickt sie nur mit, weil Apple sie beim Erst-Login ausserhalb des
