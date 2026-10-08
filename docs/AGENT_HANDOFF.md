@@ -12,7 +12,7 @@
 - Diff hygiene, commits (single author, no AI trailers), migrations 0028–0031 and security spot-checks: see the review doc.
 - Version: recommend 3.0.0 via `pnpm release --major` at release time (no `v*` tag reachable from this branch).
 - Hosting location: owner confirmed **Vienna**; all Frankfurt mentions corrected (privacy page, llms.txt, demo notes),
-  AVV specification §3 filled in. Open: Netcup seat Kaiserslautern vs. Karlsruhe in two documents.
+  AVV specification §3 filled in. netcup seat: Karlsruhe (Emmy-Noether-Straße 10, 76131), confirmed; Anlage 2 corrected.
 - Production blockers unchanged: BLOCKER-1 legal/owner sign-off (D1 Löschkonzept/AVV, deletion/privacy pages);
   backup + restore before 0028–0031; installed-version data; D2 count → backfill → verify → drop later.
 - Next exact action (owner): push `fix/audit-security-stabilization` and `feat/v2-simplification`, open PR 1, then PR 2

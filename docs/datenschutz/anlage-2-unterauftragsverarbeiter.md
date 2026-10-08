@@ -45,8 +45,8 @@ Landstraße 64, 22587 Hamburg (Weisungsempfänger: **Viktor Gnjatić**).
 
 ### Hosting-Provider (nur Modell A)
 
-Hosting-Anbieter ist **Netcup GmbH** (Kaiserslautern, Deutschland; Server
-im Rechenzentrum **Wien, Österreich**). Der Betrieb erfolgt vollständig
+Hosting-Anbieter ist **netcup GmbH** (Emmy-Noether-Straße 10, 76131 Karlsruhe,
+Deutschland; Server im Rechenzentrum **Wien, Österreich**). Der Betrieb erfolgt vollständig
 innerhalb der EU/des EWR — **kein Drittlandtransfer**. Der zwischen
 Betreiber und Netcup geschlossene Auftragsverarbeitungsvertrag (Netcup-DPA
 nach Art. 28 DSGVO, abrufbar unter

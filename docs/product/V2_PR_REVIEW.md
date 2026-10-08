@@ -151,7 +151,7 @@ prove it. Changed from Frankfurt to Wien: `landing-site/datenschutz.html` §9, `
 `docs/demo/ablauf-20min.md`, `docs/demo/faq.md`. Filled in: `docs/datenschutz/auftragsverarbeitungsspezifikation.md`
 §3. Already said Wien: DSFA, Anlage 2, `scripts/build_legal_pdfs.py`, `scripts/build_censored_pdfs.py`.
 
-Still open (owner): Netcup's company seat is "Kaiserslautern" in Anlage 2 and "Karlsruhe" in `build_legal_pdfs.py`.
+netcup company seat confirmed by the owner: Emmy-Noether-Straße 10, 76131 Karlsruhe; Anlage 2 (said Kaiserslautern) corrected.
 
 ## Reviewer Focus Areas
 
