@@ -157,3 +157,18 @@ test("Rechtstexte: Link- und Textfarben erfuellen WCAG AA", () => {
   }
 });
 
+// Ein Kontaktmodell: support@ fuer Hilfe und Datenschutz (wie Impressum und
+// Datenschutzerklaerung Abschnitt 1), team@ fuer Anfragen von Schulen/Lizenzen.
+test("Oeffentliche Seiten nennen nur support@ und team@", () => {
+  const files = [
+    ...["impressum.html", "datenschutz.html", "konto-loeschen.html"].map((f) => path.join(repo, "landing-site", f)),
+    ...fs.readdirSync(path.join(repo, "public-site/out")).map((f) => path.join(repo, "public-site/out", f)),
+    path.join(repo, "artifacts/paramedic-app/public/llms.txt"),
+    path.join(repo, "artifacts/paramedic-app/app/privacy-request.tsx"),
+  ];
+  for (const file of files) {
+    for (const [address] of fs.readFileSync(file, "utf8").matchAll(/[a-z0-9._-]+@[a-z0-9.-]*schulsaniapp\.[a-z]+/gi)) {
+      assert.ok(["support@schulsaniapp.com", "team@schulsaniapp.com"].includes(address), `${path.relative(repo, file)}: ${address}`);
+    }
+  }
+});

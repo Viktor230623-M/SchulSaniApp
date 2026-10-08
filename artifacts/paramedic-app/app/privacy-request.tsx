@@ -98,7 +98,7 @@ export default function PrivacyRequestScreen() {
   function openEmail() {
     const subject = encodeURIComponent(t("privacyRequests.emailSubject", lang));
     const body = encodeURIComponent(t("privacyRequests.emailBody", lang));
-    void Linking.openURL(`mailto:impressum@schulsaniapp.com?subject=${subject}&body=${body}`);
+    void Linking.openURL(`mailto:support@schulsaniapp.com?subject=${subject}&body=${body}`);
   }
 
   async function updateStatus(request: PrivacyRequest, status: PrivacyRequest["status"]) {
