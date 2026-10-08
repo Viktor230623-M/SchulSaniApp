@@ -40,7 +40,7 @@
   },
   {
     "enabled": false,
-    "_hinweis": "Apple: clientSecretMode apple-jwt erzeugt client_secret aus einer lokalen .p8-Datei mit Dateirechten 600.",
+    "_hinweis": "Apple: clientId ist die Services-ID (Web, Android), nie die Bundle-ID; redirectUri muss dort exakt als Return-URL eingetragen sein. appleNativeClientId ist die Bundle-ID der iOS-App. clientSecretMode apple-jwt erzeugt client_secret aus einer lokalen .p8-Datei mit Dateirechten 600.",
     "key": "apple",
     "displayName": "Apple",
     "type": "oidc-redirect",

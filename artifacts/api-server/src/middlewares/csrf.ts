@@ -15,10 +15,21 @@ import { config } from "../config";
  * mitschicken koennte. Das ist die uebliche Origin-Check-Semantik, kein
  * Ersatz fuer einen Token -- fuer reinen Browser-Betrieb reicht sie als
  * Verteidigungslinie gegen klassisches CSRF.
+ *
+ * Ausnahme: der OIDC-Ruecksprung per response_mode=form_post (Apple). Dort
+ * postet der Browser von der Domain des Anbieters hierher, der Origin ist also
+ * immer fremd. Die Route liest keine Cookies, sondern prueft den einmaligen
+ * serverseitigen state, PKCE und den Nonce im signierten ID-Token.
  */
+const OIDC_CALLBACK_PATH = /^\/auth\/[a-z0-9._-]+\/callback$/;
+
 export function csrfProtection(req: Request, res: Response, next: NextFunction): void {
   const method = req.method.toUpperCase();
   if (method !== "POST" && method !== "PATCH" && method !== "PUT" && method !== "DELETE") {
+    next();
+    return;
+  }
+  if (method === "POST" && OIDC_CALLBACK_PATH.test(req.path)) {
     next();
     return;
   }

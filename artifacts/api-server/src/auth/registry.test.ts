@@ -110,4 +110,30 @@ describe("Auth-Provider-Registry", () => {
 
     expect(loadAuthProviders()).toHaveLength(1);
   });
+
+  it("warnt, wenn der Web-Weg die Bundle-ID statt einer Services-ID nutzt", async () => {
+    const keyPath = join(tempDir, "apple-signin.p8");
+    await writeFile(keyPath, "fixture-key", { mode: 0o600 });
+    const apple = {
+      clientSecretMode: "apple-jwt",
+      appleTeamId: "TEAMID1234",
+      appleKeyId: "KEYID12345",
+      applePrivateKeyPath: keyPath,
+      responseMode: "form_post",
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      process.env["AUTH_PROVIDERS_PATH"] = await configFile([appleConfig({ ...apple, clientId: "com.example.app", appleNativeClientId: "com.example.app" })]);
+      expect(loadAuthProviders()).toHaveLength(1);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]![0])).toMatch(/Services-ID/);
+
+      warn.mockClear();
+      process.env["AUTH_PROVIDERS_PATH"] = await configFile([appleConfig({ ...apple, clientId: "com.example.service", appleNativeClientId: "com.example.app" })]);
+      loadAuthProviders();
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
 });

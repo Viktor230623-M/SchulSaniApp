@@ -16,7 +16,7 @@
 
 ### Production release checklist (V3 = 3.0.0)
 
-- [ ] Apple Sign In fixed and tested on a device
+- [ ] Apple Sign In fixed and tested on a device (code: PR 95; open: Services ID, deploy, device test)
 - [ ] agent-readiness branch reviewed and merged
 - [ ] D1 / AVV / account-deletion legal-owner sign-off
 - [x] hosting documentation consistently says Vienna
@@ -30,48 +30,40 @@
 
 ## Apple Sign In Release Blocker
 
-Must be fixed and tested on a real device before the V3 production release. No symptom is documented in the
-repository; get the exact symptom from the owner first. Do not guess Team ID, Key ID, Service ID or key material.
+Status 2026-10-08: **PORTAL CONFIG REQUIRED**. Code fixed in PR https://github.com/Viktor230623-M/SchulSaniApp/pull/95
+(branch `fix/apple-sign-in`, worktree `~/dev/personal/SchulSaniApp-apple-auth`, based on `dbb17ed`). Full review:
+`docs/auth/APPLE_SIGN_IN_REVIEW.md`.
 
-**Two flows**
-- **iOS native** (`Platform.OS === "ios"` with provider key `apple`): `app/login.tsx` `handleAppleNative` →
-  `ApiService.startAppleNative()` → `POST /api/auth/apple/native/start` (nonce) → `expo-apple-authentication`
-  `signInAsync({ nonce })` → `ApiService.completeAppleNative()` → `POST /api/auth/apple/native/complete`
-  (`routes/auth.ts`). Falls back to the redirect flow when `isAvailableAsync()` is false (simulator, Expo Go).
-- **Web / Android / fallback** (OIDC redirect): `GET /api/auth/:provider/start` … `POST /api/auth/:provider/callback`
-  (`responseMode: "form_post"`), via the central callback domain `AUTH_RELAY_BASE_URL` (`config.ts`, `ops/relay/`).
-  Native redirect logins return through a one-time `nativeHandoffs` code; app scheme `paramedic-app` (`app.json`).
+**Root cause** (production was read only: log lines, provider config without secrets)
+- Native iOS works: nginx shows `native/start 200` + `native/complete 200` on 2026-10-02.
+- The web/Android/fallback flow is broken twice: (1) the production `clientId` is the bundle ID `com.schulsaniapp.app`,
+  so Apple's authorize page answers `invalid_request` "Invalid client id or web redirect url" (no callback ever arrived
+  in 14 days of logs); (2) code: the global CSRF origin check returned 403 on Apple's `form_post` callback
+  (`Origin: https://appleid.apple.com`) without a log line.
+- Also fixed: jose error payload (`sub`, e-mail) was written to the log; an unverified client e-mail could replace a
+  verified stored one on a returning Apple login.
 
-**Backend files**: `artifacts/api-server/src/routes/auth.ts` (native start/complete ~L1858–1990, `reconcileAccount`,
-bootstrap/owner logic, join-code handoff), `src/auth/providers/oidc.ts` (`verifyNativeToken` ~L398: JWKS
-`https://appleid.apple.com/auth/keys`, `issuer` Apple, `audience = appleNativeClientId`, nonce claim must equal the
-nonce sent; client secret JWT ES256 from the `.p8`), `src/auth/registry.ts` (config validation), `src/config.ts`.
-**Frontend files**: `app/login.tsx`, `services/ApiService.ts` (`startAppleNative`, `completeAppleNative`),
-`app.config.ts` (`usesAppleSignIn: true`, `bundleIdentifier: "com.schulsaniapp.app"`), `app.json`
-(`expo-apple-authentication` plugin), `app/schul-code.tsx` (join-code handoff), `app/name-bestaetigen.tsx`.
+**Files**: `middlewares/csrf.ts`, `auth/providers/oidc.ts` (`AppleAuthError`, `authFailureSummary`, RS256 only),
+`routes/auth.ts` (log lines, e-mail rule in `reconcileAccount`), `auth/registry.ts` (startup warning
+bundle ID = web client ID), `ops/install/auth-providers.example.json`; tests `csrf.test.ts`, `oidc.apple.test.ts`,
+`auth.apple.http.test.ts`, `registry.test.ts`.
 
-**Configuration** (`/etc/schulsani/auth-providers.json`, example `ops/install/auth-providers.example.json`; env
-`AUTH_PROVIDERS_PATH`, `AUTH_RELAY_BASE_URL`): provider `key: "apple"`, `type: "oidc-redirect"`,
-`issuerUrl: https://appleid.apple.com`, `clientId` (Services ID), `redirectUri`, `clientSecretMode: "apple-jwt"`,
-`appleTeamId`, `appleKeyId`, `applePrivateKeyPath` (file mode 600, checked at start), `appleNativeClientId`
-(must equal the iOS bundle id `com.schulsaniapp.app`), `responseMode: "form_post"`, `enabled`.
+**Tests**: `pnpm run verify` green with `INTEGRATION_DATABASE_URL` (35 domain, 8 migration, 531 API); backend build OK.
+Locally the migration harness needs a role with CREATEDB (the `test` role lacks it, so use the superuser role); a
+dedicated local DB `schulsani_apple_test` was created and migrated for this.
 
-**Tests**: `src/auth/providers/oidc.test.ts`, `src/auth/registry.test.ts`, `src/routes/auth.tokenIssuance.test.ts`
-(Apple native paths, mocked JWKS). No device/E2E test exists.
+**Config assumptions**: `appleNativeClientId = com.schulsaniapp.app` (correct); `clientId` must become a Services ID;
+`redirectUri = https://schulsaniapp.com/api/auth/apple/callback`; no relay; one API process (in-memory nonce/state).
 
-**Evidence in the code (not a diagnosis)**
-- The native nonce store `appleNativeNonces` and `nativeHandoffs` are in-process `Map`s. Safe only with one API
-  process (`ops/install/ecosystem.config.js`: `instances: 1`, `fork`). A restart between start and complete, or a
-  second instance, gives 401 "Anmeldung fehlgeschlagen".
-- Every native failure returns the same 401 text; the cause is only in the server log line
-  `Apple-Anmeldung abgebrochen: <error>` (audience mismatch, nonce mismatch, JWKS/network) or
-  `Apple-Anmeldung: Kontoabgleich fehlgeschlagen:`.
-- `/native/complete` needs `schoolId` in the body (school context); missing → 400 "Schulkontext fehlt".
-- A school with a join code answers 403 `JOIN_CODE_REQUIRED` with a handoff for new accounts (expected, not a bug).
+**Device status**: not device-tested in this session (CODE VERIFIED only).
 
-**First investigation step**: reproduce once on a physical iPhone against a test instance and read the API log line
-above. That single line tells whether the token audience (`appleNativeClientId` vs. bundle id), the nonce claim, JWKS
-fetching or the account reconciliation fails. Then compare the redirect flow on web.
+**Portal actions (owner)**: create a Services ID (e.g. `com.schulsaniapp.web`) with Sign in with Apple, primary App ID
+`com.schulsaniapp.app`, domain `schulsaniapp.com`, Return URL `https://schulsaniapp.com/api/auth/apple/callback`;
+confirm the existing key has Sign in with Apple for that App ID.
+
+**Exact next action**: owner creates the Services ID → sets it as `clientId` of the `apple` entry in
+`/etc/schulsani/auth-providers.json` (and `auth-providers-review.json`) → deploys `main` with PR 95 → tests on an
+iPhone (native), in Safari (web) and on Android; check the API log for `APPLE_*` lines if anything fails.
 
 ## Agent-readiness (separate session)
 

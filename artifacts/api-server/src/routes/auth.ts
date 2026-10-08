@@ -57,6 +57,7 @@ import {
 import { loadAuthProviders } from "../auth/registry";
 import type { AuthProfile, AuthProvider, AuthResult, PasswordAuthProvider, RedirectAuthProvider } from "../auth/types";
 import { hashLoginProof, verifyLoginProof } from "../auth/providers/local";
+import { authFailureSummary } from "../auth/providers/oidc";
 import { upsertUserCryptoKey } from "../lib/userCrypto";
 import { issueAuthToken, hashAuthToken } from "../lib/authTokens";
 import { assertMailerConfig, authLink, createAuthMail, sendMail, verifyMailer } from "../services/mailer";
@@ -1604,10 +1605,12 @@ async function reconcileAccount(
     lastName = familyName || existing?.lastName || "";
   }
   // Unbestaetigte Google-Adressen bleiben leer. Eine bestehende Adresse bleibt
-  // erhalten, wenn ein spaeterer Ruecksprung keinen verifizierten Claim liefert.
-  const email = claimEmail ?? account?.email ?? null;
-  const emailVerifiedAt =
-    claimEmail && profile.emailVerified === true ? new Date() : account?.emailVerifiedAt ?? null;
+  // erhalten, wenn ein spaeterer Ruecksprung keinen verifizierten Claim liefert:
+  // eine ungepruefte Adresse (Apple-Formularrumpf, Angabe der App) fuellt nur
+  // ein leeres Feld und erbt nie die Bestaetigung der gespeicherten.
+  const claimVerified = Boolean(claimEmail) && profile.emailVerified === true;
+  const email = claimVerified ? claimEmail : account?.email ?? claimEmail ?? null;
+  const emailVerifiedAt = claimVerified ? new Date() : account?.email ? account.emailVerifiedAt : null;
   const phone = profile.phone;
 
   await db.transaction(async (tx) => {
@@ -1675,7 +1678,7 @@ async function completeOidcCallback(req: import("express").Request, res: import(
   try {
     authResult = await provider.completeRedirect(query);
   } catch (err) {
-    console.error("OIDC-Anmeldung abgebrochen:", err);
+    console.error(`OIDC-Anmeldung abgebrochen (${provider.key}): ${authFailureSummary(err)}`);
     res.status(401).json({ error: "Anmeldung fehlgeschlagen." });
     return;
   }
@@ -1911,7 +1914,7 @@ router.post("/apple/native/complete", authLimiter, async (req, res) => {
   try {
     authResult = await verifyNativeToken({ identityToken, nonce, fullName, email });
   } catch (err) {
-    console.error("Apple-Anmeldung abgebrochen:", err);
+    console.error(`Apple-Anmeldung abgebrochen: ${authFailureSummary(err)}`);
     res.status(401).json({ error: "Anmeldung fehlgeschlagen." });
     return;
   }
