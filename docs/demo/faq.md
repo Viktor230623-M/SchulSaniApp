@@ -60,10 +60,10 @@ Die Demo und das erste Gespräch bleiben kostenlos und unverbindlich. Erst bei e
 ## 6. „Brauchen wir eigene Server?"
 
 **Verstehen:** Zwei Modelle:
-- **Modell A:** Ich hoste alles (Server in Frankfurt/EU). Schule = Verantwortliche, ich = Auftragsverarbeiter.
+- **Modell A:** Ich hoste alles (Server in Wien/EU). Schule = Verantwortliche, ich = Auftragsverarbeiter.
 - **Modell B (Self-Hosting):** Die Schule betreibt die App auf eigenen Servern. Nur die Push-Benachrichtigungen laufen über meine zentralen Konten (Google/Apple) — dafür gibt es einen kleineren, auf Push beschränkten Vertrag.
 
-**Sagen:** „Beides geht: Ich hoste (Server in Frankfurt, EU), oder Ihre Schule hostet selbst auf eigenen Servern. Die automatische Löschung bleibt in beiden Fällen aktiv."
+**Sagen:** „Beides geht: Ich hoste (Server in Wien, EU), oder Ihre Schule hostet selbst auf eigenen Servern. Die automatische Löschung bleibt in beiden Fällen aktiv."
 
 ---
 
@@ -71,7 +71,7 @@ Die Demo und das erste Gespräch bleiben kostenlos und unverbindlich. Erst bei e
 
 **Verstehen:** Das musst du ehrlich beantworten: Die App braucht Internet für Alarm und Sync. Was es gibt: Die App ist eine PWA/Web-App, die lokal cached — aber für die Kernfunktionen (Alarm, Protokoll-Sync) braucht sie Verbindung. Ein Schulserver-Ausfall (Modell A) ist bei einem Anbieter mit EU-Hosting selten. Du solltest NICHT behaupten, dass alles offline funktioniert.
 
-**Sagen:** „Die App braucht Internet für Alarm und Synchronisation. Der Server steht in Frankfurt bei einem EU-Anbieter — Ausfälle sind dort selten. Aber ganz ehrlich: Für den absoluten Notfall bleibt das Papierprotokoll als Rückfallebene — die App ersetzt den Zettel, schafft aber keine neue Abhängigkeit, die schlimmer wäre als heute."
+**Sagen:** „Die App braucht Internet für Alarm und Synchronisation. Der Server steht in Wien bei einem EU-Anbieter — Ausfälle sind dort selten. Aber ganz ehrlich: Für den absoluten Notfall bleibt das Papierprotokoll als Rückfallebene — die App ersetzt den Zettel, schafft aber keine neue Abhängigkeit, die schlimmer wäre als heute."
 
 ---
 
