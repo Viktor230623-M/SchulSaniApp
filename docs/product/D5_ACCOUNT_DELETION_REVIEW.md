@@ -1,11 +1,13 @@
 # D5 — Account deletion page vs. implementation
 
 Owner decision D5: do not publish or finalize wording that promises deletion of data that may have to be kept for
-documentation or retention. This review compares `landing-site/konto-loeschen.html` (unchanged) with
+documentation or retention. This review compares `landing-site/konto-loeschen.html` with
 `POST /auth/account/delete` (`artifacts/api-server/src/routes/auth.ts`) and the V2 retention rules
 (`INCIDENT_REPORT_V2.md` §8, `docs/datenschutz/Löschkonzept.md`). Status: 2026-10-07, branch `feat/v2-simplification`.
 
-**The page must not be changed or published from this document.** The proposed wording below is for the owner.
+**Update 2026-10-07 (owner decision D5 approved):** the page and `datenschutz.html` §7 were rewritten to match the
+implementation (section 2). Nothing was published or deployed. The table in section 1 is the original review of the
+old wording and is kept as the record of what was wrong.
 
 ## 1. Statement by statement
 
@@ -28,28 +30,44 @@ documentation or retention. This review compares `landing-site/konto-loeschen.ht
 Fixed during this review: `missions.completed_by`, `incident_reports.archived_by` and `report_discard_log.actor_id`
 (new in V2) were not separated from the deleted account (commit `fix(api): kontoloeschung trennt auch …`).
 
-## 2. Proposed wording for sections 3 and 4 (for the owner, not applied)
+## 2. Changes made (2026-10-07)
 
-> **3. Was wird gelöscht?**
-> Dein Nutzerkonto mit E-Mail-Adresse, Anmeldewegen und Schlüsselmaterial; deine Sitzungen und registrierten Geräte;
-> deine Benachrichtigungen, dein Dienststatus, deine Abwesenheitsanträge und Schicht-Eintragungen; deine Anmeldungen zu
-> Treffen und Lesemarkierungen; dein Zugriff auf die verschlüsselten Einsatzberichte. Auf deinem Gerät gespeicherte
-> Berichtsentwürfe werden beim Abmelden entfernt.
->
-> **4. Was bleibt bestehen?**
-> Die Schule ist für die Dokumentation des Schulsanitätsdienstes verantwortlich und muss Erste-Hilfe-Leistungen
-> aufzeichnen. Einsatzberichte (auch noch nicht abgeschlossene Berichte zu einem Erste-Hilfe-Fall), Nachträge,
-> Beiträge und Einsatzhistorie werden deshalb nicht gelöscht, sondern von deinem Konto getrennt. **Wenn du in einem
-> Bericht als Ersthelfer:in genannt bist, bleibt dein Name dort Teil der Dokumentation.** Die Berichte sind
-> Ende-zu-Ende verschlüsselt und werden nach den Fristen der Schule automatisch gelöscht (Einsatzberichte fünf Jahre
-> nach Ende des Erfassungsjahres). Nicht abgeschlossene Entwürfe ohne Bezug zu einem Erste-Hilfe-Fall werden 30 Tage
-> nach der letzten Änderung gelöscht.
->
-> Ein Eintrag mit deinem Namen, dass und wann das Konto gelöscht wurde, bleibt zur Nachvollziehbarkeit im
-> Änderungsprotokoll der Schule und wird nach 12 Monaten gelöscht. Sicherungskopien werden nach 30 Tagen überschrieben.
+### Implementation
 
-## 3. Open points for the owner
+| Mismatch / gap | Fix | Commit |
+|---|---|---|
+| The last owner could delete their own account. With no approved owner left, the next new verified OIDC/Apple login to that school is bootstrapped as owner + Leitung (`reconcileAccount`), i.e. a stranger could take over the school. `DELETE /users/:id` already had the guard. | Self-deletion now calls `assertOwnerRemains` inside the transaction; 409 `LAST_OWNER` with the hint to transfer ownership. Test + mutation check. | `fix(api): letzter eigentuemer …` |
+| `users.approved_by`, `loa.reviewed_by`, `school_dek_wraps.granted_by`, `school_exports.downloaded_by` kept the deleted account's id. | Set to the pseudonym `geloescht`. Test + mutation check. | same |
+| Logout (and therefore account deletion) silently removes device-local report drafts — possibly the only record of a first-aid event (D1). | The logout confirmation warns when unsaved report input exists on the device. | `fix(app): abmelden warnt …` |
+| English delete confirmation said reports "stay anonymized". | "stay with the school as documentation" (as in German). | same |
 
-1. Approve or adjust the wording above together with the Löschkonzept/AVV change for D1 (same release).
-2. Decide whether the e-mail path ("innerhalb von 30 Tagen") has an internal procedure that applies the same rules.
-3. The Datenschutzerklärung (`landing-site/datenschutz.html`) should be checked against the same points before release.
+### Page `landing-site/konto-loeschen.html`
+
+| Section | Old | New |
+|---|---|---|
+| 1 In der App | — | Fresh sign-in may be required; the last owner must transfer ownership first (Verwaltung → Mitglieder). |
+| 3 Was wird sofort gelöscht? | list | same list + unsaved report drafts on the device are removed on sign-out. |
+| 4 Was bleibt bestehen? | "anonymisiert", "Statt deines Namens steht dort danach ‚gelöschter Nutzer'" | Split into: reports/missions stay, link to the account removed (also unfinished first-aid reports); **name inside the E2E content stays** (first aider, addendum author); retention (5 years after the recording year incl. unfinished first-aid reports and missions marked "Erste Hilfe geleistet"; earlier server deletion after a confirmed school export; disposable drafts 30 days; other missions 12 months); change-log entry **with name and former role** for 12 months; other logs unlinked; backups up to 30 days. |
+
+The client never renders the literal "gelöschter Nutzer"; the server stores the pseudonym `geloescht` (or `NULL` for
+mission links). The page therefore no longer promises a visible replacement text.
+
+### `landing-site/datenschutz.html` §7
+
+- "Nicht eingereichte Entwürfe werden nach Ablauf der Frist automatisch entfernt" → disposable drafts 30 days;
+  unfinished first-aid reports are documentation; reports are deleted 5 years after the recording year.
+- "Zuordnung … anonymisiert" → link removed; names inside the encrypted content stay.
+
+## 3. Open points (legal / owner review, not decided by the implementation)
+
+1. The rewritten pages are factual but have not been reviewed by a lawyer. Publish only together with the Löschkonzept
+   / AVV annex change for D1 (same release), after the schools have been informed.
+2. E-mail path ("innerhalb von 30 Tagen"): process, not code. Support must apply the same rules (owner transfer, D1
+   records stay), otherwise the page promises something the manual path does not do.
+3. `datenschutz.html` §9 says "Server stehen in der EU (Frankfurt)"; `docs/datenschutz/DSFA.md` says "Netcup, Wien/EU".
+   One of them is wrong; the owner must confirm the hosting location (not changed here).
+4. Whether a first aider may demand removal of their name from a report (Art. 17 vs. the school's documentation duty,
+   Art. 17 Abs. 3 lit. b/e) is a legal question for the school as controller. The page only states what happens.
+5. Admin removal (`DELETE /users/:id`) deletes the user row but does **not** pseudonymise the references the self-service
+   path handles (report author ids etc. keep a dangling id). Not a statement on the page (which covers self-deletion);
+   listed as a follow-up in `V2_RELEASE_READINESS.md`.
