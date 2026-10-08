@@ -2,13 +2,14 @@ import { randomUUID } from "crypto";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { db, incidentAddendaTable, incidentReportsTable, missionsTable, reportDiscardLogTable, schoolDeksTable } from "@workspace/db";
+import { db, incidentAddendaTable, incidentReportsTable, missionsTable, reportDiscardLogTable, schoolDeksTable, usersTable } from "@workspace/db";
 import { z } from "@workspace/api-zod";
 import { validate } from "../middlewares/validate";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { notifyUser } from "../services/notifications";
 import { logReportAccess } from "../lib/reportAccessLog";
 import { withoutReportPlaintext } from "../lib/reportSerialization";
+import { loadRolePermissions } from "../lib/rolePermissions";
 
 // Der Server sieht den Inhalt eines Einsatzprotokolls nie im Klartext: Alle
 // Gesundheitsfelder liegen nur als Chiffrat (content_encrypted) vor, das der
@@ -64,6 +65,19 @@ function parseResponders(value: unknown, fallback: string): string[] | null {
   if (value.length > MAX_RESPONDERS) return null;
   if (!value.every((v) => typeof v === "string" && v.length > 0 && v.length <= 100)) return null;
   return [...new Set(value as string[])];
+}
+
+// Neu hinzugefuegte Helfer muessen zur Schule gehoeren. Bereits gespeicherte
+// Kennungen bleiben erlaubt, damit ein Bericht nach einer Kontoloeschung
+// (Pseudonym "geloescht") weiter bearbeitet werden kann.
+async function respondersInSchool(schoolId: string, responders: string[], alreadyStored: string[] = []): Promise<boolean> {
+  const added = responders.filter((id) => !alreadyStored.includes(id));
+  if (added.length === 0) return true;
+  const found = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(and(eq(usersTable.schoolId, schoolId), inArray(usersTable.id, added)));
+  return found.length === added.length;
 }
 
 // Hangt den Missionstitel an, damit der Client "Protokoll <Einsatztitel>"
@@ -157,6 +171,25 @@ router.get("/", requireAuth, async (req: AuthRequest, res) => {
 });
 
 // GET /:id — single report
+// Auswahl der Helfer im Bericht. Bewusst nicht /users: wer Berichte schreibt,
+// sieht nur Kennung und Namen der Mitglieder, die Einsaetze uebernehmen oder
+// Berichte schreiben -- keine E-Mail, Rolle, Rechte oder Kontodaten.
+router.get("/responder-candidates", requireAuth, requirePermission("reports.write"), async (req: AuthRequest, res) => {
+  const schoolId = schoolIdOf(req);
+  const [rows, permissions] = await Promise.all([
+    db.select({ id: usersTable.id, firstName: usersTable.firstName, lastName: usersTable.lastName, role: usersTable.role, isOwner: usersTable.isOwner })
+      .from(usersTable)
+      .where(and(eq(usersTable.schoolId, schoolId), eq(usersTable.isApproved, true))),
+    loadRolePermissions(schoolId),
+  ]);
+  const candidates = rows
+    .filter((u) => u.isOwner || (permissions[u.role] ?? []).some((p) => p === "missions.respond" || p === "reports.write"))
+    .map((u) => ({ id: u.id, name: `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() }))
+    .filter((u) => u.name.length > 0)
+    .sort((a, b) => a.name.localeCompare(b.name, "de"));
+  res.json(candidates);
+});
+
 router.get("/:id", requireAuth, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);
@@ -249,6 +282,10 @@ router.post("/", requireAuth, requirePermission("reports.write"), reportCreateLi
 
   const responders = parseResponders(body["responders"], userId);
   if (!responders) { res.status(400).json({ error: "responders muss eine Liste von Nutzer-IDs sein." }); return; }
+  if (!(await respondersInSchool(schoolId, responders))) {
+    res.status(400).json({ error: "responders enthaelt Konten, die nicht zu dieser Schule gehoeren." });
+    return;
+  }
 
   const report: typeof incidentReportsTable.$inferInsert = {
     id,
@@ -325,6 +362,10 @@ router.put("/:id", requireAuth, async (req: AuthRequest, res) => {
   if (body["responders"] !== undefined) {
     const responders = parseResponders(body["responders"], userId);
     if (!responders) { res.status(400).json({ error: "responders muss eine Liste von Nutzer-IDs sein." }); return; }
+    if (!(await respondersInSchool(schoolId, responders, (existing.responderIdsJson as string[] | null) ?? []))) {
+      res.status(400).json({ error: "responders enthaelt Konten, die nicht zu dieser Schule gehoeren." });
+      return;
+    }
     updates.responderIdsJson = responders;
   }
   if (body["documentationRequired"] === true && !existing.documentationRequired) {

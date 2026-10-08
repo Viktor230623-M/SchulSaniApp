@@ -352,6 +352,40 @@ describe.skipIf(!DB_URL)("Bericht V2", () => {
     });
   });
 
+  describe("Helferauswahl", () => {
+    it("Leitung und Sanitaeter sehen nur Kennung und Namen der eigenen Schule", async () => {
+      for (const uid of [ids.leitung, ids.sani]) {
+        const res = await api(uid, "get", "/incident-reports/responder-candidates");
+        expect(res.status).toBe(200);
+        const found = (res.body as { id: string }[]).map((c) => c.id).filter((id) => id.startsWith("b4-"));
+        expect(found.sort()).toEqual([ids.leitung, ids.sani, ids.sani2].sort());
+        for (const c of res.body) expect(Object.keys(c).sort()).toEqual(["id", "name"]);
+      }
+      const b = await api(ids.leitungB, "get", "/incident-reports/responder-candidates");
+      expect((b.body as { id: string }[]).map((c) => c.id)).toEqual([ids.leitungB]);
+    });
+
+    it("Lehrkraft ohne Berichtsrecht bekommt keine Liste", async () => {
+      expect((await api(ids.lehrer, "get", "/incident-reports/responder-candidates")).status).toBe(403);
+    });
+
+    it("neue Helfer muessen zur Schule gehoeren", async () => {
+      expect((await anlegen(ids.sani, { responders: [ids.sani, ids.leitungB] })).status).toBe(400);
+      const ok = await anlegen(ids.sani, { responders: [ids.sani, ids.sani2] });
+      expect(ok.status).toBe(201);
+      expect((await zeile(ok.body.id))!.responderIdsJson).toEqual([ids.sani, ids.sani2]);
+
+      // Gespeicherte Kennungen (z. B. "geloescht" nach Kontoloeschung) bleiben erlaubt.
+      await db.update(dbMod.incidentReportsTable).set({ responderIdsJson: [ids.sani, "geloescht"] })
+        .where(eq(dbMod.incidentReportsTable.id, ok.body.id));
+      const stand = (await zeile(ok.body.id))!.updatedAt.toISOString();
+      const fremd = await api(ids.sani, "put", `/incident-reports/${ok.body.id}`, { responders: [ids.sani, "geloescht", ids.leitungB], updatedAt: stand });
+      expect(fremd.status).toBe(400);
+      const behalten = await api(ids.sani, "put", `/incident-reports/${ok.body.id}`, { responders: [ids.sani, "geloescht"], updatedAt: stand });
+      expect(behalten.status).toBe(200);
+    });
+  });
+
   describe("Vitalwerte der Schule", () => {
     it("jedes Mitglied liest die Vorgabe, nur settings.manage aendert sie", async () => {
       const vorgabe = await api(ids.lehrer, "get", "/school-settings/report-vitals");
