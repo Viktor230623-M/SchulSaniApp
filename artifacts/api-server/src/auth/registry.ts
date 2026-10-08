@@ -87,6 +87,16 @@ function buildProvider(raw: RawLocalProviderConfig | RawOidcRedirectProviderConf
     } catch {
       throw new Error(`Apple-Schluesseldatei fuer "${raw.key}" ist nicht lesbar oder nicht privat.`);
     }
+    // Apples Web-Anmeldung nimmt nur eine Services-ID als client_id an; mit der
+    // App-ID (Bundle-ID) bricht Apple schon auf der Anmeldeseite mit
+    // "invalid_request" ab. Der native Weg funktioniert trotzdem, deshalb nur
+    // eine Warnung statt eines Startabbruchs.
+    if (raw.appleNativeClientId && raw.clientId === raw.appleNativeClientId) {
+      console.warn(
+        `Apple-Anmeldeweg "${raw.key}": clientId ist die Bundle-ID der App. Der Web-Weg (Browser, Android) ` +
+          `braucht eine eigene Services-ID mit registrierter Return-URL ${raw.redirectUri}.`,
+      );
+    }
   }
 
   return {
