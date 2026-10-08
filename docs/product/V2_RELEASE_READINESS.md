@@ -155,7 +155,7 @@ holds production data (see above). Global role rows were already removed in `003
 
 | # | Item |
 |---|---|
-| HIGH-1 | Hosting location contradiction: `datenschutz.html` says "Server stehen in der EU (Frankfurt)", `DSFA.md` says "Netcup, Wien/EU". Owner must confirm; public text must be correct before publication. |
+| HIGH-1 | ~~Hosting location contradiction~~ **Resolved 2026-10-07:** owner confirmed Vienna (Rechenzentrum Wien). All Frankfurt mentions (privacy page §9, `public/llms.txt`, demo notes) changed; AVV specification §3 filled in. |
 | HIGH-2 | Give the V2 client its own version (`pnpm release`) before any store build; it still says 2.1.0. Add `APP_MIN_VERSION_*` to the deploy runbook. |
 | HIGH-3 | Production backup + restore test before `0028`–`0031` (forward-only). |
 | HIGH-4 | Legal points in `Löschkonzept.md` §5: "konfigurierbar je Schule / vor Löschung Export" wording vs. implementation; whether 5 years suffices under state school law. |

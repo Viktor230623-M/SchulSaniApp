@@ -146,17 +146,12 @@ only with `reports.see_patient_info`. Remaining, in this order, none of it in th
 
 ## Hosting-Location Conflict
 
-Not provable from the repository (no infrastructure configuration names a region; the server was not accessed).
+**Resolved (2026-10-07): the owner confirmed Vienna (Rechenzentrum Wien, netcup).** The repository alone could not
+prove it. Changed from Frankfurt to Wien: `landing-site/datenschutz.html` §9, `artifacts/paramedic-app/public/llms.txt`,
+`docs/demo/ablauf-20min.md`, `docs/demo/faq.md`. Filled in: `docs/datenschutz/auftragsverarbeitungsspezifikation.md`
+§3. Already said Wien: DSFA, Anlage 2, `scripts/build_legal_pdfs.py`, `scripts/build_censored_pdfs.py`.
 
-| Says Frankfurt | Says Vienna (Wien) |
-|---|---|
-| `landing-site/datenschutz.html` §9 ("Server stehen in der EU (Frankfurt)") | `docs/datenschutz/DSFA.md` §1.5 ("Netcup GmbH (Wien)") |
-| `artifacts/paramedic-app/public/llms.txt` ("Hosting in der EU (Frankfurt am Main)") | `docs/datenschutz/anlage-2-unterauftragsverarbeiter.md` ("Rechenzentrum Wien, Österreich") |
-| `docs/demo/ablauf-20min.md`, `docs/demo/faq.md` (talking points) | `scripts/build_legal_pdfs.py` (several places, "RZ Wien"); `scripts/build_censored_pdfs.py` ("derzeit Oesterreich") |
-
-Unfilled: `docs/datenschutz/auftragsverarbeitungsspezifikation.md` §3 (`[Deutschland / Standort … bitte eintragen]`).
-Related inconsistency: Netcup's seat is "Kaiserslautern" in Anlage 2 and "Karlsruhe" in `build_legal_pdfs.py`.
-Owner/infrastructure decision; nothing changed here.
+Still open (owner): Netcup's company seat is "Kaiserslautern" in Anlage 2 and "Karlsruhe" in `build_legal_pdfs.py`.
 
 ## Reviewer Focus Areas
 
@@ -218,7 +213,6 @@ scan, dependency audit. Backend and web builds green. Browser smoke of the main 
 
 ## Production prerequisites (not part of this PR)
 - Owner/legal approval of the Löschkonzept/AVV and deletion/privacy page changes (BLOCKER)
-- Hosting location (Frankfurt vs. Wien) confirmed in all documents
 - Backup + restore test before 0028–0031; release version 3.0.0; installed-version data for `APP_MIN_VERSION_*`
 - D2: count → backfill → verify → drop later
 ```

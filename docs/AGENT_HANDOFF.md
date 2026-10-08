@@ -11,7 +11,8 @@
 - Verification on `d9eb3c8`: `pnpm run verify` OK (35 domain, 8 migration fresh+upgrade, 496 API), backend + web build PASS.
 - Diff hygiene, commits (single author, no AI trailers), migrations 0028–0031 and security spot-checks: see the review doc.
 - Version: recommend 3.0.0 via `pnpm release --major` at release time (no `v*` tag reachable from this branch).
-- Hosting location (Frankfurt vs. Wien) not provable from the repo; document list in the review doc. Owner decision.
+- Hosting location: owner confirmed **Vienna**; all Frankfurt mentions corrected (privacy page, llms.txt, demo notes),
+  AVV specification §3 filled in. Open: Netcup seat Kaiserslautern vs. Karlsruhe in two documents.
 - Production blockers unchanged: BLOCKER-1 legal/owner sign-off (D1 Löschkonzept/AVV, deletion/privacy pages);
   backup + restore before 0028–0031; installed-version data; D2 count → backfill → verify → drop later.
 - Next exact action (owner): push `fix/audit-security-stabilization` and `feat/v2-simplification`, open PR 1, then PR 2
@@ -231,8 +232,8 @@ D4 no automatic legacy-role merge, Leitung merges in S6; D5 deletion-page wordin
 
 ## Next Exact Action
 
-1. Owner/legal: sign off BLOCKER-1 (D1 Löschkonzept/AVV annex + `konto-loeschen.html`/`datenschutz.html` §7) and
-   HIGH-1 (hosting location Frankfurt vs. Wien). See `docs/product/V2_RELEASE_READINESS.md`.
+1. Owner/legal: sign off BLOCKER-1 (D1 Löschkonzept/AVV annex + `konto-loeschen.html`/`datenschutz.html` §7).
+   HIGH-1 (hosting location) resolved: Vienna. See `docs/product/V2_RELEASE_READINESS.md`.
 2. Owner: push both branches and open the stacked PRs (see "Pre-PR review" above and `docs/product/V2_PR_REVIEW.md`).
 3. Before any production deploy: `pnpm release` to give V2 its own version; backup + restore test; installed-version
    data from App Store Connect / Play Console → then set `APP_MIN_VERSION_*` and remove the compat paths (list in the

@@ -64,8 +64,7 @@ mission links). The page therefore no longer promises a visible replacement text
    / AVV annex change for D1 (same release), after the schools have been informed.
 2. E-mail path ("innerhalb von 30 Tagen"): process, not code. Support must apply the same rules (owner transfer, D1
    records stay), otherwise the page promises something the manual path does not do.
-3. `datenschutz.html` §9 says "Server stehen in der EU (Frankfurt)"; `docs/datenschutz/DSFA.md` says "Netcup, Wien/EU".
-   One of them is wrong; the owner must confirm the hosting location (not changed here).
+3. ~~Hosting location Frankfurt vs. Wien~~ resolved: owner confirmed Vienna; `datenschutz.html` §9 corrected.
 4. Whether a first aider may demand removal of their name from a report (Art. 17 vs. the school's documentation duty,
    Art. 17 Abs. 3 lit. b/e) is a legal question for the school as controller. The page only states what happens.
 5. Admin removal (`DELETE /users/:id`) deletes the user row but does **not** pseudonymise the references the self-service
