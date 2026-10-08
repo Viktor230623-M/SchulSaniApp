@@ -1,0 +1,128 @@
+// Inhaltspruefungen der oeffentlichen Seiten und Discovery-Dateien, ohne Server.
+//
+//   node --test public-site/test/site.test.mjs
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+
+import { renderAll } from "../build.mjs";
+
+const repo = path.resolve(import.meta.dirname, "../..");
+const out = (name) => fs.readFileSync(path.join(repo, "public-site/out", name), "utf8");
+const publicFile = (name) => fs.readFileSync(path.join(repo, "artifacts/paramedic-app/public", name), "utf8");
+
+function visibleText(html) {
+  return html
+    .replace(/<(script|style)[\s\S]*?<\/\1>/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function headingLevels(html) {
+  return [...html.matchAll(/<h([1-6])[\s>]/g)].map((m) => Number(m[1]));
+}
+
+const meta = (html, attr, key) =>
+  html.match(new RegExp(`<meta ${attr}="${key}" content="([^"]*)"`))?.[1];
+
+test("out/ entspricht content.mjs", () => {
+  for (const [name, content] of Object.entries(renderAll())) assert.equal(out(name), content, name);
+});
+
+for (const page of ["index", "about", "contact", "404"]) {
+  test(`${page}.html: ein h1, keine uebersprungenen Ebenen, Landmarks`, () => {
+    const html = out(`${page}.html`);
+    const levels = headingLevels(html);
+    assert.equal(levels.filter((l) => l === 1).length, 1);
+    assert.equal(levels[0], 1);
+    for (let i = 1; i < levels.length; i++) assert.ok(levels[i] <= levels[i - 1] + 1, `h${levels[i - 1]} -> h${levels[i]}`);
+    assert.match(html, /<html lang="de">/);
+    assert.equal(html.match(/<main[\s>]/g)?.length, 1);
+    assert.match(html, /<nav aria-label="Hauptnavigation">/);
+    assert.match(html, /<footer>/);
+    assert.doesNotMatch(html, /<script(?! type="application\/ld\+json")/, "keine ausfuehrbaren Scripts");
+  });
+}
+
+for (const page of ["index", "about", "contact"]) {
+  test(`${page}: genug Inhalt ohne JavaScript, Markdown-Fassung vorhanden`, () => {
+    assert.ok(visibleText(out(`${page}.html`)).length >= 1000);
+    const md = out(`${page}.md`);
+    assert.match(md, /^# \S/);
+    assert.ok(md.length >= 1000);
+    assert.doesNotMatch(md, /\]\(\//, "Markdown-Links sind absolut");
+  });
+}
+
+test("Startseite: Metadaten", () => {
+  const html = out("index.html");
+  assert.match(html, /<title>SchulSaniApp[^<]+<\/title>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/schulsaniapp\.com\/">/);
+  assert.equal(meta(html, "name", "is-agentic-site-type"), "app");
+  assert.ok(meta(html, "name", "description").length > 80);
+  assert.equal(meta(html, "property", "og:url"), "https://schulsaniapp.com/");
+  assert.match(meta(html, "property", "og:image"), /^https:\/\//);
+  for (const key of ["og:title", "og:description", "og:type"]) assert.ok(meta(html, "property", key), key);
+  assert.equal(meta(html, "name", "twitter:card"), "summary");
+  assert.doesNotMatch(html, /noindex/);
+});
+
+test("Startseite: JSON-LD ist gueltiges JSON und erfindet nichts", () => {
+  const blocks = [...out("index.html").matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  assert.equal(blocks.length, 1);
+  const nodes = JSON.parse(blocks[0][1]);
+  const app = nodes.find((n) => n["@type"] === "WebApplication");
+  assert.ok(app);
+  assert.equal(app["@context"], "https://schema.org");
+  assert.equal(app.url, "https://schulsaniapp.com/");
+  for (const key of ["name", "description", "applicationCategory", "operatingSystem"]) assert.ok(app[key], key);
+  const json = blocks[0][1];
+  for (const invented of ["aggregateRating", "review", "offers", "award", "sameAs"]) {
+    assert.ok(!json.includes(`"${invented}"`), invented);
+  }
+});
+
+test("404-Seite: noindex und Wege zurueck", () => {
+  const html = out("404.html");
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  for (const link of ["/", "/sitemap.xml", "/llms.txt"]) assert.ok(html.includes(`href="${link}"`), link);
+  const md = out("404.md");
+  assert.match(md, /^# Seite nicht gefunden/);
+  assert.match(md, /https:\/\/schulsaniapp\.com\/sitemap\.xml/);
+});
+
+test("Oeffentliche Seiten nennen keine ungeklaerten oder internen Angaben", () => {
+  const all = Object.keys(renderAll()).map(out).join("\n") + publicFile("llms.txt");
+  // Hosting-Standort, Preise und Loeschfristen sind in rechtlicher Klaerung.
+  assert.doesNotMatch(all, /Frankfurt|Wien|Netcup|€|kostenlos|Speicherdauer/i);
+  assert.doesNotMatch(all, /\/api\/|permission|\.permissions|tenant/i);
+});
+
+test("sitemap.xml: absolute kanonische, oeffentliche URLs", () => {
+  const xml = publicFile("sitemap.xml");
+  assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
+  assert.equal(xml.match(/<url>/g).length, xml.match(/<\/url>/g).length);
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  for (const loc of locs) assert.match(loc, /^https:\/\/schulsaniapp\.com\//);
+  for (const p of ["/", "/about", "/contact", "/datenschutz.html", "/impressum.html"]) {
+    assert.ok(locs.includes(`https://schulsaniapp.com${p}`), p);
+  }
+  for (const loc of locs) assert.doesNotMatch(loc, /\/(login|registrieren|admin|api|settings)/);
+});
+
+test("robots.txt: Crawler erlaubt, Sitemap verlinkt", () => {
+  const robots = publicFile("robots.txt");
+  assert.match(robots, /^Sitemap: https:\/\/schulsaniapp\.com\/sitemap\.xml$/m);
+  assert.doesNotMatch(robots, /^Disallow: \/\s*$/m);
+  for (const agent of ["ChatGPT-User", "ClaudeBot", "GPTBot"]) assert.match(robots, new RegExp(`User-agent: ${agent}\\nAllow: /`));
+});
+
+test("llms.txt: Aufbau nach llmstxt.org", () => {
+  const llms = publicFile("llms.txt");
+  assert.match(llms, /^# SchulSaniApp\n\n> \S/);
+  for (const p of ["/about", "/contact", "/privacy", "/impressum.html", "/login"]) {
+    assert.ok(llms.includes(`https://schulsaniapp.com${p})`), p);
+  }
+});
