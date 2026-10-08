@@ -1605,10 +1605,12 @@ async function reconcileAccount(
     lastName = familyName || existing?.lastName || "";
   }
   // Unbestaetigte Google-Adressen bleiben leer. Eine bestehende Adresse bleibt
-  // erhalten, wenn ein spaeterer Ruecksprung keinen verifizierten Claim liefert.
-  const email = claimEmail ?? account?.email ?? null;
-  const emailVerifiedAt =
-    claimEmail && profile.emailVerified === true ? new Date() : account?.emailVerifiedAt ?? null;
+  // erhalten, wenn ein spaeterer Ruecksprung keinen verifizierten Claim liefert:
+  // eine ungepruefte Adresse (Apple-Formularrumpf, Angabe der App) fuellt nur
+  // ein leeres Feld und erbt nie die Bestaetigung der gespeicherten.
+  const claimVerified = Boolean(claimEmail) && profile.emailVerified === true;
+  const email = claimVerified ? claimEmail : account?.email ?? claimEmail ?? null;
+  const emailVerifiedAt = claimVerified ? new Date() : account?.email ? account.emailVerifiedAt : null;
   const phone = profile.phone;
 
   await db.transaction(async (tx) => {
