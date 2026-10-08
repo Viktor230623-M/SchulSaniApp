@@ -126,3 +126,34 @@ test("llms.txt: Aufbau nach llmstxt.org", () => {
     assert.ok(llms.includes(`https://schulsaniapp.com${p})`), p);
   }
 });
+
+// WCAG 2.2 AA 1.4.3: normaler Text braucht 4.5:1. Geprueft wird jede Farbe, die in
+// den Rechtstexten auf Text liegt, gegen den hellsten und den dunkelsten
+// Hintergrund, auf dem dieser Text vorkommt.
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+test("Rechtstexte: Link- und Textfarben erfuellen WCAG AA", () => {
+  for (const page of ["impressum.html", "datenschutz.html", "konto-loeschen.html"]) {
+    const html = fs.readFileSync(path.join(repo, "landing-site", page), "utf8");
+    const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+    const color = (selector) => css.match(new RegExp(`(?:^|\\n)\\s*${selector}\\s*\\{[^}]*?color:\\s*(#[0-9A-Fa-f]{6})`))?.[1];
+    const backgrounds = ["#FFFFFF", ...[...css.matchAll(/\.box\s*\{[^}]*background:\s*(#[0-9A-Fa-f]{6})/g)].map((m) => m[1])];
+    for (const [selector, fg, bgs] of [["a", color("a"), backgrounds], ["\\.eyebrow", color("\\.eyebrow"), ["#FFFFFF"]], ...(html.includes("<footer>") ? [["footer", color("footer"), ["#FFFFFF"]]] : [])]) {
+      assert.ok(fg, `${page}: Farbe fuer ${selector} nicht gefunden`);
+      for (const bg of bgs) {
+        assert.ok(contrast(fg, bg) >= 4.5, `${page}: ${selector} ${fg} auf ${bg} = ${contrast(fg, bg).toFixed(2)}:1`);
+      }
+    }
+  }
+});
+
