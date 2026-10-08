@@ -1458,7 +1458,8 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       contentEncrypted,
       contentKeyVersion: dekVersion,
       ...(input.content.incident.occurredAt ? { incidentAt: input.content.incident.occurredAt } : {}),
-      ...(responders.length > 0 ? { responders } : {}),
+      // Beim Aendern immer mitsenden: eine leere Liste entzieht entfernten Helfern den Lesezugriff.
+      ...(id || responders.length > 0 ? { responders } : {}),
       ...(input.documentationRequired ? { documentationRequired: true } : {}),
       ...(id ? { updatedAt: input.updatedAt } : { missionId: input.missionId ?? undefined, clientDraftId: input.clientDraftId }),
     };
