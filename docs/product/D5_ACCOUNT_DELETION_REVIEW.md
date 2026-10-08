@@ -46,7 +46,7 @@ Fixed during this review: `missions.completed_by`, `incident_reports.archived_by
 | Section | Old | New |
 |---|---|---|
 | 1 In der App | — | Fresh sign-in may be required; the last owner must transfer ownership first (Verwaltung → Mitglieder). |
-| 3 Was wird sofort gelöscht? | list | same list + unsaved report drafts on the device are removed on sign-out. |
+| 3 Was wird gelöscht? | list | same list + unsaved report drafts on the device are removed on sign-out. |
 | 4 Was bleibt bestehen? | "anonymisiert", "Statt deines Namens steht dort danach ‚gelöschter Nutzer'" | Split into: reports/missions stay, link to the account removed (also unfinished first-aid reports); **name inside the E2E content stays** (first aider, addendum author); retention (5 years after the recording year incl. unfinished first-aid reports and missions marked "Erste Hilfe geleistet"; earlier server deletion after a confirmed school export; disposable drafts 30 days; other missions 12 months); change-log entry **with name and former role** for 12 months; other logs unlinked; backups up to 30 days. |
 
 The client never renders the literal "gelöschter Nutzer"; the server stores the pseudonym `geloescht` (or `NULL` for
