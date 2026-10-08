@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://schulsaniapp.com/login</loc>
-    <lastmod>2026-08-18</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <loc>https://schulsaniapp.com/</loc>
+    <lastmod>2026-10-07</lastmod>
   </url>
   <url>
-    <loc>https://schulsaniapp.com/registrieren</loc>
-    <lastmod>2026-08-18</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
+    <loc>https://schulsaniapp.com/about</loc>
+    <lastmod>2026-10-07</lastmod>
+  </url>
+  <url>
+    <loc>https://schulsaniapp.com/contact</loc>
+    <lastmod>2026-10-07</lastmod>
+  </url>
+  <url>
+    <loc>https://schulsaniapp.com/datenschutz.html</loc>
+  </url>
+  <url>
+    <loc>https://schulsaniapp.com/impressum.html</loc>
   </url>
 </urlset>

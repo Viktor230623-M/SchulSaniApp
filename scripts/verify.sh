@@ -22,6 +22,15 @@ node --test scripts/compliance-checks.test.mjs || fail "compliance-checks.test"
 step "Rechtstext-Links (Impressum/Datenschutz/Kontoloeschung)"
 node scripts/check_legal_links.mjs || fail "check_legal_links"
 
+step "Oeffentliche Seiten (Inhalt, strukturierte Daten, Discovery-Dateien)"
+node public-site/build.mjs --check || fail "public-site/out veraltet"
+node --test public-site/test/site.test.mjs || fail "public-site site.test"
+if command -v nginx >/dev/null 2>&1; then
+  node public-site/test/local-nginx.mjs || fail "public-site http.test (nginx)"
+else
+  echo "nginx nicht installiert — HTTP-Test der oeffentlichen Seiten uebersprungen"
+fi
+
 step "DSFA-Massnahmen umgesetzt"
 node scripts/check_dsfa_measures.mjs || fail "check_dsfa_measures"
 
