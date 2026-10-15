@@ -72,20 +72,18 @@ echo "rerun refused ok"
 step "8. verify (read-only)"
 psql_db prod_sim -f "$HERE/20_verify.sql" | tee "$OUT/verify.txt"
 
-step "9. schema equals a fresh main install (0000-0031 + 0032 carry)"
+step "9. schema equals a fresh main install (0000-0032)"
 recreate_db main_ref; create_drizzle_table main_ref
 for f in "$MIG"/00*.sql; do apply_migration main_ref "$f" "$(journal_when "$(basename "$f" .sql)")"; done
-apply_migration main_ref "$HERE/0032_chat_news_carry.sql" 1792070890000
 if ! diff <(schema_dump main_ref) <(schema_dump prod_sim) > "$OUT/schema.diff"; then
   cat "$OUT/schema.diff"; fail "reconciled prod schema differs from fresh main"
 fi
-echo "schema identical to fresh main + carry"
+echo "schema identical to fresh main"
 
-step "10. review path: main 0026 state + 0027-0031 + carry, same schema"
+step "10. review path: main 0026 state + 0027-0032, same schema"
 recreate_db review_sim; create_drizzle_table review_sim
 for f in "$MIG"/00[01]*.sql "$MIG"/002[0-6]*.sql; do apply_migration review_sim "$f" "$(journal_when "$(basename "$f" .sql)")"; done
 for f in "$MIG"/002[7-9]*.sql "$MIG"/003*.sql; do apply_migration review_sim "$f" "$(journal_when "$(basename "$f" .sql)")"; done
-apply_migration review_sim "$HERE/0032_chat_news_carry.sql" 1792070890000
 diff <(schema_dump main_ref) <(schema_dump review_sim) >/dev/null || fail "review schema differs"
 echo "review schema identical"
 

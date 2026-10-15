@@ -57,8 +57,7 @@ The schema of all three right hand columns is identical (`pg_dump -s` diff empty
 |---|---|---|
 | `00_preflight.sql` | Read only report: history with tags, V2 objects absent, chat/news shape, survivor counts, V2 role inputs, open sessions. | no (`BEGIN READ ONLY` ... `ROLLBACK`) |
 | `10_reconcile.sql` | The single transaction. Only run through `apply.sh`. | yes |
-| `apply.sh` | Computes sha256 of each included file and passes paths and hashes to `10_reconcile.sql`. | yes |
-| `0032_chat_news_carry.sql` | Proposed main migration; idempotent end state of the three branch migrations. | schema only |
+| `apply.sh` | Computes sha256 of each included file (main's `lib/db/drizzle/0027` to `0032`) and passes paths and hashes to `10_reconcile.sql`. | yes |
 | `20_verify.sql` | Read only report after commit. | no |
 | `prod-branch/0027..0029_*.sql` | Exact copies of production's branch migrations from `551a805`, kept so the history stays explainable after the branch is deleted. | reference |
 | `rehearse.sh`, `lib.sh`, `seed_prod_sim.sql` | Local rehearsal on a scratch Postgres 17. | scratch only |
@@ -99,7 +98,7 @@ Production branch hashes the guard accepts:
 
 | Gate | Why |
 |---|---|
-| G1 `0032_chat_news_carry` landed in `lib/db/drizzle` on main (SQL file, journal entry with `when: 1792070890000`, snapshot, and the six tables plus `chat` in `notificationTypeEnum` in `lib/db/src/schema/index.ts`). Then point `apply.sh`'s `0032` entry at `lib/db/drizzle/`. | Otherwise main again does not describe production. |
+| G1 `0032_chat_news_carry` landed in `lib/db/drizzle` on main (SQL file, journal entry with `when: 1792070890000`, snapshot, and the six tables plus `chat` in `notificationTypeEnum` in `lib/db/src/schema/index.ts`); `apply.sh` reads it from there. Met once the branch carrying it is merged. | Otherwise main again does not describe production. |
 | G2 Host rehearsal and restore drill passed (next section) and recorded. | The local rehearsal used synthetic data; only a restored copy proves the SQL against real rows. |
 | G3 Owner decision on chat data: frozen until port or purge, and account deletion extended to cover the six tables (main's deletion in `artifacts/api-server/src/routes/auth.ts` currently skips them). | Without it a deleted account's chat messages and replies stay in the database. |
 | G4 The release gates from the discovery doc (Apple, minimum versions, legal sign off) are cleared. | Reconciliation is forward only; the backend that needs V2 schema must ship right after. |
@@ -225,7 +224,7 @@ PGHOST=localhost PGPORT=55432 PGUSER=postgres ./ops/migrations/v2-reconcile/rehe
 
 ## Follow ups
 
-* Land `0032_chat_news_carry` in `lib/db` (gate G1).
+* Merge the branch that lands `0032_chat_news_carry` in `lib/db` (gate G1).
 * Extend account deletion and the retention job to the six chat/news tables, or purge them after an agreed date (gate G3). Add them to the Löschkonzept either way.
 * Decide port or purge for chat; if port, rebuild on V2 permissions through a reviewed PR from `ui/apple-grade` commits `06aa031`, `551a805`, `4569f17`, `750b5cf`, `b9e1c20`.
 * The `schulsaniapp-deploy` skill's note that 0021/0022 have tag name hashes is stale (discovery found sha256 hashes); update it and point it at this document.

@@ -21,8 +21,11 @@ export const privacyRequestStatusEnum = pgEnum("privacy_request_status", [
 ]);
 export const notificationTypeEnum = pgEnum("notification_type", [
   "mission_assigned", "mission_cancelled", "status_changed", "news", "loa_update",
-  "reminder", "high_priority_alert", "mission_completed", "mission_created",
+  "reminder", "high_priority_alert", "mission_completed", "mission_created", "chat",
 ]);
+export const newsReportStatusEnum = pgEnum("news_report_status", ["open", "resolved"]);
+export const newsReportActionEnum = pgEnum("news_report_action", ["none", "news_rejected", "content_removed"]);
+export const chatMessageStatusEnum = pgEnum("chat_message_status", ["visible", "removed"]);
 
 // Schulen im Cloud-Betrieb (Mehrmandantenfaehigkeit).
 //
@@ -295,6 +298,101 @@ export const newsReadsTable = pgTable("news_reads", {
 }, (t) => [
   unique("news_reads_user_news_key").on(t.userId, t.newsId),
   index("news_reads_news_idx").on(t.newsId),
+]);
+
+// Chat und Meldungen. Auf Produktion angelegt durch den nie gemergten Zweig
+// ui/apple-grade, hier per 0032_chat_news_carry uebernommen, damit Hauptlinie,
+// review und Produktion dieselbe Form haben. Spaltenreihenfolge wie auf
+// Produktion, keine Fremdschluessel. Der Chat-Code selbst ist noch nicht in main.
+
+// Meldungen zu Inhalten (App Store Guideline 1.2). target_type entscheidet, was
+// hinter target_id steht: 'news', 'reply' oder 'chat_message'. Ein Nutzer meldet
+// denselben Inhalt nur einmal.
+export const newsReportsTable = pgTable("news_reports", {
+  id: text("id").primaryKey(),
+  schoolId: text("school_id").notNull(),
+  targetId: text("target_id").notNull(),
+  reporterId: text("reporter_id").notNull(),
+  reason: text("reason").notNull(),
+  status: newsReportStatusEnum("status").notNull().default("open"),
+  resolvedById: text("resolved_by_id"),
+  resolvedAction: newsReportActionEnum("resolved_action"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  resolvedAt: timestamp("resolved_at"),
+  targetType: text("target_type").notNull().default("news"),
+}, (t) => [
+  unique("news_reports_target_reporter_key").on(t.targetType, t.targetId, t.reporterId),
+  index("news_reports_school_status_idx").on(t.schoolId, t.status),
+]);
+
+// Sperren zwischen Nutzern derselben Schule. Ein Block blendet Inhalte des
+// blockierten Nutzers nur fuer den Sperrenden aus.
+export const userBlocksTable = pgTable("user_blocks", {
+  id: text("id").primaryKey(),
+  schoolId: text("school_id").notNull(),
+  blockerId: text("blocker_id").notNull(),
+  blockedId: text("blocked_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  unique("user_blocks_blocker_blocked_key").on(t.blockerId, t.blockedId),
+  index("user_blocks_blocker_idx").on(t.blockerId),
+]);
+
+// Dienstgruppen mit Chat. Getrennt von shifts: eine Schicht ist ein Zeitfenster,
+// eine Dienstgruppe ein dauerhaftes Team.
+export const chatGroupsTable = pgTable("chat_groups", {
+  id: text("id").primaryKey(),
+  schoolId: text("school_id").notNull(),
+  title: text("title").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const chatGroupMembersTable = pgTable("chat_group_members", {
+  id: text("id").primaryKey(),
+  schoolId: text("school_id").notNull(),
+  groupId: text("group_id").notNull(),
+  userId: text("user_id").notNull(),
+  userName: text("user_name"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  // Stumm geschaltet: keine Push-Benachrichtigung fuer neue Nachrichten der Gruppe.
+  muted: boolean("muted").notNull().default(false),
+}, (t) => [
+  unique("chat_group_members_group_user_key").on(t.groupId, t.userId),
+  index("chat_group_members_user_idx").on(t.userId),
+]);
+
+export const chatMessagesTable = pgTable("chat_messages", {
+  id: text("id").primaryKey(),
+  schoolId: text("school_id").notNull(),
+  groupId: text("group_id").notNull(),
+  authorId: text("author_id").notNull(),
+  authorName: text("author_name"),
+  content: text("content").notNull(),
+  status: chatMessageStatusEnum("status").notNull().default("visible"),
+  removedById: text("removed_by_id"),
+  removedAt: timestamp("removed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  index("chat_messages_group_created_idx").on(t.groupId, t.createdAt),
+]);
+
+// Antworten auf News-Beitraege. Entfernte Antworten bleiben mit status
+// 'removed' liegen.
+export const newsRepliesTable = pgTable("news_replies", {
+  id: text("id").primaryKey(),
+  schoolId: text("school_id").notNull(),
+  newsId: text("news_id").notNull(),
+  authorId: text("author_id").notNull(),
+  authorName: text("author_name"),
+  content: text("content").notNull(),
+  status: chatMessageStatusEnum("status").notNull().default("visible"),
+  removedById: text("removed_by_id"),
+  removedAt: timestamp("removed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  index("news_replies_news_created_idx").on(t.newsId, t.createdAt),
 ]);
 
 // Mission dismissals (replaces dismissed-missions.json)
@@ -699,3 +797,15 @@ export type SchoolDekWrap = typeof schoolDekWrapsTable.$inferSelect;
 export type NewSchoolDekWrap = typeof schoolDekWrapsTable.$inferInsert;
 export type CryptoGrantLog = typeof cryptoGrantLogTable.$inferSelect;
 export type NewCryptoGrantLog = typeof cryptoGrantLogTable.$inferInsert;
+export type NewsReport = typeof newsReportsTable.$inferSelect;
+export type NewNewsReport = typeof newsReportsTable.$inferInsert;
+export type UserBlock = typeof userBlocksTable.$inferSelect;
+export type NewUserBlock = typeof userBlocksTable.$inferInsert;
+export type ChatGroup = typeof chatGroupsTable.$inferSelect;
+export type NewChatGroup = typeof chatGroupsTable.$inferInsert;
+export type ChatGroupMember = typeof chatGroupMembersTable.$inferSelect;
+export type NewChatGroupMember = typeof chatGroupMembersTable.$inferInsert;
+export type ChatMessage = typeof chatMessagesTable.$inferSelect;
+export type NewChatMessage = typeof chatMessagesTable.$inferInsert;
+export type NewsReply = typeof newsRepliesTable.$inferSelect;
+export type NewNewsReply = typeof newsRepliesTable.$inferInsert;

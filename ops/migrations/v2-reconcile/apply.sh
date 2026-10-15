@@ -16,7 +16,7 @@ for pair in \
   "0029:$MIG/0029_einsatz_v2.sql" \
   "0030:$MIG/0030_bericht_v2.sql" \
   "0031:$MIG/0031_globale_rollen_entfernen.sql" \
-  "0032:$HERE/0032_chat_news_carry.sql"; do
+  "0032:$MIG/0032_chat_news_carry.sql"; do
   k="${pair%%:*}" f="${pair#*:}"
   [ -f "$f" ] || { echo "missing $f" >&2; exit 1; }
   args+=(-v "f$k=$f" -v "h$k=$(sha "$f")")
