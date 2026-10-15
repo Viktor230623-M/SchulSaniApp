@@ -100,7 +100,7 @@ Production branch hashes the guard accepts:
 |---|---|
 | G1 `0032_chat_news_carry` landed in `lib/db/drizzle` on main (SQL file, journal entry with `when: 1792070890000`, snapshot, and the six tables plus `chat` in `notificationTypeEnum` in `lib/db/src/schema/index.ts`); `apply.sh` reads it from there. Met once the branch carrying it is merged. | Otherwise main again does not describe production. |
 | G2 Host rehearsal and restore drill passed (next section) and recorded. | The local rehearsal used synthetic data; only a restored copy proves the SQL against real rows. |
-| G3 Owner decision on chat data: frozen until port or purge, and account deletion extended to cover the six tables (main's deletion in `artifacts/api-server/src/routes/auth.ts` currently skips them). | Without it a deleted account's chat messages and replies stay in the database. |
+| G3 Owner decision on chat data: frozen until port or purge, plus retention periods for the six tables in the Löschkonzept. Account deletion already covers them (`POST /api/auth/account/delete`: own messages, replies, memberships and blocks deleted; reports, group creator and moderator references anonymized). | Without retention periods chat data has no deletion deadline; the Löschkonzept is a contractual annex and needs sign off. |
 | G4 The release gates from the discovery doc (Apple, minimum versions, legal sign off) are cleared. | Reconciliation is forward only; the backend that needs V2 schema must ship right after. |
 
 ## Restore drill and host rehearsal (G2)
@@ -225,7 +225,6 @@ PGHOST=localhost PGPORT=55432 PGUSER=postgres ./ops/migrations/v2-reconcile/rehe
 ## Follow ups
 
 * Merge the branch that lands `0032_chat_news_carry` in `lib/db` (gate G1).
-* Extend account deletion and the retention job to the six chat/news tables, or purge them after an agreed date (gate G3). Add them to the Löschkonzept either way.
+* Agree retention periods for the six chat/news tables, add them to the Löschkonzept and `retentionRules.ts`, or purge them after an agreed date (gate G3). Account deletion is done.
 * Decide port or purge for chat; if port, rebuild on V2 permissions through a reviewed PR from `ui/apple-grade` commits `06aa031`, `551a805`, `4569f17`, `750b5cf`, `b9e1c20`.
-* The `schulsaniapp-deploy` skill's note that 0021/0022 have tag name hashes is stale (discovery found sha256 hashes); update it and point it at this document.
 * `ui/apple-grade` should not be deleted until the port decision is made; it is the only source of the chat code.

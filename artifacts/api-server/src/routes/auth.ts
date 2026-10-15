@@ -33,6 +33,12 @@ import {
   cryptoGrantLogTable,
   missionsTable,
   schoolExportsTable,
+  chatGroupsTable,
+  chatGroupMembersTable,
+  chatMessagesTable,
+  newsRepliesTable,
+  newsReportsTable,
+  userBlocksTable,
 } from "@workspace/db";
 import { assertOwnerRemains, ensureTenantRoles, findTenantRole, LockoutError, permissionsForUser } from "../lib/rolePermissions";
 import { BOOTSTRAP_ROLE, DEFAULT_MEMBER_ROLE } from "@workspace/domain";
@@ -1034,6 +1040,15 @@ router.post("/account/delete", authLimiter, requireAuth, async (req: AuthRequest
       await tx.delete(missionDismissalsTable).where(eq(missionDismissalsTable.userId, userId));
       await tx.delete(schoolDekWrapsTable).where(eq(schoolDekWrapsTable.userId, userId));
 
+      // Chat und Antworten (Bestand aus 0032, die Oberflaeche dazu ist noch
+      // nicht in main): eigene Nachrichten, Antworten, Gruppenmitgliedschaften
+      // und Sperren in beide Richtungen sind persoenliche Kommunikation und
+      // gehen mit dem Konto.
+      await tx.delete(chatMessagesTable).where(eq(chatMessagesTable.authorId, userId));
+      await tx.delete(newsRepliesTable).where(eq(newsRepliesTable.authorId, userId));
+      await tx.delete(chatGroupMembersTable).where(eq(chatGroupMembersTable.userId, userId));
+      await tx.delete(userBlocksTable).where(or(eq(userBlocksTable.blockerId, userId), eq(userBlocksTable.blockedId, userId)));
+
       // Schuldaten anonymisieren statt loeschen: die Schule bleibt Verantwortliche
       // und ihre Protokolle duerfen nicht verschwinden, nur weil jemand geht.
       await tx.update(incidentReportsTable)
@@ -1084,6 +1099,20 @@ router.post("/account/delete", authLimiter, requireAuth, async (req: AuthRequest
       await tx.update(loaTable).set({ reviewedBy: DELETED_USER }).where(eq(loaTable.reviewedBy, userId));
       await tx.update(schoolDekWrapsTable).set({ grantedBy: DELETED_USER }).where(eq(schoolDekWrapsTable.grantedBy, userId));
       await tx.update(schoolExportsTable).set({ downloadedBy: DELETED_USER }).where(eq(schoolExportsTable.downloadedBy, userId));
+      await tx.update(chatGroupsTable).set({ createdBy: DELETED_USER }).where(eq(chatGroupsTable.createdBy, userId));
+      await tx.update(chatMessagesTable).set({ removedById: DELETED_USER }).where(eq(chatMessagesTable.removedById, userId));
+      await tx.update(newsRepliesTable).set({ removedById: DELETED_USER }).where(eq(newsRepliesTable.removedById, userId));
+      await tx.update(newsReportsTable).set({ resolvedById: DELETED_USER }).where(eq(newsReportsTable.resolvedById, userId));
+      // Meldungen bleiben fuer die Moderation stehen, nur der Meldende wird
+      // anonymisiert. Je Inhalt ist ein Meldender eindeutig: hat schon ein
+      // geloeschtes Konto denselben Inhalt gemeldet, faellt die doppelte
+      // Meldung weg, statt an der Eindeutigkeit zu scheitern.
+      await tx.delete(newsReportsTable).where(and(
+        eq(newsReportsTable.reporterId, userId),
+        sql`exists (select 1 from news_reports o where o.target_type = ${newsReportsTable.targetType}
+          and o.target_id = ${newsReportsTable.targetId} and o.reporter_id = ${DELETED_USER})`,
+      ));
+      await tx.update(newsReportsTable).set({ reporterId: DELETED_USER }).where(eq(newsReportsTable.reporterId, userId));
 
       // Rechenschaftsnachweis: die Loeschung selbst bleibt als Protokolleintrag
       // stehen, damit nicht unklar ist, wann und durch wen das Konto ging.
