@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeAll, beforeEach, afterAll } from "vitest";
-import request from "supertest";
+import request from "../testing/request";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -151,7 +151,9 @@ describe.skipIf(!DB_URL)("Bericht V2", () => {
     it("ein Fehlalarm schuetzt vorhandene Entwuerfe nicht", async () => {
       const m = await einsatz(null);
       const res = await anlegen(ids.sani, { missionId: m });
-      await api(ids.sani, "post", `/missions/${m}/complete`, { firstAidGiven: false, closeReason: "false_alarm" });
+      expect(res.status).toBe(201);
+      const abschluss = await api(ids.sani, "post", `/missions/${m}/complete`, { firstAidGiven: false, closeReason: "false_alarm" });
+      expect(abschluss.status).toBe(200);
       expect((await zeile(res.body.id))!.documentationRequired).toBe(false);
     });
 
@@ -219,8 +221,10 @@ describe.skipIf(!DB_URL)("Bericht V2", () => {
       expect((await api(ids.leitung, "post", `/incident-reports/${id}/archive`)).status).toBe(409);
 
       const aktiv = await api(ids.leitung, "get", "/incident-reports");
+      expect(aktiv.status).toBe(200);
       expect(aktiv.body.map((r: { id: string }) => r.id)).not.toContain(id);
       const archiv = await api(ids.leitung, "get", "/incident-reports?archived=true");
+      expect(archiv.status).toBe(200);
       expect(archiv.body.map((r: { id: string }) => r.id)).toEqual([id]);
 
       expect((await api(ids.leitung, "post", `/incident-reports/${id}/unarchive`)).status).toBe(200);

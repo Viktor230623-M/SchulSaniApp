@@ -283,7 +283,8 @@ describe("Permission Matrix — Rollen V2", () => {
 
   beforeAll(async () => {
     await new Promise<void>((resolve) => {
-      server = app.listen(0, () => {
+      // Ausdruecklich 127.0.0.1, nicht "::" (Begruendung in testing/request.ts).
+      server = app.listen(0, "127.0.0.1", () => {
         const addr = server.address() as import("net").AddressInfo;
         port = addr.port;
         resolve();
@@ -302,7 +303,7 @@ describe("Permission Matrix — Rollen V2", () => {
   }
 
   async function fetchStatus(method: string, path: string, token?: string, body?: Record<string, unknown>) {
-    const url = `http://localhost:${port}${path}`;
+    const url = `http://127.0.0.1:${port}${path}`;
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (token) headers["authorization"] = `Bearer ${token}`;
     const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });

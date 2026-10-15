@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import express from "express";
-import request from "supertest";
+import request from "../testing/request";
 import { csrfProtection } from "./csrf";
 
 // vitest.config.ts setzt ALLOWED_ORIGINS auf genau diese Herkunft.

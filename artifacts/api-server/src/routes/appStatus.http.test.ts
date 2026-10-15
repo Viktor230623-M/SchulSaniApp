@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import request from "supertest";
+import request from "../testing/request";
 import express from "express";
 
 // M7 — Force-Update/Kill-Switch: Die Route muss die minimale App-Version und

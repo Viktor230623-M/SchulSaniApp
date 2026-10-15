@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeAll, afterEach } from "vitest";
-import request from "supertest";
+import request from "../testing/request";
 import jwt from "jsonwebtoken";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -88,6 +88,7 @@ describe.skipIf(!DB_URL)("Bearer-Widerruf bei Logout", () => {
 
   async function login(email: string, proof: string) {
     const res = await request(app).post("/api/auth/login").send({ providerKey: "local", username: email, proof });
+    expect(res.status).toBe(200);
     return res;
   }
 

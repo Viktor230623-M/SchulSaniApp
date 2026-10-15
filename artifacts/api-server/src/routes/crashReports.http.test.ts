@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import request from "supertest";
+import request from "../testing/request";
 import express from "express";
 
 const mocks = vi.hoisted(() => ({
@@ -73,11 +73,12 @@ describe("POST /api/crash", () => {
 
   it("verlangt Authentifizierung (requireAuth als Middleware)", async () => {
     const app = buildApp();
-    await request(app).post("/api/crash").send({
+    const res = await request(app).post("/api/crash").send({
       appVersion: "2.1.0",
       platform: "ios",
       error: { name: "T", message: "m", stack: "s" },
     });
+    expect(res.status).toBe(202);
     expect(mocks.requireAuth).toHaveBeenCalled();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeAll, afterAll, beforeEach } from "vitest";
-import request from "supertest";
+import request from "../testing/request";
 
 interface FakeSettingRow { schoolId: string; exportInterval: string; lastExportAt: Date | null; updatedAt: Date; }
 interface FakeExportRow {

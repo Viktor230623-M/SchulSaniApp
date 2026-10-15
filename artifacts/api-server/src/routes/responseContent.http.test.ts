@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
-import request from "supertest";
+import request from "../testing/request";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -98,6 +98,7 @@ describe.skipIf(!DB_URL)("Antwortinhalte sensibler Lese-Endpunkte", () => {
 
     it("loa.moderate sieht alle Antraege der Schule", async () => {
       const res = await request(app).get("/api/loa").set("Authorization", token(ids.leitung));
+      expect(res.status).toBe(200);
       expect(res.body.map((l: { id: string }) => l.id).sort()).toEqual(["c1-loa-sani", "c1-loa-sani2"]);
     });
   });
@@ -113,11 +114,13 @@ describe.skipIf(!DB_URL)("Antwortinhalte sensibler Lese-Endpunkte", () => {
 
     it("loa.moderate ohne news.moderate reicht nicht fuer fremde Entwuerfe", async () => {
       const res = await request(app).get("/api/news").set("Authorization", token(ids.leitung));
+      expect(res.status).toBe(200);
       expect(res.body.map((n: { id: string }) => n.id)).toEqual(["c1-news-approved"]);
     });
 
     it("news.moderate sieht auch ausstehende und abgelehnte Beitraege", async () => {
       const res = await request(app).get("/api/news").set("Authorization", token(ids.lehrer));
+      expect(res.status).toBe(200);
       expect(res.body.map((n: { id: string }) => n.id).sort()).toEqual([
         "c1-news-approved", "c1-news-pending-sani", "c1-news-pending-sani2", "c1-news-rejected-sani2",
       ]);

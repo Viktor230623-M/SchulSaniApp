@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeAll, beforeEach, afterAll } from "vitest";
-import request from "supertest";
+import request from "../testing/request";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -35,10 +35,6 @@ const ALT_NOTIZ = "TESTNOTIZ-e3 synthetisch";
 
 describe.skipIf(!DB_URL)("Einsatz V2", () => {
   let app: import("express").Express;
-  // Ein gemeinsamer, lauschender Server statt eines Wegwerf-Servers je
-  // request(server): parallele Anfragen (Promise.all) brachen dort gelegentlich
-  // mit "socket hang up" ab.
-  let server: import("node:http").Server;
   let dbMod: typeof import("@workspace/db");
   let db: typeof import("@workspace/db").db;
   let signToken: typeof import("../middlewares/auth").signToken;
@@ -47,9 +43,9 @@ describe.skipIf(!DB_URL)("Einsatz V2", () => {
   const token = (uid: string) =>
     `Bearer ${signToken({ userId: uid, role: rolle[uid]!, passwordVersion: 0, sid: sid[uid]! })}`;
   const post = (uid: string, path: string, body?: object) =>
-    request(server).post(`/api/missions${path}`).set("Authorization", token(uid)).send(body ?? {});
+    request(app).post(`/api/missions${path}`).set("Authorization", token(uid)).send(body ?? {});
   const list = async (uid: string) => {
-    const res = await request(server).get("/api/missions").set("Authorization", token(uid));
+    const res = await request(app).get("/api/missions").set("Authorization", token(uid));
     expect(res.status).toBe(200);
     return res.body as Array<Record<string, unknown> & { id: string }>;
   };
@@ -82,7 +78,6 @@ describe.skipIf(!DB_URL)("Einsatz V2", () => {
     signToken = (await import("../middlewares/auth")).signToken;
     const { createSession } = await import("../lib/sessions");
     app = (await import("../app")).default;
-    server = await new Promise((bereit) => { const s = app.listen(0, "127.0.0.1", () => bereit(s)); });
 
     await aufraeumen();
     const jetzt = new Date();
@@ -95,10 +90,7 @@ describe.skipIf(!DB_URL)("Einsatz V2", () => {
     for (const uid of Object.values(ids)) sid[uid] = (await createSession(uid)).id;
   });
 
-  afterAll(async () => {
-    await new Promise((fertig) => server.close(fertig));
-    await aufraeumen();
-  });
+  afterAll(aufraeumen);
   beforeEach(leeren);
 
   async function einsatz(overrides: Partial<typeof import("@workspace/db").missionsTable.$inferInsert> = {}) {
@@ -127,7 +119,7 @@ describe.skipIf(!DB_URL)("Einsatz V2", () => {
 
   describe("Ablauf", () => {
     it("Alarm, Annahme, vor Ort, Abschluss mit Erster Hilfe, Bericht offen und dann abgeschlossen", async () => {
-      const created = await request(server).post("/api/missions").set("Authorization", token(ids.lehrer))
+      const created = await request(app).post("/api/missions").set("Authorization", token(ids.lehrer))
         .send({ title: "Sturz", location: "Turnhalle", priority: "high" });
       expect(created.status).toBe(201);
       expect(created.body).toMatchObject({ status: "pending", acceptedAt: null, documentationRequired: null });
@@ -315,7 +307,7 @@ describe.skipIf(!DB_URL)("Einsatz V2", () => {
     it("Einreichen eines Berichts schliesst den angenommenen Einsatz mit Erste-Hilfe-Vermerk ab", async () => {
       const id = await einsatz({ status: "accepted", assignedParamedicId: ids.sani });
       const reportId = await bericht(id, "draft");
-      const res = await request(server).post(`/api/incident-reports/${reportId}/submit`).set("Authorization", token(ids.sani));
+      const res = await request(app).post(`/api/incident-reports/${reportId}/submit`).set("Authorization", token(ids.sani));
       expect(res.status).toBe(200);
       const m = await zeile(id);
       expect(m).toMatchObject({ status: "completed", documentationRequired: true, completedBy: ids.sani, closeReason: null });
@@ -328,7 +320,7 @@ describe.skipIf(!DB_URL)("Einsatz V2", () => {
         status: "completed", assignedParamedicId: ids.sani, documentationRequired: true, completedBy: ids.leitung, completedAt: new Date(),
       });
       const reportId = await bericht(id, "draft");
-      expect((await request(server).post(`/api/incident-reports/${reportId}/submit`).set("Authorization", token(ids.sani))).status).toBe(200);
+      expect((await request(app).post(`/api/incident-reports/${reportId}/submit`).set("Authorization", token(ids.sani))).status).toBe(200);
       expect((await zeile(id)).completedBy).toBe(ids.leitung);
     });
   });
