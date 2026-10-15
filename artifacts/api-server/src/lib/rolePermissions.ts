@@ -29,27 +29,32 @@ export function invalidateRolePermissions(schoolId?: string): void {
 /**
  * Legt die drei Vorlagenrollen fuer eine Schule an, falls sie fehlen.
  * Idempotent; parallele Aufrufe kollidieren am Unique-Index und tun nichts.
+ * Rollen und ihre Rechte entstehen in einer Transaktion: sonst sieht ein
+ * paralleler Leser der neuen Schule eine Rolle ohne Rechte und haelt diesen
+ * Zwischenstand bis zum Ablauf des Caches fuer die ganze Schule fest.
  */
 export async function ensureTenantRoles(schoolId: string, executor: Executor = db): Promise<void> {
-  for (const template of ROLE_TEMPLATES) {
-    const roleId = randomUUID();
-    const inserted = await executor.insert(rolesTable).values({
-      id: roleId,
-      schoolId,
-      key: template.key,
-      displayName: template.name.de,
-      displayNameEn: template.name.en,
-      color: template.color,
-      sortOrder: template.sortOrder,
-      isSystem: true,
-      isActive: true,
-      templateKey: template.key,
-    }).onConflictDoNothing().returning({ id: rolesTable.id });
-    if (inserted.length === 0) continue;
-    await executor.insert(rolePermissionsTable).values(
-      templatePermissions(template.key).map((permission) => ({ id: randomUUID(), roleId, permission })),
-    ).onConflictDoNothing();
-  }
+  await executor.transaction(async (tx) => {
+    for (const template of ROLE_TEMPLATES) {
+      const roleId = randomUUID();
+      const inserted = await tx.insert(rolesTable).values({
+        id: roleId,
+        schoolId,
+        key: template.key,
+        displayName: template.name.de,
+        displayNameEn: template.name.en,
+        color: template.color,
+        sortOrder: template.sortOrder,
+        isSystem: true,
+        isActive: true,
+        templateKey: template.key,
+      }).onConflictDoNothing().returning({ id: rolesTable.id });
+      if (inserted.length === 0) continue;
+      await tx.insert(rolePermissionsTable).values(
+        templatePermissions(template.key).map((permission) => ({ id: randomUUID(), roleId, permission })),
+      ).onConflictDoNothing();
+    }
+  });
 }
 
 /**

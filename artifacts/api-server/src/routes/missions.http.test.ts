@@ -34,6 +34,10 @@ const ROLLEN: Record<string, string[]> = {
 
 describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_info", () => {
   let app: import("express").Express;
+  // Ein gemeinsamer, lauschender Server statt eines Wegwerf-Servers je
+  // request(server): parallele Anfragen (Promise.all) brachen dort gelegentlich
+  // mit "socket hang up" ab.
+  let server: import("node:http").Server;
   let dbMod: typeof import("@workspace/db");
   let db: typeof import("@workspace/db").db;
   let signToken: typeof import("../middlewares/auth").signToken;
@@ -70,6 +74,7 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
     signToken = (await import("../middlewares/auth")).signToken;
     const { createSession } = await import("../lib/sessions");
     app = (await import("../app")).default;
+    server = await new Promise((bereit) => { const s = app.listen(0, "127.0.0.1", () => bereit(s)); });
 
     await aufraeumen();
     const jetzt = new Date();
@@ -85,7 +90,10 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
     for (const uid of Object.values(ids)) sid[uid] = (await createSession(uid)).id;
   });
 
-  afterAll(async () => { await aufraeumen(); });
+  afterAll(async () => {
+    await new Promise((fertig) => server.close(fertig));
+    await aufraeumen();
+  });
 
   beforeEach(async () => {
     await db.execute(sql`
@@ -113,7 +121,7 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
 
   describe("POST /missions (Entscheidung D2: keine neuen Patientenangaben im Einsatz)", () => {
     it("verwirft patientInfo eines aelteren Clients; der Alarm gelingt trotzdem", async () => {
-      const res = await request(app).post("/api/missions").set("Authorization", token(ids.lehrer))
+      const res = await request(server).post("/api/missions").set("Authorization", token(ids.lehrer))
         .send({ title: "T", location: "Hof", patientInfo: PATIENT });
       expect(res.status).toBe(201);
       expect(res.body.patientInfo).toBeNull();
@@ -123,7 +131,7 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
     });
 
     it("liefert auch ohne Berechtigung keine Patientenfelder", async () => {
-      const res = await request(app).post("/api/missions").set("Authorization", token(ids.leitung))
+      const res = await request(server).post("/api/missions").set("Authorization", token(ids.leitung))
         .send({ title: "T", location: "Hof", patientInfo: PATIENT });
       expect(res.status).toBe(201);
       ohnePatientendaten(res.body);
@@ -131,7 +139,7 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
 
     it("nimmt beliebige Altfelder an, ohne sie zu speichern", async () => {
       for (const alt of [{ patientInfo: { name: "x" } }, { patientInfo: "x".repeat(501) }, { scheduledFor: "kein Datum" }]) {
-        const res = await request(app).post("/api/missions").set("Authorization", token(ids.lehrer))
+        const res = await request(server).post("/api/missions").set("Authorization", token(ids.lehrer))
           .send({ title: "T", location: "Hof", ...alt });
         expect(res.status).toBe(201);
       }
@@ -140,7 +148,7 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
     });
 
     it("lehnt eine unbekannte Prioritaet mit 400 ab statt mit einem Datenbankfehler", async () => {
-      const res = await request(app).post("/api/missions").set("Authorization", token(ids.lehrer))
+      const res = await request(server).post("/api/missions").set("Authorization", token(ids.lehrer))
         .send({ title: "T", location: "Hof", priority: "dringend" });
       expect(res.status).toBe(400);
     });
@@ -150,13 +158,13 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
     it("zeigt Patientendaten und Notizen nur mit Berechtigung", async () => {
       const id = await einsatz({ status: "accepted", assignedParamedicId: ids.sani, notes: NOTIZ });
 
-      const sani = await request(app).get("/api/missions").set("Authorization", token(ids.sani));
+      const sani = await request(server).get("/api/missions").set("Authorization", token(ids.sani));
       expect(sani.status).toBe(200);
       const fuerSani = sani.body.find((m: { id: string }) => m.id === id);
       expect(fuerSani).toBeDefined();
       ohnePatientendaten(fuerSani);
 
-      const lehrer = await request(app).get("/api/missions").set("Authorization", token(ids.lehrer));
+      const lehrer = await request(server).get("/api/missions").set("Authorization", token(ids.lehrer));
       const fuerLehrer = lehrer.body.find((m: { id: string }) => m.id === id);
       expect(fuerLehrer.patientInfo).toBe(PATIENT);
       expect(fuerLehrer.notes).toBe(NOTIZ);
@@ -164,7 +172,7 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
 
     it("gibt keine internen Spalten (schoolId) aus", async () => {
       await einsatz();
-      const res = await request(app).get("/api/missions").set("Authorization", token(ids.lehrer));
+      const res = await request(server).get("/api/missions").set("Authorization", token(ids.lehrer));
       expect(res.body[0]).not.toHaveProperty("schoolId");
     });
   });
@@ -172,7 +180,7 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
   describe("POST /missions/:id/accept", () => {
     it("liefert einem Sanitaeter ohne Berechtigung keine Patientendaten", async () => {
       const id = await einsatz();
-      const res = await request(app).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.sani));
+      const res = await request(server).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.sani));
       expect(res.status).toBe(200);
       expect(res.body.status).toBe("accepted");
       expect(res.body.assignedParamedicId).toBe(ids.sani);
@@ -181,7 +189,7 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
 
     it("liefert sie mit Berechtigung", async () => {
       const id = await einsatz();
-      const res = await request(app).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.lehrer));
+      const res = await request(server).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.lehrer));
       expect(res.status).toBe(200);
       expect(res.body.patientInfo).toBe(PATIENT);
     });
@@ -195,8 +203,8 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
       for (let runde = 0; runde < 15; runde++) {
         const id = await einsatz();
         const [a, b] = await Promise.all([
-          request(app).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.sani)),
-          request(app).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.sani2)),
+          request(server).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.sani)),
+          request(server).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.sani2)),
         ]);
         const status = [a.status, b.status].sort();
         expect(status).toEqual([200, 409]);
@@ -212,14 +220,14 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
 
     it("ein bereits angenommener Einsatz antwortet mit 409 und bleibt beim ersten", async () => {
       const id = await einsatz({ status: "accepted", assignedParamedicId: ids.sani });
-      const res = await request(app).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.sani2));
+      const res = await request(server).post(`/api/missions/${id}/accept`).set("Authorization", token(ids.sani2));
       expect(res.status).toBe(409);
       const [row] = await db.select().from(dbMod.missionsTable).where(eq(dbMod.missionsTable.id, id));
       expect(row!.assignedParamedicId).toBe(ids.sani);
     });
 
     it("unbekannter Einsatz bleibt 404", async () => {
-      const res = await request(app).post(`/api/missions/${randomUUID()}/accept`).set("Authorization", token(ids.sani));
+      const res = await request(server).post(`/api/missions/${randomUUID()}/accept`).set("Authorization", token(ids.sani));
       expect(res.status).toBe(404);
     });
   });
@@ -227,7 +235,7 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
   describe("POST /missions/:id/reject", () => {
     it("Moderator ohne see_patient_info bekommt keine Patientendaten", async () => {
       const id = await einsatz();
-      const res = await request(app).post(`/api/missions/${id}/reject`).set("Authorization", token(ids.leitung));
+      const res = await request(server).post(`/api/missions/${id}/reject`).set("Authorization", token(ids.leitung));
       expect(res.status).toBe(200);
       expect(res.body.status).toBe("rejected");
       ohnePatientendaten(res.body);
@@ -235,7 +243,7 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
 
     it("Moderator mit see_patient_info bekommt sie", async () => {
       const id = await einsatz();
-      const res = await request(app).post(`/api/missions/${id}/reject`).set("Authorization", token(ids.lehrer));
+      const res = await request(server).post(`/api/missions/${id}/reject`).set("Authorization", token(ids.lehrer));
       expect(res.status).toBe(200);
       expect(res.body.patientInfo).toBe(PATIENT);
     });
@@ -244,7 +252,7 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
   describe("POST /missions/:id/complete", () => {
     it("speichert keine neuen Notizen; Altnotizen bleiben unveraendert und geschuetzt", async () => {
       const id = await einsatz({ status: "accepted", assignedParamedicId: ids.sani, notes: NOTIZ });
-      const res = await request(app).post(`/api/missions/${id}/complete`).set("Authorization", token(ids.sani))
+      const res = await request(server).post(`/api/missions/${id}/complete`).set("Authorization", token(ids.sani))
         .send({ firstAidGiven: true, notes: "neue Notiz" });
       expect(res.status).toBe(200);
       expect(res.body.status).toBe("completed");
@@ -256,7 +264,7 @@ describe.skipIf(!DB_URL)("Einsaetze: Patientendaten nur mit reports.see_patient_
 
     it("Leitung mit Berechtigung sieht die Altangaben weiterhin", async () => {
       const id = await einsatz({ status: "accepted", assignedParamedicId: ids.sani, notes: NOTIZ });
-      const res = await request(app).post(`/api/missions/${id}/complete`).set("Authorization", token(ids.lehrer))
+      const res = await request(server).post(`/api/missions/${id}/complete`).set("Authorization", token(ids.lehrer))
         .send({ firstAidGiven: false, closeReason: "no_help_needed" });
       expect(res.status).toBe(200);
       expect(res.body.patientInfo).toBe(PATIENT);
