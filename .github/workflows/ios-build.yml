@@ -1,26 +1,28 @@
 name: iOS TestFlight
 
-# Manueller Trigger: GitHub → Actions → iOS TestFlight → Run workflow.
-# build_number muss hoeher sein als die letzte Nummer auf TestFlight.
+# Manual internal TestFlight upload. Empty input selects the next ASC number.
 on:
   workflow_dispatch:
     inputs:
       build_number:
-        description: "Build-Nummer (hoeher als die letzte auf TestFlight)"
-        required: true
+        description: "Build-Nummer (optional, sonst automatisch aus App Store Connect)"
+        required: false
         type: string
 
-# Nur ein Build gleichzeitig; ein laufender Build wird nicht abgebrochen.
 concurrency:
   group: ios-testflight
   cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-26
+    timeout-minutes: 90
     permissions:
-      contents: write # match pusht Zertifikate in den certificates-Branch
+      contents: write # match maintains the certificates branch
     env:
+      # Expo 54 has been verified with Xcode 26.4.1; avoid Xcode 27's scene requirement.
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+      BUNDLE_GEMFILE: ${{ github.workspace }}/artifacts/paramedic-app/fastlane/Gemfile
       EXPO_PUBLIC_APP_NAME: SchulSaniApp
       EXPO_PUBLIC_SCHOOL_NAME: Gymnasium Blankenese
       EXPO_PUBLIC_THEME_COLOR: "#22C55E"
@@ -28,77 +30,86 @@ jobs:
       APP_BUNDLE_ID: com.schulsaniapp.app
       MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.14.0
+      - name: Verify Xcode
+        run: xcodebuild -version
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.5.0
 
-      - uses: ruby/setup-ruby@v1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          ruby-version: "3.3"
+          node-version: 24.20.0
+          cache: pnpm
+
+      - uses: ruby/setup-ruby@824c0e29fdfc7d689c191c27acc969d2d04b7dd8 # v1
+        with:
+          ruby-version: "3.3.12"
+          bundler-cache: true
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # CocoaPods und DerivedData ueberleben den Build: nur geaenderter
-      # Code wird neu kompiliert, der naechste Lauf ist deutlich schneller.
-      - name: Cache CocoaPods
-        uses: actions/cache@v4
-        with:
-          path: artifacts/paramedic-app/ios/Pods
-          key: pods-${{ hashFiles('artifacts/paramedic-app/ios/Podfile.lock') }}
-          restore-keys: |
-            pods-
-
-      - name: Cache DerivedData
-        uses: actions/cache@v4
-        with:
-          path: ~/Library/Developer/Xcode/DerivedData
-          key: deriveddata-${{ hashFiles('artifacts/paramedic-app/package.json', 'artifacts/paramedic-app/ios/Podfile.lock') }}
-          restore-keys: |
-            deriveddata-
-
-      - name: Install fastlane
-        working-directory: artifacts/paramedic-app
-        run: BUNDLE_GEMFILE=fastlane/Gemfile bundle install
+      - name: Verify TestFlight lanes
+        run: ruby artifacts/paramedic-app/fastlane/tests/fastfile_test.rb
 
       - name: Decode App Store Connect key
         env:
           ASC_API_KEY_B64: ${{ secrets.ASC_API_KEY_B64 }}
-        run: echo "$ASC_API_KEY_B64" | base64 --decode > /tmp/AuthKey.p8
+        run: |
+          umask 077
+          printf '%s' "$ASC_API_KEY_B64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
 
       - name: Set build number
         working-directory: artifacts/paramedic-app
-        run: |
-          node -e "
-            const fs = require('fs');
-            const p = 'app.json';
-            const j = JSON.parse(fs.readFileSync(p, 'utf8'));
-            j.expo.ios.buildNumber = '${{ github.event.inputs.build_number }}';
-            fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
-          "
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          APP_STORE_CONNECT_API_KEY_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_KEY_FILEPATH: ${{ runner.temp }}/AuthKey.p8
+        run: bundle exec fastlane prepare_build_number
 
       - name: Prebuild
         working-directory: artifacts/paramedic-app
-        run: npx expo prebuild --platform ios --non-interactive
+        run: pnpm exec expo prebuild --platform ios --no-install
+
+      # The generated Podfile exists now. Preserve its lock alongside Pods.
+      - name: Cache CocoaPods
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            artifacts/paramedic-app/ios/Pods
+            artifacts/paramedic-app/ios/Podfile.lock
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ runner.arch }}-xcode26.4.1-${{ hashFiles('pnpm-lock.yaml', 'artifacts/paramedic-app/ios/Podfile', 'artifacts/paramedic-app/ios/Podfile.properties.json', 'artifacts/paramedic-app/fastlane/Gemfile.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-${{ runner.arch }}-xcode26.4.1-
 
       - name: Install pods
-        working-directory: artifacts/paramedic-app
-        run: npx pod-install
+        working-directory: artifacts/paramedic-app/ios
+        run: bundle exec pod install
+
+      # A new cache per source commit preserves incremental work. Restore only
+      # caches compiled with the same Xcode and architecture.
+      - name: Cache DerivedData
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: artifacts/paramedic-app/build/DerivedData
+          key: deriveddata-${{ runner.os }}-${{ runner.arch }}-xcode26.4.1-${{ hashFiles('pnpm-lock.yaml', 'artifacts/paramedic-app/ios/Podfile.lock') }}-${{ github.sha }}
+          restore-keys: |
+            deriveddata-${{ runner.os }}-${{ runner.arch }}-xcode26.4.1-${{ hashFiles('pnpm-lock.yaml', 'artifacts/paramedic-app/ios/Podfile.lock') }}-
+            deriveddata-${{ runner.os }}-${{ runner.arch }}-xcode26.4.1-
 
       - name: Detect scheme
         working-directory: artifacts/paramedic-app
         run: |
-          echo "IOS_SCHEME=$(basename ios/*.xcworkspace .xcworkspace)" >> "$GITHUB_ENV"
-          echo "IOS_WORKSPACE=$(find . -name '*.xcworkspace' -maxdepth 2 -type d | head -1)" >> "$GITHUB_ENV"
+          workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -type d -print -quit)
+          test -n "$workspace"
+          echo "IOS_SCHEME=$(basename "$workspace" .xcworkspace)" >> "$GITHUB_ENV"
+          echo "IOS_WORKSPACE=$workspace" >> "$GITHUB_ENV"
 
-      # Der Login-Keychain des Runners ist gesperrt; match braucht eine
-      # entsperrte Keychain, um Zertifikate abzulegen.
       - name: Create code signing keychain
         run: |
           security create-keychain -p buildpass build.keychain
@@ -106,15 +117,24 @@ jobs:
           security unlock-keychain -p buildpass build.keychain
           security set-keychain-settings -t 3600 -u build.keychain
 
-      # match legt die Zertifikate im `certificates`-Branch dieses Repos ab;
-      # der GITHUB_TOKEN darf dorthin pushen.
       - name: Match auth for certificate repo
-        run: echo "MATCH_GIT_BASIC_AUTHORIZATION=$(printf 'x-access-token:%s' '${{ secrets.GITHUB_TOKEN }}' | base64)" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          authorization=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$authorization"
+          echo "MATCH_GIT_BASIC_AUTHORIZATION=$authorization" >> "$GITHUB_ENV"
 
-      - name: Build and upload to TestFlight
+      - name: Build and upload to internal TestFlight
         working-directory: artifacts/paramedic-app
         env:
           APP_STORE_CONNECT_API_KEY_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          APP_STORE_CONNECT_API_KEY_KEY_FILEPATH: /tmp/AuthKey.p8
-        run: BUNDLE_GEMFILE=fastlane/Gemfile bundle exec fastlane beta
+          APP_STORE_CONNECT_API_KEY_KEY_FILEPATH: ${{ runner.temp }}/AuthKey.p8
+        run: bundle exec fastlane beta
+
+      - name: Remove signing material
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
+          security delete-keychain build.keychain || true
