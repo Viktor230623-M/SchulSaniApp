@@ -144,6 +144,18 @@ The fill token is consumed by duty status, add shift and join actions, the repor
 
 Verification: all 12 contrast and motion tests passed, app typechecking passed and `git diff --check` passed. The added contrast case measures composited text and outline contrast at the actual pressed opacity across card, background and tertiary surfaces. A scoped independent source review passed. Web duty was visually checked at 390 by 844 in both themes; light fill measured `rgb(74, 222, 128)` with no horizontal overflow. Updated screenshot: `~/Pictures/Screenshots/schulsani-lighter-controls-web-2026-10-20.png`. Native and broader accessibility acceptance gates above remain open. Changes remain local and uncommitted.
 
+### Native header alignment, 2026-10-20
+
+A fresh simulator inspection reproduced the upper action circles sitting below the shared capsule. Native LLDB frames showed a 132 by 36 point header container with three 44 by 44 point controls at y = 0. Their centers were four points below the container center. Upgrading screens to 4.21 exposed a separate compatibility failure: Expo Router 6.0.24 still imports `BottomTabs` and `BottomTabsScreen`, which that release removes. The installed navigation contract test failed on 4.21 and passed on 4.19.
+
+The release therefore pins screens 4.19.0, retains its native wrapper fix and backports the two compression resistance settings from upstream change 3548 using a checked pnpm patch. This preserves the intrinsic target size when UIKit lays out the capsule. See `patches/README.md` for provenance and removal criteria. No pixel translation is applied.
+
+The patched native simulator build succeeded with Xcode 26.4.1. Missions, duty and news headers were visually checked in light and dark themes on the single iPhone 18 Pro Max running iOS 27.0. The circles align with the shared capsule. Patched LLDB frames confirm that the four action header is 176 by 44 points at y = -4 inside its 36 point wrapper, which starts at y = 4 inside the 44 point capsule. Its vertical center is therefore 22 points, equal to the capsule center. The prior center was 26 points. These are native Auto Layout results, with zero remaining center offset. Settings opened from both missions and news and returned successfully; switching to duty and news worked. Duty status and add shift labels fit and remain centered in light mode. Only synthetic demo data was used. The app theme was restored to dark and the prior Reduce Motion setting was preserved.
+
+All 13 interface tests, all 7 TestFlight lane tests, frozen installation, workspace typechecking and the dependency audit pass. Full repository verification passed with 532 API tests, 8 migration tests and 35 domain tests before the native only backport; fresh CI will validate the final commit. Web and backend builds succeeded. The independent release and native patch review passed. The simulator's unsigned build reports a notification keychain entitlement warning; it cannot establish real device push behavior.
+
+Native screenshots are in `~/Pictures/Screenshots`: `schulsani-header-alignment-light-2026-10-20.png`, `schulsani-header-alignment-dark-2026-10-20.png` and `schulsani-duty-native-light-2026-10-20.png`. This closes the current native alignment and theme appearance checks. Broader Dynamic Type, VoiceOver, automated accessibility, moderator, iPad and Android checks remain open as recorded above.
+
 ## References
 
 * [Apple: Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/), particularly response, interruption and restraint in spring behavior.
