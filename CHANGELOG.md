@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased: 3.0.0 internal testing
+
+### Changed
+
+* Compact navigation headers and persistent tabs keep actions visible while scrolling.
+* Lighter green action buttons use dark labels, with centered content and wrapping duty labels.
+* Selection and status animations respect live Reduce Motion changes.
+* Roles and incident reports follow the V2 permission and encrypted documentation model. Existing clients must update before compatibility paths can be removed.
+
+### Fixed
+
+* Native header actions use the navigation library centering fix compatible with Expo Router 6.
+* Account deletion covers frozen chat records and retained references. Role templates are created in one transaction.
+
+### Release requirements
+
+* Reconcile the divergent production migration history after a successful host restore drill. Preserve legacy chat and news rows.
+* Approve legal drafts and retention decisions before onboarding a school. The server deployment and internal TestFlight upload are pending.
+
 ## 2.1.0 — 2026-08-01
 
 ### Neu

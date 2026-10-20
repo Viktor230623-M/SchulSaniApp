@@ -14,8 +14,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from "react-native-reanimated";
+import Animated, { ReduceMotion, useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 
+import { SELECTION_DURATION_MS } from "@/constants/motion";
+import { useReduceMotion } from "@/hooks/useReduceMotion";
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
@@ -84,14 +86,20 @@ export default function LOAScreen() {
   const [tab, setTab] = useState<"mine" | "all">("mine");
   const [segmentWidth, setSegmentWidth] = useState(0);
   const tabAnim = useSharedValue(0);
+  const reduceMotion = useReduceMotion();
   const pillWidth = segmentWidth > 0 ? (segmentWidth - 6) / 2 : 0;
   const pillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: tabAnim.value * pillWidth }],
   }));
 
+  useEffect(() => {
+    tabAnim.value = reduceMotion
+      ? (tab === "all" ? 1 : 0)
+      : withTiming(tab === "all" ? 1 : 0, { duration: SELECTION_DURATION_MS, reduceMotion: ReduceMotion.Never });
+  }, [tab, reduceMotion, tabAnim]);
+
   function switchTab(newTab: "mine" | "all") {
     setTab(newTab);
-    tabAnim.value = withTiming(newTab === "all" ? 1 : 0, { duration: 300, easing: Easing.out(Easing.cubic) });
     Haptics.selectionAsync().catch(() => {});
   }
 
@@ -188,17 +196,14 @@ export default function LOAScreen() {
           headerRight: () => (
             <View style={styles.headerBtns}>
               {canCreate && (
-                <HeaderIconButton onPress={() => setShowCreate(true)} accessibilityLabel={t("loa.modalTitle", lang)}>
-                  <Ionicons name="add" size={22} color={theme.tint} />
-                </HeaderIconButton>
+                <HeaderIconButton onPress={() => setShowCreate(true)} accessibilityLabel={t("loa.modalTitle", lang)} icon="add" tone="accent" />
               )}
               <HeaderIconButton
                 testID="header-settings"
                 onPress={() => router.push("/settings")}
                 accessibilityLabel={t("tabs.settings", lang)}
-              >
-                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
-              </HeaderIconButton>
+                icon="settings-outline"
+              />
             </View>
           ),
         }}
@@ -222,12 +227,12 @@ export default function LOAScreen() {
               dunkel={dunkel}
               actions={
                 canCreate ? (
-                  <Pressable
+                  <HeaderIconButton
+                    icon="add"
+                    tone="accent"
                     onPress={() => setShowCreate(true)}
-                    style={[styles.iconBtn, { backgroundColor: theme.tint }]}
-                  >
-                    <Ionicons name="add" size={20} color="#fff" />
-                  </Pressable>
+                    accessibilityLabel={t("loa.modalTitle", lang)}
+                  />
                 ) : null
               }
             />
@@ -238,19 +243,19 @@ export default function LOAScreen() {
               >
                 {segmentWidth > 0 && (
                   <Animated.View
-                    style={[styles.segmentPill, { backgroundColor: theme.tint, width: pillWidth }, pillStyle]}
+                    style={[styles.segmentPill, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, width: pillWidth }, pillStyle]}
                   />
                 )}
                 <Pressable onPress={() => switchTab("mine")} style={styles.segmentBtn}>
-                  <Text style={[styles.segmentText, { color: tab === "mine" ? "#fff" : theme.textSecondary }]}>
+                  <Text style={[styles.segmentText, { color: tab === "mine" ? theme.onAction : theme.textSecondary }]}>
                     {t("loa.myRequests", lang)}
                   </Text>
                 </Pressable>
                 <Pressable onPress={() => switchTab("all")} style={styles.segmentBtn}>
-                  <Text style={[styles.segmentText, { color: tab === "all" ? "#fff" : theme.textSecondary }]}>
+                  <Text style={[styles.segmentText, { color: tab === "all" ? theme.onAction : theme.textSecondary }]}>
                     {t("loa.allRequests", lang)}
                     {othersRequests.filter((r) => r.status === "pending").length > 0 && (
-                      <Text style={{ color: tab === "all" ? "#fff" : theme.tint }}>{" "}({othersRequests.filter((r) => r.status === "pending").length})</Text>
+                      <Text style={{ color: tab === "all" ? theme.onAction : theme.tint }}>{" "}({othersRequests.filter((r) => r.status === "pending").length})</Text>
                     )}
                   </Text>
                 </Pressable>
@@ -390,7 +395,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   headerBtns: { flexDirection: "row", alignItems: "center" },
-  iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   card: { padding: 14, gap: 8 },
   cardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   name: { fontSize: 16, fontFamily: "Inter_600SemiBold" },

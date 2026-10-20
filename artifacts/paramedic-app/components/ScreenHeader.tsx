@@ -1,9 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
-import { GlassSurface } from "@/components/GlassSurface";
+import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { t } from "@/constants/i18n";
 import type { AppLanguage } from "@/models";
 import type { ThemeColors } from "@/constants/theme";
@@ -27,23 +26,18 @@ export interface ScreenHeaderProps {
  * Traegt das Zahnrad in jedem Tab: die Einstellungen hingen vorher allein am
  * News-Tab, wer auf "Dienst" stand, musste erst zurueck wechseln.
  *
- * Der Titelblock schrumpft, die Knopfreihe nicht. Ohne dieses Paar schob ein
- * langer Titel — oder eine grosse Dynamic-Type-Stufe — die Knoepfe aus dem
- * Bildschirm, weil space-between in React Native nichts von sich aus staucht.
+ * Bei grossen Schriftstufen darf die Aktionsgruppe in eine weitere Zeile
+ * umbrechen, damit Titel und beschriftete Knoepfe genug Platz behalten.
  */
-export function ScreenHeader({ title, subtitle, actions, onBack, theme, lang, dunkel }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, actions, onBack, theme, lang }: ScreenHeaderProps) {
   return (
     <View style={styles.row}>
       {onBack && (
-        <Pressable
+        <HeaderIconButton
+          icon="chevron-back"
           onPress={onBack}
-          accessibilityRole="button"
           accessibilityLabel={t("common.back", lang)}
-          hitSlop={8}
-          style={styles.back}
-        >
-          <Ionicons name="chevron-back" size={26} color={theme.text} />
-        </Pressable>
+        />
       )}
       <View style={styles.titleBlock}>
         <Text style={[styles.title, { color: theme.text }]} numberOfLines={1} ellipsizeMode="tail">
@@ -53,26 +47,20 @@ export function ScreenHeader({ title, subtitle, actions, onBack, theme, lang, du
       </View>
       <View style={styles.actions}>
         {actions}
-        <Pressable
+        <HeaderIconButton
+          icon="settings-outline"
           testID="header-settings"
           onPress={() => router.push("/settings")}
-          accessibilityRole="button"
           accessibilityLabel={t("tabs.settings", lang)}
-        >
-          <GlassSurface variant="headerButton" theme={theme} dunkel={dunkel} style={styles.iconBtn}>
-            <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
-          </GlassSurface>
-        </Pressable>
+        />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 12 },
+  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 },
   titleBlock: { flexShrink: 1, flexGrow: 1, minWidth: 0 },
-  back: { paddingTop: 4, marginLeft: -6 },
   title: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  actions: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
-  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  actions: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", maxWidth: "100%", flexShrink: 1 },
 });

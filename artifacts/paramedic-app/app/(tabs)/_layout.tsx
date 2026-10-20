@@ -100,8 +100,8 @@ export default function TabLayout() {
 
   // Jeder Tab ist ein eigener Ordner mit _layout.tsx (Stack) + index.tsx statt
   // einer flachen Datei: der Routenname bleibt "news"/"loa"/... (der Ordner
-  // wirkt wie die Datei), aber der Stack liefert den System-Header mit
-  // headerLargeTitle, der auf dem iPad den Titel traegt statt der Inhalt.
+  // wirkt wie die Datei), aber der Stack liefert einen kompakten System-Header,
+  // dessen Titel und Aktionen beim Scrollen an ihrem Platz bleiben.
 
   // iOS/Android: echte native Tab-Leiste. Auf iOS 26 zeichnet das System die
   // Liquid-Glass-Leiste aus dem Inhalt dahinter; backgroundColor, blurEffect
@@ -119,9 +119,8 @@ export default function TabLayout() {
   return (
     <ThemeProvider value={dunkel ? DarkTheme : DefaultTheme}>
       <NativeTabs
-        // Minimiert die Leiste beim RunterScrollen (iOS 26) — sie kommt beim
-        // Hochscrollen oder Tab-Wechsel zurueck. Android ignoriert die Option.
-        minimizeBehavior="onScrollDown"
+        // Die Navigation bleibt auch beim Scrollen an derselben Stelle.
+        minimizeBehavior="never"
         tintColor={theme.tabBarActive}
         labelStyle={{ color: labelFarbe }}
       >

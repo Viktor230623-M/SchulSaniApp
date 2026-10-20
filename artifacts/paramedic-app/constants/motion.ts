@@ -1,0 +1,1 @@
+export const SELECTION_DURATION_MS = 140;

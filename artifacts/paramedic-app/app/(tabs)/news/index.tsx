@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import { isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import { router, Stack } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
@@ -286,10 +285,7 @@ export default function NewsScreen() {
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
-  // Echter Liquid-Glass-Effekt (UIGlassEffect) gibt es nur auf iOS mit
-  // Dev-/Store-Build; ueberall sonst bleibt der einfache Farbkreis.
   const dunkel = istDunklesThema(theme.background);
-  const glasAktiv = Platform.OS === "ios" && isLiquidGlassAvailable();
   const user = useAppStore((s) => s.user);
   const { news, newsLoading, setNews, setNewsLoading, updateNewsItem, addNewsItem, removeNewsItem } = useAppStore();
 
@@ -564,34 +560,30 @@ export default function NewsScreen() {
                   onPress={handleMarkAllRead}
                   disabled={markingAll}
                   accessibilityLabel={t("news.markAllRead", lang)}
-                >
-                  {markingAll
-                    ? <ActivityIndicator size="small" color={theme.tint} />
-                    : <Ionicons name="checkmark-done" size={20} color={theme.tint} />
-                  }
-                </HeaderIconButton>
+                  icon="checkmark-done"
+                  tone="accent"
+                  loading={markingAll}
+                />
               )}
               <HeaderIconButton
                 testID="news-add"
                 onPress={() => setShowCreate(true)}
                 accessibilityLabel={t("news.newArticle", lang)}
-              >
-                <Ionicons name="add" size={22} color={theme.tint} />
-              </HeaderIconButton>
+                icon="add"
+                tone="accent"
+              />
               <HeaderIconButton
                 testID="news-notifications"
                 onPress={() => router.push("/(tabs)/news/notifications")}
                 accessibilityLabel={t("tabs.notifications", lang)}
-              >
-                <Ionicons name="notifications-outline" size={20} color={theme.textSecondary} />
-              </HeaderIconButton>
+                icon="notifications-outline"
+              />
               <HeaderIconButton
                 testID="header-settings"
                 onPress={() => router.push("/settings")}
                 accessibilityLabel={t("tabs.settings", lang)}
-              >
-                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
-              </HeaderIconButton>
+                icon="settings-outline"
+              />
             </View>
           ),
         }}
@@ -621,45 +613,34 @@ export default function NewsScreen() {
               }
               actions={
                 <>
-                  <Pressable
+                  <HeaderIconButton
+                    icon="notifications-outline"
                     testID="news-notifications-web"
                     onPress={() => router.push("/(tabs)/news/notifications")}
-                    accessibilityRole="button"
                     accessibilityLabel={t("tabs.notifications", lang)}
-                    style={[styles.markAllBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
-                  >
-                    <Ionicons name="notifications-outline" size={18} color={theme.textSecondary} />
-                  </Pressable>
+                  />
                   {unread > 0 && (
                     <Pressable
                       onPress={handleMarkAllRead}
                       disabled={markingAll}
-                      style={[styles.markAllBtn, { backgroundColor: theme.tintLight, borderColor: theme.tint + "44", opacity: markingAll ? 0.6 : 1 }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={t("news.markAllRead", lang)}
+                      accessibilityState={{ disabled: markingAll, busy: markingAll }}
+                      style={({ pressed }) => [styles.markAllBtn, { backgroundColor: theme.card, borderColor: theme.action, opacity: markingAll ? 0.6 : pressed ? 0.85 : 1 }]}
                     >
                       {markingAll
-                        ? <ActivityIndicator size="small" color={theme.tintDark} />
-                        : <Text style={[styles.markAllText, { color: theme.tintDark }]}>{t("news.markAllRead", lang)}</Text>
+                        ? <ActivityIndicator size="small" color={theme.action} />
+                        : <Text style={[styles.markAllText, { color: theme.action }]}>{t("news.markAllRead", lang)}</Text>
                       }
                     </Pressable>
                   )}
-                  {/* Gleiche Flaeche wie das Zahnrad daneben. Vorher trug der
-                      Knopf sein eigenes GlassView und stand als fast weisser
-                      Block neben einem grauen Knopf. */}
-                  <Pressable
+                  <HeaderIconButton
+                    icon="add"
+                    tone="accent"
                     testID="news-add"
                     onPress={() => setShowCreate(true)}
                     accessibilityLabel={t("news.newArticle", lang)}
-                  >
-                    <GlassSurface
-                      variant="headerButton"
-                      theme={theme}
-                      dunkel={dunkel}
-                      fallbackColor={theme.tint}
-                      style={styles.iconBtn}
-                    >
-                      <Ionicons name="add" size={20} color={glasAktiv ? theme.tint : "#fff"} />
-                    </GlassSurface>
-                  </Pressable>
+                  />
                 </>
               }
             />
@@ -1023,9 +1004,8 @@ const styles = StyleSheet.create({
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
   headerBtns: { flexDirection: "row", alignItems: "center" },
-  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  markAllBtn: { paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
-  markAllText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  markAllBtn: { minHeight: 44, maxWidth: "100%", flexShrink: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
+  markAllText: { fontSize: 13, fontFamily: "Inter_500Medium", flexShrink: 1, textAlign: "center" },
   filterScroll: { marginBottom: 8 },
   filterPillWrap: { marginRight: 8 },
   filterPill: { paddingHorizontal: 14, paddingVertical: 7, alignItems: "center", justifyContent: "center", borderRadius: GLASS.chip.radius, overflow: "hidden" },
