@@ -80,17 +80,14 @@ export default function ReportsIndexScreen() {
           headerRight: () => (
             <View style={styles.headerBtns}>
               {canWrite && (
-                <HeaderIconButton testID="report-new" onPress={newReport} accessibilityLabel={t("report.walkin", lang)}>
-                  <Ionicons name="add" size={22} color={theme.tint} />
-                </HeaderIconButton>
+                <HeaderIconButton testID="report-new" onPress={newReport} accessibilityLabel={t("report.walkin", lang)} icon="add" tone="accent" />
               )}
               <HeaderIconButton
                 testID="header-settings"
                 onPress={() => router.push("/settings")}
                 accessibilityLabel={t("tabs.settings", lang)}
-              >
-                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
-              </HeaderIconButton>
+                icon="settings-outline"
+              />
             </View>
           ),
         }}
@@ -112,9 +109,9 @@ export default function ReportsIndexScreen() {
               lang={lang}
               dunkel={dunkel}
               actions={canWrite ? (
-                <Pressable onPress={newReport} style={[styles.newBtn, { backgroundColor: theme.tint }]}>
-                  <Ionicons name="add" size={18} color="#fff" />
-                  <Text style={styles.newBtnText}>{t("report.walkin", lang)}</Text>
+                <Pressable onPress={newReport} accessibilityRole="button" accessibilityLabel={t("report.walkin", lang)} style={({ pressed }) => [styles.newBtn, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, opacity: pressed ? 0.85 : 1 }]}>
+                  <Ionicons name="add" size={18} color={theme.onAction} />
+                  <Text style={[styles.newBtnText, { color: theme.onAction }]}>{t("report.walkin", lang)}</Text>
                 </Pressable>
               ) : undefined}
             />
@@ -268,6 +265,7 @@ const styles = StyleSheet.create({
   headerBtns: { flexDirection: "row", gap: 8 },
   container: { flex: 1 },
   newBtn: {
+    minHeight: 44, maxWidth: "100%", flexShrink: 1, justifyContent: "center",
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
@@ -275,7 +273,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
   },
-  newBtnText: { color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  newBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold", flexShrink: 1, textAlign: "center" },
   retryBtn: {
     flexDirection: "row",
     alignItems: "center",

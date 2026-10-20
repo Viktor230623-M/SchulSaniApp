@@ -1,5 +1,7 @@
 # Datenschutz-Folgenabschätzung (DSFA) nach Art. 35 DSGVO
 
+**Freigabestatus 20.10.2026:** Entwurf für den internen Testbetrieb. Laut Betreiber bestehen derzeit keine aktiven Schulen. Vor Aufnahme der ersten Schule sind die Vertragsunterlagen und die V2 Regeln zu Aufbewahrung und Kontolöschung freizugeben. Fristen für eingefrorene Chatdaten und Nachrichtenantworten sind noch nicht entschieden; Bestandsdaten bleiben erhalten. Siehe [Releaseentscheidungen](../ops/RELEASE_DECISIONS_2026_10_20.md).
+
 **SchulSaniApp — Einsatzdokumentation für Schulsanitätsdienste**
 
 | | |

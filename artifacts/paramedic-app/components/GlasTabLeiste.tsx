@@ -3,12 +3,13 @@ import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
 import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, {
+  ReduceMotion,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
-  withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { SELECTION_DURATION_MS } from "@/constants/motion";
+import { useReduceMotion } from "@/hooks/useReduceMotion";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const SEITENRAND = 10;
@@ -267,33 +268,17 @@ function Feld({
   textBreite?: number;
 }) {
   const { options } = descriptors[route.key]!;
-  const druck = useSharedValue(0);
-  const hebung = useSharedValue(aktiv ? 1 : 0);
-  const reduziert = useReducedMotion();
+  const selected = useSharedValue(aktiv ? 1 : 0);
+  const reduziert = useReduceMotion();
 
   React.useEffect(() => {
-    // Bei Reduced Motion bleibt das Symbol stehen -- die Hebung ist reine
-    // Deko und traegt nichts bei, was ein statischer Zustand nicht kann.
-    if (reduziert) {
-      hebung.value = 0;
-      return;
-    }
-    hebung.value = withSpring(aktiv ? 1 : 0, { damping: 16, stiffness: 220 });
-  }, [aktiv, reduziert]);
-
-  const stil = useAnimatedStyle(() => ({
-    transform: [
-      { scale: 1 - druck.value * 0.12 },
-      // Das aktive Symbol steigt leicht an, wie in der Vorlage beim Zeiger.
-      // Auf dem Telefon gibt es kein Ueberfahren, also traegt es hier den
-      // aktiven Zustand statt einer Beruehrungsvorschau.
-      { translateY: -hebung.value * 2 },
-    ],
-  }));
+    selected.value = reduziert
+      ? (aktiv ? 1 : 0)
+      : withTiming(aktiv ? 1 : 0, { duration: SELECTION_DURATION_MS, reduceMotion: ReduceMotion.Never });
+  }, [aktiv, reduziert, selected]);
 
   const pilleStil = useAnimatedStyle(() => ({
-    opacity: hebung.value,
-    transform: [{ scale: 0.92 + hebung.value * 0.08 }],
+    opacity: selected.value,
   }));
 
   function beiDruck() {
@@ -313,9 +298,7 @@ function Feld({
       accessibilityState={aktiv ? { selected: true } : {}}
       accessibilityLabel={options.tabBarAccessibilityLabel ?? options.title}
       onPress={beiDruck}
-      onPressIn={() => (druck.value = withTiming(1, { duration: 90 }))}
-      onPressOut={() => (druck.value = withTiming(0, { duration: 140 }))}
-      style={styles.feld}
+      style={({ pressed }) => [styles.feld, { opacity: pressed ? 0.8 : 1 }]}
     >
       {/* Die aktive Pille liegt als Hintergrund unter Icon und Label.
           Waere sie deren Eltern, wuerden inaktive Tabs unsichtbar, weil die
@@ -324,9 +307,9 @@ function Feld({
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, styles.aktivePille, { backgroundColor: `${theme.tabBarActive}22` }, pilleStil]}
       />
-      <Animated.View style={[styles.inhalt, stil]}>
+      <View style={styles.inhalt}>
         {options.tabBarIcon?.({ color: farbe, focused: aktiv, size: 22 })}
-      </Animated.View>
+      </View>
       {label && (
         <Animated.Text
           style={[styles.label, styles.inhalt, { color: farbe, fontSize: labelGroesse }]}

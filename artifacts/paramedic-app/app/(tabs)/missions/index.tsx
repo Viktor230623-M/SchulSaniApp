@@ -539,9 +539,9 @@ export default function MissionsScreen() {
                   router.push("/(tabs)/reports");
                 }}
                 accessibilityLabel={t("report.documentAndComplete", lang)}
-              >
-                <Ionicons name="document-text-outline" size={20} color={theme.tint} />
-              </HeaderIconButton>
+                icon="document-text-outline"
+                tone="accent"
+              />
               )}
               {canCreate && (
                 <HeaderIconButton
@@ -550,17 +550,16 @@ export default function MissionsScreen() {
                     setCreateOpen(true);
                   }}
                   accessibilityLabel={t("missions.createTitle", lang)}
-                >
-                  <Ionicons name="add" size={22} color={theme.tint} />
-                </HeaderIconButton>
+                  icon="add"
+                  tone="accent"
+                />
               )}
               <HeaderIconButton
                 testID="header-settings"
                 onPress={() => router.push("/settings")}
                 accessibilityLabel={t("tabs.settings", lang)}
-              >
-                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
-              </HeaderIconButton>
+                icon="settings-outline"
+              />
             </View>
           ),
         }}
@@ -589,37 +588,27 @@ export default function MissionsScreen() {
               actions={
                 <>
                 {canOpenReports && (
-                <Pressable
+                <HeaderIconButton
                   testID="missions-doc-btn"
-                  accessibilityRole="button"
                   accessibilityLabel={t("tabs.reports", lang)}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     router.push("/(tabs)/reports");
                   }}
-                  style={({ pressed }) => [
-                    styles.iconBtn,
-                    { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1, opacity: pressed ? 0.7 : 1 },
-                  ]}
-                >
-                  <Ionicons name="document-text-outline" size={20} color={theme.tint} />
-                </Pressable>
+                  icon="document-text-outline"
+                  tone="accent"
+                />
                 )}
                 {canCreate && (
-                  <Pressable
+                  <HeaderIconButton
                     onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                       setCreateOpen(true);
                     }}
-                    accessibilityRole="button"
                     accessibilityLabel={t("missions.createTitle", lang)}
-                    style={({ pressed }) => [
-                      styles.iconBtn,
-                      { backgroundColor: theme.tint, opacity: pressed ? 0.8 : 1 },
-                    ]}
-                  >
-                    <Ionicons name="add" size={20} color="#fff" />
-                  </Pressable>
+                    icon="add"
+                    tone="accent"
+                  />
                 )}
                 </>
               }
@@ -693,7 +682,6 @@ const styles = StyleSheet.create({
   countBadge: { alignSelf: "flex-start", borderRadius: 12, minWidth: 24, height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   countBadgeNative: { marginBottom: 8 },
   countText: { color: "#fff", fontSize: 12, fontFamily: "Inter_700Bold" },
-  iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   card: { padding: 16, gap: 8 },
   decisionBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", padding: 16 },
   decisionSheet: { borderRadius: 20, padding: 20, gap: 12, width: "100%", maxWidth: 420, alignSelf: "center" },

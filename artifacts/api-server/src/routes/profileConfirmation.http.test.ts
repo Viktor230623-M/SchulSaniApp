@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import request from "supertest";
+import request from "../testing/request";
 import { randomUUID } from "node:crypto";
 
 interface FakeUserRow {

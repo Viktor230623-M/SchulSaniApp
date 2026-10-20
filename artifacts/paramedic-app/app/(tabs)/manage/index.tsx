@@ -108,9 +108,8 @@ export default function ManageScreen() {
               testID="header-settings"
               onPress={() => router.push("/settings")}
               accessibilityLabel={t("tabs.settings", lang)}
-            >
-              <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
-            </HeaderIconButton>
+              icon="settings-outline"
+            />
           ),
         }}
       />

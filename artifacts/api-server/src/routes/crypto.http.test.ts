@@ -1,5 +1,5 @@
 import express from "express";
-import request from "supertest";
+import request from "../testing/request";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@workspace/db", () => ({

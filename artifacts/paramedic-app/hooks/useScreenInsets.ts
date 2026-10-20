@@ -55,9 +55,10 @@ export function useListPadding(): {
 
 /**
  * Padding der Tab-Listen unter dem System-Header. Auf iOS/Android setzt der
- * Large-Title-Header den oberen Abstand ueber contentInsetAdjustmentBehavior
- * selbst; ein zusaetzliches paddingTop wuerde den Inhalt doppelt nach unten
- * schieben. Web behaelt den eigenen Kopf und damit den vollen Abstand.
+ * System-Header den oberen Abstand ueber den Navigator und die automatische
+ * Inhaltsanpassung selbst; ein zusaetzliches paddingTop wuerde den Inhalt
+ * doppelt nach unten schieben. Web behaelt den eigenen Kopf und damit den
+ * vollen Abstand.
  */
 export function useTabListPadding(): ReturnType<typeof useListPadding> {
   const listPadding = useListPadding();

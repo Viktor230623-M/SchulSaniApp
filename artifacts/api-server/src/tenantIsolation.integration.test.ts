@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
-import request from "supertest";
+import request from "./testing/request";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { sql } from "drizzle-orm";

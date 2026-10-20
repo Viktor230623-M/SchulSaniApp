@@ -1,12 +1,16 @@
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
+  ReduceMotion,
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withSequence,
   withTiming,
 } from "react-native-reanimated";
+
+import { useReduceMotion } from "@/hooks/useReduceMotion";
 
 interface MedicalCrossProps {
   size?: number;
@@ -20,19 +24,26 @@ export function MedicalCross({
   animate = false,
 }: MedicalCrossProps) {
   const pulse = useSharedValue(1);
+  const reduceMotion = useReduceMotion();
 
   useEffect(() => {
-    if (animate) {
+    cancelAnimation(pulse);
+    pulse.value = 1;
+    if (animate && !reduceMotion) {
+      // This live gate supersedes Reanimated's cached startup preference.
       pulse.value = withRepeat(
         withSequence(
           withTiming(1.08, { duration: 800 }),
           withTiming(1, { duration: 800 })
         ),
         -1,
-        false
+        false,
+        undefined,
+        ReduceMotion.Never
       );
     }
-  }, [animate]);
+    return () => cancelAnimation(pulse);
+  }, [animate, reduceMotion, pulse]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: pulse.value }],

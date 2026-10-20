@@ -8,9 +8,47 @@
 # dieses Repos ab: der erste Lauf erzeugt beides, spaetere Laeufe verwenden
 # es, bis es ablaeuft.
 
+require "json"
+
 default_platform(:ios)
 
 platform :ios do
+  desc "Validierte Build-Nummer aus App Store Connect vorbereiten"
+  lane :prepare_build_number do
+    requested = ENV.fetch("BUILD_NUMBER", "")
+    unless requested.empty? || requested.match?(/\A[1-9][0-9]*\z/)
+      UI.user_error!("BUILD_NUMBER must be a positive integer without leading zeros")
+    end
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV["APP_STORE_CONNECT_API_KEY_KEY_ID"],
+      issuer_id: ENV["APP_STORE_CONNECT_API_KEY_ISSUER_ID"],
+      key_filepath: ENV["APP_STORE_CONNECT_API_KEY_KEY_FILEPATH"]
+    )
+    # No version filter: uploads across all version trains share our counter.
+    latest = latest_testflight_build_number(
+      api_key: api_key,
+      app_identifier: ENV.fetch("APP_BUNDLE_ID", "com.schulsaniapp.app"),
+      initial_build_number: 0
+    ).to_s
+    unless latest.match?(/\A(?:0|[1-9][0-9]*)\z/)
+      UI.user_error!("App Store Connect returned a non-integer build number")
+    end
+
+    path = File.expand_path("../app.json", __dir__)
+    config = JSON.parse(File.read(path))
+    configured = config.fetch("expo").fetch("ios").fetch("buildNumber")
+    unless configured.match?(/\A[1-9][0-9]*\z/)
+      UI.user_error!("app.json ios.buildNumber must be a positive integer")
+    end
+
+    number = requested.empty? ? [configured.to_i, latest.to_i + 1].max : requested.to_i
+    UI.user_error!("BUILD_NUMBER must exceed the latest App Store Connect upload") if number <= latest.to_i
+    config["expo"]["ios"]["buildNumber"] = number.to_s
+    File.write(path, JSON.pretty_generate(config) + "\n")
+    UI.message("Prepared TestFlight build #{number}")
+  end
+
   desc "Build und Upload an TestFlight"
   lane :beta do
     # Liest APP_STORE_CONNECT_API_KEY_KEY_ID / _ISSUER_ID / _KEY_FILEPATH
@@ -35,11 +73,14 @@ platform :ios do
       scheme: ENV["IOS_SCHEME"],
       workspace: ENV["IOS_WORKSPACE"],
       export_method: "app-store",
-      clean: true
+      export_options: { testFlightInternalTestingOnly: true },
+      derived_data_path: "build/DerivedData",
+      clean: false
     )
     pilot(
       skip_waiting_for_build_processing: true,
-      uses_non_exempt_encryption: false
+      uses_non_exempt_encryption: false,
+      distribute_external: false
     )
   end
 end

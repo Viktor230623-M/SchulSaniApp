@@ -10,6 +10,9 @@ export interface ThemeColors {
   textSecondary: string;
   textTertiary: string;
   tint: string;
+  action: string;
+  actionFill: string;
+  onAction: string;
   tintLight: string;
   tintDark: string;
   tabBar: string;
@@ -35,6 +38,9 @@ const lightTheme: ThemeColors = {
   textSecondary: "#6B7280",
   textTertiary: "#9CA3AF",
   tint: "#22C55E",
+  action: "#166534",
+  actionFill: "#4ADE80",
+  onAction: "#052E16",
   tintLight: "#DCFCE7",
   tintDark: "#16A34A",
   tabBar: "#FFFFFF",
@@ -60,6 +66,8 @@ const darkTheme: ThemeColors = {
   textSecondary: "#9CA3AF",
   textTertiary: "#6B7280",
   tint: "#22C55E",
+  action: "#86EFAC",
+  actionFill: "#86EFAC",  onAction: "#052E16",
   tintLight: "#052E16",
   tintDark: "#16A34A",
   tabBar: "#1A1A1A",

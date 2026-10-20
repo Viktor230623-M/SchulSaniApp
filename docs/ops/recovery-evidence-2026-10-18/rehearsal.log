@@ -1,0 +1,181 @@
+
+### 1. prod-shaped database
+NOTICE:  database "prod_sim" does not exist, skipping
+
+### 2. backup + restore drill BEFORE the change (pg_dump -Fc, restore into a scratch DB)
+NOTICE:  database "prod_restore" does not exist, skipping
+restore drill ok: schema and table digests identical
+
+### 3. preflight (read-only)
+== server, role, owner of public.users (must match current_user)
+        pg        | current_user | users_owner
+------------------+--------------+-------------
+ 17.11 (Homebrew) | postgres     | postgres
+
+== migration history (tags resolved by hash; expect 30 rows, last three = production branch)
+ id |  created_at   |                  tag
+----+---------------+---------------------------------------
+ 30 | 1788106936380 | 0029_nostalgic_mandroid (prod branch)
+ 29 | 1788102647475 | 0028_nifty_vindicator (prod branch)
+ 28 | 1788095889026 | 0027_glamorous_lilandra (prod branch)
+ 27 | 1787418443167 | 0026_gauntlet_crash_reports
+ 26 | 1787271170035 | db7905859717538e
+
+ history_rows
+--------------
+           30
+
+== V2 objects (all must be false)
+ has_incident_addenda | has_report_discard_log | has_is_owner
+----------------------+------------------------+--------------
+ f                    | f                      | f
+
+== chat/news shape (expect the post-0029 columns)
+     table_name     |                                                      columns
+--------------------+--------------------------------------------------------------------------------------------------------------------
+ chat_group_members | id,school_id,group_id,user_id,user_name,created_at,muted
+ chat_groups        | id,school_id,title,created_by,created_at,updated_at
+ chat_messages      | id,school_id,group_id,author_id,author_name,content,status,removed_by_id,removed_at,created_at
+ news_replies       | id,school_id,news_id,author_id,author_name,content,status,removed_by_id,removed_at,created_at
+ news_reports       | id,school_id,target_id,reporter_id,reason,status,resolved_by_id,resolved_action,created_at,resolved_at,target_type
+ user_blocks        | id,school_id,blocker_id,blocked_id,created_at
+
+== rows that must survive (record these numbers)
+             t              | count
+----------------------------+-------
+ news_reports               |     2
+ user_blocks                |     1
+ chat_groups                |     2
+ chat_group_members         |     4
+ chat_messages              |     4
+ news_replies               |     3
+ notifications_chat         |     1
+ missions                   |     3
+ missions_legacy_patient    |     2
+ incident_reports_submitted |     1
+ incident_reports_draft     |     1
+
+== V2 role migration inputs
+        role        | count
+--------------------+-------
+ admin              |     1
+ owner              |     2
+ sanitaeter         |     3
+ sanitaeter_leitung |     1
+ teacher            |     1
+
+  school  | role_rows
+----------+-----------
+ (global) |         4
+ gymbla   |         1
+
+-- accounts whose role key has no role row in their school and is not a known legacy key (must be 0, or 0028 leaves them without rights and 10_reconcile aborts)
+ orphan_role_accounts
+----------------------
+                    0
+
+== sessions on this database (stop sani-backend before applying)
+ application_name | state | count
+------------------+-------+-------
+
+
+### 4. fault injection: drifted DB must abort and leave nothing behind
+NOTICE:  database "drift_sim" does not exist, skipping
+drift abort ok
+
+### 5. fault injection: postcondition failure rolls back after the V2 SQL ran
+NOTICE:  database "orphan_sim" does not exist, skipping
+postcondition rollback ok
+
+### 6. reconcile
+SELECT 13
+COMMIT
+
+### 7. second run must refuse
+rerun refused ok
+
+### 8. verify (read-only)
+== history: 36 rows, newest 0032_chat_news_carry (created_at 1792070890000)
+ history_rows |    newest
+--------------+---------------
+           36 | 1792070890000
+
+ id |       hash       |  created_at
+----+------------------+---------------
+ 36 | 087416da9f7b84e6 | 1792070890000
+ 35 | 63fc83c4052f5e7c | 1791384617957
+ 34 | dd1ddcc527464b06 | 1791381896070
+ 33 | 39be17e71cc2a344 | 1791381004750
+ 32 | 686b846826a1a9dd | 1791346602303
+ 31 | a0b2e72a5128345c | 1789065689031
+ 30 | 2093b45c6f1bd120 | 1788106936380
+
+== V2 schema present (all true)
+ incident_addenda | report_discard_log | users_is_owner | missions_documentation_required | reports_documentation_required | roles_school_not_null | user_role_enum_dropped
+------------------+--------------------+----------------+---------------------------------+--------------------------------+-----------------------+------------------------
+ t                | t                  | t              | t                               | t                              | t                     | t
+
+== survivors (must equal the preflight numbers)
+            t             | count
+--------------------------+-------
+ news_reports             |     2
+ user_blocks              |     1
+ chat_groups              |     2
+ chat_group_members       |     4
+ chat_group_members_muted |     1
+ chat_messages            |     4
+ news_replies             |     3
+ notifications_chat       |     1
+ missions                 |     3
+ missions_legacy_patient  |     2
+
+== V2 roles per school
+ school_id |                                     roles
+-----------+-------------------------------------------------------------------------------
+ gymbla    | leitung*, sanitaeter*, lehrkraft*, helfer, admin, sanitaeter_leitung, teacher
+ rs-nord   | leitung*, sanitaeter*, lehrkraft*, admin, teacher
+
+ school_id |        role        | accounts | owners
+-----------+--------------------+----------+--------
+ gymbla    | admin              |        1 |      0
+ gymbla    | leitung            |        1 |      1
+ gymbla    | sanitaeter         |        2 |      0
+ gymbla    | sanitaeter_leitung |        1 |      0
+ gymbla    | teacher            |        1 |      0
+ rs-nord   | leitung            |        1 |      1
+ rs-nord   | sanitaeter         |        1 |      0
+
+-- schools with accounts but no owner (review, not a failure)
+ school_id
+-----------
+
+== reports and missions after V2 backfill
+  status   | count | protected
+-----------+-------+-----------
+ submitted |     1 |         1
+ draft     |     1 |         1
+
+  status   | count | accepted_at | completed_at | documentation_required
+-----------+-------+-------------+--------------+------------------------
+ pending   |     1 |           0 |            0 |                      0
+ accepted  |     1 |           1 |            0 |                      0
+ completed |     1 |           1 |            1 |                      1
+
+
+### 9. schema equals a fresh main install (0000-0032)
+NOTICE:  database "main_ref" does not exist, skipping
+psql:/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/lib/db/drizzle/0032_chat_news_carry.sql:15: NOTICE:  enum label "content_removed" already exists, skipping
+psql:/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/lib/db/drizzle/0032_chat_news_carry.sql:89: NOTICE:  column "muted" of relation "chat_group_members" already exists, skipping
+schema identical to fresh main
+
+### 10. review path: main 0026 state + 0027-0032, same schema
+NOTICE:  database "review_sim" does not exist, skipping
+psql:/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/lib/db/drizzle/0032_chat_news_carry.sql:15: NOTICE:  enum label "content_removed" already exists, skipping
+psql:/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/lib/db/drizzle/0032_chat_news_carry.sql:89: NOTICE:  column "muted" of relation "chat_group_members" already exists, skipping
+review schema identical
+
+### 11. restore drill AFTER the change: the pre-change dump still restores to the old state
+NOTICE:  database "prod_rollback" does not exist, skipping
+rollback restore ok
+
+REHEARSAL PASSED (artifacts in /var/folders/2h/gcc7kdh11374d2frh36hscsh0000gn/T/tmp.Df8Pn7sA6X)

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeAll, afterAll } from "vitest";
-import request from "supertest";
+import request from "../testing/request";
 import jwt from "jsonwebtoken";
 import { createHash } from "node:crypto";
 import { inArray, eq } from "drizzle-orm";

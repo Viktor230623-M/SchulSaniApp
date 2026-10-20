@@ -247,7 +247,8 @@ describe("Dienstplan (/api/roster) -- Schichten und Mitglieder", () => {
 
   beforeAll(async () => {
     await new Promise<void>((resolve) => {
-      server = app.listen(0, () => {
+      // Ausdruecklich 127.0.0.1, nicht "::" (Begruendung in testing/request.ts).
+      server = app.listen(0, "127.0.0.1", () => {
         port = (server.address() as import("net").AddressInfo).port;
         resolve();
       });

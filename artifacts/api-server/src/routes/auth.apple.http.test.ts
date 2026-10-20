@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeAll, afterAll } from "vitest";
-import request from "supertest";
+import request from "../testing/request";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -303,16 +303,9 @@ describe.skipIf(!DB_URL)("Sign in with Apple ueber die Routen", () => {
   });
 
   it("Web: Apples form_post-Ruecksprung von appleid.apple.com meldet an und setzt die Sitzung", async () => {
-    const start = await request(app).get("/api/auth/apple/start");
-    expect(start.status).toBe(302);
-    const authorize = new URL(start.headers["location"]!);
-    expect(authorize.searchParams.get("client_id")).toBe(SERVICES_ID);
-    const state = authorize.searchParams.get("state")!;
-    const nonce = authorize.searchParams.get("nonce")!;
-
-    // Dieselbe Apple-ID wie im nativen Erst-Login: Apple vergibt fuer App und
-    // Services-ID derselben Gruppe denselben sub.
-    const idToken = await token({ sub: "apple-sub-erst", nonce, aud: SERVICES_ID, email: "erst@privaterelay.appleid.com" });
+    // Schon /start liest Apples Discovery-Dokument: die Attrappe muss vorher
+    // stehen, sonst haengt der Test am echten Netz.
+    let idToken = "";
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL) => {
       const u = url.toString();
       if (u === `${APPLE}/.well-known/openid-configuration`) {
@@ -327,6 +320,16 @@ describe.skipIf(!DB_URL)("Sign in with Apple ueber die Routen", () => {
       return new Response("not found", { status: 404 });
     }));
     try {
+      const start = await request(app).get("/api/auth/apple/start");
+      expect(start.status).toBe(302);
+      const authorize = new URL(start.headers["location"]!);
+      expect(authorize.searchParams.get("client_id")).toBe(SERVICES_ID);
+      const state = authorize.searchParams.get("state")!;
+      const nonce = authorize.searchParams.get("nonce")!;
+
+      // Dieselbe Apple-ID wie im nativen Erst-Login: Apple vergibt fuer App und
+      // Services-ID derselben Gruppe denselben sub.
+      idToken = await token({ sub: "apple-sub-erst", nonce, aud: SERVICES_ID, email: "erst@privaterelay.appleid.com" });
       const callback = await request(app)
         .post("/api/auth/apple/callback")
         .set("Origin", APPLE)

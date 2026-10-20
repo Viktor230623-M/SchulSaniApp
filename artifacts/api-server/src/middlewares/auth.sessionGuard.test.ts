@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeAll, afterAll } from "vitest";
 import express, { type Express } from "express";
-import request from "supertest";
+import request from "../testing/request";
 import { eq } from "drizzle-orm";
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import jwt from "jsonwebtoken";

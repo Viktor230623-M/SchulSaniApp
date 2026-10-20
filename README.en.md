@@ -131,6 +131,10 @@ process's memory for two minutes; after a restart, sign-in must begin again.
 
 ## Status
 
+Interface redesign, navigation remapping and motion improvements are tracked in
+[the interface overhaul register](docs/product/UI_OVERHAUL.md). Refer to its stable
+IDs when reporting a visual or interaction issue.
+
 Private project for the first aid service of a single school. It is actively
 developed, but without public support and without any promise of
 compatibility between versions — changes to the data model, configuration,

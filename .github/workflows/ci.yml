@@ -22,6 +22,8 @@ jobs:
 
       - run: pnpm run typecheck
 
+      - run: node --test artifacts/paramedic-app/tests/*.test.mjs
+
       - run: pnpm --filter @workspace/api-server run test
 
   audit:

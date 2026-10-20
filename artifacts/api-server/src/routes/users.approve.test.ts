@@ -165,7 +165,8 @@ describe("PATCH /api/users/:id/approve -- Rollenwechsel beim Freischalten", () =
 
   beforeAll(async () => {
     await new Promise<void>((resolve) => {
-      server = app.listen(0, () => {
+      // Ausdruecklich 127.0.0.1, nicht "::" (Begruendung in testing/request.ts).
+      server = app.listen(0, "127.0.0.1", () => {
         port = (server.address() as import("net").AddressInfo).port;
         resolve();
       });
@@ -183,7 +184,7 @@ describe("PATCH /api/users/:id/approve -- Rollenwechsel beim Freischalten", () =
 
   async function approve(actorToken: string, targetId: string, body: Record<string, unknown>) {
     (db as any).__setCurrentTargetId(targetId);
-    const res = await fetch(`http://localhost:${port}/api/users/${targetId}/approve`, {
+    const res = await fetch(`http://127.0.0.1:${port}/api/users/${targetId}/approve`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", authorization: `Bearer ${actorToken}` },
       body: JSON.stringify(body),

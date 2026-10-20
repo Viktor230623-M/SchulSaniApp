@@ -155,20 +155,17 @@ export default function NotificationsScreen() {
                   onPress={handleMarkAllRead}
                   disabled={markingAll}
                   accessibilityLabel={t("notifications.markAllRead", lang)}
-                >
-                  {markingAll
-                    ? <ActivityIndicator size="small" color={theme.tint} />
-                    : <Ionicons name="checkmark-done" size={20} color={theme.tint} />
-                  }
-                </HeaderIconButton>
+                  icon="checkmark-done"
+                  tone="accent"
+                  loading={markingAll}
+                />
               )}
               <HeaderIconButton
                 testID="header-settings"
                 onPress={() => router.push("/settings")}
                 accessibilityLabel={t("tabs.settings", lang)}
-              >
-                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
-              </HeaderIconButton>
+                icon="settings-outline"
+              />
             </View>
           ),
         }}
@@ -214,11 +211,14 @@ export default function NotificationsScreen() {
                 <Pressable
                   onPress={handleMarkAllRead}
                   disabled={markingAll}
-                  style={[styles.markAllBtn, { backgroundColor: theme.tintLight, borderColor: theme.tint + "44", opacity: markingAll ? 0.6 : 1 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("notifications.markAllRead", lang)}
+                  accessibilityState={{ disabled: markingAll, busy: markingAll }}
+                  style={({ pressed }) => [styles.markAllBtn, { backgroundColor: theme.card, borderColor: theme.action, opacity: markingAll ? 0.6 : pressed ? 0.85 : 1 }]}
                 >
                   {markingAll
-                    ? <ActivityIndicator size="small" color={theme.tintDark} />
-                    : <Text style={[styles.markAllText, { color: theme.tintDark }]}>{t("notifications.markAllRead", lang)}</Text>
+                    ? <ActivityIndicator size="small" color={theme.action} />
+                    : <Text style={[styles.markAllText, { color: theme.action }]}>{t("notifications.markAllRead", lang)}</Text>
                   }
                 </Pressable>
               </View>
@@ -252,8 +252,8 @@ const styles = StyleSheet.create({
   markAllRow: { flexDirection: "row", justifyContent: "flex-end", marginTop: 10, marginBottom: 10 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
-  markAllBtn: { paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
-  markAllText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  markAllBtn: { minHeight: 44, maxWidth: "100%", flexShrink: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
+  markAllText: { fontSize: 13, fontFamily: "Inter_500Medium", flexShrink: 1, textAlign: "center" },
   hpSection: { borderRadius: 14, padding: 14, marginBottom: 14, gap: 10, borderWidth: 1 },
   hpHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
   hpTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },

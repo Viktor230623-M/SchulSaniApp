@@ -14,11 +14,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
 
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
@@ -298,8 +293,6 @@ export default function DutyScreen() {
   const userId = user?.id;
 
   const isOnDuty = dutyStatus === "on_duty";
-  const scale = useSharedValue(1);
-  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   const canManage = (user?.permissions ?? []).includes("roster.manage");
   const canSeeAbsences = ["loa.create", "loa.moderate"].some((p) => (user?.permissions ?? []).includes(p));
@@ -375,7 +368,6 @@ export default function DutyScreen() {
   async function handleToggle() {
     if (dutyLoading) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    scale.value = withSpring(0.93, {}, () => { scale.value = withSpring(1); });
     setDutyLoading(true);
     const newStatus = isOnDuty ? "off_duty" : "on_duty";
     const previous = dutyStatus;
@@ -460,23 +452,21 @@ export default function DutyScreen() {
               <HeaderIconButton
                 onPress={() => setEmergencyOpen(true)}
                 accessibilityLabel={t("emergency.call", lang)}
-              >
-                <Ionicons name="call" size={20} color={theme.danger} />
-              </HeaderIconButton>
+                icon="call"
+                tone="danger"
+              />
               {canSeeAbsences && <HeaderIconButton
                 testID="duty-absences"
                 onPress={() => router.push("/(tabs)/duty/absences")}
                 accessibilityLabel={t("loa.title", lang)}
-              >
-                <Ionicons name="calendar-outline" size={20} color={theme.textSecondary} />
-              </HeaderIconButton>}
+                icon="calendar-outline"
+              />}
               <HeaderIconButton
                 testID="header-settings"
                 onPress={() => router.push("/settings")}
                 accessibilityLabel={t("tabs.settings", lang)}
-              >
-                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
-              </HeaderIconButton>
+                icon="settings-outline"
+              />
             </View>
           ),
         }}
@@ -502,11 +492,11 @@ export default function DutyScreen() {
             onPress={() => setEmergencyOpen(true)}
             style={({ pressed }) => [
               styles.emergencyBtn,
-              { borderColor: theme.danger, opacity: pressed ? 0.8 : 1 },
+              { backgroundColor: theme.card, borderColor: theme.danger, opacity: pressed ? 0.85 : 1 },
             ]}
           >
             <Ionicons name="call" size={16} color={theme.danger} />
-            <Text style={[styles.emergencyText, { color: theme.danger }]}>{t("emergency.call", lang)}</Text>
+            <Text style={[styles.emergencyText, { color: theme.text }]}>{t("emergency.call", lang)}</Text>
           </Pressable>
             </>
           }
@@ -518,7 +508,7 @@ export default function DutyScreen() {
           accessibilityRole="button"
           style={({ pressed }) => [styles.absenceRow, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: pressed ? 0.8 : 1 }]}
         >
-          <Ionicons name="calendar-outline" size={20} color={theme.tint} />
+          <Ionicons name="calendar-outline" size={20} color={theme.action} />
           <Text style={[styles.absenceRowText, { color: theme.text }]}>{t("loa.title", lang)}</Text>
           <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />
         </Pressable>}
@@ -526,41 +516,44 @@ export default function DutyScreen() {
         <View style={{ alignItems: "center", gap: 24 }}>
           <MedicalCross size={80} color={isOnDuty ? theme.tint : theme.textTertiary} animate={isOnDuty} />
 
-          <Animated.View style={animatedStyle}>
+          <View style={styles.toggleFrame}>
             <Pressable
               onPress={handleToggle}
               disabled={dutyLoading}
-              style={[
+              accessibilityRole="button"
+              accessibilityLabel={`${isOnDuty ? t("duty.onDuty", lang) : t("duty.offDuty", lang)}. ${t("duty.tapToToggle", lang)}`}
+              accessibilityState={{ disabled: dutyLoading, busy: dutyLoading }}
+              style={({ pressed }) => [
                 styles.toggleBtn,
-                { backgroundColor: isOnDuty ? theme.tint : theme.textTertiary },
+                { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, opacity: dutyLoading ? 0.6 : pressed ? 0.85 : 1 },
               ]}
             >
               {dutyLoading ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={theme.onAction} />
               ) : (
                 <>
                   <MaterialCommunityIcons
                     name={isOnDuty ? "shield-check" : "shield-off"}
                     size={28}
-                    color="#fff"
+                    color={theme.onAction}
                   />
-                  <Text style={styles.toggleBtnLabel}>
+                  <Text style={[styles.toggleBtnLabel, { color: theme.onAction }]}>
                     {isOnDuty ? t("duty.onDuty", lang) : t("duty.offDuty", lang)}
                   </Text>
-                  <Text style={styles.toggleBtnHint}>{t("duty.tapToToggle", lang)}</Text>
+                  <Text style={[styles.toggleBtnHint, { color: theme.onAction }]}>{t("duty.tapToToggle", lang)}</Text>
                 </>
               )}
             </Pressable>
-          </Animated.View>
+          </View>
         </View>
 
         <View style={[styles.statusCard, { backgroundColor: isOnDuty ? theme.tintLight : theme.backgroundTertiary }]}>
           <Ionicons
             name={isOnDuty ? "checkmark-circle" : "close-circle"}
             size={20}
-            color={isOnDuty ? theme.tint : theme.textTertiary}
+            color={isOnDuty ? theme.action : theme.textSecondary}
           />
-          <Text style={[styles.statusText, { color: isOnDuty ? theme.tintDark : theme.textSecondary }]}>
+          <Text style={[styles.statusText, { color: isOnDuty ? theme.action : theme.text }]}>
             {isOnDuty ? t("duty.statusAvailable", lang) : t("duty.statusUnavailable", lang)}
           </Text>
         </View>
@@ -569,21 +562,21 @@ export default function DutyScreen() {
           <View style={styles.rosterHeader}>
             <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("duty.rosterTitle", lang)}</Text>
             {canManage && (
-              <Pressable onPress={() => openModal(null)} style={[styles.addBtn, { backgroundColor: theme.tint }]}>
-                <Ionicons name="add" size={18} color="#fff" />
-                <Text style={styles.addBtnText}>{t("duty.rosterAdd", lang)}</Text>
+              <Pressable onPress={() => openModal(null)} accessibilityRole="button" style={({ pressed }) => [styles.addBtn, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, opacity: pressed ? 0.85 : 1 }]}>
+                <Ionicons name="add" size={18} color={theme.onAction} />
+                <Text style={[styles.addBtnText, { color: theme.onAction }]}>{t("duty.rosterAdd", lang)}</Text>
               </Pressable>
             )}
           </View>
           <View style={styles.rosterWeekRow}>
             <Pressable onPress={() => moveWeek(-1)} accessibilityRole="button" accessibilityLabel={t("duty.prevWeek", lang)} hitSlop={10} style={styles.weekNav}>
-              <Ionicons name="chevron-back" size={20} color={theme.tint} />
+              <Ionicons name="chevron-back" size={20} color={theme.action} />
             </Pressable>
             <Text style={[styles.rosterWeekLabel, { color: theme.text }]}>
               {t("duty.rosterWeekShort", lang)} {isoWeek(weekStart)} · {weekRange}
             </Text>
             <Pressable onPress={() => moveWeek(1)} accessibilityRole="button" accessibilityLabel={t("duty.nextWeek", lang)} hitSlop={10} style={styles.weekNav}>
-              <Ionicons name="chevron-forward" size={20} color={theme.tint} />
+              <Ionicons name="chevron-forward" size={20} color={theme.action} />
             </Pressable>
           </View>
 
@@ -626,7 +619,7 @@ export default function DutyScreen() {
               <Text style={[styles.vertretungDesc, { color: theme.textSecondary }]}>{t("duty.vertretungDesc", lang)}</Text>
               {openShifts.map((s) => (
                 <View key={s.id} style={styles.vertretungRow}>
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={styles.shiftInfo}>
                     <Text style={[styles.shiftTitle, { color: theme.text }]}>{s.title}</Text>
                     <Text style={[styles.shiftMembers, { color: theme.textTertiary }]}>
                       {fmtDay(new Date(s.startsAt), lang)} · {fmtTime(new Date(s.startsAt))}–{fmtTime(new Date(s.endsAt))}
@@ -635,12 +628,15 @@ export default function DutyScreen() {
                   <Pressable
                     onPress={() => doJoin(s.id)}
                     disabled={busyShiftId !== null}
-                    style={[styles.joinBtn, { backgroundColor: theme.tint }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("duty.joinShift", lang)}
+                    accessibilityState={{ disabled: busyShiftId !== null, busy: busyShiftId === s.id }}
+                    style={({ pressed }) => [styles.joinBtn, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, opacity: pressed ? 0.85 : 1 }]}
                   >
                     {busyShiftId === s.id ? (
-                      <ActivityIndicator color="#fff" size="small" />
+                      <ActivityIndicator color={theme.onAction} size="small" />
                     ) : (
-                      <Text style={styles.joinBtnText}>{t("duty.joinShift", lang)}</Text>
+                      <Text style={[styles.joinBtnText, { color: theme.onAction }]}>{t("duty.joinShift", lang)}</Text>
                     )}
                   </Pressable>
                 </View>
@@ -650,7 +646,7 @@ export default function DutyScreen() {
 
           {selectedDay && (
             <Pressable onPress={() => setSelectedDay(null)} hitSlop={6}>
-              <Text style={[styles.filterReset, { color: theme.tint }]}>{t("duty.rosterAllDays", lang)}</Text>
+              <Text style={[styles.filterReset, { color: theme.action }]}>{t("duty.rosterAllDays", lang)}</Text>
             </Pressable>
           )}
 
@@ -673,13 +669,13 @@ export default function DutyScreen() {
                     <View key={s.id} style={[styles.shiftCard, { backgroundColor: theme.backgroundTertiary }]}>
                       <Pressable
                         onPress={canManage ? () => openModal(s) : undefined}
-                        style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 12 }}
+                        style={styles.shiftDetails}
                       >
                         <View style={styles.shiftTimeCol}>
                           <Text style={[styles.shiftTime, { color: theme.tintDark }]}>{fmtTime(new Date(s.startsAt))}</Text>
                           <Text style={[styles.shiftTimeEnd, { color: theme.textTertiary }]}>{fmtTime(new Date(s.endsAt))}</Text>
                         </View>
-                        <View style={{ flex: 1, gap: 2 }}>
+                        <View style={styles.shiftInfo}>
                           <Text style={[styles.shiftTitle, { color: theme.text }]}>{s.title}</Text>
                           {s.location ? <Text style={[styles.shiftLocation, { color: theme.textSecondary }]}>{s.location}</Text> : null}
                           <Text style={[styles.shiftMembers, { color: theme.textTertiary }]}>
@@ -691,12 +687,15 @@ export default function DutyScreen() {
                         <Pressable
                           onPress={() => doJoin(s.id)}
                           disabled={busyShiftId !== null}
-                          style={[styles.miniAction, { backgroundColor: theme.tintLight }]}
+                          accessibilityRole="button"
+                          accessibilityLabel={t("duty.joinShift", lang)}
+                          accessibilityState={{ disabled: busyShiftId !== null, busy: busyShiftId === s.id }}
+                          style={({ pressed }) => [styles.miniAction, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, opacity: pressed ? 0.85 : 1 }]}
                         >
                           {busyShiftId === s.id ? (
-                            <ActivityIndicator color={theme.tintDark} size="small" />
+                            <ActivityIndicator color={theme.onAction} size="small" />
                           ) : (
-                            <Text style={[styles.miniActionText, { color: theme.tintDark }]}>{t("duty.joinShift", lang)}</Text>
+                            <Text style={[styles.miniActionText, { color: theme.onAction }]}>{t("duty.joinShift", lang)}</Text>
                           )}
                         </Pressable>
                       )}
@@ -704,9 +703,11 @@ export default function DutyScreen() {
                         <Pressable
                           onPress={() => doLeave(s.id)}
                           disabled={busyShiftId !== null}
-                          style={[styles.miniAction, { borderColor: theme.cardBorder }]}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: busyShiftId !== null, busy: busyShiftId === s.id }}
+                          style={({ pressed }) => [styles.miniAction, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: pressed ? 0.85 : 1 }]}
                         >
-                          <Text style={[styles.miniActionText, { color: theme.textSecondary }]}>{t("duty.leaveShift", lang)}</Text>
+                          <Text style={[styles.miniActionText, { color: theme.text }]}>{t("duty.leaveShift", lang)}</Text>
                         </Pressable>
                       )}
                       {canManage && (
@@ -818,7 +819,11 @@ const styles = StyleSheet.create({
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   headerBtns: { flexDirection: "row", alignItems: "center" },
   emergencyBtn: {
-    minHeight: 40,
+    minHeight: 44,
+    maxWidth: "100%",
+    flexShrink: 1,
+    paddingVertical: 10,
+    justifyContent: "center",
     paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1.5,
@@ -826,7 +831,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
-  emergencyText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  emergencyText: { fontSize: 13, fontFamily: "Inter_700Bold", flexShrink: 1, textAlign: "center" },
   emergencyCard: { width: "100%", maxWidth: 420, borderRadius: 20, padding: 22, borderWidth: 1.5, gap: 12, alignItems: "center" },
   emergencyBadge: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" },
   emergencyTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
@@ -838,16 +843,17 @@ const styles = StyleSheet.create({
   emergencyCallBtnText: { color: "#fff", fontSize: 15, fontFamily: "Inter_700Bold" },
   emergencyCancelBtn: { alignSelf: "stretch", paddingVertical: 12, borderRadius: 14, borderWidth: 1, alignItems: "center" },
   emergencyCancelText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  toggleFrame: { width: "100%", maxWidth: 320 },
   toggleBtn: {
-    width: 220, paddingVertical: 28, borderRadius: 24, alignItems: "center", gap: 8,
+    width: "100%", maxWidth: 320, paddingHorizontal: 24, paddingVertical: 28, borderRadius: 24, alignItems: "center", justifyContent: "center", gap: 8,
     shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.10, shadowRadius: 10, elevation: 6,
   },
-  toggleBtnLabel: { fontSize: 18, fontFamily: "Inter_700Bold", color: "#fff" },
-  toggleBtnHint: { fontSize: 12, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.75)" },
+  toggleBtnLabel: { fontSize: 18, fontFamily: "Inter_700Bold", textAlign: "center", alignSelf: "stretch" },
+  toggleBtnHint: { fontSize: 12, fontFamily: "Inter_400Regular", textAlign: "center", alignSelf: "stretch" },
   statusCard: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderRadius: 14, width: "100%" },
   statusText: { fontSize: 14, fontFamily: "Inter_500Medium", flex: 1 },
   section: { width: "100%", padding: 16, gap: 12 },
-  sectionTitle: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  sectionTitle: { fontSize: 12, fontFamily: "Inter_600SemiBold", flexShrink: 1, maxWidth: "100%" },
   noOne: { fontSize: 14, fontFamily: "Inter_400Regular" },
   userRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
@@ -858,12 +864,12 @@ const styles = StyleSheet.create({
   onDutyPip: { width: 8, height: 8, borderRadius: 4 },
   hintRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   hintText: { fontSize: 13, fontFamily: "Inter_400Regular", flex: 1, lineHeight: 18 },
-  rosterHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  addBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
-  addBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  rosterHeader: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  addBtn: { minHeight: 44, maxWidth: "100%", flexShrink: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
+  addBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold", flexShrink: 1, textAlign: "center" },
   rosterWeekRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  weekNav: { padding: 6 },
-  rosterWeekLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  weekNav: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  rosterWeekLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold", flex: 1, textAlign: "center" },
   rosterDay: { fontSize: 12, fontFamily: "Inter_600SemiBold", textTransform: "capitalize", marginTop: 4 },
   weekRow: { flexDirection: "row", gap: 8 },
   weekCell: {
@@ -877,16 +883,18 @@ const styles = StyleSheet.create({
   vertretungCard: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 6 },
   vertretungTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
   vertretungDesc: { fontSize: 12.5, fontFamily: "Inter_400Regular" },
-  vertretungRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 6 },
-  joinBtn: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999, minWidth: 110, alignItems: "center" },
-  joinBtnText: { fontSize: 13, fontFamily: "Inter_700Bold", color: "#fff" },
+  vertretungRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, marginTop: 6 },
+  joinBtn: { minHeight: 44, maxWidth: "100%", flexShrink: 1, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999, minWidth: 110, alignItems: "center", justifyContent: "center" },
+  joinBtnText: { fontSize: 13, fontFamily: "Inter_700Bold", textAlign: "center" },
   filterReset: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  miniAction: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
-  miniActionText: { fontSize: 12.5, fontFamily: "Inter_600SemiBold" },
+  miniAction: { minHeight: 44, maxWidth: "100%", flexShrink: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
+  miniActionText: { fontSize: 12.5, fontFamily: "Inter_600SemiBold", textAlign: "center" },
   shiftCard: {
-    flexDirection: "row", alignItems: "center", gap: 12,
+    flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12,
     padding: 12, borderRadius: 14,
   },
+  shiftInfo: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, gap: 2 },
+  shiftDetails: { flexGrow: 1, flexShrink: 1, flexBasis: "60%", minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
   shiftTimeCol: { alignItems: "flex-start", minWidth: 48 },
   shiftTime: { fontSize: 15, fontFamily: "Inter_700Bold" },
   shiftTimeEnd: { fontSize: 12, fontFamily: "Inter_400Regular" },
