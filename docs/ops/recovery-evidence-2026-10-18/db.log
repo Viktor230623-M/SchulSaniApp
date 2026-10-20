@@ -1,0 +1,21 @@
+$ vitest run
+
+ RUN  v3.2.7 /Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/lib/db
+
+ ✓ test/0031_globale_rollen_entfernen.test.ts (1 test) 721ms
+   ✓ Migration 0031 globale Rollen entfernen > entfernt nur ungebundene Zeilen samt Rechten und verlangt danach eine Schule  719ms
+ ✓ test/0029_einsatz_v2.test.ts (2 tests) 1229ms
+   ✓ Migration 0029 Einsatz V2 > laeuft auf einer leeren Datenbank durch und erzwingt den Abschlussgrund  747ms
+   ✓ Migration 0029 Einsatz V2 > uebernimmt Alt-Einsaetze, ergaenzt Zeitpunkte und laesst Altdaten unveraendert  479ms
+ ✓ test/0030_bericht_v2.test.ts (2 tests) 1224ms
+   ✓ Migration 0030 Bericht V2 > laeuft auf einer leeren Datenbank durch und erzwingt die Berichtsregeln  742ms
+   ✓ Migration 0030 Bericht V2 > schuetzt alle vorhandenen Berichte und laesst Inhalte unveraendert  481ms
+ ✓ test/0028_rollen_v2.test.ts (3 tests) 1518ms
+   ✓ Migration 0028 Rollen V2 > laeuft auf einer leeren Datenbank durch  644ms
+   ✓ Migration 0028 Rollen V2 > uebernimmt eine Installation mit ungebundenen Rollen ohne Rechteverlust  502ms
+   ✓ Migration 0028 Rollen V2 > legt bei einer Installation ohne Rollenzeilen die getragenen Rollen an  370ms
+
+ Test Files  4 passed (4)
+      Tests  8 passed (8)
+   Start at  19:30:47
+   Duration  2.88s (transform 88ms, setup 0ms, collect 3.01s, tests 4.69s, environment 1ms, prepare 665ms)

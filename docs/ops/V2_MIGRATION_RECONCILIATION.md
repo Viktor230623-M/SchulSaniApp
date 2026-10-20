@@ -94,6 +94,10 @@ Production branch hashes the guard accepts:
 2093b45c6f1bd1200353b30474f8b93c6c37931fb133433bb38d546f9fbffe8f  0029_nostalgic_mandroid.sql
 ```
 
+## Owner update, 2026-10-20
+
+The owner reports no active schools and authorizes internal release work. The legal approval and frozen data retention decisions remain requirements before school onboarding. No retention period or purge is approved. Preserve all existing chat and news data while the policy is undecided. This update does not waive the host rehearsal, restore drill or data preservation checks. See [release decisions](RELEASE_DECISIONS_2026_10_20.md).
+
 ## Gates before the window
 
 | Gate | Why |

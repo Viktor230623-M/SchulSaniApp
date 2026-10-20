@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/lib/domain
+
+ ✓ src/capabilities.test.ts (12 tests) 11ms
+ ✓ src/navigation.test.ts (5 tests) 16ms
+ ✓ src/incidentReport.test.ts (18 tests) 14ms
+
+ Test Files  3 passed (3)
+      Tests  35 passed (35)
+   Start at  19:30:47
+   Duration  611ms (transform 107ms, setup 0ms, collect 178ms, tests 40ms, environment 0ms, prepare 657ms)

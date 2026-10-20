@@ -1,0 +1,228 @@
+$ vitest run
+
+ RUN  v3.2.7 /Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server
+
+ ✓ src/auth/providers/oidc.test.ts (22 tests) 20ms
+ ✓ src/auth/providers/oidc.apple.test.ts (21 tests) 453ms
+ ✓ src/routes/roster.http.test.ts (16 tests) 105ms
+ ✓ src/routes/profileConfirmation.http.test.ts (18 tests) 119ms
+stdout | src/routes/missions.v2.http.test.ts > Einsatz V2 > Ablauf > Alarm, Annahme, vor Ort, Abschluss mit Erster Hilfe, Bericht offen und dann abgeschlossen
+[push] niemand im Dienst, keine Benachrichtigung verschickt
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/news/test-id/approve > Rolle "leitung" -> POST /api/news/test-id/approve
+Error: [vitest] No "rolesTable" export is defined on the "@workspace/db" mock. Did you forget to return it from "vi.mock"?
+If you need to partially mock a module, you can use "importOriginal" helper inside:
+
+    at VitestMocker.createError (file:///Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/node_modules/.pnpm/vitest@3.2.7_@types+node@25.3.5_lightningcss@1.31.1_terser@5.46.1_tsx@4.22.4_yaml@2.9.0/node_modules/vitest/dist/chunks/execute.B7h3T_Hc.js:284:17)
+    at Object.get (file:///Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/node_modules/.pnpm/vitest@3.2.7_@types+node@25.3.5_lightningcss@1.31.1_terser@5.46.1_tsx@4.22.4_yaml@2.9.0/node_modules/vitest/dist/chunks/execute.B7h3T_Hc.js:330:16)
+    at read (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/lib/rolePermissions.ts:69:20)
+    at loadRolePermissions (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/lib/rolePermissions.ts:74:20)
+    at notifySanitaeters (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:112:27)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  codeFrame: 'vi.mock(import("@workspace/db"), async (importOriginal) => {\n' +
+    '  const actual = await importOriginal()\n' +
+    '  return {\n' +
+    '    ...actual,\n' +
+    '    // your mocked methods\n' +
+    '  }\n' +
+    '})'
+}
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/news/test-id/approve > Rolle "admin" -> POST /api/news/test-id/approve
+Error: [vitest] No "rolesTable" export is defined on the "@workspace/db" mock. Did you forget to return it from "vi.mock"?
+If you need to partially mock a module, you can use "importOriginal" helper inside:
+
+    at VitestMocker.createError (file:///Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/node_modules/.pnpm/vitest@3.2.7_@types+node@25.3.5_lightningcss@1.31.1_terser@5.46.1_tsx@4.22.4_yaml@2.9.0/node_modules/vitest/dist/chunks/execute.B7h3T_Hc.js:284:17)
+    at Object.get (file:///Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/node_modules/.pnpm/vitest@3.2.7_@types+node@25.3.5_lightningcss@1.31.1_terser@5.46.1_tsx@4.22.4_yaml@2.9.0/node_modules/vitest/dist/chunks/execute.B7h3T_Hc.js:330:16)
+    at read (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/lib/rolePermissions.ts:69:20)
+    at loadRolePermissions (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/lib/rolePermissions.ts:74:20)
+    at notifySanitaeters (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:112:27)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  codeFrame: 'vi.mock(import("@workspace/db"), async (importOriginal) => {\n' +
+    '  const actual = await importOriginal()\n' +
+    '  return {\n' +
+    '    ...actual,\n' +
+    '    // your mocked methods\n' +
+    '  }\n' +
+    '})'
+}
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/news/test-id/approve > Rolle "teacher" -> POST /api/news/test-id/approve
+Error: [vitest] No "rolesTable" export is defined on the "@workspace/db" mock. Did you forget to return it from "vi.mock"?
+If you need to partially mock a module, you can use "importOriginal" helper inside:
+
+    at VitestMocker.createError (file:///Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/node_modules/.pnpm/vitest@3.2.7_@types+node@25.3.5_lightningcss@1.31.1_terser@5.46.1_tsx@4.22.4_yaml@2.9.0/node_modules/vitest/dist/chunks/execute.B7h3T_Hc.js:284:17)
+    at Object.get (file:///Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/node_modules/.pnpm/vitest@3.2.7_@types+node@25.3.5_lightningcss@1.31.1_terser@5.46.1_tsx@4.22.4_yaml@2.9.0/node_modules/vitest/dist/chunks/execute.B7h3T_Hc.js:330:16)
+    at read (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/lib/rolePermissions.ts:69:20)
+    at loadRolePermissions (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/lib/rolePermissions.ts:74:20)
+    at notifySanitaeters (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:112:27)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  codeFrame: 'vi.mock(import("@workspace/db"), async (importOriginal) => {\n' +
+    '  const actual = await importOriginal()\n' +
+    '  return {\n' +
+    '    ...actual,\n' +
+    '    // your mocked methods\n' +
+    '  }\n' +
+    '})'
+}
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/loa/test-id/reject > Rolle "leitung" -> POST /api/loa/test-id/reject
+Failed to notify user: Error: Notification recipient is outside the school or not approved
+    at createNotification (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:38:25)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at notifyUser (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:158:26)
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/loa/test-id/reject > Rolle "admin" -> POST /api/loa/test-id/reject
+Failed to notify user: Error: Notification recipient is outside the school or not approved
+    at createNotification (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:38:25)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at notifyUser (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:158:26)
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/loa/test-id/reject > Rolle "sanitaeter_leitung_admin" -> POST /api/loa/test-id/reject
+Failed to notify user: Error: Notification recipient is outside the school or not approved
+    at createNotification (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:38:25)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at notifyUser (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:158:26)
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/loa/test-id/reject > Rolle "sanitaeter_leitung" -> POST /api/loa/test-id/reject
+Failed to notify user: Error: Notification recipient is outside the school or not approved
+    at createNotification (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:38:25)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at notifyUser (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:158:26)
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/loa/test-id/reject > Rolle "teacher" -> POST /api/loa/test-id/reject
+Failed to notify user: Error: Notification recipient is outside the school or not approved
+    at createNotification (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:38:25)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at notifyUser (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:158:26)
+
+stdout | src/routes/incidentReports.addendum.test.ts > Nachtraege am Einsatzprotokoll > Export > nimmt die Nachtraege ins Buendel auf, bevor die Bestaetigung sie loescht
+[export] s1-schule-a: 1 Protokolle nach bestaetigtem Download uebergeben und geloescht
+
+ ✓ src/routes/login.http.test.ts (13 tests) 1328ms
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/missions/test-id/accept > Rolle "leitung" -> POST /api/missions/test-id/accept
+Failed to notify user: Error: Notification recipient is outside the school or not approved
+    at createNotification (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:38:25)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at notifyUser (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:158:26)
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/missions/test-id/accept > Rolle "sanitaeter" -> POST /api/missions/test-id/accept
+Failed to notify user: Error: Notification recipient is outside the school or not approved
+    at createNotification (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:38:25)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at notifyUser (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:158:26)
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/missions/test-id/accept > Rolle "admin" -> POST /api/missions/test-id/accept
+Failed to notify user: Error: Notification recipient is outside the school or not approved
+    at createNotification (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:38:25)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at notifyUser (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:158:26)
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/missions/test-id/accept > Rolle "sanitaeter_leitung_admin" -> POST /api/missions/test-id/accept
+Failed to notify user: Error: Notification recipient is outside the school or not approved
+    at createNotification (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:38:25)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at notifyUser (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:158:26)
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/missions/test-id/accept > Rolle "sanitaeter_leitung" -> POST /api/missions/test-id/accept
+Failed to notify user: Error: Notification recipient is outside the school or not approved
+    at createNotification (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:38:25)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at notifyUser (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:158:26)
+
+stderr | src/lib/permissionMatrix.test.ts > Permission Matrix — Rollen V2 > Rollen-Endpunkt-Matrix (EXPECTED = Code-Analyse) > Endpunkt: POST /api/missions/test-id/accept > Rolle "teacher" -> POST /api/missions/test-id/accept
+Failed to notify user: Error: Notification recipient is outside the school or not approved
+    at createNotification (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:38:25)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at notifyUser (/Users/viktorgnjatic/.codex/worktrees/schulsani-development/SchulSaniApp/artifacts/api-server/src/services/notifications.ts:158:26)
+
+ ✓ src/lib/permissionMatrix.test.ts (129 tests) 420ms
+ ✓ src/routes/incidentReports.addendum.test.ts (15 tests) 1553ms
+stdout | src/routes/roles.v2.http.test.ts > Rollen V2 > Deaktivieren und Loeschen > deaktivierte Rollen sind nicht vergebbar; Traeger behalten ihre Rechte
+[push] niemand im Dienst, keine Benachrichtigung verschickt
+
+stderr | src/lib/webPush.test.ts > sendWebPush > ruft den Adapter bei einer Loopback-Adresse nicht auf
+[push] Web-Push-Endpunkt abgelehnt: Endpunkt darf keinen abweichenden Port verwenden
+
+stderr | src/lib/webPush.test.ts > sendWebPush > ruft den Adapter nicht auf, wenn ein erlaubter Host auf 10.x zeigt
+[push] Web-Push-Endpunkt abgelehnt: Endpunkt zeigt auf eine nicht oeffentliche Adresse
+
+stderr | src/lib/webPush.test.ts > sendWebPush > ruft den Adapter bei kaputtem JSON nicht auf
+[push] Web-Push-Endpunkt abgelehnt: Web-Subscription ist kein gueltiges JSON
+
+ ✓ src/lib/webPush.test.ts (33 tests) 19ms
+ ✓ src/routes/missions.v2.http.test.ts (19 tests) 1624ms
+ ✓ src/routes/incidentReports.v2.http.test.ts (23 tests) 1750ms
+stdout | src/routes/exports.http.test.ts > exports route > Bundel liefert die Protokolle und erst der bestaetigte Empfang loescht sie
+[export] school-a: 2 Protokolle nach bestaetigtem Download uebergeben und geloescht
+
+ ✓ src/routes/exports.http.test.ts (5 tests) 75ms
+ ✓ src/routes/roles.v2.http.test.ts (19 tests) 1971ms
+ ✓ src/routes/users.approve.test.ts (4 tests) 53ms
+stdout | src/tenantIsolation.integration.test.ts > Mandantentrennung > Alarm in A erzeugt weder Benachrichtigung noch Push fuer B
+[push] FCM nicht konfiguriert, Android-Push wird uebersprungen
+
+ ✓ src/tenantIsolation.integration.test.ts (11 tests) 993ms
+stdout | src/routes/missions.http.test.ts > Einsaetze: Patientendaten nur mit reports.see_patient_info > POST /missions (Entscheidung D2: keine neuen Patientenangaben im Einsatz) > verwirft patientInfo eines aelteren Clients; der Alarm gelingt trotzdem
+[push] niemand im Dienst, keine Benachrichtigung verschickt
+
+stderr | src/routes/auth.apple.http.test.ts > Sign in with Apple ueber die Routen > Web: Apples form_post-Ruecksprung von appleid.apple.com meldet an und setzt die Sitzung
+OIDC-Anmeldung abgebrochen (apple): Error: Unbekannter oder abgelaufener State -- Anmeldung abgebrochen.
+
+stdout | src/routes/missions.http.test.ts > Einsaetze: Patientendaten nur mit reports.see_patient_info > POST /missions (Entscheidung D2: keine neuen Patientenangaben im Einsatz) > nimmt beliebige Altfelder an, ohne sie zu speichern
+[push] niemand im Dienst, keine Benachrichtigung verschickt
+
+ ✓ src/routes/auth.apple.http.test.ts (10 tests) 986ms
+stdout | src/routes/missions.http.test.ts > Einsaetze: Patientendaten nur mit reports.see_patient_info > POST /missions (Entscheidung D2: keine neuen Patientenangaben im Einsatz) > nimmt beliebige Altfelder an, ohne sie zu speichern
+[push] niemand im Dienst, keine Benachrichtigung verschickt
+
+stdout | src/routes/missions.http.test.ts > Einsaetze: Patientendaten nur mit reports.see_patient_info > POST /missions (Entscheidung D2: keine neuen Patientenangaben im Einsatz) > nimmt beliebige Altfelder an, ohne sie zu speichern
+[push] niemand im Dienst, keine Benachrichtigung verschickt
+
+stdout | src/routes/missions.http.test.ts > Einsaetze: Patientendaten nur mit reports.see_patient_info > POST /missions (Entscheidung D2: keine neuen Patientenangaben im Einsatz) > nimmt beliebige Altfelder an, ohne sie zu speichern
+[push] niemand im Dienst, keine Benachrichtigung verschickt
+
+ ✓ src/routes/auth.bearerRevocation.test.ts (6 tests) 756ms
+ ✓ src/routes/registerDevice.integration.test.ts (7 tests) 753ms
+ ✓ src/routes/responseContent.http.test.ts (10 tests) 896ms
+ ✓ src/routes/missions.http.test.ts (15 tests) 1134ms
+ ✓ src/routes/auth.tokenIssuance.test.ts (3 tests) 786ms
+ ✓ src/routes/users.roleEscalation.http.test.ts (18 tests) 1390ms
+ ✓ src/auth/registry.test.ts (7 tests) 119ms
+ ✓ src/middlewares/auth.sessionGuard.test.ts (8 tests) 482ms
+{"t":"2026-10-18T23:29:57.243Z","level":"error","msg":"request failed","requestId":"78911ce7-35a3-4507-88ca-d951367eb9d8","method":"GET","path":"/healthz","status":503,"ms":3}
+ ✓ src/app.http.test.ts (4 tests) 701ms
+ ✓ src/routes/auth.accountDeleteChat.test.ts (1 test) 854ms
+ ✓ src/routes/privacyRequests.http.test.ts (3 tests) 40ms
+ ✓ src/routes/auth.params.http.test.ts (5 tests) 732ms
+ ✓ src/routes/loa.selfApprove.http.test.ts (4 tests) 729ms
+ ✓ src/jobs/missionJobs.db.test.ts (2 tests) 280ms
+ ✓ src/lib/rolePermissions.db.test.ts (5 tests) 311ms
+ ✓ src/lib/sessionRules.test.ts (10 tests) 4ms
+ ✓ src/routes/crashReports.http.test.ts (4 tests) 44ms
+ ✓ src/jobs/healthMonitor.test.ts (4 tests) 7ms
+ ✓ src/lib/retentionRules.test.ts (11 tests) 6ms
+ ✓ src/routes/appStatus.http.test.ts (4 tests) 29ms
+ ✓ src/jobs/reportRetention.db.test.ts (1 test) 297ms
+ ✓ src/multiTenant.integration.test.ts (5 tests) 1613ms
+   ✓ Cloud-Betrieb (MULTI_TENANT) > registriert ein Konto nur mit dem Zugangscode der jeweiligen Schule  421ms
+   ✓ Cloud-Betrieb (MULTI_TENANT) > laesst die Registrierung mit dem richtigen Code der Schule zu  405ms
+ ✓ src/routes/appleNotifications.test.ts (7 tests) 3ms
+ ✓ src/lib/sessions.test.ts (3 tests) 291ms
+ ✓ src/lib/roleAssignment.test.ts (8 tests) 5ms
+ ✓ src/routes/webhooks.test.ts (3 tests) 3ms
+ ✓ src/lib/reportSerialization.test.ts (2 tests) 4ms
+ ✓ src/middlewares/csrf.test.ts (3 tests) 60ms
+ ✓ src/auth/providers/local.test.ts (2 tests) 10ms
+ ✓ src/routes/passwordResetGuard.http.test.ts (3 tests) 2056ms
+   ✓ Passwort-Reset -- nur fuer bestaetigte Adressen > versendet einen Reset an eine bestaetigte Adresse  431ms
+   ✓ Passwort-Reset -- nur fuer bestaetigte Adressen > versendet keinen Reset an eine unbestätigte Adresse  405ms
+   ✓ Passwort-Reset -- nur fuer bestaetigte Adressen > bleibt bei unbekannter Adresse gleich (202, keine Mail)  404ms
+ ✓ src/routes/crypto.http.test.ts (3 tests) 26ms
+ ✓ src/lib/schoolIdOf.test.ts (2 tests) 2ms
+ ✓ src/routes/health.http.test.ts (1 test) 568ms
+
+ Test Files  48 passed (48)
+      Tests  532 passed (532)
+   Start at  19:29:52
+   Duration  6.93s (transform 1.72s, setup 0ms, collect 19.83s, tests 26.46s, environment 7ms, prepare 3.52s)
