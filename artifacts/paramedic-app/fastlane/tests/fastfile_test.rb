@@ -44,7 +44,7 @@ class FastfileRunner
     @latest_build
   end
 
-  [:match, :gym, :pilot].each do |action|
+  [:match, :update_code_signing_settings, :gym, :pilot].each do |action|
     define_method(action) { |**options| @calls[action] = options }
   end
 end
@@ -67,12 +67,15 @@ class FastfileTest < Minitest::Test
     @fastfile = File.join(@directory, "fastlane", "Fastfile")
     FileUtils.cp(File.expand_path("../Fastfile", __dir__), @fastfile)
     @saved_input = ENV["BUILD_NUMBER"]
+    @saved_workspace = ENV["IOS_WORKSPACE"]
     ENV.delete("BUILD_NUMBER")
+    ENV["IOS_WORKSPACE"] = "ios/SchulSaniApp.xcworkspace"
     @runner = FastfileRunner.new(@fastfile)
   end
 
   def teardown
     @saved_input.nil? ? ENV.delete("BUILD_NUMBER") : ENV["BUILD_NUMBER"] = @saved_input
+    @saved_workspace.nil? ? ENV.delete("IOS_WORKSPACE") : ENV["IOS_WORKSPACE"] = @saved_workspace
     FileUtils.remove_entry(@directory)
   end
 
@@ -124,6 +127,10 @@ class FastfileTest < Minitest::Test
 
   def test_beta_exports_an_internal_only_testflight_ipa_and_reuses_derived_data
     @runner.run(:beta)
+    signing = @runner.calls.fetch(:update_code_signing_settings)
+    assert_equal "ios/SchulSaniApp.xcodeproj", signing.fetch(:path)
+    assert_equal "PD68P8HD55", signing.fetch(:team_id)
+    assert_equal false, signing.fetch(:use_automatic_signing)
     export = @runner.calls.fetch(:gym)
     assert_equal true, export.fetch(:export_options).fetch(:testFlightInternalTestingOnly)
     assert_equal false, export.fetch(:clean)
