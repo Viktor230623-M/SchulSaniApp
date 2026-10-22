@@ -5,6 +5,7 @@ import { assertStorableWebSubscription, sendWebPush } from "../lib/webPush";
 import { sendFcm } from "../lib/push/fcm";
 import { sendApns } from "../lib/push/apns";
 import { loadRolePermissions } from "../lib/rolePermissions";
+import { logError } from "../lib/logger";
 
 export type NotificationType =
   | "mission_assigned"
@@ -161,7 +162,7 @@ export async function notifyUser(userId: string, data: {
     });
     return notification;
   } catch (err) {
-    console.error("Failed to notify user:", err);
+    logError("Failed to notify user", err);
     return null;
   }
 }
@@ -219,7 +220,7 @@ async function sendPushNotification(notification: Notification): Promise<void> {
       }
     }
   } catch (err) {
-    console.error("Failed to send push notification:", err);
+    logError("Failed to send push notification", err);
   }
 }
 

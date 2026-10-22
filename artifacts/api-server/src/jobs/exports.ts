@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
-import { and, eq, gte, lt, sql } from "drizzle-orm";
-import { db, incidentReportsTable, schoolExportsTable, schoolSettingsTable } from "@workspace/db";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { db, incidentAddendaTable, incidentReportsTable, schoolExportsTable, schoolSettingsTable } from "@workspace/db";
 import { EXPORT_INTERVAL_MS, type ExportInterval } from "../lib/exportIntervals";
 
 export interface ExportJobResult {
@@ -38,33 +38,45 @@ export async function runSchoolExports(now: Date = new Date()): Promise<ExportJo
     // Vor dem ersten Export faellig; danach erst nach Ablauf des Intervalls.
     if (fromAt && fromAt.getTime() + intervalMs > now.getTime()) continue;
 
-    const reports = await db
-      .select({ id: incidentReportsTable.id })
-      .from(incidentReportsTable)
-      .where(and(
-        eq(incidentReportsTable.schoolId, setting.schoolId),
-        eq(incidentReportsTable.status, "submitted"),
-        fromAt ? gte(incidentReportsTable.createdAt, fromAt) : undefined,
-        lt(incidentReportsTable.createdAt, now),
-      ))
-      .limit(5000);
+    const exportInfo = await db.transaction(async (tx) => {
+      const reports = await tx
+        .select({ id: incidentReportsTable.id })
+        .from(incidentReportsTable)
+        .where(and(
+          eq(incidentReportsTable.schoolId, setting.schoolId),
+          eq(incidentReportsTable.status, "submitted"),
+          fromAt ? gte(incidentReportsTable.submittedAt, fromAt) : undefined,
+          lt(incidentReportsTable.submittedAt, now),
+        ))
+        .for("update")
+        .limit(5000);
+      const reportIds = reports.map(({ id }) => id);
+      if (reportIds.length === 0) return null;
 
-    if (reports.length === 0) continue;
+      const addenda = await tx
+        .select({ id: incidentAddendaTable.id })
+        .from(incidentAddendaTable)
+        .where(inArray(incidentAddendaTable.reportId, reportIds));
+      const addendumIds = addenda.map(({ id }) => id);
 
-    await db.insert(schoolExportsTable).values({
-      id: randomUUID(),
-      schoolId: setting.schoolId,
-      fromAt,
-      toAt: now,
-      reportCount: reports.length,
-      status: "ready",
+      await tx.insert(schoolExportsTable).values({
+        id: randomUUID(),
+        schoolId: setting.schoolId,
+        fromAt,
+        toAt: now,
+        reportCount: reportIds.length,
+        reportIds,
+        addendumIds,
+        status: "ready",
+      });
+      await tx
+        .update(schoolSettingsTable)
+        .set({ lastExportAt: now, updatedAt: now })
+        .where(eq(schoolSettingsTable.schoolId, setting.schoolId));
+      return { reportCount: reportIds.length };
     });
-    await db
-      .update(schoolSettingsTable)
-      .set({ lastExportAt: now, updatedAt: now })
-      .where(eq(schoolSettingsTable.schoolId, setting.schoolId));
 
-    results.push({ schoolId: setting.schoolId, reportCount: reports.length });
+    if (exportInfo) results.push({ schoolId: setting.schoolId, reportCount: exportInfo.reportCount });
   }
 
   return results;

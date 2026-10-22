@@ -358,17 +358,19 @@ describe("Apple Web: Redirect mit Services-ID", () => {
 });
 
 describe("authFailureSummary", () => {
-  it("schreibt weder Token-Payload noch E-Mail ins Log", () => {
+  it("schreibt weder Fehlertext noch Token-Payload oder E-Mail ins Log", () => {
     const joseErr = new errors.JWTClaimValidationFailed(
-      'unexpected "aud" claim value',
+      'unexpected "aud" claim value for person@example.test and token geheim-token',
       { sub: "000123.geheim", email: "person@example.test" },
       "aud",
       "check_failed",
     );
     const summary = authFailureSummary(joseErr);
-    expect(summary).toContain("ERR_JWT_CLAIM_VALIDATION_FAILED");
+    expect(summary).toBe("ERR_JWT_CLAIM_VALIDATION_FAILED");
     expect(summary).not.toContain("person@example.test");
     expect(summary).not.toContain("000123.geheim");
-    expect(authFailureSummary(new AppleAuthError("APPLE_NONCE_INVALID", "x"))).toBe("APPLE_NONCE_INVALID: x");
+    expect(summary).not.toContain("geheim-token");
+    expect(authFailureSummary(new AppleAuthError("APPLE_NONCE_INVALID", "person@example.test"))).toBe("APPLE_NONCE_INVALID");
+    expect(authFailureSummary(new Error("person@example.test"))).toBe("Error");
   });
 });

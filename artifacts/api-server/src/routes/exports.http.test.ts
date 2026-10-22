@@ -5,10 +5,11 @@ interface FakeSettingRow { schoolId: string; exportInterval: string; lastExportA
 interface FakeExportRow {
   id: string; schoolId: string; fromAt: Date | null; toAt: Date;
   reportCount: number; status: string; downloadedAt: Date | null; downloadedBy: string | null;
+  reportIds: string[]; addendumIds: string[];
   createdAt: Date;
 }
 interface FakeReportRow {
-  id: string; schoolId: string; status: string; createdAt: Date;
+  id: string; schoolId: string; status: string; createdAt: Date; submittedAt: Date | null;
   missionId: string | null; title: string | null; authorId: string;
   category: string | null; outcome: string | null;
   [k: string]: unknown;
@@ -24,9 +25,15 @@ let fakeExports: FakeExportRow[] = [];
 let fakeReports: FakeReportRow[] = [];
 let fakeAddenda: FakeAddendumRow[] = [];
 
-function makeReport(id: string, schoolId: string, createdAt: Date, status = "submitted"): FakeReportRow {
+function makeReport(
+  id: string,
+  schoolId: string,
+  createdAt: Date,
+  status = "submitted",
+  submittedAt: Date | null = createdAt,
+): FakeReportRow {
   return {
-    id, schoolId, status, createdAt,
+    id, schoolId, status, createdAt, submittedAt,
     missionId: null, title: null, authorId: "u1",
     category: null, outcome: null,
     contentEncrypted: "ciphertext", contentKeyVersion: 1,
@@ -41,7 +48,7 @@ function makeReport(id: string, schoolId: string, createdAt: Date, status = "sub
 }
 
 vi.mock("@workspace/db", async () => {
-  const { pgTable, text, timestamp, integer } = await import("drizzle-orm/pg-core");
+  const { pgTable, text, timestamp, integer, uuid } = await import("drizzle-orm/pg-core");
 
   const schoolSettingsTableMock = pgTable("school_settings", {
     schoolId: text("school_id"),
@@ -58,6 +65,8 @@ vi.mock("@workspace/db", async () => {
     status: text("status"),
     downloadedAt: timestamp("downloaded_at"),
     downloadedBy: text("downloaded_by"),
+    reportIds: text("report_ids").array(),
+    addendumIds: uuid("addendum_ids").array(),
     createdAt: timestamp("created_at"),
   });
   const incidentReportsTableMock = pgTable("incident_reports", {
@@ -65,6 +74,7 @@ vi.mock("@workspace/db", async () => {
     schoolId: text("school_id"),
     status: text("status"),
     createdAt: timestamp("created_at"),
+    submittedAt: timestamp("submitted_at"),
   });
   const incidentAddendaTableMock = pgTable("incident_addenda", {
     id: text("id"),
@@ -164,6 +174,7 @@ vi.mock("@workspace/db", async () => {
       where: (c: any) => { cond = c; return chain; },
       orderBy: () => chain,
       limit: () => chain,
+      for: () => chain,
       then: (onFulfilled: any, onRejected?: any) => Promise.resolve(resolveRows()).then(onFulfilled, onRejected),
       catch: (onRejected: any) => Promise.resolve(resolveRows()).catch(onRejected),
     };
@@ -323,6 +334,69 @@ describe("exports route", () => {
     expect(fakeExports.length).toBe(1);
     expect(fakeExports[0].fromAt).toBeNull();
     expect(fakeSettings[0].lastExportAt).toBeInstanceOf(Date);
+  });
+
+  it("POST nimmt ein spaet eingereichtes altes Protokoll in den naechsten Export auf", async () => {
+    const checkpoint = new Date("2026-01-02T10:00:00Z");
+    fakeSettings.push({
+      schoolId: "school-a",
+      exportInterval: "semiannual",
+      lastExportAt: checkpoint,
+      updatedAt: checkpoint,
+    });
+    fakeReports.push(makeReport(
+      "late-submission",
+      "school-a",
+      new Date("2026-01-01T10:00:00Z"),
+      "submitted",
+      new Date("2026-01-03T10:00:00Z"),
+    ));
+
+    const res = await request(app).post("/api/exports").set(auth());
+
+    expect(res.status).toBe(201);
+    expect(res.body.reportCount).toBe(1);
+    expect(fakeExports[0]?.reportIds).toEqual(["late-submission"]);
+  });
+
+  it("Buendel bleibt bei den beim Erzeugen festgehaltenen Protokollen", async () => {
+    const base = new Date("2026-01-01T10:00:00Z");
+    fakeReports.push(makeReport("r1", "school-a", base));
+
+    const created = await request(app).post("/api/exports").set(auth());
+    expect(created.status).toBe(201);
+
+    fakeReports.push(makeReport("r2", "school-a", base));
+    const bundle = await request(app).get(`/api/exports/${created.body.id}/bundle`).set(auth());
+
+    expect(bundle.status).toBe(200);
+    expect((bundle.body.reports as { id: string }[]).map((report) => report.id)).toEqual(["r1"]);
+  });
+
+  it("Bestaetigung verweigert die Loeschung bei einem neuen nicht gebuendelten Nachtrag", async () => {
+    const base = new Date("2026-01-01T10:00:00Z");
+    fakeReports.push(makeReport("r1", "school-a", base));
+    fakeAddenda.push({
+      id: "a1", reportId: "r1", authorId: "u1",
+      contentEncrypted: "nachtrag-r1", contentKeyVersion: 1, createdAt: base,
+    });
+
+    const created = await request(app).post("/api/exports").set(auth());
+    expect(created.status).toBe(201);
+    const bundle = await request(app).get(`/api/exports/${created.body.id}/bundle`).set(auth());
+    expect(bundle.status).toBe(200);
+    expect(bundle.body.reports[0].addenda.map((addendum: { id: string }) => addendum.id)).toEqual(["a1"]);
+
+    fakeAddenda.push({
+      id: "a2", reportId: "r1", authorId: "u1",
+      contentEncrypted: "spaeter-nachtrag", contentKeyVersion: 1, createdAt: new Date(base.getTime() + 1000),
+    });
+    const confirm = await request(app).post(`/api/exports/${created.body.id}/confirm`).set(auth());
+
+    expect(confirm.status).toBe(409);
+    expect(fakeReports.map((report) => report.id)).toEqual(["r1"]);
+    expect(fakeAddenda.map((addendum) => addendum.id)).toEqual(["a1", "a2"]);
+    expect(fakeExports[0]?.status).toBe("ready");
   });
 
   it("Bundel liefert die Protokolle und erst der bestaetigte Empfang loescht sie", async () => {

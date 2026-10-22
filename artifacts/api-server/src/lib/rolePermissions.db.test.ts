@@ -85,4 +85,27 @@ describe.skipIf(!DB_URL)("Rollenrechte je Schule", () => {
       expect(await pruefe("rp-a")).toBe("gesperrt");
     });
   });
+
+  it("serialisiert parallelen Entzug der letzten beiden Eigentuemer", async () => {
+    const schoolId = "rp-owner-lock";
+    await db.execute(sql`INSERT INTO users (id, school_id, role, is_owner, is_approved) VALUES
+      ('rp-lock-a', ${schoolId}, 'leitung', true, true),
+      ('rp-lock-b', ${schoolId}, 'leitung', true, true)`);
+
+    const entziehen = (id: string) => db.transaction(async (tx) => {
+      await rp.lockSchoolOwnership(tx, schoolId);
+      await tx.execute(sql`UPDATE users SET is_owner = false WHERE id = ${id}`);
+      await rp.assertOwnerRemains(tx, schoolId);
+    });
+
+    const results = await Promise.allSettled([
+      entziehen("rp-lock-a"),
+      entziehen("rp-lock-b"),
+    ]);
+
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
+    const owners = await db.execute(sql`SELECT id FROM users WHERE school_id = ${schoolId} AND is_owner = true`);
+    expect(owners.rows).toHaveLength(1);
+  });
 });

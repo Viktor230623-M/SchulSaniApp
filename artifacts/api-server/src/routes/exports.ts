@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { Router } from "express";
-import { and, asc, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { db, incidentAddendaTable, incidentReportsTable, schoolExportsTable, schoolSettingsTable, missionsTable } from "@workspace/db";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { hasReportPlaintext, withoutReportPlaintext } from "../lib/reportSerialization";
@@ -28,7 +28,7 @@ async function withMissionTitles(reports: typeof incidentReportsTable.$inferSele
 
 // In Haeppchen abfragen, damit ein grosses Buendel nicht an der
 // Parametergrenze von Postgres scheitert.
-const ADDENDA_BATCH = 500;
+const EXPORT_IDS_BATCH = 500;
 
 type BundleAddendum = {
   id: string;
@@ -48,9 +48,9 @@ type BundleAddendum = {
  * Der Zuschnitt haengt allein an den uebergebenen Protokoll-Kennungen, und die
  * stammen aus der bereits schul- und zeitgebundenen Abfrage des Buendels.
  */
-async function addendaByReport(reportIds: string[]): Promise<Map<string, BundleAddendum[]>> {
+async function addendaById(addendumIds: string[]): Promise<Map<string, BundleAddendum[]>> {
   const byReport = new Map<string, BundleAddendum[]>();
-  for (let i = 0; i < reportIds.length; i += ADDENDA_BATCH) {
+  for (let i = 0; i < addendumIds.length; i += EXPORT_IDS_BATCH) {
     const rows = await db
       .select({
         id: incidentAddendaTable.id,
@@ -61,7 +61,7 @@ async function addendaByReport(reportIds: string[]): Promise<Map<string, BundleA
         createdAt: incidentAddendaTable.createdAt,
       })
       .from(incidentAddendaTable)
-      .where(inArray(incidentAddendaTable.reportId, reportIds.slice(i, i + ADDENDA_BATCH)))
+      .where(inArray(incidentAddendaTable.id, addendumIds.slice(i, i + EXPORT_IDS_BATCH)))
       .orderBy(asc(incidentAddendaTable.createdAt));
     for (const row of rows) {
       const liste = byReport.get(row.reportId);
@@ -132,40 +132,53 @@ router.post("/", requireAuth, EXPORT_PERMS, async (req: AuthRequest, res) => {
 
   const settings = await getSettings(schoolId);
   const fromAt = settings?.lastExportAt ?? null;
+  const id = randomUUID();
 
-  const reports = await db
-    .select({ id: incidentReportsTable.id })
-    .from(incidentReportsTable)
-    .where(and(
-      eq(incidentReportsTable.schoolId, schoolId),
-      eq(incidentReportsTable.status, "submitted"),
-      fromAt ? gte(incidentReportsTable.createdAt, fromAt) : undefined,
-      lt(incidentReportsTable.createdAt, now),
-    ));
+  const exportInfo = await db.transaction(async (tx) => {
+    const reports = await tx
+      .select({ id: incidentReportsTable.id })
+      .from(incidentReportsTable)
+      .where(and(
+        eq(incidentReportsTable.schoolId, schoolId),
+        eq(incidentReportsTable.status, "submitted"),
+        fromAt ? gte(incidentReportsTable.submittedAt, fromAt) : undefined,
+        lt(incidentReportsTable.submittedAt, now),
+      ))
+      .for("update");
+    const reportIds = reports.map((report) => report.id);
+    if (reportIds.length === 0) return null;
 
-  if (reports.length === 0) {
+    const addenda = await tx
+      .select({ id: incidentAddendaTable.id })
+      .from(incidentAddendaTable)
+      .where(inArray(incidentAddendaTable.reportId, reportIds));
+    const addendumIds = addenda.map((addendum) => addendum.id);
+
+    await tx.insert(schoolExportsTable).values({
+      id,
+      schoolId,
+      fromAt,
+      toAt: now,
+      reportCount: reportIds.length,
+      reportIds,
+      addendumIds,
+      status: "ready",
+    });
+    await tx
+      .insert(schoolSettingsTable)
+      .values({ schoolId, lastExportAt: now })
+      .onConflictDoUpdate({
+        target: schoolSettingsTable.schoolId,
+        set: { lastExportAt: now, updatedAt: new Date() },
+      });
+    return { reportCount: reportIds.length };
+  });
+
+  if (!exportInfo) {
     res.status(400).json({ error: "Keine eingereichten Protokolle seit dem letzten Export" });
     return;
   }
-
-  const id = randomUUID();
-  await db.insert(schoolExportsTable).values({
-    id,
-    schoolId,
-    fromAt,
-    toAt: now,
-    reportCount: reports.length,
-    status: "ready",
-  });
-  await db
-    .insert(schoolSettingsTable)
-    .values({ schoolId, lastExportAt: now })
-    .onConflictDoUpdate({
-      target: schoolSettingsTable.schoolId,
-      set: { lastExportAt: now, updatedAt: new Date() },
-    });
-
-  res.status(201).json({ id, reportCount: reports.length, status: "ready" });
+  res.status(201).json({ id, ...exportInfo, status: "ready" });
 });
 
 // GET /:id/bundle — verschluesseltes Buendel, ohne Seiteneffekt. Der Client
@@ -181,14 +194,17 @@ router.get("/:id/bundle", requireAuth, EXPORT_PERMS, async (req: AuthRequest, re
   if (!exp) { res.status(404).json({ error: "Not found" }); return; }
   if (exp.status === "downloaded") { res.status(409).json({ error: "Export bereits heruntergeladen" }); return; }
 
+  if (exp.reportIds.length === 0) {
+    res.status(409).json({ error: "Keine Protokolle in diesem Export" });
+    return;
+  }
   const reports = await db
     .select()
     .from(incidentReportsTable)
     .where(and(
       eq(incidentReportsTable.schoolId, schoolId),
       eq(incidentReportsTable.status, "submitted"),
-      exp.fromAt ? gte(incidentReportsTable.createdAt, exp.fromAt) : undefined,
-      lte(incidentReportsTable.createdAt, exp.toAt),
+      inArray(incidentReportsTable.id, exp.reportIds),
     ))
     .orderBy(incidentReportsTable.createdAt);
 
@@ -201,7 +217,7 @@ router.get("/:id/bundle", requireAuth, EXPORT_PERMS, async (req: AuthRequest, re
     return;
   }
 
-  const nachtraege = await addendaByReport(reports.map((report) => report.id));
+  const nachtraege = await addendaById(exp.addendumIds);
 
   res.json({
     id: exp.id,
@@ -229,21 +245,50 @@ router.post("/:id/confirm", requireAuth, EXPORT_PERMS, async (req: AuthRequest, 
   if (!exp) { res.status(404).json({ error: "Not found" }); return; }
   if (exp.status === "downloaded") { res.status(409).json({ error: "Export bereits heruntergeladen" }); return; }
 
+  if (exp.reportIds.length === 0) {
+    res.status(409).json({ error: "Keine Protokolle in diesem Export" });
+    return;
+  }
+
   const now = new Date();
-  await db.transaction(async (tx) => {
-    await tx.update(schoolExportsTable)
-      .set({ status: "downloaded", downloadedAt: now, downloadedBy: userId })
-      .where(eq(schoolExportsTable.id, exp.id));
-    const deleted = await tx.delete(incidentReportsTable)
+  const outcome = await db.transaction(async (tx) => {
+    const reports = await tx.select({ id: incidentReportsTable.id })
+      .from(incidentReportsTable)
       .where(and(
         eq(incidentReportsTable.schoolId, schoolId),
         eq(incidentReportsTable.status, "submitted"),
-        exp.fromAt ? gte(incidentReportsTable.createdAt, exp.fromAt) : undefined,
-        lte(incidentReportsTable.createdAt, exp.toAt),
+        inArray(incidentReportsTable.id, exp.reportIds),
       ))
-      .returning({ id: incidentReportsTable.id });
-    console.log(`[export] ${schoolId}: ${deleted.length} Protokolle nach bestaetigtem Download uebergeben und geloescht`);
+      .for("update");
+    if (reports.length !== exp.reportIds.length) return "changed" as const;
+
+    const addenda = await tx.select({ id: incidentAddendaTable.id })
+      .from(incidentAddendaTable)
+      .where(inArray(incidentAddendaTable.reportId, exp.reportIds));
+    const actualAddendumIds = addenda.map((addendum) => addendum.id).sort();
+    if (JSON.stringify(actualAddendumIds) !== JSON.stringify([...exp.addendumIds].sort())) {
+      return "changed" as const;
+    }
+
+    const [updatedExport] = await tx.update(schoolExportsTable)
+      .set({ status: "downloaded", downloadedAt: now, downloadedBy: userId })
+      .where(and(eq(schoolExportsTable.id, exp.id), eq(schoolExportsTable.status, "ready")))
+      .returning({ id: schoolExportsTable.id });
+    if (!updatedExport) return "changed" as const;
+
+    await tx.delete(incidentReportsTable)
+      .where(and(
+        eq(incidentReportsTable.schoolId, schoolId),
+        eq(incidentReportsTable.status, "submitted"),
+        inArray(incidentReportsTable.id, exp.reportIds),
+      ));
+    return "deleted" as const;
   });
+
+  if (outcome === "changed") {
+    res.status(409).json({ error: "Protokolle oder Nachtraege haben sich seit dem Export geaendert." });
+    return;
+  }
 
   res.json({ ok: true });
 });

@@ -52,6 +52,7 @@ import {
   type AuthRequest,
 } from "../middlewares/auth";
 import { logRoleChangeTx } from "../lib/roleChangeLog";
+import { logError } from "../lib/logger";
 import { createSession, resolveSession, revokeSession, revokeSessionById, revokeAllSessionsForUser } from "../lib/sessions";
 import { config } from "../config";
 import {
@@ -617,7 +618,7 @@ router.post("/local/register", localAccountLimiter, async (req, res) => {
       mail = { to: email, ...branded };
     }
   } catch (err) {
-    console.error("Lokale Registrierung konnte nicht abgeschlossen werden:", err instanceof Error ? err.message : "unbekannter Fehler");
+    logError("Lokale Registrierung konnte nicht abgeschlossen werden", err);
     await waitForAuthResponse(startedAt);
     res.status(503).json({ error: "Registrierung konnte nicht abgeschlossen werden." });
     return;
@@ -671,7 +672,7 @@ router.post("/local/register", localAccountLimiter, async (req, res) => {
     } catch (err) {
       // Die Antwort bleibt absichtlich identisch. Die bestehende Adresse kann
       // die Nachricht über den erneuten Versand wieder anfordern.
-      console.error("Registrierungs-Mail konnte nicht versendet werden:", err instanceof Error ? err.message : "unbekannter Fehler");
+      logError("Registrierungs-Mail konnte nicht versendet werden", err);
     }
   }
 
@@ -746,7 +747,7 @@ router.post("/local/verify/resend", localAccountLimiter, async (req, res) => {
     mail = { to: user.email ?? email, ...branded };
   }
   await waitForAuthResponse(startedAt);
-  if (mail) void sendMail(mail).catch((err) => console.error("Bestaetigungs-Mail konnte nicht versendet werden:", err instanceof Error ? err.message : "unbekannter Fehler"));
+  if (mail) void sendMail(mail).catch((err) => logError("Bestaetigungs-Mail konnte nicht versendet werden", err));
   res.status(202).json({ message: EMAIL_RESPONSE });
 });
 
@@ -788,7 +789,7 @@ router.post("/local/password/forgot", resetIpLimiter, resetEmailLimiter, async (
     mail = { to: email, ...branded };
   }
   await waitForAuthResponse(startedAt);
-  if (mail) void sendMail(mail).catch((err) => console.error("Passwort-Reset-Mail konnte nicht versendet werden:", err instanceof Error ? err.message : "unbekannter Fehler"));
+  if (mail) void sendMail(mail).catch((err) => logError("Passwort-Reset-Mail konnte nicht versendet werden", err));
   res.status(202).json({ message: EMAIL_RESPONSE });
 });
 
@@ -1431,7 +1432,7 @@ router.post("/link/:provider/start", authLimiter, requireAuth, async (req: AuthR
     });
     res.json({ redirectUrl });
   } catch (err) {
-    console.error("OIDC-Verknuepfung konnte nicht gestartet werden:", err);
+    logError("OIDC-Verknuepfung konnte nicht gestartet werden", err);
     res.status(503).json({ error: "Anmeldedienst nicht erreichbar. Bitte später erneut versuchen." });
   }
 });
@@ -1465,7 +1466,7 @@ router.get("/:provider/start", authLimiter, async (req, res) => {
     const { redirectUrl } = await provider.beginRedirect({ returnTo, handoffChallenge, schoolId });
     res.redirect(redirectUrl);
   } catch (err) {
-    console.error("OIDC-Weiterleitung konnte nicht gestartet werden:", err);
+    logError("OIDC-Weiterleitung konnte nicht gestartet werden", err);
     res.status(503).json({ error: "Anmeldedienst nicht erreichbar. Bitte später erneut versuchen." });
   }
 });
@@ -1872,7 +1873,7 @@ async function completeOidcCallback(req: import("express").Request, res: import(
       res.redirect(landing.toString());
       return;
     }
-    console.error("OIDC-Anmeldung: Kontoabgleich fehlgeschlagen:", err);
+    logError("OIDC-Anmeldung: Kontoabgleich fehlgeschlagen", err);
     if (authResult.returnTo) {
       const landingUrl = new URL(authResult.returnTo);
       landingUrl.searchParams.set("fehler", "fehlgeschlagen");
@@ -2011,7 +2012,7 @@ router.post("/apple/native/complete", authLimiter, async (req, res) => {
       res.status(409).json({ error: EMAIL_CONFLICT_MESSAGE, code: "EMAIL_IN_USE", email: authResult.profile.email || undefined });
       return;
     }
-    console.error("Apple-Anmeldung: Kontoabgleich fehlgeschlagen:", err);
+    logError("Apple-Anmeldung: Kontoabgleich fehlgeschlagen", err);
     res.status(500).json({ error: "Anmeldung fehlgeschlagen." });
   }
 });
