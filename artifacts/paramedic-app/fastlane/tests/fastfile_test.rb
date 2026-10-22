@@ -130,6 +130,7 @@ class FastfileTest < Minitest::Test
     signing = @runner.calls.fetch(:update_code_signing_settings)
     assert_equal "ios/SchulSaniApp.xcodeproj", signing.fetch(:path)
     assert_equal "PD68P8HD55", signing.fetch(:team_id)
+    assert_equal "iPhone Distribution", signing.fetch(:code_sign_identity)
     assert_equal false, signing.fetch(:use_automatic_signing)
     export = @runner.calls.fetch(:gym)
     assert_equal true, export.fetch(:export_options).fetch(:testFlightInternalTestingOnly)
