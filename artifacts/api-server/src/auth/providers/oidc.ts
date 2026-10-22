@@ -157,9 +157,9 @@ function appleErrorFromJose(err: unknown): AppleAuthError {
  * E-Mail) als Eigenschaft, und console.error wuerde ihn mitschreiben.
  */
 export function authFailureSummary(err: unknown): string {
-  if (err instanceof AppleAuthError) return `${err.code}: ${err.message}`;
-  if (err instanceof joseErrors.JOSEError) return `${err.code}: ${err.message}`;
-  if (err instanceof Error) return `${err.name}: ${err.message}`;
+  if (err instanceof AppleAuthError) return err.code;
+  if (err instanceof joseErrors.JOSEError) return err.code;
+  if (err instanceof Error) return err.name.replace(/[^A-Za-z0-9_$]/g, "").slice(0, 80) || "Error";
   return "unbekannter Fehler";
 }
 

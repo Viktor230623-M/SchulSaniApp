@@ -123,8 +123,9 @@ scp ops/backup/schulsani-restore-test.sh netcup:/root/v2-staging/ops/backup/
 ssh netcup
 cd /root/v2-staging/ops/migrations/v2-reconcile
 DB="$(grep '^DATABASE_URL' /opt/schulsani/artifacts/api-server/.env | cut -d= -f2-)"
-R="${DB%/*}/schulsani_v2_rehearsal"                  # same credentials, other database
 TS="$(date +%Y%m%d-%H%M%S)"
+R_NAME="schulsani_v2_rehearsal_$TS"
+R="${DB%/*}/${R_NAME}"                              # unique throwaway database
 
 # 1. The nightly encrypted backup decrypts and restores (proves the backup path).
 #    The script uses sudo; if sudo is missing, run its steps with runuser instead.
@@ -138,8 +139,7 @@ sha256sum /opt/schulsani/lib/db/drizzle/0027_glamorous_lilandra.sql \
 # 3. Fresh dump of production, restored into the rehearsal database.
 pg_dump -Fc --no-owner --no-privileges "$DB" -f "/var/backups/schulsani/pre-v2-rehearsal-$TS.dump"
 chmod 600 "/var/backups/schulsani/pre-v2-rehearsal-$TS.dump"
-runuser -u postgres -- dropdb --if-exists schulsani_v2_rehearsal
-runuser -u postgres -- createdb -O saniapp schulsani_v2_rehearsal
+runuser -u postgres -- createdb -O saniapp "$R_NAME"
 pg_restore --no-owner --no-privileges -d "$R" "/var/backups/schulsani/pre-v2-rehearsal-$TS.dump"
 
 # 4. Rehearse on the copy, keep the output.
@@ -149,14 +149,14 @@ psql -X "$R" -f 20_verify.sql    | tee "/root/v2-rehearsal-$TS-verify.txt"
 chmod 600 /root/v2-rehearsal-$TS-*.txt
 
 # 5. Clean up the copy (keep the dump until V3 is accepted).
-runuser -u postgres -- dropdb schulsani_v2_rehearsal
+runuser -u postgres -- dropdb "$R_NAME"
 ```
 
 Record in the release log: the restore test result, the duration of `apply.sh`, and that the survivor counts in the verify output equal the preflight output. If `${DB%/*}` does not yield a usable URL (query parameters after the database name), build `R` by hand. If any step fails, the window does not happen.
 
 ## Production procedure (in the window)
 
-Both PM2 apps run the same bundle; only `sani-backend` uses `schulSani`. Review (`schulsanireview`) is handled after production.
+Production runs `sani-backend` under PM2 with the `schulSani` database. The review API runs as `schulsani-review.service` on port 3003 with its own review database. Verify the unit, symlinked release path, and database before updating it.
 
 1. **Stop writes.** `pm2 stop sani-backend`. Confirm no app sessions: the last block of `00_preflight.sql` must list none.
 2. **Fresh backup**, kept outside the 30 day rotation until V3 is accepted:
@@ -168,15 +168,16 @@ Both PM2 apps run the same bundle; only `sani-backend` uses `schulSani`. Review 
 4. **Apply:** `./apply.sh "$DB" | tee /root/v2-prod-$TS-apply.txt`. It ends with `COMMIT`, or with an error and nothing changed.
 5. **Verify:** `psql -X "$DB" -f 20_verify.sql | tee /root/v2-prod-$TS-verify.txt` and compare survivors with step 3.
 6. **Clean the copied migration folder** so it equals main: move `lib/db/drizzle/0027_glamorous_lilandra.sql`, `0028_nifty_vindicator.sql`, `0029_nostalgic_mandroid.sql` and their `meta/*_snapshot.json` out of `/opt/schulsani/lib/db/drizzle` (they are preserved in `prod-branch/`). Never run `drizzle-kit migrate` here.
-7. **Deploy backend and web** per the `schulsaniapp-deploy` skill, restart both PM2 apps, run its verification block.
-8. **Review database:** at main's 0026 with 27 rows, so it takes the normal path: apply main's `0027` to `0031` and `0032` one by one in a transaction each, recording rows as in step 5 of `10_reconcile.sql` (rehearsed as step 10 of `rehearse.sh`). Do this before restarting `sani-backend-review` on the new bundle.
+7. **Apply later migrations:** after reconciliation commits at 0032, apply `0033_third_saracen.sql` in its own transaction and record its sha256 and journal `when` as a normal Drizzle migration. Verify that production has 37 rows and newest `created_at` is `1792647142691` before deploying code that reads the export snapshots.
+8. **Deploy backend and web** per the `schulsaniapp-deploy` skill and run its verification block. The review API is managed by `schulsani-review.service`, not PM2; verify its actual unit and database before updating it.
+9. **Review database:** at main's 0026 with 27 rows, so it takes the normal path: apply main's `0027` to `0033` one by one in a transaction each, recording rows as Drizzle does (rehearsed as step 11 of `rehearse.sh`). Do this before restarting `schulsani-review.service` on the new bundle.
 
 ## Verification queries
 
 `20_verify.sql` prints all of these; the core ones for a quick check:
 
 ```sql
--- history: expect 36 rows and newest 1792070890000
+-- After the complete release: expect 37 rows and newest 1792647142691
 SELECT count(*), max(created_at) FROM drizzle.__drizzle_migrations;
 
 -- chat/news survivors: must equal the preflight numbers
@@ -216,9 +217,11 @@ After a successful commit there is no down migration. If V3 must be abandoned, t
 6. Reconcile commits; 36 history rows.
 7. A second run refuses (`expected 30 migration rows`) and changes nothing.
 8. Verify: survivors equal, owners became `is_owner` with role `leitung`, three templates per school, all reports protected, mission timestamps backfilled from the activity log.
-9. Schema dump of the reconciled database equals a fresh install of main 0000 to 0031 plus 0032.
-10. Review path (main 0026 plus 0027 to 0031 plus 0032) gives the same schema.
+9. Schema dump after 0033 equals a fresh install of main 0000 to 0033.
+10. Review path (main 0026 plus 0027 to 0033) gives the same schema.
 11. Restore drill after the change: the pre change dump restores to the exact old state.
+
+On 2026-10-22, the rehearsal was rerun on a local PostgreSQL 17.11 cluster after adding export snapshots in migration 0033. It passed through schema parity for production reconciliation, fresh main, and the review path through 0033. The local run used synthetic fixture data only. This does not replace the required restore and rehearsal against a uniquely named production copy on `netcup`.
 
 Run it yourself:
 

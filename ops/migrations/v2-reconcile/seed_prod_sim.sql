@@ -48,6 +48,8 @@ INSERT INTO mission_activity_log (id, user_id, mission_id, action, created_at, s
 INSERT INTO incident_reports (id, school_id, mission_id, author_id, status, created_at, updated_at, submitted_at, content_encrypted, content_key_version) VALUES
   ('r1', 'gymbla', 'm1', 'u-sani1', 'submitted', now() - interval '19 days', now(), now() - interval '19 days', 'ct-1', 1),
   ('r2', 'gymbla', 'm2', 'u-sani2', 'draft', now() - interval '1 day', now(), NULL, 'ct-2', 1);
+INSERT INTO school_exports (id, school_id, from_at, to_at, report_count, status, created_at) VALUES
+  ('e-ready', 'gymbla', NULL, now(), 1, 'ready', now() - interval '1 day');
 
 -- News line plus everything from 0027/0028/0029 of the production-only branch.
 INSERT INTO news (id, title, summary, content, category, status, published_at, author, author_id, school_id, meeting_notify_on_signup) VALUES

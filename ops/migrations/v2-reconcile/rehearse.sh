@@ -72,7 +72,13 @@ echo "rerun refused ok"
 step "8. verify (read-only)"
 psql_db prod_sim -f "$HERE/20_verify.sql" | tee "$OUT/verify.txt"
 
-step "9. schema equals a fresh main install (0000-0032)"
+step "9. apply later main migrations after reconciliation"
+apply_migration prod_sim "$MIG/0033_third_saracen.sql" "$(journal_when 0033_third_saracen)"
+[ "$(rows prod_sim)" = 37 ] || fail "history is not 37 rows after 0033"
+[ "$(psql_db prod_sim -tA -c "SELECT report_ids = ARRAY['r1']::text[] AND addendum_ids = ARRAY[]::uuid[] FROM school_exports WHERE id = 'e-ready'")" = t ] \
+  || fail "0033 did not backfill the pending export snapshot"
+
+step "10. schema equals a fresh main install (0000-0033)"
 recreate_db main_ref; create_drizzle_table main_ref
 for f in "$MIG"/00*.sql; do apply_migration main_ref "$f" "$(journal_when "$(basename "$f" .sql)")"; done
 if ! diff <(schema_dump main_ref) <(schema_dump prod_sim) > "$OUT/schema.diff"; then
@@ -80,14 +86,14 @@ if ! diff <(schema_dump main_ref) <(schema_dump prod_sim) > "$OUT/schema.diff"; 
 fi
 echo "schema identical to fresh main"
 
-step "10. review path: main 0026 state + 0027-0032, same schema"
+step "11. review path: main 0026 state + 0027-0033, same schema"
 recreate_db review_sim; create_drizzle_table review_sim
 for f in "$MIG"/00[01]*.sql "$MIG"/002[0-6]*.sql; do apply_migration review_sim "$f" "$(journal_when "$(basename "$f" .sql)")"; done
 for f in "$MIG"/002[7-9]*.sql "$MIG"/003*.sql; do apply_migration review_sim "$f" "$(journal_when "$(basename "$f" .sql)")"; done
 diff <(schema_dump main_ref) <(schema_dump review_sim) >/dev/null || fail "review schema differs"
 echo "review schema identical"
 
-step "11. restore drill AFTER the change: the pre-change dump still restores to the old state"
+step "12. restore drill AFTER the change: the pre-change dump still restores to the old state"
 recreate_db prod_rollback
 pg_restore --no-owner --no-privileges -d prod_rollback "$OUT/before.dump"
 [ "$(rows prod_rollback)" = 30 ] && [ "$(psql_db prod_rollback -tA -c "SELECT to_regclass('incident_addenda') IS NULL")" = t ] \

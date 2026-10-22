@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db, usersTable, sessionsTable } from "@workspace/db";
 import { permissionsForUser } from "../lib/rolePermissions";
 import { isSessionValid, type SessionTimestamps } from "../lib/sessionRules";
+import { logError } from "../lib/logger";
 
 const _jwtSecretRaw = process.env["JWT_SECRET"];
 if (!_jwtSecretRaw || _jwtSecretRaw.length < 32) {
@@ -162,7 +163,7 @@ async function authenticate(req: AuthRequest, res: Response, allowPasswordChange
   try {
     live = await getLiveUser(payload.userId);
   } catch (err) {
-    console.error("Auth user lookup failed:", err);
+    logError("Auth user lookup failed", err);
     res.status(500).json({ error: "Internal server error" });
     return null;
   }

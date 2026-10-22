@@ -142,6 +142,7 @@ export async function assertAdminReachable(tx: Tx, schoolId: string): Promise<vo
 
 /** Mindestens ein freigeschalteter Eigentuemer muss nach der Aenderung bleiben. */
 export async function assertOwnerRemains(tx: Tx, schoolId: string): Promise<void> {
+  await lockSchoolOwnership(tx, schoolId);
   const [row] = await tx
     .select({ count: sql<number>`count(*)` })
     .from(usersTable)
@@ -149,6 +150,11 @@ export async function assertOwnerRemains(tx: Tx, schoolId: string): Promise<void
   if (Number(row?.count ?? 0) === 0) {
     throw new LockoutError("Die Schule braucht mindestens einen Eigentümer.");
   }
+}
+
+/** Serializes owner changes for one school inside the current transaction. */
+export async function lockSchoolOwnership(tx: Tx, schoolId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${schoolId}, 0))`);
 }
 
 export async function getRolePermissions(roleId: string, executor: Executor = db): Promise<string[]> {

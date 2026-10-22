@@ -711,6 +711,8 @@ export const schoolExportsTable = pgTable("school_exports", {
   status: exportStatusEnum("status").notNull().default("ready"),
   downloadedAt: timestamp("downloaded_at"),
   downloadedBy: text("downloaded_by"),
+  reportIds: text("report_ids").array().notNull().default(sql`'{}'::text[]`),
+  addendumIds: uuid("addendum_ids").array().notNull().default(sql`'{}'::uuid[]`),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [
   index("school_exports_school_created_idx").on(t.schoolId, t.createdAt),
