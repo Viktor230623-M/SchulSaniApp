@@ -31,14 +31,20 @@ export async function runSchoolExports(now: Date = new Date()): Promise<ExportJo
   const results: ExportJobResult[] = [];
 
   for (const setting of settingsRows) {
-    const interval = setting.exportInterval as ExportInterval;
-    const intervalMs = EXPORT_INTERVAL_MS[interval];
-    const fromAt = setting.lastExportAt;
-
-    // Vor dem ersten Export faellig; danach erst nach Ablauf des Intervalls.
-    if (fromAt && fromAt.getTime() + intervalMs > now.getTime()) continue;
-
     const exportInfo = await db.transaction(async (tx) => {
+      // Shared with the manual route so both paths serialize per school.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${"export:" + setting.schoolId}, 0))`);
+      const [currentSetting] = await tx
+        .select({ lastExportAt: schoolSettingsTable.lastExportAt, exportInterval: schoolSettingsTable.exportInterval })
+        .from(schoolSettingsTable)
+        .where(eq(schoolSettingsTable.schoolId, setting.schoolId));
+      if (!currentSetting) return null;
+      const fromAt = currentSetting.lastExportAt;
+      const currentIntervalMs = EXPORT_INTERVAL_MS[currentSetting.exportInterval as ExportInterval];
+
+      // Vor dem ersten Export faellig; danach erst nach Ablauf des Intervalls.
+      if (fromAt && fromAt.getTime() + currentIntervalMs > now.getTime()) return null;
+
       const reports = await tx
         .select({ id: incidentReportsTable.id })
         .from(incidentReportsTable)

@@ -184,6 +184,7 @@ vi.mock("@workspace/db", async () => {
   const fakeUsers: { id: string }[] = [];
 
   const dbMock: any = {
+    execute: () => Promise.resolve(),
     select: () => makeSelectChain(),
     insert: (t: any) => ({
       values: (v: any) => {

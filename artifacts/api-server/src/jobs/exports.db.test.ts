@@ -40,13 +40,18 @@ describe.skipIf(!DB_URL)("scheduled export snapshot", () => {
     `);
 
     const now = new Date("2030-01-01T00:00:00Z");
-    const results = await runSchoolExports(now);
+    const concurrentResults = await Promise.all([
+      runSchoolExports(now),
+      runSchoolExports(now),
+    ]);
     const rows = await db.execute(sql`
       SELECT report_ids, addendum_ids, report_count
       FROM school_exports WHERE school_id = ${schoolId}
     `);
 
-    expect(results.find((result) => result.schoolId === schoolId)).toEqual({ schoolId, reportCount: 1 });
+    expect(concurrentResults.flat().filter((result) => result.schoolId === schoolId)).toEqual([
+      { schoolId, reportCount: 1 },
+    ]);
     expect(rows.rows).toEqual([{
       report_ids: [reportId],
       addendum_ids: [addendumId],

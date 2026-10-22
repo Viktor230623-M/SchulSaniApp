@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { Router } from "express";
-import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db, incidentAddendaTable, incidentReportsTable, schoolExportsTable, schoolSettingsTable, missionsTable } from "@workspace/db";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { hasReportPlaintext, withoutReportPlaintext } from "../lib/reportSerialization";
@@ -130,11 +130,17 @@ router.post("/", requireAuth, EXPORT_PERMS, async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
   const now = new Date();
 
-  const settings = await getSettings(schoolId);
-  const fromAt = settings?.lastExportAt ?? null;
   const id = randomUUID();
 
   const exportInfo = await db.transaction(async (tx) => {
+    // Shared with the scheduled job so overlapping export paths cannot reuse
+    // a stale lastExportAt and create duplicate bundles.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${"export:" + schoolId}, 0))`);
+    const [settings] = await tx
+      .select({ lastExportAt: schoolSettingsTable.lastExportAt })
+      .from(schoolSettingsTable)
+      .where(eq(schoolSettingsTable.schoolId, schoolId));
+    const fromAt = settings?.lastExportAt ?? null;
     const reports = await tx
       .select({ id: incidentReportsTable.id })
       .from(incidentReportsTable)
