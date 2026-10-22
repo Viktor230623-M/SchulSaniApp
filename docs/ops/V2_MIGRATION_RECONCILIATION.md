@@ -42,14 +42,14 @@ Consequence for V3: the chat tables become frozen data. Clients that still have 
 
 ## Target end state
 
-| | Production today | Production after | Review after | Fresh main install |
-|---|---|---|---|---|
-| History rows | 30 | 36 (30 + main 0027 to 0031 + 0032) | 33 | 33 |
-| V2 schema (`incident_addenda`, `users.is_owner`, ...) | no | yes | yes | yes |
-| Chat/news tables | yes, with data | yes, same rows | yes, empty | yes, empty |
-| Newest `created_at` | 1788106936380 (0029_nostalgic_mandroid) | 1792070890000 (0032) | 1792070890000 | 1792070890000 |
+| | Production today | Production after | Review today | Review after | Fresh main install |
+|---|---|---|---|---|---|
+| History rows | 30 | 37 (30 + main 0027 to 0032 + 0033) | 32 | 34 | 34 |
+| V2 schema (`incident_addenda`, `users.is_owner`, ...) | no | yes | yes | yes | yes |
+| Chat/news tables | yes, with data | yes, same rows | yes, empty | yes, empty | yes, empty |
+| Newest `created_at` | 1788106936380 (0029_nostalgic_mandroid) | 1792647142691 (0033) | 1791384617957 (0031) | 1792647142691 (0033) | 1792647142691 (0033) |
 
-The schema of all three right hand columns is identical (`pg_dump -s` diff empty).
+The schema of the three release target states is identical (`pg_dump -s` diff empty).
 
 ## Files
 
@@ -170,7 +170,7 @@ Production runs `sani-backend` under PM2 with the `schulSani` database. The revi
 6. **Clean the copied migration folder** so it equals main: move `lib/db/drizzle/0027_glamorous_lilandra.sql`, `0028_nifty_vindicator.sql`, `0029_nostalgic_mandroid.sql` and their `meta/*_snapshot.json` out of `/opt/schulsani/lib/db/drizzle` (they are preserved in `prod-branch/`). Never run `drizzle-kit migrate` here.
 7. **Apply later migrations:** after reconciliation commits at 0032, apply `0033_third_saracen.sql` in its own transaction and record its sha256 and journal `when` as a normal Drizzle migration. Verify that production has 37 rows and newest `created_at` is `1792647142691` before deploying code that reads the export snapshots.
 8. **Deploy backend and web** per the `schulsaniapp-deploy` skill and run its verification block. The review API is managed by `schulsani-review.service`, not PM2; verify its actual unit and database before updating it.
-9. **Review database:** at main's 0026 with 27 rows, so it takes the normal path: apply main's `0027` to `0033` one by one in a transaction each, recording rows as Drizzle does (rehearsed as step 11 of `rehearse.sh`). Do this before restarting `schulsani-review.service` on the new bundle.
+9. **Review database:** inspection on 2026-10-22 found `schulsani_review_v3` at main's 0031 with 32 history rows and empty chat/news tables. A copy of that exact database successfully applied 0032 and 0033 in separate transactions, recording each migration hash and journal timestamp; it reached 34 rows and retained 8 users, 0 incident reports, and 2 missions. Apply only 0032 and 0033 to the review database, one transaction each, then verify 34 rows and newest `created_at` `1792647142691` before restarting `schulsani-review.service` on the new bundle. The local rehearsal in step 11 still covers a fresh review schema starting at 0026.
 
 ## Verification queries
 

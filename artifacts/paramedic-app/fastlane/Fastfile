@@ -69,6 +69,16 @@ platform :ios do
       keychain_name: "build.keychain",
       keychain_password: "buildpass"
     )
+    # Expo prebuild creates a fresh project without a team setting. match
+    # installs signing assets, but Xcode also needs the team on the target.
+    update_code_signing_settings(
+      path: ENV.fetch("IOS_WORKSPACE").sub(/\.xcworkspace\z/, ".xcodeproj"),
+      use_automatic_signing: false,
+      bundle_identifier: "com.schulsaniapp.app",
+      team_id: "PD68P8HD55",
+      profile_name: "match AppStore com.schulsaniapp.app",
+      targets: ["SchulSaniApp"]
+    )
     gym(
       scheme: ENV["IOS_SCHEME"],
       workspace: ENV["IOS_WORKSPACE"],
