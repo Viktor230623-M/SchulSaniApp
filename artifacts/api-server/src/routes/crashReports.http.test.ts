@@ -4,7 +4,17 @@ import express from "express";
 
 const mocks = vi.hoisted(() => ({
   logCrash: vi.fn<(input: Record<string, unknown>) => Promise<void>>(async () => {}),
-  requireAuth: vi.fn((_req: unknown, _res: unknown, next: () => void) => next()),
+  requireAuth: vi.fn((
+    req: { headers?: Record<string, string | string[] | undefined> },
+    res: { status: (statusCode: number) => { json: (body: unknown) => void } },
+    next: () => void,
+  ) => {
+    if (req.headers?.authorization !== "Bearer test-token") {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    next();
+  }),
 }));
 
 vi.mock("../lib/crashLog", () => ({ logCrash: mocks.logCrash }));
@@ -29,6 +39,7 @@ describe("POST /api/crash", () => {
     const app = buildApp();
     const res = await request(app)
       .post("/api/crash")
+      .set("Authorization", "Bearer test-token")
       .send({
         appVersion: "2.1.0",
         platform: "ios",
@@ -39,14 +50,11 @@ describe("POST /api/crash", () => {
     expect(mocks.logCrash).toHaveBeenCalledTimes(1);
   });
 
-  it("speichert potenziell personenbezogene Felder NICHT (Whitelist-Verwerfen)", async () => {
-    // Design: Whitelist statt Blacklist — unbekannte Felder (PII-Versuch)
-    // werden verworfen, der Report wird trotzdem angenommen. Das verhindert,
-    // dass eine neuere App bei Deploy-Reihenfolge alle Reports verliert, und
-    // stellt sicher, dass PII nie in die DB gelangt.
+  it("rejects unrecognized top level fields without persistence", async () => {
     const app = buildApp();
     const res = await request(app)
       .post("/api/crash")
+      .set("Authorization", "Bearer test-token")
       .send({
         appVersion: "2.1.0",
         platform: "ios",
@@ -54,31 +62,62 @@ describe("POST /api/crash", () => {
         email: "max@example.com",
         patientName: "Erika Musterfrau",
       });
-    expect(res.status).toBe(202);
-    expect(mocks.logCrash).toHaveBeenCalledTimes(1);
-    const logged = mocks.logCrash.mock.calls[0]?.[0] as unknown as Record<string, unknown>;
-    expect(Object.keys(logged)).not.toContain("email");
-    expect(Object.keys(logged)).not.toContain("patientName");
-    // Auch im error-Objekt darf kein PII-Schluessel landen
-    const err = logged.error as Record<string, unknown>;
-    expect(Object.keys(err)).toEqual(["name", "message", "stack"]);
-  });
-
-  it("validiert Pflichtfelder (appVersion, platform, error)", async () => {
-    const app = buildApp();
-    const res = await request(app).post("/api/crash").send({ count: 1 });
     expect(res.status).toBe(400);
     expect(mocks.logCrash).not.toHaveBeenCalled();
   });
 
-  it("verlangt Authentifizierung (requireAuth als Middleware)", async () => {
+  it("redacts sensitive message and stack values before handing them to persistence", async () => {
+    const marker = "endpoint-secret-f082";
+    const app = buildApp();
+    const res = await request(app).post("/api/crash").set("Authorization", "Bearer test-token").send({
+      appVersion: "2.1.0",
+      platform: "ios",
+      error: {
+        name: "TypeError",
+        message: `Bearer ${marker}; person@example.test; token=${marker}`,
+        stack: `at App.tsx:12?password=${marker}`,
+      },
+    });
+
+    expect(res.status).toBe(202);
+    const logged = mocks.logCrash.mock.calls[0]?.[0] as unknown as { error: { name: string; message: string; stack?: string } };
+    expect(logged.error.name).toBe("TypeError");
+    expect(logged.error.message).toContain("[REDACTED]");
+    expect(logged.error.stack).toContain("App.tsx:12");
+    expect(JSON.stringify(logged)).not.toContain(marker);
+    expect(JSON.stringify(logged)).not.toContain("person@example.test");
+  });
+
+  it("rejects malformed nested shapes and overlong fields without persistence", async () => {
+    const app = buildApp();
+    for (const body of [
+      { appVersion: "2.1.0", platform: "ios", error: { name: "TypeError", message: "x", extra: "bad" } },
+      { appVersion: "2.1.0", platform: "ios", error: { name: "TypeError", message: "x".repeat(2001) } },
+      { appVersion: "2.1.0", platform: "ios", error: [] },
+      { appVersion: "2.1.0", platform: "ios", error: { name: "TypeError", message: "x" }, count: "many" },
+    ]) {
+      const response = await request(app).post("/api/crash").set("Authorization", "Bearer test-token").send(body);
+      expect(response.status).toBe(400);
+    }
+    expect(mocks.logCrash).not.toHaveBeenCalled();
+  });
+
+  it("validiert Pflichtfelder (appVersion, platform, error)", async () => {
+    const app = buildApp();
+    const res = await request(app).post("/api/crash").set("Authorization", "Bearer test-token").send({ count: 1 });
+    expect(res.status).toBe(400);
+    expect(mocks.logCrash).not.toHaveBeenCalled();
+  });
+
+  it("rejects unauthenticated requests without persistence", async () => {
     const app = buildApp();
     const res = await request(app).post("/api/crash").send({
       appVersion: "2.1.0",
       platform: "ios",
       error: { name: "T", message: "m", stack: "s" },
     });
-    expect(res.status).toBe(202);
-    expect(mocks.requireAuth).toHaveBeenCalled();
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "Unauthorized" });
+    expect(mocks.logCrash).not.toHaveBeenCalled();
   });
 });

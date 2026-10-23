@@ -509,7 +509,12 @@ export const deviceTokensTable = pgTable("device_tokens", {
   deviceId: text("device_id"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-}, (t) => [index("device_tokens_user_id_idx").on(t.userId)]);
+}, (t) => [
+  index("device_tokens_user_id_idx").on(t.userId),
+  // Hashing keeps the unique index bounded for serialized web subscriptions;
+  // identical token strings always share the same indexed key.
+  uniqueIndex("device_tokens_school_token_key").on(t.schoolId, sql`md5(${t.token})`),
+]);
 
 // Wer hat wann welche Rolle oder welche Rollenberechtigung geaendert.
 // Erforderlich fuer den Rechenschaftsnachweis nach Art. 5 Abs. 2 DSGVO: eine

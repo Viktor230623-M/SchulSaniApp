@@ -1,5 +1,6 @@
 import { db } from "@workspace/db";
 import { crashReportsTable } from "@workspace/db";
+import { redactCrashText } from "@workspace/domain";
 
 /**
  * Persistiert einen anonymen Crash-Report. Bewusst KEINE personenbezogenen
@@ -20,9 +21,9 @@ export async function logCrash(input: CrashReportInput): Promise<void> {
     id: crypto.randomUUID(),
     appVersion: input.appVersion,
     platform: input.platform,
-    errorName: input.error.name.slice(0, 200),
-    errorMessage: input.error.message.slice(0, 2000),
-    errorStack: (input.error.stack ?? "").slice(0, 8000),
+    errorName: redactCrashText(input.error.name, 200),
+    errorMessage: redactCrashText(input.error.message, 2000),
+    errorStack: redactCrashText(input.error.stack ?? "", 8000),
     count: input.count,
     createdAt: new Date(),
   });

@@ -239,6 +239,13 @@
       "when": 1792647142691,
       "tag": "0033_third_saracen",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1792797337348,
+      "tag": "0034_ambitious_sabra",
+      "breakpoints": true
     }
   ]
 }

@@ -54,6 +54,6 @@ function iconContent(icon: Props["icon"], loading: boolean, color: string) {
   return loading ? (
     <ActivityIndicator size="small" color={color} />
   ) : (
-    <Ionicons name={icon} size={20} color={color} style={styles.icon} allowFontScaling={false} accessible={false} />
+    <Ionicons name={icon} size={22} color={color} style={styles.icon} allowFontScaling={false} accessible={false} />
   );
 }

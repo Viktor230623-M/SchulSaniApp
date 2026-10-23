@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
+import { redactCrashText } from "@workspace/domain";
 
 const CRASH_LOG_KEY = "crash-log-v1";
 const MAX_ENTRIES = 10;
@@ -29,9 +30,9 @@ export async function recordCrash(error: Error, componentStack?: string): Promis
     const entries: CrashEntry[] = raw ? JSON.parse(raw) : [];
     entries.push({
       at: new Date().toISOString(),
-      name: error.name,
-      message: error.message,
-      stack: componentStack ?? error.stack ?? "",
+      name: redactCrashText(error.name, 200),
+      message: redactCrashText(error.message, 2000),
+      stack: redactCrashText(componentStack ?? error.stack ?? "", 8000),
     });
     await AsyncStorage.setItem(CRASH_LOG_KEY, JSON.stringify(entries.slice(-MAX_ENTRIES)));
   } catch {
@@ -76,7 +77,11 @@ export async function uploadCrashLog(apiBase: string, token: string): Promise<bo
           appVersion,
           platform,
           count: 1,
-          error: { name: entry.name, message: entry.message, stack: entry.stack },
+          error: {
+            name: redactCrashText(entry.name, 200),
+            message: redactCrashText(entry.message, 2000),
+            stack: redactCrashText(entry.stack, 8000),
+          },
         }),
       });
       if (resp.ok) sent += 1;
