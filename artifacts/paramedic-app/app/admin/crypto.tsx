@@ -16,7 +16,7 @@ import { useTopPad } from "@/hooks/useTopPad";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
 import type { User } from "@/models";
-import { notify } from "@/lib/dialog";
+import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
 
@@ -83,6 +83,16 @@ export default function CryptoScreen() {
 
   async function handleGrant(user: User, recover: boolean) {
     if (grantBusy) return;
+    if (recover) {
+      const confirmed = await confirmAction({
+        title: t("crypto.recoverConfirmTitle", lang),
+        message: t("crypto.recoverConfirmBody", lang),
+        confirmLabel: t("common.confirm", lang),
+        cancelLabel: t("common.cancel", lang),
+        destructive: true,
+      });
+      if (!confirmed) return;
+    }
     setGrantBusy(user.id);
     try {
       await ApiService.grantDek(user.id, recover);

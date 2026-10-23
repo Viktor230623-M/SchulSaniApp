@@ -13,6 +13,9 @@
 ### Fixed
 
 * Native header actions use the navigation library centering fix compatible with Expo Router 6.
+* Header icons no longer render a second glass surface inside the native iOS action group.
+* Encryption success notifications use translated titles, and key recovery explains and confirms replacement of a saved fingerprint.
+* Incident report PDFs use clearer section hierarchy, stronger label and value contrast, and improved wrapping for long clinical notes.
 * Account deletion covers frozen chat records and retained references. Role templates are created in one transaction.
 
 ### Release requirements
