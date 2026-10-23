@@ -47,3 +47,28 @@ test('filled controls retain readable text and boundaries while pressed', () => 
     }
   }
 });
+
+test('selected News and Reports filters use the accessible filled action palette', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const source = readFileSync(fileURLToPath(new URL('../components/FilterButton.tsx', import.meta.url)), 'utf8');
+  assert.match(source, /backgroundColor:\s*selected\s*\?\s*theme\.actionFill/);
+  assert.match(source, /color:\s*selected\s*\?\s*theme\.onAction/);
+});
+
+test('absence request tabs expose selected state and Apple sized touch targets', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const source = readFileSync(fileURLToPath(new URL('../app/(tabs)/duty/absences.tsx', import.meta.url)), 'utf8');
+  assert.equal((source.match(/accessibilityRole="tab"/g) ?? []).length, 2);
+  assert.equal((source.match(/accessibilityState=\{\{ selected: tab === "(?:mine|all)" \}\}/g) ?? []).length, 2);
+  assert.match(source, /segmentBtn:\s*\{[^}]*minHeight:\s*44/s);
+});
+
+test('emergency call action text meets AA contrast on the danger fill', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const source = readFileSync(fileURLToPath(new URL('../app/(tabs)/duty/index.tsx', import.meta.url)), 'utf8');
+  assert.ok(contrast('#111827', '#EF4444') >= 4.5);
+  assert.match(source, /emergencyCallBtnText:\s*\{[^}]*color:\s*"#111827"/s);
+});

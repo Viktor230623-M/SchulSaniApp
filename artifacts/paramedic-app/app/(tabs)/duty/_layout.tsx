@@ -16,7 +16,7 @@ export default function DutyLayout() {
   return (
     <Stack>
       <Stack.Screen name="index" options={options} />
-      <Stack.Screen name="absences" options={absences} />
+      <Stack.Screen name="absences" options={{ ...absences, headerBackTitle: "" }} />
     </Stack>
   );
 }
