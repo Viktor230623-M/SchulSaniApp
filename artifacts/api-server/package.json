@@ -26,7 +26,7 @@
     "jsonwebtoken": "^9.0.3",
     "libsodium-wrappers": "^0.7.15",
     "libsodium-wrappers-sumo": "^0.8.4",
-    "nodemailer": "^10.0.15",
+    "nodemailer": "^10.2.1",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
