@@ -246,12 +246,22 @@ export default function LOAScreen() {
                     style={[styles.segmentPill, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, width: pillWidth }, pillStyle]}
                   />
                 )}
-                <Pressable onPress={() => switchTab("mine")} style={styles.segmentBtn}>
+                <Pressable
+                  onPress={() => switchTab("mine")}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: tab === "mine" }}
+                  style={styles.segmentBtn}
+                >
                   <Text style={[styles.segmentText, { color: tab === "mine" ? theme.onAction : theme.textSecondary }]}>
                     {t("loa.myRequests", lang)}
                   </Text>
                 </Pressable>
-                <Pressable onPress={() => switchTab("all")} style={styles.segmentBtn}>
+                <Pressable
+                  onPress={() => switchTab("all")}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: tab === "all" }}
+                  style={styles.segmentBtn}
+                >
                   <Text style={[styles.segmentText, { color: tab === "all" ? theme.onAction : theme.textSecondary }]}>
                     {t("loa.allRequests", lang)}
                     {othersRequests.filter((r) => r.status === "pending").length > 0 && (
@@ -409,7 +419,7 @@ const styles = StyleSheet.create({
   btnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   segmentRow: { flexDirection: "row", borderRadius: 12, padding: 3 },
   segmentPill: { position: "absolute", top: 3, bottom: 3, left: 3, borderRadius: 10 },
-  segmentBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center", zIndex: 1 },
+  segmentBtn: { flex: 1, minHeight: 44, paddingVertical: 9, borderRadius: 10, alignItems: "center", zIndex: 1 },
   segmentText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80, gap: 12 },
   emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },

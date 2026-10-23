@@ -9,7 +9,12 @@ import router from "./routes";
 import { config } from "./config";
 import { MissingSchoolContextError } from "./middlewares/auth";
 import { csrfProtection } from "./middlewares/csrf";
-import { log } from "./lib/logger";
+import { log, logError } from "./lib/logger";
+
+function safeRouteTemplate(req: Request): string {
+  const route = req.route?.path;
+  return typeof route === "string" ? route : "<unmatched>";
+}
 
 const app: Express = express();
 app.disable("x-powered-by");
@@ -27,6 +32,27 @@ app.use(helmet());
 // JSON- und Text-Antworten ab ~1KB komprimieren. Nginx vor dem Backend
 // komprimiert selbst nichts, also passiert es hier.
 app.use(compression({ threshold: 1024 }));
+
+// Assign an identifier before parsing or route middleware can fail, so every
+// error record has safe request context. The query string is deliberately omitted.
+app.use((req, res, next) => {
+  const requestId = randomUUID();
+  res.set("X-Request-Id", requestId);
+  res.locals.requestId = requestId;
+  const started = Date.now();
+  res.on("finish", () => {
+    if (res.statusCode >= 500) {
+      log("error", "request failed", {
+        requestId,
+        method: req.method,
+        route: safeRouteTemplate(req),
+        status: res.statusCode,
+        ms: Date.now() - started,
+      });
+    }
+  });
+  next();
+});
 
 app.use(cors({
   origin: config.allowedOrigins,
@@ -63,28 +89,6 @@ app.use("/api", (_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
-// Request-Id fuer die Korrelation von Logzeilen mit einer Anfrage. Der Pfad
-// ohne Query-Parameter ist bewusst alles, was protokolliert wird — in einer
-// Query koennte irgendwann Personenbezug landen, im Pfad nie.
-app.use((req, res, next) => {
-  const requestId = randomUUID();
-  res.set("X-Request-Id", requestId);
-  res.locals.requestId = requestId;
-  const started = Date.now();
-  res.on("finish", () => {
-    if (res.statusCode >= 500) {
-      log("error", "request failed", {
-        requestId,
-        method: req.method,
-        path: req.path,
-        status: res.statusCode,
-        ms: Date.now() - started,
-      });
-    }
-  });
-  next();
-});
-
 app.use("/api", router);
 
 // Error handler must be registered AFTER routes so it catches errors thrown within them.
@@ -97,11 +101,11 @@ app.use((err: Error, req: Request, res: Response, _next: express.NextFunction) =
     res.status(400).json({ error: "Invalid JSON in request body" });
     return;
   }
-  log("error", "unhandled error", {
+  logError("unhandled error", err, {
     requestId: res.locals.requestId,
     method: req.method,
-    path: req.path,
-    message: err.message,
+    route: safeRouteTemplate(req),
+    status: 500,
   });
   res.status(500).json({ error: "Internal server error" });
 });

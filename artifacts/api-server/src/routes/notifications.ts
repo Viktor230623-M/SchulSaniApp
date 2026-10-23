@@ -1,11 +1,13 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { and, desc, eq } from "drizzle-orm";
 import { db, notificationsTable } from "@workspace/db";
 import { requireAuth, schoolIdOf, type AuthRequest } from "../middlewares/auth";
-import { saveDeviceToken, removeDeviceToken } from "../services/notifications";
+import { DeviceTokenLimitError, DeviceTokenOwnershipError, saveDeviceToken, removeDeviceToken } from "../services/notifications";
 import { z } from "@workspace/api-zod";
 import { validate } from "../middlewares/validate";
 import { PushEndpointError, webSubscriptionProblem } from "../lib/webPush";
+import { logError } from "../lib/logger";
 
 const router = Router();
 
@@ -31,6 +33,20 @@ const unregisterDeviceBody = z.object({
   token: z.string().min(1).max(4096),
 });
 
+// Allow up to 60 attempts per minute per authenticated account. School NATs
+// do not share a quota; storage follows the API's existing per-process model.
+const deviceRegistrationLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Zu viele Geraeteregistrierungen. Bitte spaeter erneut versuchen." },
+  keyGenerator: (req) => {
+    const userId = (req as AuthRequest).user?.userId;
+    return userId ? `user:${userId}` : "unauthenticated";
+  },
+});
+
 router.get("/", requireAuth, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);
@@ -47,7 +63,7 @@ router.post("/read-all", requireAuth, async (req: AuthRequest, res) => {
   res.json({ ok: true });
 });
 
-router.post("/register-device", requireAuth, validate({ body: registerDeviceBody }), async (req: AuthRequest, res) => {
+router.post("/register-device", requireAuth, deviceRegistrationLimiter, validate({ body: registerDeviceBody }), async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const { token, platform, deviceId } = req.body as { token: string; platform: "ios" | "android" | "web"; deviceId?: string };
   
@@ -55,13 +71,21 @@ router.post("/register-device", requireAuth, validate({ body: registerDeviceBody
     await saveDeviceToken(userId, schoolIdOf(req), token, platform, deviceId);
     res.json({ ok: true });
   } catch (err) {
+    if (err instanceof DeviceTokenLimitError) {
+      res.status(409).json({ error: "Geraetelimit erreicht" });
+      return;
+    }
+    if (err instanceof DeviceTokenOwnershipError) {
+      res.status(409).json({ error: "Geraet ist einem anderen Konto zugeordnet" });
+      return;
+    }
     // Die Wiederholung der Pruefung im Dienst greift nur, wenn das Schema oben
     // umgangen wurde; dann ist es ein Eingabefehler, kein Serverfehler.
     if (err instanceof PushEndpointError) {
       res.status(400).json({ error: "Ungueltige Push-Subscription", details: [{ path: "token", message: err.message }] });
       return;
     }
-    console.error("Failed to register device token:", err);
+    logError("Failed to register device token", err, { requestId: res.locals.requestId });
     res.status(500).json({ error: "Failed to register device" });
   }
 });
@@ -71,10 +95,14 @@ router.post("/unregister-device", requireAuth, validate({ body: unregisterDevice
   const { token } = req.body as { token: string };
   
   try {
-    await removeDeviceToken(token, schoolId, req.user!.userId);
+    const removed = await removeDeviceToken(token, schoolId, req.user!.userId);
+    if (!removed) {
+      res.status(404).json({ error: "Geraet nicht gefunden" });
+      return;
+    }
     res.json({ ok: true });
   } catch (err) {
-    console.error("Failed to unregister device token:", err);
+    logError("Failed to unregister device token", err, { requestId: res.locals.requestId });
     res.status(500).json({ error: "Failed to unregister device" });
   }
 });

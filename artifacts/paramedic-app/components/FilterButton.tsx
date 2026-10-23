@@ -33,13 +33,13 @@ export function FilterButton({
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor: selected ? theme.tint : theme.card,
-          borderColor: selected ? theme.tint : theme.cardBorder,
+          backgroundColor: selected ? theme.actionFill : theme.card,
+          borderColor: selected ? theme.action : theme.cardBorder,
           opacity: pressed ? 0.82 : 1,
         },
       ]}
     >
-      <Text style={[styles.label, { color: selected ? "#fff" : theme.textSecondary }]}>{label}</Text>
+      <Text style={[styles.label, { color: selected ? theme.onAction : theme.textSecondary }]}>{label}</Text>
     </Pressable>
   );
 }

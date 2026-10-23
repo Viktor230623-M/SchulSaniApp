@@ -33,6 +33,8 @@ export default function CryptoScreen() {
   const topPad = useTopPad();
   const lang = useAppStore((s) => s.language);
 
+  const currentUser = useAppStore((s) => s.user);
+  const isOwner = currentUser?.isOwner === true;
   const canManage = has("reports.read_all") && has("reports.see_patient_info");
   const [latestVersion, setLatestVersion] = useState<number | null>(null);
   const [wrapCount, setWrapCount] = useState(0);
@@ -83,6 +85,7 @@ export default function CryptoScreen() {
 
   async function handleGrant(user: User, recover: boolean) {
     if (grantBusy) return;
+    if (recover && !isOwner) return;
     if (recover) {
       const confirmed = await confirmAction({
         title: t("crypto.recoverConfirmTitle", lang),
@@ -211,13 +214,17 @@ export default function CryptoScreen() {
                         <Text style={styles.miniBtnText}>{t("crypto.grantButton", lang)}</Text>
                       )}
                     </Pressable>
-                    <Pressable
-                      disabled={busy || latestVersion === null}
-                      onPress={() => handleGrant(u, true)}
-                      style={[styles.miniBtn, styles.miniBtnOutline, { borderColor: theme.cardBorder, opacity: latestVersion === null ? 0.5 : 1 }]}
-                    >
-                      <Text style={[styles.miniBtnOutlineText, { color: theme.textSecondary }]}>{t("crypto.recoverButton", lang)}</Text>
-                    </Pressable>
+                    {isOwner && (
+                      <Pressable
+                        disabled={busy || latestVersion === null}
+                        onPress={() => handleGrant(u, true)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("crypto.recoverButton", lang)}
+                        style={[styles.miniBtn, styles.miniBtnOutline, { borderColor: theme.cardBorder, opacity: latestVersion === null ? 0.5 : 1 }]}
+                      >
+                        <Text style={[styles.miniBtnOutlineText, { color: theme.textSecondary }]}>{t("crypto.recoverButton", lang)}</Text>
+                      </Pressable>
+                    )}
                   </View>
                 </View>
               );
