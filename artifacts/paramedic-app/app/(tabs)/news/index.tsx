@@ -1020,7 +1020,7 @@ const styles = StyleSheet.create({
   deleteIconBtn: { marginLeft: "auto" as any, padding: 4 },
   title: { fontSize: 16, fontFamily: "Inter_700Bold" },
   summary: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
-  content: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 22, paddingTop: 8, borderTopWidth: 1, marginTop: 4 },
+  content: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 22, paddingTop: 8, borderTopWidth: 2, marginTop: 4 },
   rejectionBox: { flexDirection: "row", alignItems: "center", gap: 6, padding: 8, borderRadius: 8 },
   rejectionText: { fontSize: 12, fontFamily: "Inter_400Regular", color: "#EF4444", flex: 1 },
   cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 },

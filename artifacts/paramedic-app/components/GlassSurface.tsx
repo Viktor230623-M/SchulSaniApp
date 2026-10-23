@@ -1,5 +1,5 @@
 import { BlurView } from "expo-blur";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import React from "react";
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
@@ -8,7 +8,8 @@ import { withAlpha, type ThemeColors } from "@/constants/theme";
 import { useReduceTransparency } from "@/hooks/useReduceTransparency";
 
 /** True, sobald das System echtes Liquid Glass zeichnen kann (iOS 26+). */
-const echtesGlas = Platform.OS === "ios" && isLiquidGlassAvailable();
+const echtesGlas =
+  Platform.OS === "ios" && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
 
 interface Props {
   variant: GlassVariant;

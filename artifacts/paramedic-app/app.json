@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "8",
+      "buildNumber": "9",
       "entitlements": {
         "aps-environment": "development"
       },
@@ -52,7 +52,7 @@
     },
     "android": {
       "softwareKeyboardLayoutMode": "pan",
-      "versionCode": 2,
+      "versionCode": 9,
       "permissions": [
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",

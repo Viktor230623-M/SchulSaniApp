@@ -89,9 +89,10 @@ platform :ios do
       clean: false
     )
     pilot(
-      skip_waiting_for_build_processing: true,
+      skip_waiting_for_build_processing: false,
       uses_non_exempt_encryption: false,
-      distribute_external: false
+      distribute_external: false,
+      groups: ["IT Internal Test"]
     )
   end
 end
