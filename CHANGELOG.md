@@ -21,7 +21,7 @@
 ### Release requirements
 
 * Reconcile the divergent production migration history after a successful host restore drill. Preserve legacy chat and news rows.
-* Approve legal drafts and retention decisions before onboarding a school. Server deployment remains pending. Build 10 is distributed to the IT internal TestFlight group.
+* Approve legal drafts and retention decisions before onboarding a school. Server deployment remains pending. Build 11 is distributed to the IT internal TestFlight group.
 
 ## 2.1.0 — 2026-08-01
 
