@@ -1,7 +1,7 @@
 # SchulSaniApp security, UI and release audit
 
 Audit date: 2026-10-22. Reviewed branch: `codex/security-ui-release-audit`, based on `development@911c6a4`.
-No production systems, databases, release credentials, or student records were accessed.
+No production systems or patient record values were accessed during the 2026-10-23 continuation. The preexisting `docs/ops/NETCUP_PRODUCTION_DISCOVERY.md` is a historical production discovery note; its claims were not rechecked during this continuation.
 
 ## Baseline
 
