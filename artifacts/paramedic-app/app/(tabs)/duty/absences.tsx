@@ -394,7 +394,7 @@ export default function LOAScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  headerBtns: { flexDirection: "row", alignItems: "center" },
+  headerBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
   card: { padding: 14, gap: 8 },
   cardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   name: { fontSize: 16, fontFamily: "Inter_600SemiBold" },

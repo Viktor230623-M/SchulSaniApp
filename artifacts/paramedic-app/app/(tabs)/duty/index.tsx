@@ -817,7 +817,7 @@ const styles = StyleSheet.create({
   absenceRowText: { flex: 1, fontSize: 16, fontFamily: "Inter_600SemiBold" },
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  headerBtns: { flexDirection: "row", alignItems: "center" },
+  headerBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
   emergencyBtn: {
     minHeight: 44,
     maxWidth: "100%",

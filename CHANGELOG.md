@@ -4,6 +4,7 @@
 
 ### Changed
 
+* iOS tab screens use one themed header row for titles and actions; News filters match Reports, and duplicate mission counts are removed.
 * Compact navigation headers and persistent tabs keep actions visible while scrolling.
 * Lighter green action buttons use dark labels, with centered content and wrapping duty labels.
 * Selection and status animations respect live Reduce Motion changes.

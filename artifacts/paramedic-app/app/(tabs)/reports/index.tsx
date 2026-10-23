@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
+import { FilterButton } from "@/components/FilterButton";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { GlassLoader } from "@/components/GlassLoader";
 import { t } from "@/constants/i18n";
@@ -122,18 +123,13 @@ export default function ReportsIndexScreen() {
                 ["completed", "filterCompleted"],
                 ...(isLeadership ? [["archive", "filterArchive"]] : []),
               ] as [typeof view, string][]).map(([value, key]) => (
-                <Pressable
+                <FilterButton
                   key={value}
+                  label={t(`report.v2.${key}`, lang)}
+                  selected={view === value}
                   onPress={() => { if (value !== view) { setView(value); setLoading(value === "archive" || view === "archive"); } }}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: view === value }}
-                  style={[styles.filterBtn, {
-                    backgroundColor: view === value ? theme.tint : theme.card,
-                    borderColor: view === value ? theme.tint : theme.cardBorder,
-                  }]}
-                >
-                  <Text style={[styles.filterText, { color: view === value ? "#fff" : theme.textSecondary }]}>{t(`report.v2.${key}`, lang)}</Text>
-                </Pressable>
+                  theme={theme}
+                />
               ))}
             </View>
             {isLeadership && (
@@ -147,12 +143,12 @@ export default function ReportsIndexScreen() {
                     onPress={() => { setMine(opt.value); setLoading(true); }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: mine === opt.value }}
-                    style={[styles.filterBtn, {
+                    style={[styles.scopeFilterBtn, {
                       backgroundColor: mine === opt.value ? theme.tint + "22" : "transparent",
                       borderColor: mine === opt.value ? theme.tint : theme.cardBorder,
                     }]}
                   >
-                    <Text style={[styles.filterText, { color: mine === opt.value ? theme.tint : theme.textSecondary }]}>{opt.label}</Text>
+                    <Text style={[styles.scopeFilterText, { color: mine === opt.value ? theme.tint : theme.textSecondary }]}>{opt.label}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -262,7 +258,7 @@ export default function ReportsIndexScreen() {
 }
 
 const styles = StyleSheet.create({
-  headerBtns: { flexDirection: "row", gap: 8 },
+  headerBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
   container: { flex: 1 },
   newBtn: {
     minHeight: 44, maxWidth: "100%", flexShrink: 1, justifyContent: "center",
@@ -288,13 +284,8 @@ const styles = StyleSheet.create({
   },
   retryBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   filterRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
-  filterBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  filterText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  scopeFilterBtn: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 10, borderWidth: 1 },
+  scopeFilterText: { fontSize: 13, fontFamily: "Inter_500Medium" },
   card: {
     borderRadius: 14,
     borderWidth: 1,

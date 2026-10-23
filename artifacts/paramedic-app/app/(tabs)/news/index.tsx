@@ -19,6 +19,7 @@ import {
 
 import { useListPadding, useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
+import { FilterButton } from "@/components/FilterButton";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { GlassSurface } from "@/components/GlassSurface";
 import { GLASS } from "@/constants/glass";
@@ -661,35 +662,22 @@ export default function NewsScreen() {
               horizontal
               showsHorizontalScrollIndicator={false}
               style={[styles.filterScroll, { marginLeft: -listPadding.paddingLeft, marginRight: -listPadding.paddingRight }]}
-              contentContainerStyle={{ paddingLeft: listPadding.paddingLeft, paddingRight: listPadding.paddingRight }}
+              contentContainerStyle={{ paddingLeft: listPadding.paddingLeft, paddingRight: listPadding.paddingRight, gap: 8 }}
             >
               {(["all", "approved", "pending", "rejected"] as const).map((f) => {
                 const label = f === "all" ? t("news.allArticles", lang) : f === "approved" ? t("news.filterApproved", lang) : f === "pending" ? t("news.filterPending", lang) : t("news.filterRejected", lang);
                 return (
-                  <Pressable
+                  <FilterButton
                     key={f}
                     testID={`news-filter-${f}`}
+                    label={label}
+                    selected={filter === f}
                     onPress={() => setFilter(f)}
+                    theme={theme}
                     onLayout={(e) => {
                       if (f === filter) aktiverChipX.current = e.nativeEvent.layout.x;
                     }}
-                    style={styles.filterPillWrap}
-                  >
-                    {/* Der aktive Chip bleibt deckend in der Akzentfarbe — Glas
-                        auf Glas nimmt ihm die Auszeichnung als aktiver Filter. */}
-                    <GlassSurface
-                      variant="chip"
-                      theme={theme}
-                      dunkel={dunkel}
-                      deckend={filter === f}
-                      fallbackColor={filter === f ? theme.tint : theme.backgroundTertiary}
-                      style={styles.filterPill}
-                    >
-                      <Text style={[styles.filterPillText, { color: filter === f ? "#fff" : theme.textSecondary }]}>
-                        {label}
-                      </Text>
-                    </GlassSurface>
-                  </Pressable>
+                  />
                 );
               })}
             </ScrollView>
@@ -1003,13 +991,10 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
-  headerBtns: { flexDirection: "row", alignItems: "center" },
+  headerBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
   markAllBtn: { minHeight: 44, maxWidth: "100%", flexShrink: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
   markAllText: { fontSize: 13, fontFamily: "Inter_500Medium", flexShrink: 1, textAlign: "center" },
   filterScroll: { marginBottom: 8 },
-  filterPillWrap: { marginRight: 8 },
-  filterPill: { paddingHorizontal: 14, paddingVertical: 7, alignItems: "center", justifyContent: "center", borderRadius: GLASS.chip.radius, overflow: "hidden" },
-  filterPillText: { fontSize: 13, fontFamily: "Inter_500Medium" },
   card: { padding: 14, gap: 8 },
   cardRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
   catBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },

@@ -52,7 +52,7 @@ export function HeaderIconButton({ icon, tone = "default", loading = false, onPr
 }
 
 const styles = StyleSheet.create({
-  btn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", marginHorizontal: 4, overflow: "hidden" },
+  btn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   surface: { ...StyleSheet.absoluteFillObject, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   iconFrame: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
   icon: { includeFontPadding: false, textAlign: "center", lineHeight: 20 },
