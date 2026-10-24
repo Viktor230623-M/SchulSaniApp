@@ -164,3 +164,15 @@ Verification on the isolated local PostgreSQL database passed `pnpm run verify`:
 The documented build tool advisories remain: `node-forge` has no published fixed version, and `decode-uri-component` has a fix only in its ESM release, which is incompatible with the current CommonJS consumer. These are build and deep link parsing dependency paths, not API server runtime dependencies. Reassess them when upstream publishes compatible releases.
 
 The earlier release blockers remain: the legacy plaintext patient field inventory and backfill, retention and deletion policy approval, supported client inventory and native accessibility checks require additional evidence or an owner decision. A clean automated run does not clear those items.
+
+## Production deployment on 2026-10-24
+
+Commit `7121962` was pushed to `codex/security-ui-release-audit` and deployed to the production API and web frontend. Production migration 0034 was applied in a transaction after both duplicate push token preflight counts returned zero. The migration history now has 38 rows with newest `created_at` `1792797337348`. A fresh backup is retained at `/var/backups/schulsani/pre-release-7121962.dump` with mode 0600.
+
+Production health, school discovery, provider authentication, and the web home page returned successful responses. The `sani-backend` PM2 process remained online with restart count 1 at the stability check. The review service on port 3003 was left unchanged because its migration history is still unverified.
+
+The full local verification passed with 37 domain tests, 9 migration tests, and 563 API tests. The iOS simulator build also succeeded. A TestFlight upload was not possible: the machine has no valid Apple signing identity, the configured App Store Connect API key file is absent, and EAS is not logged in.
+
+Build 13 contains the export receipt client change, but it was not distributed. Older native clients do not send the receipt, so their export confirmation request will receive 409 and leave the server report intact. The chat API remains unported from the archived `ui/apple-grade` source; clients that still call those routes receive 404. These compatibility gaps need a supported client decision before claiming mobile testing readiness.
+
+The production deploy does not clear the earlier open items for legacy patient data inventory and encrypted backfill, retention policy approval, native accessibility review, disaster recovery evidence, or authenticated device testing.
