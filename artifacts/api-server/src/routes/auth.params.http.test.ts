@@ -83,10 +83,9 @@ describe.skipIf(!DB_URL)("GET /auth/params verraet keine Konten", () => {
     const unbekannt = unbekanntRes.body;
     const bekannt = bekanntRes.body;
     expect(Object.keys(unbekannt).sort()).toEqual(Object.keys(bekannt).sort());
-    expect(unbekannt.hasKeypair).toBe(true);
+    expect(Object.keys(unbekannt)).toEqual(["saltLogin"]);
     // Gleiches Format wie ein echtes 16-Byte-Salz in Base64.
     expect(unbekannt.saltLogin).toMatch(/^[A-Za-z0-9+/]{22}==$/);
-    expect(unbekannt.saltEnc).toMatch(/^[A-Za-z0-9+/]{22}==$/);
     expect(Buffer.from(unbekannt.saltLogin, "base64")).toHaveLength(16);
   });
 
@@ -94,19 +93,19 @@ describe.skipIf(!DB_URL)("GET /auth/params verraet keine Konten", () => {
     const a = (await params("p1-anna")).body;
     const b = (await params("p1-bert")).body;
     expect(a.saltLogin).not.toBe(b.saltLogin);
-    expect(a.saltEnc).not.toBe(a.saltLogin);
+    expect(Object.keys(a)).toEqual(["saltLogin"]);
   });
 
   it("bestehendes Konto bekommt weiter seine echten Salze (Anmeldung bleibt moeglich)", async () => {
     const res = await params("p1-mit-paar");
-    expect(res.body).toEqual({ saltLogin: ECHTES_SALZ, saltEnc: ECHTES_ENC_SALZ, hasKeypair: true });
+    expect(res.body).toEqual({ saltLogin: ECHTES_SALZ });
   });
 
-  it("Konto ohne Schluesselpaar: echtes Login-Salz, stabiles Ersatz-Salz fuer enc", async () => {
+  it("Konto ohne Schluesselpaar gibt denselben oeffentlichen Vertrag zurueck", async () => {
     const a = (await params("p1-ohne-paar")).body;
     const b = (await params("p1-ohne-paar")).body;
     expect(a.saltLogin).toBe(ECHTES_SALZ);
-    expect(a.hasKeypair).toBe(false);
-    expect(b.saltEnc).toBe(a.saltEnc);
+    expect(a).toEqual({ saltLogin: ECHTES_SALZ });
+    expect(b).toEqual(a);
   });
 });

@@ -150,15 +150,10 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
 export async function unregisterPushNotifications(): Promise<void> {
   // Nach einem Kaltstart steht das Token nur noch im Speicher des Geraets.
   const token = deviceToken ?? (await AsyncStorage.getItem(TOKEN_STORAGE_KEY));
-  if (token) {
-    try {
-      await ApiService.unregisterDeviceToken(token);
-    } catch (err) {
-      console.error("Failed to unregister token:", err);
-    }
-    deviceToken = null;
-    await rememberToken(null);
-  }
+  if (!token) return;
+  await ApiService.unregisterDeviceToken(token);
+  deviceToken = null;
+  await rememberToken(null);
 }
 
 /**

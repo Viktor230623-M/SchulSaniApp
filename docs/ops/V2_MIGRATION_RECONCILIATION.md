@@ -1,6 +1,8 @@
 # V2 Migration Reconciliation for Production
 
-Status: **design, rehearsed locally, not applied.** Written 2026-10-15 against `origin/main` b18f4a5. Nothing in this document was run on `netcup`. Observed production state comes from [NETCUP_PRODUCTION_DISCOVERY.md](NETCUP_PRODUCTION_DISCOVERY.md) (read only discovery of 2026-10-07, kept untracked in the main checkout).
+Status: the original reconciliation was applied before this update. A read only check on 2026-10-23 found production at 37 migration rows, newest `created_at` `1792647142691` (0033); migration 0034 remains pending. The historical 30 row starting state and rehearsal record below describe the plan as it stood on 2026-10-15 and are retained as evidence, not as the current production state.
+
+The same 2026-10-23 check found zero duplicate device token groups and zero groups registered to multiple users. The separate review service uses database role `sani_review_app`, which could not read `drizzle.__drizzle_migrations`; its current migration state is unknown. See the current 0034 deployment steps below before changing either database.
 
 All SQL and scripts live in [`ops/migrations/v2-reconcile/`](../../ops/migrations/v2-reconcile/). The files are the source of truth; this document explains order, intent and checks.
 
@@ -168,16 +170,18 @@ Production runs `sani-backend` under PM2 with the `schulSani` database. The revi
 4. **Apply:** `./apply.sh "$DB" | tee /root/v2-prod-$TS-apply.txt`. It ends with `COMMIT`, or with an error and nothing changed.
 5. **Verify:** `psql -X "$DB" -f 20_verify.sql | tee /root/v2-prod-$TS-verify.txt` and compare survivors with step 3.
 6. **Clean the copied migration folder** so it equals main: move `lib/db/drizzle/0027_glamorous_lilandra.sql`, `0028_nifty_vindicator.sql`, `0029_nostalgic_mandroid.sql` and their `meta/*_snapshot.json` out of `/opt/schulsani/lib/db/drizzle` (they are preserved in `prod-branch/`). Never run `drizzle-kit migrate` here.
-7. **Apply later migrations:** after reconciliation commits at 0032, apply `0033_third_saracen.sql` in its own transaction and record its sha256 and journal `when` as a normal Drizzle migration. Verify that production has 37 rows and newest `created_at` is `1792647142691` before deploying code that reads the export snapshots.
-8. **Deploy backend and web** per the `schulsaniapp-deploy` skill and run its verification block. The review API is managed by `schulsani-review.service`, not PM2; verify its actual unit and database before updating it.
-9. **Review database:** inspection on 2026-10-22 found `schulsani_review_v3` at main's 0031 with 32 history rows and empty chat/news tables. A copy of that exact database successfully applied 0032 and 0033 in separate transactions, recording each migration hash and journal timestamp; it reached 34 rows and retained 8 users, 0 incident reports, and 2 missions. Apply only 0032 and 0033 to the review database, one transaction each, then verify 34 rows and newest `created_at` `1792647142691` before restarting `schulsani-review.service` on the new bundle. The local rehearsal in step 11 still covers a fresh review schema starting at 0026.
+7. **Apply later migrations:** after reconciliation commits at 0032, apply `0033_third_saracen.sql` in its own transaction and record its sha256 and journal `when` as a normal Drizzle migration. Verify 37 rows and newest `created_at` `1792647142691` before proceeding.
+8. **Preflight 0034:** on the target database, count duplicate `(school_id, token)` groups and groups owned by more than one user. Both counts must be zero, or stop and review the affected registrations with the school owner before applying the migration. The migration intentionally deletes ambiguous registrations and same owner duplicates before creating the unique fingerprint index.
+9. **Apply 0034:** only after the preflight and a fresh backup, apply `0034_ambitious_sabra.sql` in its own transaction and record its SHA-256 plus journal `when` `1792797337348`. Verify 38 rows and newest `created_at` `1792797337348`, and confirm the `device_tokens_school_token_key` index exists before deploying code that depends on device token ownership.
+10. **Deploy backend and web** per the `schulsaniapp-deploy` skill and run its verification block. Confirm the live process manager and database first; production runs `sani-backend` in PM2, while the isolated review API currently runs as `schulsani-review.service` from `/opt/schulsani-review/current/backend` with `/etc/schulsani-review/runtime.env`.
+11. **Review database:** the 2026-10-22 inspection and rehearsal are historical evidence only. The 2026-10-23 review service database role could not read `drizzle.__drizzle_migrations`, so its current migration state is unverified. Do not apply migrations or restart that service until an authorized read confirms its migration history and duplicate token counts. Once confirmed, apply missing migrations in order through 0034 and verify 38 rows with newest `created_at` `1792797337348` before deploying the matching bundle.
 
 ## Verification queries
 
 `20_verify.sql` prints all of these; the core ones for a quick check:
 
 ```sql
--- After the complete release: expect 37 rows and newest 1792647142691
+-- After the complete release including 0034: expect 38 rows and newest 1792797337348
 SELECT count(*), max(created_at) FROM drizzle.__drizzle_migrations;
 
 -- chat/news survivors: must equal the preflight numbers

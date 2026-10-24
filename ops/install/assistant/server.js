@@ -1179,7 +1179,7 @@ idleTimer = setInterval(() => {
 }, 30 * 1000);
 idleTimer.unref?.();
 
-server.listen(PORT, "0.0.0.0", () => {
+server.listen(PORT, "127.0.0.1", () => {
   logLine(`Einrichtungsassistent laeuft auf Port ${PORT}.`);
   void tokenConsumed;
 });

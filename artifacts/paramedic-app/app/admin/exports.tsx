@@ -125,7 +125,7 @@ export default function ExportsScreen() {
         }
       }
 
-      await ApiService.confirmExport(exp.id);
+      await ApiService.confirmExport(exp.id, bundle.confirmationReceipt);
       await load();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {

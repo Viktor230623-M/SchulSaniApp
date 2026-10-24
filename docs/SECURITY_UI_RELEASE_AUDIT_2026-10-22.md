@@ -147,3 +147,20 @@ The simulator available during this pass was at the school sign in screen. No au
 | Production release | **NO GO** | Legal approval, legacy data plan, production restore proof, installed client inventory, and native accessibility verification remain outstanding. |
 
 **Recommendation: NO GO for production deployment, school onboarding, or TestFlight distribution.** The reviewed local fixes are suitable to commit on `development` after the final verification rerun and independent diff review. This recommendation does not treat green automated tests as production readiness.
+
+## Continuation on 2026-10-23
+
+Three independent audits covered the API, mobile client and cryptography, plus database and release operations. The confirmed findings and changes in this continuation are:
+
+* Export confirmation now needs a short lived signed receipt returned with the fetched encrypted bundle. A direct confirmation without a receipt is rejected, and the regression test proves the reports remain present.
+* The unauthenticated auth parameters response now contains only the login salt. It no longer reveals whether an account has an encryption key. Authenticated key lookup remains unchanged.
+* Explicit logout unregisters the current push token before revoking the session. Failed unregister attempts keep the local token for a later retry. An expired session now clears its bearer token, cached DEKs and in memory crypto keys.
+* The installer assistant now listens only on loopback and instructs the operator to use an SSH tunnel, so the setup token and submitted provider credentials do not travel over the LAN in cleartext.
+* Two historical production backup files were found with mode 0644 and restricted to mode 0600. A fresh on host backup was restored to a temporary database. Its schema and counts for users, missions, reports, exports and device tokens matched production; the temporary database was removed.
+* Production is at migration 0033 with 37 history rows. Both device token duplicate preflight counts were zero. Migration 0034 remains pending. The review service database role could not read its migration history, so that service was left unchanged.
+
+Verification on the isolated local PostgreSQL database passed `pnpm run verify`: 37 domain tests, 9 migration tests and 563 API tests, with type checks, secret scan, migration consistency and the documented dependency audit also passing. The installer contract smoke check passed. Production health and school discovery endpoints returned healthy responses. The Xcode signing identity and App Store Connect key were unavailable in this environment, so a TestFlight upload has not been made.
+
+The documented build tool advisories remain: `node-forge` has no published fixed version, and `decode-uri-component` has a fix only in its ESM release, which is incompatible with the current CommonJS consumer. These are build and deep link parsing dependency paths, not API server runtime dependencies. Reassess them when upstream publishes compatible releases.
+
+The earlier release blockers remain: the legacy plaintext patient field inventory and backfill, retention and deletion policy approval, supported client inventory and native accessibility checks require additional evidence or an owner decision. A clean automated run does not clear those items.

@@ -380,16 +380,15 @@ async function buildUserResponse(user: { id: string; firstName: string | null; l
  * Konten verraet. Bestandskonten ohne login_salt (bcrypt-Altbestaende) fallen
  * bewusst durch: fuer sie gilt der Passwort-Reset als einziger Weg.
  */
-// Ersatz-Salze fuer /params, wenn es keinen echten Wert gibt (unbekannte
-// Kennung, Konto ohne Schluesselpaar). Zufaellige Salze verrieten Konten: fuer
-// ein bestehendes Konto blieb das Salz bei jedem Aufruf gleich, fuer eine
-// unbekannte Kennung wechselte es. Abgeleitet aus einem Server-Geheimnis sind
-// sie stabil, aber ohne das Geheimnis nicht von echten zu unterscheiden.
+// Ersatz-Login-Salze fuer unbekannte Kennungen. Abgeleitet aus einem
+// Server-Geheimnis sind sie stabil, aber ohne das Geheimnis nicht von echten
+// Salzen zu unterscheiden. Verschluesselungssalze werden nur authentifiziert
+// ueber /crypto/key ausgegeben.
 const PARAMS_SALT_KEY = createHmac("sha256", JWT_SECRET).update("auth-params-ersatzsalz-v1").digest();
 
-function ersatzSalz(art: "login" | "enc", schoolId: string, providerKey: string, identifier: string): string {
+function ersatzSalz(schoolId: string, providerKey: string, identifier: string): string {
   return createHmac("sha256", PARAMS_SALT_KEY)
-    .update(`${art}\0${schoolId}\0${providerKey}\0${identifier}`)
+    .update(`login\0${schoolId}\0${providerKey}\0${identifier}`)
     .digest()
     .subarray(0, 16)
     .toString("base64");
@@ -415,17 +414,14 @@ router.get("/params", authLimiter, async (req, res) => {
     return;
   }
 
-  let saltLogin = ersatzSalz("login", schoolId, provider.key, identifierLower);
-  let saltEnc = ersatzSalz("enc", schoolId, provider.key, identifierLower);
+  let saltLogin = ersatzSalz(schoolId, provider.key, identifierLower);
   // Unbekannte Kennungen antworten wie der Regelfall eines eingerichteten
-  // Kontos. Die App liest hier nur saltLogin; Schluesseldaten holt sie nach der
-  // Anmeldung ueber /crypto/key. Ein bestehendes Konto ohne Schluesselpaar
-  // meldet weiter false -- das bleibt als Restsignal (siehe AGENT_HANDOFF).
-  let hasKeypair = true;
+  // Kontos. Schluesseldaten und der Keypair-Status werden erst nach der
+  // Anmeldung ueber /crypto/key geladen.
 
   if (identifier && identifier.length <= 254) {
     const [user] = await db
-      .select({ loginSalt: usersTable.loginSalt, id: usersTable.id })
+      .select({ loginSalt: usersTable.loginSalt })
       .from(usersTable)
       .where(and(
         eq(usersTable.schoolId, schoolId),
@@ -442,20 +438,10 @@ router.get("/params", authLimiter, async (req, res) => {
       .limit(1);
     if (user) {
       if (user.loginSalt) saltLogin = user.loginSalt;
-      hasKeypair = false;
-      const [cryptoKey] = await db
-        .select({ saltEnc: userCryptoKeysTable.saltEnc })
-        .from(userCryptoKeysTable)
-        .where(eq(userCryptoKeysTable.userId, user.id))
-        .limit(1);
-      if (cryptoKey) {
-        saltEnc = cryptoKey.saltEnc;
-        hasKeypair = true;
-      }
     }
   }
 
-  res.json({ saltLogin, saltEnc, hasKeypair });
+  res.json({ saltLogin });
 });
 
 router.post("/login", authLimiter, async (req, res) => {

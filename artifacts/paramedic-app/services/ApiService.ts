@@ -97,6 +97,37 @@ export function setAuthToken(token: string | null) {
   authToken = token;
 }
 
+let localLogoutInProgress: Promise<void> | null = null;
+
+async function clearLocalAuthState(): Promise<void> {
+  if (localLogoutInProgress) return localLogoutInProgress;
+  localLogoutInProgress = (async () => {
+    const { useAppStore } = await import("@/store/useAppStore");
+    const userId = useAppStore.getState().user?.id;
+    if (userId) {
+      try {
+        await clearIncidentDraftsForUser(userId);
+      } catch {
+        // A storage failure must not leave the account signed in.
+      }
+    }
+    setAuthToken(null);
+    try {
+      await secureStore.clearKeyMaterial();
+    } catch {
+      // Clear in memory keys even if secure storage is temporarily unavailable.
+    }
+    keyManager.clearCryptoSession();
+    clearDekCache();
+    useAppStore.getState().logout();
+  })();
+  try {
+    await localLogoutInProgress;
+  } finally {
+    localLogoutInProgress = null;
+  }
+}
+
 /** Die Sitzung ist da, aber der Entschluesselungs-Key fehlt noch (Reload, OIDC). */
 export class UnlockRequiredError extends Error {
   constructor() {
@@ -304,8 +335,7 @@ async function apiFetch(url: string, init?: RequestInit): Promise<Response> {
   // die resp.json() nicht mehr lesen kann.
   const resp = await fetchWithTimeout(url, { ...init, credentials: "include", cache: "no-store" });
   if (resp.status === 401) {
-    const { useAppStore } = await import("@/store/useAppStore");
-    useAppStore.getState().logout();
+    await clearLocalAuthState();
   }
   return resp;
 }
@@ -319,8 +349,6 @@ function headers() {
 
 interface AuthParams {
   saltLogin: string;
-  saltEnc: string;
-  hasKeypair: boolean;
 }
 
 async function fetchAuthParams(providerKey: string, username: string, schoolId?: string): Promise<AuthParams> {
@@ -784,8 +812,16 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async logout(): Promise<void> {
+    // Push vor dem Session-Widerruf abmelden. Bei einem Netzfehler bleibt das
+    // lokale Token erhalten, damit die Abmeldung spaeter erneut versucht wird.
+    try {
+      const { unregisterPushNotifications } = await import("./PushNotificationService");
+      await unregisterPushNotifications();
+    } catch {
+      // Lokal abmelden muss auch bei einem Push-Fehler gelingen.
+    }
     // Serverseitig widerrufen, damit ein kopiertes Cookie nach dem Abmelden
-    // wertlos ist. Fehler werden geschluckt: lokal abmelden muss immer gelingen.
+    // wertlos ist.
     try {
       await fetchWithTimeout(`${API_BASE}/auth/logout`, {
         method: "POST",
@@ -795,37 +831,13 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     } catch {
       // absichtlich ignoriert
     }
-    // Geraete abmelden, solange das Bearer-Token noch gilt. Dynamische
-    // Imports, weil beide Dienste ihrerseits diesen ApiService importieren.
-    try {
-      const { unregisterPushNotifications } = await import("./PushNotificationService");
-      await unregisterPushNotifications();
-    } catch {
-      // absichtlich ignoriert
-    }
     try {
       const { disableWebPush } = await import("./WebPushService");
       await disableWebPush();
     } catch {
       // absichtlich ignoriert
     }
-    const { useAppStore } = await import("@/store/useAppStore");
-    const userId = useAppStore.getState().user?.id;
-    if (userId) {
-      try {
-        await clearIncidentDraftsForUser(userId);
-      } catch {
-        // A storage failure must not leave the account signed in.
-      }
-    }
-    setAuthToken(null);
-    // Verschluesseltes Schluesselmaterial gehoert nicht ueber Abmeldungen
-    // hinweg auf dem Geraet -- die Sitzung ohne KEK kann es nicht nutzen.
-    await secureStore.clearKeyMaterial();
-    // KEK und entschluesselter privater Schluessel hoeren auf, sobald die
-    // Sitzung endet: kein Material im Speicher ueber den Logout hinaus.
-    keyManager.clearCryptoSession();
-    clearDekCache();
+    await clearLocalAuthState();
   },
 
   /** Loescht das eigene Konto (POST /auth/account/delete) und raeumt lokal auf. */
@@ -1404,15 +1416,15 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async unregisterDeviceToken(token: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/notifications/unregister-device`, {
+    const resp = await fetchWithTimeout(`${API_BASE}/notifications/unregister-device`, {
       method: "POST",
       headers: headers(),
+      credentials: "include",
       body: JSON.stringify({ token }),
     });
-    if (!resp.ok) {
-      console.error("Failed to unregister device token");
-      console.warn("Fehler", "Push-Benachrichtigungen konnten nicht deaktiviert werden.");
-    }
+    // Bereits entfernte Registrierungen gelten als Erfolg. Bei allen anderen
+    // Fehlern behaelt der Aufrufer das lokale Token und kann spaeter erneut versuchen.
+    if (resp.status !== 404 && !resp.ok) throw new Error("Push-Token konnte nicht abgemeldet werden.");
   },
 
   async getIncidentReports(params?: { missionId?: string; mine?: boolean; archived?: boolean }): Promise<IncidentReport[]> {
@@ -1618,7 +1630,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
    * Client nach der lokalen Entschluesselung; erst die Bestaetigung loescht
    * die exportierten Protokolle vom Server.
    */
-  async getExportBundle(id: string): Promise<{ id: string; fromAt: string | null; toAt: string; reports: IncidentReport[] }> {
+  async getExportBundle(id: string): Promise<{ id: string; fromAt: string | null; toAt: string; reports: IncidentReport[]; confirmationReceipt: string }> {
     const resp = await apiFetch(`${API_BASE}/exports/${id}/bundle`, { headers: headers() });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
@@ -1628,11 +1640,16 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     // Strikt: Nicht entschluesselbare Protokolle duerfen den Export nicht
     // bestaetigbar machen (der Server wuerde sie sonst loeschen).
     const reports = await Promise.all((bundle.reports ?? []).map((r: EncryptedReportRow) => decryptReport(r, true)));
-    return { id: bundle.id, fromAt: bundle.fromAt ?? null, toAt: bundle.toAt, reports };
+    if (typeof bundle.confirmationReceipt !== "string") throw new Error("Exportbestaetigung fehlt.");
+    return { id: bundle.id, fromAt: bundle.fromAt ?? null, toAt: bundle.toAt, reports, confirmationReceipt: bundle.confirmationReceipt };
   },
 
-  async confirmExport(id: string): Promise<void> {
-    const resp = await apiFetch(`${API_BASE}/exports/${id}/confirm`, { method: "POST", headers: headers() });
+  async confirmExport(id: string, receipt: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/exports/${id}/confirm`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ receipt }),
+    });
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
       throw new Error(data.error ?? "Export konnte nicht bestätigt werden");

@@ -593,7 +593,7 @@ step_start_assistant() {
     return 0
   fi
 
-  local script_dir app_root assistant_script node_bin token port ip rc
+  local script_dir app_root assistant_script node_bin token port rc
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   app_root="$(cd "${script_dir}/../.." && pwd)"
   assistant_script="${script_dir}/assistant/server.js"
@@ -615,10 +615,11 @@ step_start_assistant() {
   token="$(openssl rand -hex 32)"
   # Eigener Assistenten-Port, falls die Standardspanne nicht passt.
   port="${SCHULSANI_ASSISTANT_PORT:-$(( (RANDOM % 10000) + 40000 ))}"
-  ip="$(server_ip_hint)"
-
-  printf '\n  Adresse fuer die Einrichtung (von einem Geraet im selben Netz aufrufen):\n'
-  printf '  %shttp://%s:%s/setup/%s%s\n\n' "$COLOR_BOLD" "$ip" "$port" "$token" "$COLOR_RESET"
+  printf '\n  Der Einrichtungsassistent ist nur lokal erreichbar. Auf deinem Rechner\n'
+  printf '  einen SSH-Tunnel oeffnen:\n\n'
+  printf '  ssh -L %s:127.0.0.1:%s <server>\n\n' "$port" "$port"
+  printf '  Danach lokal im Browser oeffnen:\n'
+  printf '  %shttp://127.0.0.1:%s/setup/%s%s\n\n' "$COLOR_BOLD" "$port" "$token" "$COLOR_RESET"
   printf '  Der Assistent beendet sich nach Abschluss der Einrichtung von selbst\n'
   printf '  oder spaetestens nach 60 Minuten ohne Eingabe.\n'
   log_line "Einrichtungsassistent wird gestartet auf Port ${port} (Token nicht protokolliert)."

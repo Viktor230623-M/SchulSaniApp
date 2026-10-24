@@ -455,7 +455,8 @@ describe.skipIf(!DB_URL)("Nachtraege am Einsatzprotokoll", () => {
 
       const bestaetigt = await request(app)
         .post(`/api/exports/${exportId}/confirm`)
-        .set("Authorization", `Bearer ${token(ids.adminA, "admin")}`);
+        .set("Authorization", `Bearer ${token(ids.adminA, "admin")}`)
+        .send({ receipt: buendel.body.confirmationReceipt });
       expect(bestaetigt.status).toBe(200);
       expect(await protokollZeile(ids.protokollA)).toBeUndefined();
       expect(await nachtragZeilen(ids.protokollA)).toHaveLength(0);

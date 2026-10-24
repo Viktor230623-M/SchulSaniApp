@@ -66,7 +66,10 @@ sudo ops/install/install.sh --update
    `nginx.conf.template` (nginx-Vorlage) nach `/etc/nginx/schulsani/` —
    beide mit Platzhaltern, noch ohne konkrete Werte.
 6. Installiert die Workspace-Abhaengigkeiten und startet den Einrichtungsassistenten
-   (`ops/install/assistant/server.js`) auf einem zufaelligen Port (40000–49999).
+   (`ops/install/assistant/server.js`) auf `127.0.0.1` und einem zufaelligen
+   Port (40000–49999). Fuer den Browserzugriff wird ein SSH-Tunnel benoetigt;
+   Einmal-Token und Einrichtungsdaten gehen dadurch nicht unverschluesselt ueber
+   das Netzwerk.
    Die Einmal-URL mit Token erscheint im Terminal; der Assistent wartet im
    Vordergrund, bis die Einrichtung im Browser abgeschlossen ist oder 60 Minuten
    ohne Eingabe vergehen. Bash und Browser verwenden denselben Vertrag: Der

@@ -392,11 +392,22 @@ describe("exports route", () => {
       id: "a2", reportId: "r1", authorId: "u1",
       contentEncrypted: "spaeter-nachtrag", contentKeyVersion: 1, createdAt: new Date(base.getTime() + 1000),
     });
-    const confirm = await request(app).post(`/api/exports/${created.body.id}/confirm`).set(auth());
+    const confirm = await request(app).post(`/api/exports/${created.body.id}/confirm`).set(auth()).send({ receipt: bundle.body.confirmationReceipt });
 
     expect(confirm.status).toBe(409);
     expect(fakeReports.map((report) => report.id)).toEqual(["r1"]);
     expect(fakeAddenda.map((addendum) => addendum.id)).toEqual(["a1", "a2"]);
+    expect(fakeExports[0]?.status).toBe("ready");
+  });
+
+  it("loescht keine Protokolle, wenn der Export nicht zuvor geladen wurde", async () => {
+    const base = new Date("2026-01-01T10:00:00Z");
+    fakeReports.push(makeReport("r1", "school-a", base));
+    const created = await request(app).post("/api/exports").set(auth());
+    const confirm = await request(app).post(`/api/exports/${created.body.id}/confirm`).set(auth()).send({ receipt: "not-a-bundle-receipt" });
+
+    expect(confirm.status).toBe(409);
+    expect(fakeReports.map((report) => report.id)).toEqual(["r1"]);
     expect(fakeExports[0]?.status).toBe("ready");
   });
 
@@ -425,7 +436,8 @@ describe("exports route", () => {
     expect(gebuendelt.find((r) => r.id === "r2")?.addenda).toEqual([]);
 
     // Erst die Bestaetigung gibt die Loeschung der Protokolle frei.
-    const confirm = await request(app).post(`/api/exports/${exportId}/confirm`).set(auth());
+    expect(typeof bundle.body.confirmationReceipt).toBe("string");
+    const confirm = await request(app).post(`/api/exports/${exportId}/confirm`).set(auth()).send({ receipt: bundle.body.confirmationReceipt });
     expect(confirm.status).toBe(200);
     expect(fakeReports.length).toBe(0);
     expect(fakeAddenda.length).toBe(0);

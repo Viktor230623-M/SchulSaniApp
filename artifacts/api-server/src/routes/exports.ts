@@ -1,10 +1,40 @@
 import { randomUUID } from "crypto";
+import jwt from "jsonwebtoken";
 import { Router } from "express";
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db, incidentAddendaTable, incidentReportsTable, schoolExportsTable, schoolSettingsTable, missionsTable } from "@workspace/db";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { hasReportPlaintext, withoutReportPlaintext } from "../lib/reportSerialization";
 import { EXPORT_INTERVALS, type ExportInterval } from "../lib/exportIntervals";
+import { z } from "@workspace/api-zod";
+import { validate } from "../middlewares/validate";
+
+const _jwtSecret = process.env["JWT_SECRET"];
+if (!_jwtSecret || _jwtSecret.length < 32) throw new Error("JWT_SECRET must be at least 32 characters");
+const JWT_SECRET: string = _jwtSecret;
+
+const confirmBody = z.object({ receipt: z.string().min(1).max(4096) }).strict();
+const RECEIPT_AUDIENCE = "school-export-confirmation";
+
+function createBundleReceipt(exportId: string, userId: string, schoolId: string): string {
+  return jwt.sign({ purpose: "export-bundle", exportId, userId, schoolId }, JWT_SECRET, {
+    audience: RECEIPT_AUDIENCE,
+    expiresIn: "30m",
+  });
+}
+
+function isBundleReceiptValid(receipt: string, exportId: string, userId: string, schoolId: string): boolean {
+  try {
+    const payload = jwt.verify(receipt, JWT_SECRET, { audience: RECEIPT_AUDIENCE });
+    return typeof payload !== "string" &&
+      payload["purpose"] === "export-bundle" &&
+      payload["exportId"] === exportId &&
+      payload["userId"] === userId &&
+      payload["schoolId"] === schoolId;
+  } catch {
+    return false;
+  }
+}
 
 // Die PDF-Erzeugung liegt mit der Ende-zu-Ende-Verschluesselung beim Client:
 // Der Server kann die Inhalte nicht lesen und liefert deshalb nur das
@@ -191,6 +221,7 @@ router.post("/", requireAuth, EXPORT_PERMS, async (req: AuthRequest, res) => {
 // entschluesselt lokal und erzeugt das PDF; erst danach bestaetigt er.
 router.get("/:id/bundle", requireAuth, EXPORT_PERMS, async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
+  const userId = req.user!.userId;
 
   const [exp] = await db
     .select()
@@ -229,6 +260,7 @@ router.get("/:id/bundle", requireAuth, EXPORT_PERMS, async (req: AuthRequest, re
     id: exp.id,
     fromAt: exp.fromAt?.toISOString() ?? null,
     toAt: exp.toAt.toISOString(),
+    confirmationReceipt: createBundleReceipt(exp.id, userId, schoolId),
     reports: (await withMissionTitles(reports)).map((report) => ({
       ...withoutReportPlaintext(report),
       addenda: nachtraege.get(report.id) ?? [],
@@ -239,9 +271,15 @@ router.get("/:id/bundle", requireAuth, EXPORT_PERMS, async (req: AuthRequest, re
 // POST /:id/confirm — der Client hat das Buendel entschluesselt und das PDF
 // gespeichert. Erst jetzt gilt der Export als uebergeben und die Protokolle
 // werden vom Server geloescht.
-router.post("/:id/confirm", requireAuth, EXPORT_PERMS, async (req: AuthRequest, res) => {
+router.post("/:id/confirm", requireAuth, EXPORT_PERMS, validate({ body: confirmBody }), async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
   const { userId } = req.user!;
+  const { receipt } = req.body as z.infer<typeof confirmBody>;
+
+  if (!isBundleReceiptValid(receipt, req.params.id as string, userId, schoolId)) {
+    res.status(409).json({ error: "Exportpaket muss vor der Bestaetigung geladen werden." });
+    return;
+  }
 
   const [exp] = await db
     .select()
