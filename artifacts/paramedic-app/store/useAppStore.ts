@@ -203,7 +203,7 @@ export const useAppStore = create<AppState>()(
       setSelectedSchool: (selectedSchool) => set({ selectedSchool }),
     }),
     {
-      name: "paramedic-store-v3",
+      name: process.env["EXPO_PUBLIC_DEMO"] === "1" ? "paramedic-store-demo-preview" : "paramedic-store-v3",
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({
         themePreference: state.themePreference,

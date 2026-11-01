@@ -1,6 +1,8 @@
 # V2 Migration Reconciliation for Production
 
-Status: the original reconciliation was applied before this update. A read only check on 2026-10-23 found production at 37 migration rows, newest `created_at` `1792647142691` (0033); migration 0034 remains pending. The historical 30 row starting state and rehearsal record below describe the plan as it stood on 2026-10-15 and are retained as evidence, not as the current production state.
+Status as of 2026-10-24: production has 39 migration rows, newest `created_at` `1792875536521` (0035). Migrations 0034 and 0035 are applied. Migration 0035 was first applied to an isolated restore of the fresh production backup, then to production in a transaction. Counts after both applications show one chat group, two chat messages with both legacy plaintext values preserved, and two of three missions with nonempty legacy patient information. The 2026-10-23 statement below that 0034 was pending is historical. The review database remains unverified and was not changed.
+
+The production migration procedure below describes the earlier V2 reconciliation window. Do not repeat it against the current production database. The current chat backfill and release state is recorded in [`CHAT_LEGACY_BACKFILL.md`](CHAT_LEGACY_BACKFILL.md).
 
 The same 2026-10-23 check found zero duplicate device token groups and zero groups registered to multiple users. The separate review service uses database role `sani_review_app`, which could not read `drizzle.__drizzle_migrations`; its current migration state is unknown. See the current 0034 deployment steps below before changing either database.
 
@@ -99,6 +101,10 @@ Production branch hashes the guard accepts:
 ## Owner update, 2026-10-20
 
 The owner reports no active schools and authorizes internal release work. The legal approval and frozen data retention decisions remain requirements before school onboarding. No retention period or purge is approved. Preserve all existing chat and news data while the policy is undecided. This update does not waive the host rehearsal, restore drill or data preservation checks. See [release decisions](RELEASE_DECISIONS_2026_10_20.md).
+
+## Owner direction, 2026-10-24
+
+The owner directed the team to port chat with end to end encryption and prepare an internal TestFlight build. This does not authorize a public App Store release or decide chat retention periods. Preserve existing messages until the group manager completes device side encryption. Legal retention approval remains pending.
 
 ## Gates before the window
 

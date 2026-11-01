@@ -98,6 +98,54 @@ export interface DutyStatus {
 
 export type NewsStatus = "pending" | "approved" | "rejected";
 
+export interface ChatGroupMemberItem {
+  userId: string;
+  userName: string | null;
+  muted: boolean;
+}
+
+export interface ChatGroupItem {
+  id: string;
+  title: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  keyVersion: number;
+  memberCount: number;
+  isMuted: boolean;
+  members: ChatGroupMemberItem[];
+}
+
+export interface ChatMessageItem {
+  id: string;
+  groupId: string;
+  authorId: string;
+  authorName: string | null;
+  content: string;
+  status: "visible" | "removed";
+  createdAt: string;
+  isMine: boolean;
+}
+
+export interface ChatMemberCandidate {
+  id: string;
+  name: string;
+  hasEncryptionKey: boolean;
+}
+
+export interface ChatHistoryPage {
+  messages: ChatMessageItem[];
+  legacyPendingCount: number;
+}
+
+export interface LegacyChatMessage {
+  id: string;
+  authorId: string;
+  authorName: string | null;
+  createdAt: string;
+  content: string;
+}
+
 export interface MeetingSignup {
   userId: string;
   name: string;
@@ -136,7 +184,8 @@ export type NotificationType =
   | "news"
   | "loa_update"
   | "reminder"
-  | "high_priority_alert";
+  | "high_priority_alert"
+  | "chat";
 
 export interface NotificationItem {
   id: string;

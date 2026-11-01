@@ -3,7 +3,7 @@ import { Tabs } from "expo-router";
 import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
-import { DynamicColorIOS, Platform } from "react-native";
+import { Platform } from "react-native";
 
 import { visibleTabs, type TabKey } from "@workspace/domain";
 
@@ -13,11 +13,12 @@ import { getTheme, istDunklesThema } from "@/constants/theme";
 import { useAppStore } from "@/store/useAppStore";
 
 export default function TabLayout() {
-  const isIOS = Platform.OS === "ios";
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
   const dunkel = istDunklesThema(theme.background);
+  const aktiveTabFarbe = theme.tabBarActive;
+  const aktiveTabBeschriftung = { color: aktiveTabFarbe };
   const permissions = useAppStore((s) => s.user?.permissions);
   // Sichtbarkeit nach Rechten; der Server prueft jede Aktion selbst. Abwesenheiten
   // und Meldungen sind Unterseiten von Dienst und Neuigkeiten, keine Tabs.
@@ -86,6 +87,14 @@ export default function TabLayout() {
           }}
         />
         <Tabs.Screen
+          name="chat"
+          options={{
+            title: t("tabs.chat", lang),
+            tabBarLabel: t("tabs.chatShort", lang),
+            tabBarIcon: ({ color }) => <Ionicons name="chatbubbles-outline" size={22} color={color} />,
+          }}
+        />
+        <Tabs.Screen
           name="manage"
           options={{
             ...webHref("manage"),
@@ -103,51 +112,49 @@ export default function TabLayout() {
   // wirkt wie die Datei), aber der Stack liefert einen kompakten System-Header,
   // dessen Titel und Aktionen beim Scrollen an ihrem Platz bleiben.
 
-  // iOS/Android: echte native Tab-Leiste. Auf iOS 26 zeichnet das System die
-  // Liquid-Glass-Leiste aus dem Inhalt dahinter; backgroundColor, blurEffect
-  // und Schatten haben dort keine Wirkung und bleiben deshalb weg. Das Glas
-  // kippt mit dem System-Schema, ohne dass JS davon erfaehrt — die Farben
-  // muessen deshalb dynamisch sein (DynamicColorIOS auf iOS, fester Wert auf
-  // Android, wo es kein automatisches Kippen gibt).
-  const labelFarbe =
-    Platform.OS === "ios"
-      ? DynamicColorIOS({ dark: "#F9FAFB", light: "#111827" })
-      : dunkel
-        ? "#F9FAFB"
-        : "#111827";
+  // iOS 26 draws a system Liquid Glass tab bar whose surface follows system
+  // appearance. Keep its active and inactive label colors aligned with the
+  // app theme so a light app theme does not inherit pale system tint labels.
 
   return (
     <ThemeProvider value={dunkel ? DarkTheme : DefaultTheme}>
       <NativeTabs
         // Die Navigation bleibt auch beim Scrollen an derselben Stelle.
         minimizeBehavior="never"
-        tintColor={theme.tabBarActive}
-        labelStyle={{ color: labelFarbe }}
+        tintColor={aktiveTabFarbe}
+        labelStyle={{
+          default: { color: theme.tabBarInactive },
+          selected: { color: aktiveTabFarbe },
+        }}
       >
         <NativeTabs.Trigger name="missions" hidden={!visible.has("missions")}>
-          <Label>{t("tabs.missionsShort", lang)}</Label>
+          <Label selectedStyle={aktiveTabBeschriftung}>{t("tabs.missionsShort", lang)}</Label>
           <Icon sf={{ default: "bolt", selected: "bolt.fill" }} drawable="tab_missions" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="reports" hidden={!visible.has("reports")}>
-          <Label>{t("tabs.reportsShort", lang)}</Label>
+          <Label selectedStyle={aktiveTabBeschriftung}>{t("tabs.reportsShort", lang)}</Label>
           <Icon sf={{ default: "doc.text", selected: "doc.text.fill" }} />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="duty" hidden={!visible.has("duty")}>
-          <Label>{t("tabs.dutyShort", lang)}</Label>
+          <Label selectedStyle={aktiveTabBeschriftung}>{t("tabs.dutyShort", lang)}</Label>
           <Icon
             sf={{ default: "cross.circle", selected: "cross.circle.fill" }}
             drawable="tab_duty"
           />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="news" hidden={!visible.has("news")}>
-          <Label>{t("tabs.newsShort", lang)}</Label>
+          <Label selectedStyle={aktiveTabBeschriftung}>{t("tabs.newsShort", lang)}</Label>
           <Icon
             sf={{ default: "newspaper", selected: "newspaper.fill" }}
             drawable="tab_news"
           />
         </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="chat" hidden={!visible.has("chat")}>
+          <Label selectedStyle={aktiveTabBeschriftung}>{t("tabs.chatShort", lang)}</Label>
+          <Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} />
+        </NativeTabs.Trigger>
         <NativeTabs.Trigger name="manage" hidden={!visible.has("manage")}>
-          <Label>{t("tabs.manageShort", lang)}</Label>
+          <Label selectedStyle={aktiveTabBeschriftung}>{t("tabs.manageShort", lang)}</Label>
           <Icon sf={{ default: "person.2", selected: "person.2.fill" }} />
         </NativeTabs.Trigger>
       </NativeTabs>

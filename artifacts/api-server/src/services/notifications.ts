@@ -16,7 +16,8 @@ export type NotificationType =
   | "news"
   | "loa_update"
   | "reminder"
-  | "high_priority_alert";
+  | "high_priority_alert"
+  | "chat";
 
 /** Maximum active device registrations per user and school. */
 export const MAX_DEVICE_TOKENS_PER_USER = 10;

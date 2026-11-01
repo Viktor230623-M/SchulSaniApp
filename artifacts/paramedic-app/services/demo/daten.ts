@@ -39,7 +39,7 @@ function inDerWoche(wochentag: number, stunde: number, minute: number): string {
 }
 
 export const ICH: User = {
-  id: "u-lena",
+  id: "demo-u-lena",
   firstName: "Lena",
   lastName: "Sommer",
   email: "lena.sommer@demo-schule.de",
@@ -154,7 +154,7 @@ export const SCHICHTEN: Shift[] = [
     createdAt: heute(8, 0, -14),
     updatedAt: heute(8, 0, -14),
     members: [
-      { userId: "u-lena", userName: "Lena Sommer" },
+      { userId: "demo-u-lena", userName: "Lena Sommer" },
       { userId: "u-jonas", userName: "Jonas Weber" },
     ],
   },
@@ -192,7 +192,7 @@ export const SCHICHTEN: Shift[] = [
     endsAt: inDerWoche(3, 13, 0),
     createdAt: heute(8, 0, -14),
     updatedAt: heute(8, 0, -14),
-    members: [{ userId: "u-lena", userName: "Lena Sommer" }],
+    members: [{ userId: "demo-u-lena", userName: "Lena Sommer" }],
   },
   {
     id: "s-fr",

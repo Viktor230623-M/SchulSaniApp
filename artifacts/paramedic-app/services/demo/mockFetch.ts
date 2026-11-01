@@ -41,6 +41,7 @@ const jetzt = () => new Date().toISOString();
 // koennen, bekommt die Vorschau eine echte Sitzung (Schluesselpaar + DEK). Der
 // Schluessel existiert nur im Speicher dieser Seite und wird nie persistiert.
 let demoDekWrap: string | null = null;
+let demoCryptoReady: Promise<void> = Promise.resolve();
 
 async function demoCryptoBereitstellen(): Promise<void> {
   try {
@@ -57,6 +58,14 @@ async function demoCryptoBereitstellen(): Promise<void> {
     // Ohne Krypto bleibt die Vorschau bedienbar; nur Protokoll-Erstellung
     // schlaegt dann mit dem ueblichen Entsperr-Hinweis fehl.
   }
+}
+
+export function warteAufDemoKrypto(): Promise<void> {
+  return demoCryptoReady;
+}
+
+export function demoSitzung(): { token: string; user: typeof ICH } {
+  return { token: "demo", user: ICH };
 }
 
 function json(koerper: unknown, status = 200): Response {
@@ -276,6 +285,8 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
     }
     return stand.benachrichtigungen;
   }
+  if (bereich === "chat" && zweites === "groups" && methode === "GET") return [];
+  if (bereich === "chat" && zweites === "candidates" && methode === "GET") return [];
   if (bereich === "roles") return zweites === "permissions" ? [] : ROLLEN;
   if (bereich === "users") return zweites === "pending" ? [] : TEAM;
 
@@ -320,7 +331,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
 }
 
 export function installiereVorschau(): void {
-  void demoCryptoBereitstellen();
+  demoCryptoReady = demoCryptoBereitstellen();
 
   const echtesFetch = globalThis.fetch.bind(globalThis);
 

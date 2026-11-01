@@ -345,6 +345,7 @@ export const chatGroupsTable = pgTable("chat_groups", {
   schoolId: text("school_id").notNull(),
   title: text("title").notNull(),
   createdBy: text("created_by").notNull(),
+  keyVersion: integer("key_version").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -369,13 +370,30 @@ export const chatMessagesTable = pgTable("chat_messages", {
   groupId: text("group_id").notNull(),
   authorId: text("author_id").notNull(),
   authorName: text("author_name"),
-  content: text("content").notNull(),
+  // Legacy plaintext is retained only while the explicit client migration runs.
+  content: text("content"),
+  encryptedContent: text("encrypted_content"),
+  keyVersion: integer("key_version").notNull().default(0),
   status: chatMessageStatusEnum("status").notNull().default("visible"),
   removedById: text("removed_by_id"),
   removedAt: timestamp("removed_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [
   index("chat_messages_group_created_idx").on(t.groupId, t.createdAt),
+  index("chat_messages_group_version_created_idx").on(t.groupId, t.keyVersion, t.createdAt),
+]);
+
+// Sealed group keys. Only the named user's device can open its envelope.
+export const chatGroupKeyWrapsTable = pgTable("chat_group_key_wraps", {
+  schoolId: text("school_id").notNull(),
+  groupId: text("group_id").notNull().references(() => chatGroupsTable.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  keyVersion: integer("key_version").notNull(),
+  wrappedKey: text("wrapped_key").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.groupId, t.userId, t.keyVersion] }),
+  index("chat_group_key_wraps_school_user_idx").on(t.schoolId, t.userId),
 ]);
 
 // Antworten auf News-Beitraege. Entfernte Antworten bleiben mit status

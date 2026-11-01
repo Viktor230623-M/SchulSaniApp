@@ -1,7 +1,7 @@
 // Welche Tabs ein Konto sieht. Nur Darstellung: jede Aktion prueft der Server
 // selbst. Grundlage: docs/product/SCHULSANIAPP_V2_SIMPLIFICATION.md, Abschnitt 2.
 
-export const TAB_KEYS = ["missions", "reports", "duty", "news", "manage"] as const;
+export const TAB_KEYS = ["missions", "reports", "duty", "news", "chat", "manage"] as const;
 export type TabKey = (typeof TAB_KEYS)[number];
 
 const any = (held: ReadonlySet<string>, ...keys: string[]) => keys.some((k) => held.has(k));
@@ -19,6 +19,7 @@ export function visibleTabs(permissions: readonly string[]): TabKey[] {
   if (any(held, "reports.write", "reports.read_all")) tabs.push("reports");
   if (any(held, "missions.respond", "loa.create", "loa.moderate", "roster.manage")) tabs.push("duty");
   tabs.push("news");
+  tabs.push("chat");
   if (canSeeManagement(permissions)) tabs.push("manage");
   return tabs;
 }

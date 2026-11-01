@@ -1,6 +1,11 @@
 import type {
   ActivityLog,
   ActivitySummary,
+  ChatGroupItem,
+  ChatHistoryPage,
+  ChatMemberCandidate,
+  ChatMessageItem,
+  LegacyChatMessage,
   DutyStatus,
   IncidentReport,
   LOARequest,
@@ -21,8 +26,10 @@ import * as keyManager from "./crypto/keyManager";
 import * as secureStore from "./crypto/secureStore";
 import { clearIncidentDraftsForUser } from "./incidentDraftStore";
 import { fromBase64, toBase64 } from "./crypto/encoding";
+import { loadSodium } from "./crypto/sodium";
 import { APP_ORIGIN } from "@/constants/routes";
 import {
+  isV1Content,
   isV2Content,
   normalizeReportContent,
   type AddendumKind,
@@ -119,6 +126,7 @@ async function clearLocalAuthState(): Promise<void> {
     }
     keyManager.clearCryptoSession();
     clearDekCache();
+    clearChatKeyCache();
     useAppStore.getState().logout();
   })();
   try {
@@ -142,9 +150,47 @@ export class UnlockRequiredError extends Error {
 // die Inhalte werden lokal ver-/entschluesselt (secretbox).
 
 let dekCache = new Map<number, Uint8Array>();
+let chatKeyCache = new Map<string, { keyVersion: number; key: Uint8Array }>();
 
 export function clearDekCache(): void {
   dekCache = new Map();
+}
+
+export function clearChatKeyCache(): void {
+  chatKeyCache = new Map();
+}
+
+async function getChatKey(groupId: string, keyVersion: number): Promise<Uint8Array> {
+  const cached = chatKeyCache.get(`${groupId}:${keyVersion}`);
+  if (cached) return cached.key;
+  const kp = keyManager.getKeypair();
+  if (!kp) throw new UnlockRequiredError();
+  const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/key?keyVersion=${keyVersion}`, { headers: headers() });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || typeof data.wrappedKey !== "string" || data.keyVersion !== keyVersion) {
+    throw new Error(data.error ?? "Chat-Schluessel ist nicht verfuegbar.");
+  }
+  const key = await keyManager.unwrapDek(data.wrappedKey, kp);
+  if (key.byteLength !== 32) throw new Error("Chat-Schluessel ist ungueltig.");
+  chatKeyCache.set(`${groupId}:${keyVersion}`, { keyVersion, key });
+  return key;
+}
+
+async function newChatKey(): Promise<Uint8Array> {
+  const sodium = await loadSodium();
+  return sodium.randombytes_buf(32);
+}
+
+async function wrapChatKeyForMembers(key: Uint8Array, memberIds: string[]) {
+  const publicKeys = await ApiService.listSchoolPublicKeys();
+  const wraps: { userId: string; wrappedKey: string }[] = [];
+  for (const userId of memberIds) {
+    const recipient = publicKeys.find((entry) => entry.userId === userId);
+    if (!recipient) throw new Error("Ein Gruppenmitglied hat noch keinen Verschluesselungsschluessel.");
+    await keyManager.assertPublicKeyPinned(userId, recipient.publicKey);
+    wraps.push({ userId, wrappedKey: await keyManager.wrapFor(key, recipient.publicKey) });
+  }
+  return wraps;
 }
 
 async function setStoreCryptoLocked(locked: boolean): Promise<void> {
@@ -260,7 +306,13 @@ async function decryptReport<T extends EncryptedReportRow>(row: T, strict = fals
     addenda: undefined,
     responderIds: Array.isArray(row.responderIdsJson) ? row.responderIdsJson : [],
   } as T;
-  if (!row.contentEncrypted && nachtragszeilen.length === 0) return meta;
+  if (!row.contentEncrypted && nachtragszeilen.length === 0) {
+    // Demo and migrated V1 records can still carry their flat fields on the
+    // report row. Expose them through the same read model as decrypted rows.
+    if (!isV1Content(row)) return meta;
+    const incidentAt = typeof row["incidentAt"] === "string" ? (row["incidentAt"] as string) : null;
+    return { ...meta, content: normalizeReportContent(row, { incidentAt }) } as T;
+  }
   try {
     const { dek } = await getDek(row.contentKeyVersion ?? undefined);
     const fields = row.contentEncrypted ? await keyManager.decryptJson(row.contentEncrypted, dek) : {};
@@ -1236,6 +1288,172 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       throw new Error(data.error ?? "Benutzer konnten nicht geladen werden");
     }
     return resp.json();
+  },
+
+  async getChatCandidates(): Promise<ChatMemberCandidate[]> {
+    const resp = await apiFetch(`${API_BASE}/chat/candidates`, { headers: headers() });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Chat-Mitglieder konnten nicht geladen werden.");
+    if (!Array.isArray(data)) throw new Error("Chat-Mitglieder konnten nicht geladen werden.");
+    return data as ChatMemberCandidate[];
+  },
+
+  async getChatGroups(): Promise<ChatGroupItem[]> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups`, { headers: headers() });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !Array.isArray(data)) throw new Error(data.error ?? "Chatgruppen konnten nicht geladen werden.");
+    return data as ChatGroupItem[];
+  },
+
+  async createChatGroup(title: string, memberIds: string[]): Promise<ChatGroupItem> {
+    const { useAppStore } = await import("@/store/useAppStore");
+    const userId = useAppStore.getState().user?.id;
+    if (!userId) throw new Error("Anmeldung erforderlich.");
+    const members = [...new Set([...memberIds, userId])];
+    const key = await newChatKey();
+    const wrappedKeys = await wrapChatKeyForMembers(key, members);
+    const resp = await apiFetch(`${API_BASE}/chat/groups`, {
+      method: "POST", headers: headers(),
+      body: JSON.stringify({ title: title.trim(), memberIds: members, wrappedKeys }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Chatgruppe konnte nicht erstellt werden.");
+    const group = data as ChatGroupItem;
+    chatKeyCache.set(`${group.id}:${group.keyVersion}`, { keyVersion: group.keyVersion, key });
+    return group;
+  },
+
+  async initializeChatGroupKey(groupId: string): Promise<void> {
+    const groups = await this.getChatGroups();
+    const group = groups.find((item) => item.id === groupId);
+    if (!group) throw new Error("Chatgruppe nicht gefunden.");
+    if (group.keyVersion > 0) return;
+    const userId = (await import("@/store/useAppStore")).useAppStore.getState().user?.id;
+    if (!userId) throw new Error("Anmeldung erforderlich.");
+    const key = await newChatKey();
+    const memberIds = group.members.map((member) => member.userId);
+    const wrappedKeys = await wrapChatKeyForMembers(key, memberIds);
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/key`, {
+      method: "POST", headers: headers(), body: JSON.stringify({ keyVersion: 1, wrappedKeys }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Chatverschluesselung konnte nicht eingerichtet werden.");
+    chatKeyCache.set(`${groupId}:1`, { keyVersion: 1, key });
+  },
+
+  async rotateChatGroupMembers(groupId: string, requestedMemberIds: string[]): Promise<ChatGroupItem> {
+    const groups = await this.getChatGroups();
+    let group = groups.find((item) => item.id === groupId);
+    if (!group) throw new Error("Chatgruppe nicht gefunden.");
+    if (group.keyVersion === 0) {
+      await this.initializeChatGroupKey(groupId);
+      group = (await this.getChatGroups()).find((item) => item.id === groupId);
+      if (!group) throw new Error("Chatgruppe nicht gefunden.");
+    }
+    const userId = (await import("@/store/useAppStore")).useAppStore.getState().user?.id;
+    if (!userId) throw new Error("Anmeldung erforderlich.");
+    const memberIds = [...new Set([...requestedMemberIds, userId])];
+    const key = await newChatKey();
+    const wrappedKeys = await wrapChatKeyForMembers(key, memberIds);
+    const keyVersion = group.keyVersion + 1;
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/members`, {
+      method: "PUT", headers: headers(), body: JSON.stringify({ memberIds, keyVersion, wrappedKeys }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Gruppenmitglieder konnten nicht sicher aktualisiert werden.");
+    chatKeyCache.set(`${groupId}:${keyVersion}`, { keyVersion, key });
+    return data as ChatGroupItem;
+  },
+
+  async getChatMessages(groupId: string): Promise<ChatHistoryPage> {
+    const { useAppStore } = await import("@/store/useAppStore");
+    const userId = useAppStore.getState().user?.id;
+    if (!userId) throw new Error("Anmeldung erforderlich.");
+    let cursor: string | null = null;
+    let legacyPendingCount = 0;
+    const messages: ChatMessageItem[] = [];
+    do {
+      const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+      const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/messages${query}`, { headers: headers() });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !Array.isArray(data.messages)) throw new Error(data.error ?? "Chatnachrichten konnten nicht geladen werden.");
+      legacyPendingCount = Number(data.legacyPendingCount ?? legacyPendingCount);
+      for (const row of data.messages as Array<Record<string, unknown>>) {
+        if (typeof row.contentEncrypted !== "string" || typeof row.keyVersion !== "number") continue;
+        const key = await getChatKey(groupId, row.keyVersion);
+        const plaintext = await keyManager.decryptJson<{ text?: unknown }>(row.contentEncrypted, key);
+        if (typeof plaintext.text !== "string") throw new Error("Chatnachricht konnte nicht entschluesselt werden.");
+        messages.push({
+          id: String(row.id), groupId: String(row.groupId), authorId: String(row.authorId),
+          authorName: typeof row.authorName === "string" ? row.authorName : null,
+          content: plaintext.text, status: row.status === "removed" ? "removed" : "visible",
+          createdAt: String(row.createdAt), isMine: row.authorId === userId,
+        });
+      }
+      cursor = typeof data.nextCursor === "string" ? data.nextCursor : null;
+    } while (cursor);
+    messages.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
+    return { messages, legacyPendingCount };
+  },
+
+  async sendChatMessage(groupId: string, content: string): Promise<ChatMessageItem> {
+    const groups = await this.getChatGroups();
+    const group = groups.find((item) => item.id === groupId);
+    if (!group || group.keyVersion < 1) throw new Error("Chatverschluesselung ist noch nicht eingerichtet.");
+    const key = await getChatKey(groupId, group.keyVersion);
+    const contentEncrypted = await keyManager.encryptJson({ text: content }, key);
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/messages`, {
+      method: "POST", headers: headers(), body: JSON.stringify({ contentEncrypted, keyVersion: group.keyVersion }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Nachricht konnte nicht gesendet werden.");
+    const { useAppStore } = await import("@/store/useAppStore");
+    const userId = useAppStore.getState().user?.id;
+    return {
+      id: String(data.id), groupId: String(data.groupId), authorId: String(data.authorId),
+      authorName: typeof data.authorName === "string" ? data.authorName : null,
+      content, status: "visible", createdAt: String(data.createdAt), isMine: data.authorId === userId,
+    };
+  },
+
+  async setChatGroupMuted(groupId: string, muted: boolean): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/mute`, {
+      method: "POST", headers: headers(), body: JSON.stringify({ muted }),
+    });
+    if (!resp.ok) throw new Error("Chatgruppe konnte nicht aktualisiert werden.");
+  },
+
+  async deleteChatMessage(messageId: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/chat/messages/${encodeURIComponent(messageId)}`, {
+      method: "DELETE", headers: headers(),
+    });
+    if (!resp.ok) throw new Error("Chatnachricht konnte nicht geloescht werden.");
+  },
+
+  async migrateLegacyChatHistory(groupId: string): Promise<number> {
+    await this.initializeChatGroupKey(groupId);
+    const groups = await this.getChatGroups();
+    const group = groups.find((item) => item.id === groupId);
+    if (!group || group.keyVersion < 1) throw new Error("Chatverschluesselung ist nicht bereit.");
+    const key = await getChatKey(groupId, group.keyVersion);
+    let cursor: string | null = null;
+    let migrated = 0;
+    do {
+      const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+      const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/legacy${query}`, { headers: headers() });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !Array.isArray(data.messages)) throw new Error(data.error ?? "Aeltere Nachrichten konnten nicht geladen werden.");
+      for (const row of data.messages as LegacyChatMessage[]) {
+        const contentEncrypted = await keyManager.encryptJson({ text: row.content }, key);
+        const put = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/messages/${encodeURIComponent(row.id)}/encrypt-legacy`, {
+          method: "PUT", headers: headers(), body: JSON.stringify({ contentEncrypted, keyVersion: group.keyVersion }),
+        });
+        if (!put.ok) throw new Error("Eine aeltere Nachricht konnte nicht sicher uebernommen werden.");
+        migrated += 1;
+      }
+      cursor = typeof data.nextCursor === "string" ? data.nextCursor : null;
+    } while (cursor);
+    return migrated;
   },
 
   async getRoles(): Promise<RoleInfo[]> {
