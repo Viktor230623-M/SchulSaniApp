@@ -205,9 +205,11 @@ export default function NotificationsScreen() {
         ListHeaderComponent={
           <View style={styles.contentColumn}>
             {loadError && (
-              <View style={[styles.card, { backgroundColor: theme.danger + "20", borderColor: theme.danger }]}>
-                <Text style={{ color: theme.danger }}>{loadError}</Text>
-                <Pressable onPress={load}><Text style={{ color: theme.danger, textDecorationLine: "underline" }}>{t("common.retry", lang)}</Text></Pressable>
+              <View accessibilityRole="alert" style={[styles.card, { backgroundColor: theme.danger + "20", borderColor: theme.danger }]}>
+                <Text style={[styles.loadErrorText, { color: theme.danger }]}>{loadError}</Text>
+                <Pressable onPress={load} accessibilityRole="button" accessibilityLabel={t("common.retry", lang)} style={styles.retryButton}>
+                  <Text style={{ color: theme.danger, textDecorationLine: "underline" }}>{t("common.retry", lang)}</Text>
+                </Pressable>
               </View>
             )}
             <TabScreenHeader
@@ -275,9 +277,9 @@ export default function NotificationsScreen() {
         ListEmptyComponent={
           notificationsLoading ? (
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
-          ) : normal.length === 0 && highPriority.length === 0 ? (
+          ) : normal.length === 0 && highPriority.length === 0 && !loadError ? (
             <View style={styles.empty}>
-              <MaterialCommunityIcons name="bell-outline" size={52} color={theme.textTertiary} />
+              <MaterialCommunityIcons name="bell-outline" size={52} color={theme.textTertiary} accessible={false} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("notifications.noNotifications", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("notifications.noNotificationsDesc", lang)}</Text>
             </View>
@@ -301,6 +303,8 @@ const styles = StyleSheet.create({
   markAllBtn: { minHeight: 44, maxWidth: "100%", flexShrink: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
   markAllContent: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   markAllText: { fontSize: 13, fontFamily: "Inter_500Medium", flexShrink: 1, textAlign: "center" },
+  loadErrorText: { flexShrink: 1 },
+  retryButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
   hpSection: { width: "100%", maxWidth: 760, alignSelf: "center", borderRadius: 14, padding: 14, marginBottom: 14, gap: 10, borderWidth: 1 },
   hpHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
   hpTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },

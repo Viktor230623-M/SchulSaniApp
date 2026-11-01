@@ -32,6 +32,7 @@ function Gruppe({ title, eintraege, theme, grid }: { title: string; eintraege: E
             key={e.key}
             testID={`manage-${e.key}`}
             accessibilityRole="button"
+            accessibilityLabel={`${e.title}. ${e.desc}`}
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push(e.href); }}
             style={({ pressed }) => [
               styles.row,

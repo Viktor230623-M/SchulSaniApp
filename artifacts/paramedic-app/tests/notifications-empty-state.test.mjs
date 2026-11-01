@@ -10,6 +10,10 @@ test('high priority notifications do not show the all clear empty state', () => 
   assert.match(source, /ListEmptyComponent=\{[\s\S]*?normal\.length\s*===\s*0\s*&&\s*highPriority\.length\s*===\s*0[\s\S]*?\}/);
 });
 
+test('notification load failure suppresses the success empty state when the cache is empty', () => {
+  assert.match(source, /normal\.length\s*===\s*0\s*&&\s*highPriority\.length\s*===\s*0\s*&&\s*!loadError/);
+});
+
 test('read high priority notifications stay in the normal list', () => {
   const filterExpression = source.match(/const normal = safeNotifications\.filter\(([^;]+)\);/)?.[1];
   assert.ok(filterExpression, 'normal notification filter is present');

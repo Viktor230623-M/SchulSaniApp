@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   retryBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  filterRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  filterRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
   scopeFilterBtn: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 10, borderWidth: 1 },
   scopeFilterText: { fontSize: 13, fontFamily: "Inter_500Medium" },
   card: {
