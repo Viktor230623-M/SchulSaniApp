@@ -22,6 +22,7 @@ export interface ThemeColors {
   inputBackground: string;
   inputBorder: string;
   danger: string;
+  dangerText: string;
   warning: string;
   success: string;
   overlay: string;
@@ -45,11 +46,12 @@ const lightTheme: ThemeColors = {
   tintDark: "#16A34A",
   tabBar: "#FFFFFF",
   tabBarBorder: "#E5E7EB",
-  tabBarActive: "#22C55E",
+  tabBarActive: "#166534",
   tabBarInactive: "#6B7280",
   inputBackground: "#F9FAFB",
   inputBorder: "#E5E7EB",
   danger: "#EF4444",
+  dangerText: "#B91C1C",
   warning: "#F97316",
   success: "#22C55E",
   overlay: "rgba(0,0,0,0.5)",
@@ -77,6 +79,7 @@ const darkTheme: ThemeColors = {
   inputBackground: "#242424",
   inputBorder: "#2E2E2E",
   danger: "#EF4444",
+  dangerText: "#F87171",
   warning: "#F97316",
   success: "#22C55E",
   overlay: "rgba(0,0,0,0.7)",

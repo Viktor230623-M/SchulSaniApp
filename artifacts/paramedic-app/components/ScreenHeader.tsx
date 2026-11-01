@@ -40,9 +40,11 @@ export function ScreenHeader({ title, subtitle, actions, onBack, theme, lang }: 
         />
       )}
       <View style={styles.titleBlock}>
-        <Text style={[styles.title, { color: theme.text }]} numberOfLines={1} ellipsizeMode="tail">
-          {title}
-        </Text>
+        <View accessible accessibilityRole="header" accessibilityLabel={title}>
+          <Text accessible={false} style={[styles.title, { color: theme.text }]} numberOfLines={1} ellipsizeMode="tail">
+            {title}
+          </Text>
+        </View>
         {subtitle}
       </View>
       <View style={styles.actions}>

@@ -18,6 +18,9 @@ import { LEISTE_PLATZ } from "@/components/GlasTabLeiste";
  */
 const WEB_BROWSER_FALLBACK = 67;
 
+/** Native tab content starts below the floating tab row at every window size. */
+const IOS_TAB_CONTENT_START = 96;
+
 /** Seitlicher Grundabstand aller Listen und Kopfzeilen. */
 export const SEITENRAND = 16;
 
@@ -45,8 +48,11 @@ export function useListPadding(): {
   paddingRight: number;
 } {
   const { top, left, right, bottom } = useScreenInsets();
+  const topPadding = Platform.OS === "ios"
+    ? Math.max(top + 20, IOS_TAB_CONTENT_START)
+    : top + 20;
   return {
-    paddingTop: top + 20,
+    paddingTop: topPadding,
     paddingBottom: bottom + LEISTE_PLATZ,
     paddingLeft: SEITENRAND + left,
     paddingRight: SEITENRAND + right,

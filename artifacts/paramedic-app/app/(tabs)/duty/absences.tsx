@@ -5,13 +5,16 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Animated, { ReduceMotion, useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
@@ -64,6 +67,10 @@ export default function LOAScreen() {
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const showDatesSideBySide = windowWidth >= 700;
+  const compactAbsenceModal = windowWidth >= 700;
+  const spreadFormContent = windowHeight >= 800 && !compactAbsenceModal;
   const dunkel = istDunklesThema(theme.background);
   const user = useAppStore((s) => s.user);
   const { loaRequests, setLOARequests, addLOA, updateLOA } = useAppStore();
@@ -154,6 +161,9 @@ export default function LOAScreen() {
     }
   }
 
+  const reasonMissing = !reason.trim();
+  const createDisabled = submitting || reasonMissing;
+
   async function handleApprove(id: string) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const updated = await ApiService.approveLOA(id);
@@ -186,6 +196,7 @@ export default function LOAScreen() {
     ? ownRequests
     : othersRequests;
   const showModerationActions = canModerate && tab === "all";
+  const showHeaderCreateAction = canCreate && (loading || visible.length > 0);
 
   const contentPadding = useTabListPadding();
 
@@ -194,17 +205,12 @@ export default function LOAScreen() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <View style={styles.headerBtns}>
-              {canCreate && (
-                <HeaderIconButton onPress={() => setShowCreate(true)} accessibilityLabel={t("loa.modalTitle", lang)} icon="add" tone="accent" />
-              )}
-              <HeaderIconButton
-                testID="header-settings"
-                onPress={() => router.push("/settings")}
-                accessibilityLabel={t("tabs.settings", lang)}
-                icon="settings-outline"
-              />
-            </View>
+            <HeaderIconButton
+              testID="header-settings"
+              onPress={() => router.push("/settings")}
+              accessibilityLabel={t("tabs.settings", lang)}
+              icon="settings-outline"
+            />
           ),
         }}
       />
@@ -215,10 +221,11 @@ export default function LOAScreen() {
           ...contentPadding,
           gap: 10,
           flexGrow: 1,
+          alignItems: "center",
         }}
         contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={
-          <View style={{ gap: 12, marginBottom: 4 }}>
+          <View style={[styles.contentColumn, { gap: 12, marginBottom: 4 }]}>
             <TabScreenHeader
               title={t("loa.title", lang)}
               onBack={() => router.back()}
@@ -226,16 +233,17 @@ export default function LOAScreen() {
               lang={lang}
               dunkel={dunkel}
               actions={
-                canCreate ? (
-                  <HeaderIconButton
-                    icon="add"
-                    tone="accent"
-                    onPress={() => setShowCreate(true)}
-                    accessibilityLabel={t("loa.modalTitle", lang)}
-                  />
-                ) : null
+                <View style={styles.headerActions}>
+                  {showHeaderCreateAction && <HeaderIconButton icon="add" tone="accent" onPress={() => setShowCreate(true)} accessibilityLabel={t("loa.modalTitle", lang)} />}
+                  <HeaderIconButton testID="header-settings" onPress={() => router.push("/settings")} accessibilityLabel={t("tabs.settings", lang)} icon="settings-outline" />
+                </View>
               }
             />
+            {Platform.OS !== "web" && showHeaderCreateAction && (
+              <View style={styles.contentActions}>
+                <HeaderIconButton onPress={() => setShowCreate(true)} accessibilityLabel={t("loa.modalTitle", lang)} icon="add" tone="accent" />
+              </View>
+            )}
             {canModerate && (
               <View
                 style={[styles.segmentRow, { backgroundColor: theme.backgroundTertiary }]}
@@ -275,9 +283,44 @@ export default function LOAScreen() {
         }
         ListEmptyComponent={
           !loading ? (
-            <View style={styles.empty}>
-              <Ionicons name="calendar-outline" size={52} color={theme.textTertiary} />
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("loa.noRequests", lang)}</Text>
+            <View
+              accessible={false}
+              style={[
+                styles.empty,
+                appleCardStyle(theme),
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.cardBorder,
+                  marginTop: 0,
+                },
+              ]}
+            >
+              <View
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={[styles.emptyIconWrap, { backgroundColor: theme.tintLight }]}
+              >
+                <Ionicons name="calendar-outline" size={30} color={theme.action} />
+              </View>
+              <View accessible={true} accessibilityRole="header" accessibilityLabel={t("loa.noRequests", lang)}>
+                <Text accessible={false} style={[styles.emptyTitle, { color: theme.text }]}>{t("loa.noRequests", lang)}</Text>
+              </View>
+              <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("loa.noRequestsDesc", lang)}</Text>
+              {canCreate && (
+                <Pressable
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setShowCreate(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("loa.newRequest", lang)}
+                  style={({ pressed }) => [styles.emptyAction, { backgroundColor: theme.actionFill, opacity: pressed ? 0.84 : 1 }]}
+                >
+                  <Ionicons name="add" size={18} color={theme.onAction} accessible={false} />
+                  <Text style={[styles.emptyActionText, { color: theme.onAction }]}>{t("loa.newRequest", lang)}</Text>
+                </Pressable>
+              )}
             </View>
           ) : (
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
@@ -285,7 +328,7 @@ export default function LOAScreen() {
         }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
         renderItem={({ item }) => (
-          <View style={[styles.card, appleCardStyle(theme)]}>
+          <View style={[styles.card, styles.contentCard, appleCardStyle(theme)]}>
             <View style={styles.cardRow}>
               <Text style={[styles.name, { color: theme.text }]}>{item.userName}</Text>
               <StatusBadge status={item.status} lang={lang} />
@@ -305,13 +348,13 @@ export default function LOAScreen() {
                   onPress={() => { setRejectId(item.id); }}
                   style={[styles.btn, { borderColor: theme.danger }]}
                 >
-                  <Text style={[styles.btnText, { color: theme.danger }]}>{t("loa.reject", lang)}</Text>
+                  <Text style={[styles.btnText, { color: theme.dangerText }]}>{t("loa.reject", lang)}</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => handleApprove(item.id)}
                   style={[styles.btn, { backgroundColor: theme.tint, borderColor: theme.tint }]}
                 >
-                  <Text style={[styles.btnText, { color: "#fff" }]}>{t("loa.approve", lang)}</Text>
+                  <Text style={[styles.btnText, { color: theme.onAction }]}>{t("loa.approve", lang)}</Text>
                 </Pressable>
               </View>
             )}
@@ -329,72 +372,140 @@ export default function LOAScreen() {
       />
 
       {/* Create Modal */}
-      <Modal visible={showCreate} animationType="slide" presentationStyle="formSheet">
-        <View style={[styles.modal, { backgroundColor: theme.background }]}>
+      <Modal
+        visible={showCreate}
+        animationType={compactAbsenceModal ? "fade" : "slide"}
+        presentationStyle={compactAbsenceModal ? "fullScreen" : "formSheet"}
+        onRequestClose={() => setShowCreate(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={compactAbsenceModal
+            ? [styles.modalBackdrop, { backgroundColor: theme.background }]
+            : [styles.modal, { backgroundColor: theme.background }]}
+        >
+        <View style={[
+          compactAbsenceModal ? styles.compactModal : styles.formSheet,
+          { backgroundColor: theme.background, borderColor: theme.cardBorder },
+        ]}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.modalTitle", lang)}</Text>
-            <Pressable onPress={() => setShowCreate(false)}>
-              <Ionicons name="close" size={24} color={theme.text} />
+            <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{t("loa.modalTitle", lang)}</Text>
+            <Pressable
+              onPress={() => setShowCreate(false)}
+              accessibilityRole="button"
+              accessibilityLabel={t("common.close", lang)}
+              style={styles.modalCloseButton}
+              hitSlop={6}
+            >
+              <Ionicons name="close" size={24} color={theme.text} accessible={false} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-            <DatePickerField
-              value={fromDate}
-              onChange={setFromDate}
-              label={t("loa.from", lang)}
-            />
-            <DatePickerField
-              value={toDate}
-              onChange={setToDate}
-              label={t("loa.to", lang)}
-            />
-            <TextInput
-              value={reason}
-              onChangeText={setReason}
-              placeholder={t("loa.reasonPlaceholder", lang)}
-              placeholderTextColor={theme.textTertiary}
-              multiline
-              numberOfLines={4}
-              style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 100, textAlignVertical: "top" }]}
-            />
+          <ScrollView
+            style={compactAbsenceModal ? styles.compactFormScroll : styles.formScroll}
+            contentContainerStyle={[
+              compactAbsenceModal ? styles.compactFormContent : styles.formContent,
+              spreadFormContent && styles.formContentSpread,
+            ]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.formFields}>
+              <View style={[styles.dateFields, showDatesSideBySide && styles.dateFieldsRow]}>
+                <View style={showDatesSideBySide && styles.dateFieldColumn}>
+                  <DatePickerField
+                    value={fromDate}
+                    onChange={setFromDate}
+                    label={t("loa.from", lang)}
+                  />
+                </View>
+                <View style={showDatesSideBySide && styles.dateFieldColumn}>
+                  <DatePickerField
+                    value={toDate}
+                    onChange={setToDate}
+                    label={t("loa.to", lang)}
+                  />
+                </View>
+              </View>
+              <View style={styles.reasonField}>
+                <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{t("loa.reason", lang)}</Text>
+                <TextInput
+                  value={reason}
+                  onChangeText={setReason}
+                  placeholder={t("loa.reasonPlaceholder", lang)}
+                  placeholderTextColor={theme.textSecondary}
+                  accessibilityLabel={t("loa.reason", lang)}
+                  accessibilityHint={t("loa.reasonPlaceholder", lang)}
+                  multiline
+                  numberOfLines={4}
+                  style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 82, textAlignVertical: "top" }]}
+                />
+                {reasonMissing && (
+                  <Text style={[styles.fieldHint, { color: theme.textSecondary }]}>
+                    {t("loa.reasonRequiredHint", lang)}
+                  </Text>
+                )}
+              </View>
+            </View>
             <Pressable
               onPress={handleCreate}
-              disabled={submitting}
-              style={[styles.submitBtn, { backgroundColor: theme.tint }]}
+              disabled={createDisabled}
+              accessibilityRole="button"
+              accessibilityLabel={t("loa.submit", lang)}
+              accessibilityHint={reasonMissing ? t("loa.reasonRequiredHint", lang) : undefined}
+              accessibilityState={{ disabled: createDisabled, busy: submitting }}
+              style={[styles.submitBtn, { backgroundColor: reasonMissing ? theme.backgroundTertiary : theme.actionFill, opacity: submitting ? 0.7 : 1 }]}
             >
-              {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>{t("loa.submit", lang)}</Text>}
+              {submitting ? <ActivityIndicator color={theme.onAction} /> : <Text style={[styles.submitBtnText, { color: reasonMissing ? theme.textSecondary : theme.onAction }]}>{t("loa.submit", lang)}</Text>}
             </Pressable>
           </ScrollView>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Reject Modal */}
-      <Modal visible={!!rejectId} animationType="slide" presentationStyle="formSheet">
-        <View style={[styles.modal, { backgroundColor: theme.background }]}>
+      <Modal visible={!!rejectId} animationType="slide" presentationStyle="formSheet" onRequestClose={() => setRejectId(null)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={[styles.modal, { backgroundColor: theme.background }]}
+        >
+        <View style={styles.modal}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{t("loa.rejectTitle", lang)}</Text>
-            <Pressable onPress={() => setRejectId(null)}>
-              <Ionicons name="close" size={24} color={theme.text} />
+            <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{t("loa.rejectTitle", lang)}</Text>
+            <Pressable onPress={() => setRejectId(null)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} style={styles.modalCloseButton} hitSlop={6}>
+              <Ionicons name="close" size={24} color={theme.text} accessible={false} />
             </Pressable>
           </View>
-          <View style={{ padding: 20, gap: 14 }}>
-            <TextInput
-              value={rejectReason}
-              onChangeText={setRejectReason}
-              placeholder={t("loa.rejectPlaceholder", lang)}
-              placeholderTextColor={theme.textTertiary}
-              multiline
-              numberOfLines={4}
-              style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 100, textAlignVertical: "top" }]}
-            />
+          <ScrollView
+            style={styles.formScroll}
+            contentContainerStyle={styles.formContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.reasonField}>
+              <Text style={[styles.fieldLabel, { color: theme.text }]}>{t("loa.rejectReason", lang)}</Text>
+              <TextInput
+                value={rejectReason}
+                onChangeText={setRejectReason}
+                placeholder={t("loa.rejectPlaceholder", lang)}
+                placeholderTextColor={theme.textTertiary}
+                accessibilityLabel={t("loa.rejectReason", lang)}
+                accessibilityHint={t("loa.rejectPlaceholder", lang)}
+                multiline
+                numberOfLines={4}
+                style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 100, textAlignVertical: "top" }]}
+              />
+            </View>
             <Pressable
               onPress={() => rejectId && handleReject(rejectId)}
-              style={[styles.submitBtn, { backgroundColor: "#EF4444" }]}
+              accessibilityRole="button"
+              accessibilityLabel={t("loa.reject", lang)}
+              style={[styles.submitBtn, { backgroundColor: theme.danger }]}
             >
-              <Text style={styles.submitBtnText}>{t("loa.reject", lang)}</Text>
+              <Text style={[styles.submitBtnText, { color: "#111827" }]}>{t("loa.reject", lang)}</Text>
             </Pressable>
-          </View>
+          </ScrollView>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
     </View>
@@ -403,8 +514,11 @@ export default function LOAScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  contentColumn: { width: "100%", maxWidth: 760, alignSelf: "center" },
+  contentCard: { width: "100%", maxWidth: 760 },
+  contentActions: { flexDirection: "row", justifyContent: "flex-end", flexWrap: "wrap", gap: 8 },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  headerBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
   card: { padding: 14, gap: 8 },
   cardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   name: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
@@ -415,16 +529,36 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   badgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   actions: { flexDirection: "row", gap: 8, marginTop: 8 },
-  btn: { flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, alignItems: "center" },
+  btn: { flex: 1, minHeight: 44, paddingVertical: 12, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   btnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   segmentRow: { flexDirection: "row", borderRadius: 12, padding: 3 },
   segmentPill: { position: "absolute", top: 3, bottom: 3, left: 3, borderRadius: 10 },
   segmentBtn: { flex: 1, minHeight: 44, paddingVertical: 9, borderRadius: 10, alignItems: "center", zIndex: 1 },
   segmentText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80, gap: 12 },
-  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
+  empty: { width: "100%", maxWidth: 760, alignSelf: "center", alignItems: "center", paddingHorizontal: 24, paddingVertical: 24, gap: 10, borderRadius: 22, borderWidth: 1 },
+  emptyIconWrap: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", marginBottom: 2 },
+  emptyTitle: { fontSize: 20, fontFamily: "Inter_600SemiBold", textAlign: "center" },
+  emptyDesc: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
+  emptyAction: { alignSelf: "stretch", minHeight: 50, borderRadius: 12, paddingHorizontal: 18, marginTop: 6, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  emptyActionText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  fieldLabel: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginBottom: -8 },
+  fieldHint: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18, marginTop: -8 },
   modal: { flex: 1 },
+  modalBackdrop: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20 },
+  compactModal: { width: "100%", maxWidth: 680, maxHeight: "90%", borderRadius: 20, borderWidth: 1, overflow: "hidden" },
+  formSheet: { flex: 1 },
+  compactFormScroll: { flexShrink: 1, maxHeight: 520 },
+  compactFormContent: { padding: 20, gap: 14 },
+  formScroll: { flex: 1 },
+  formContent: { flexGrow: 1, padding: 20, gap: 14 },
+  formContentSpread: { justifyContent: "space-between" },
+  formFields: { gap: 14 },
+  dateFields: { gap: 14 },
+  dateFieldsRow: { flexDirection: "row" },
+  dateFieldColumn: { flex: 1, minWidth: 0 },
+  reasonField: { gap: 10 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderBottomWidth: 1 },
+  modalCloseButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
   input: { padding: 14, borderRadius: 12, borderWidth: 1, fontSize: 16, fontFamily: "Inter_400Regular" },
   submitBtn: { paddingVertical: 15, borderRadius: 12, alignItems: "center" },

@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -44,6 +45,7 @@ export default function PrivacyRequestScreen() {
   const user = useAppStore((state) => state.user);
   const theme = getTheme(useAppStore((state) => state.theme));
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const topPad = useTopPad();
   const [requestType, setRequestType] = useState<PrivacyRequestType>("access");
   const [subjectName, setSubjectName] = useState("");
@@ -54,6 +56,11 @@ export default function PrivacyRequestScreen() {
   const [loadError, setLoadError] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const canManageRequests = user?.permissions?.includes("privacy.manage") === true;
+  const requestTypeColumns = windowWidth >= 600 ? 2 : 1;
+  const requestTypeRows = Array.from(
+    { length: Math.ceil(requestTypes.length / requestTypeColumns) },
+    (_, rowIndex) => requestTypes.slice(rowIndex * requestTypeColumns, (rowIndex + 1) * requestTypeColumns),
+  );
 
   async function loadRequests() {
     setLoading(true);
@@ -116,9 +123,10 @@ export default function PrivacyRequestScreen() {
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.background }]}
-      contentContainerStyle={{ paddingTop: topPad + 16, paddingBottom: insets.bottom + 40, paddingHorizontal: 16, gap: 16 }}
+      contentContainerStyle={{ paddingTop: topPad + 16, paddingBottom: insets.bottom + 40, paddingHorizontal: 16, alignItems: "center" }}
       keyboardShouldPersistTaps="handled"
     >
+      <View style={styles.content}>
       <View style={styles.header}>
         <Pressable
           onPress={() => router.back()}
@@ -136,28 +144,44 @@ export default function PrivacyRequestScreen() {
         <Text style={[styles.intro, { color: theme.textSecondary }]}>{t("privacyRequests.intro", lang)}</Text>
         <Text style={[styles.label, { color: theme.text }]}>{t("privacyRequests.typeLabel", lang)}</Text>
         <View style={styles.typeList}>
-          {requestTypes.map((type) => {
-            const selected = type === requestType;
-            return (
-              <Pressable
-                key={type}
-                onPress={() => setRequestType(type)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                accessibilityLabel={typeLabel(type, lang)}
-                style={({ pressed }) => [
-                  styles.typeButton,
-                  {
-                    backgroundColor: selected ? theme.tint : theme.backgroundTertiary,
-                    borderColor: selected ? theme.tint : theme.cardBorder,
-                    opacity: pressed ? 0.7 : 1,
-                  },
-                ]}
-              >
-                <Text style={[styles.typeText, { color: selected ? "#fff" : theme.text }]}>{typeLabel(type, lang)}</Text>
-              </Pressable>
-            );
-          })}
+          {requestTypeRows.map((row, rowIndex) => (
+            <View key={`request-type-row-${rowIndex}`} style={styles.typeRow}>
+              {row.map((type) => {
+                const selected = type === requestType;
+                return (
+                  <Pressable
+                    key={type}
+                    onPress={() => setRequestType(type)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={typeLabel(type, lang)}
+                    style={({ pressed }) => [
+                      styles.typeButton,
+                      {
+                        backgroundColor: selected ? theme.actionFill : theme.backgroundTertiary,
+                        borderColor: selected ? theme.action : theme.cardBorder,
+                        opacity: pressed ? 0.7 : 1,
+                      },
+                    ]}
+                  >
+                    <View
+                      accessible={false}
+                      style={[
+                        styles.typeMark,
+                        {
+                          borderColor: selected ? theme.onAction : theme.textSecondary,
+                          backgroundColor: selected ? theme.onAction : "transparent",
+                        },
+                      ]}
+                    >
+                      {selected && <Text style={[styles.typeMarkText, { color: theme.actionFill }]}>✓</Text>}
+                    </View>
+                    <Text style={[styles.typeText, { color: selected ? theme.onAction : theme.text }]}>{typeLabel(type, lang)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
         </View>
 
         <Text style={[styles.label, { color: theme.text }]}>{t("privacyRequests.subjectName", lang)}</Text>
@@ -247,12 +271,14 @@ export default function PrivacyRequestScreen() {
           ))
         )}
       </View>
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  content: { width: "100%", maxWidth: 760, gap: 16 },
   header: { flexDirection: "row", alignItems: "center", gap: 10 },
   backButton: { width: 44, height: 44, justifyContent: "center" },
   backText: { fontSize: 38, lineHeight: 38 },
@@ -260,9 +286,12 @@ const styles = StyleSheet.create({
   card: { padding: 16, gap: 12 },
   intro: { fontSize: 15, lineHeight: 22 },
   label: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  typeList: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  typeButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: 12, borderWidth: 1 },
-  typeText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  typeList: { gap: 8 },
+  typeRow: { flexDirection: "row", gap: 8 },
+  typeButton: { minHeight: 48, flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1 },
+  typeMark: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  typeMarkText: { fontSize: 12, lineHeight: 15, fontFamily: "Inter_700Bold" },
+  typeText: { flex: 1, minWidth: 0, fontSize: 14, fontFamily: "Inter_500Medium" },
   input: { minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
   submit: { minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12 },
   submitText: { color: "#fff", fontSize: 15, fontFamily: "Inter_600SemiBold" },

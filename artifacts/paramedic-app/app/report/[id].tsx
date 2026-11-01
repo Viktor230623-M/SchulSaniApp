@@ -7,12 +7,14 @@ import * as Crypto from "expo-crypto";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -59,6 +61,8 @@ function isLocalDraftV2(p: unknown): p is LocalDraftV2 {
 export default function ReportScreen() {
   const insets = useSafeAreaInsets();
   const topPad = useTopPad();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const usePersistentActions = windowWidth >= 600;
   const { id, missionId: paramMissionId, location: paramLocation, alarmAt } = useLocalSearchParams<{
     id: string;
     missionId?: string;
@@ -86,6 +90,7 @@ export default function ReportScreen() {
   const [firstAid, setFirstAid] = useState<boolean | undefined>(undefined);
   const [vitalKeys, setVitalKeys] = useState<readonly VitalKey[]>(DEFAULT_REPORT_VITALS);
   const [loading, setLoading] = useState(!isNew);
+  const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState<null | "save" | "complete" | "archive" | "discard">(null);
   const [clientDraftId, setClientDraftId] = useState(() => (isNew ? Crypto.randomUUID() : ""));
   const [localDraftStatus, setLocalDraftStatus] = useState<"restored" | "error" | null>(null);
@@ -94,6 +99,8 @@ export default function ReportScreen() {
   const [addendumSection, setAddendumSection] = useState<SectionKey | undefined>(undefined);
   const [addendumText, setAddendumText] = useState("");
   const [discardReason, setDiscardReason] = useState("");
+  const [checklistExpanded, setChecklistExpanded] = useState(false);
+  const [warningsExpanded, setWarningsExpanded] = useState(false);
   const [focusSection, setFocusSection] = useState<SectionKey | null>(null);
   const hydrated = useRef(false);
   const scrollRef = useRef<ScrollView>(null);
@@ -142,6 +149,9 @@ export default function ReportScreen() {
   }
 
   async function loadReport() {
+    hydrated.current = false;
+    setLoadError(false);
+    setLoading(true);
     try {
       const r = await ApiService.getIncidentReport(id);
       setReport(r);
@@ -151,12 +161,22 @@ export default function ReportScreen() {
       } else {
         await restoreLocalDraft(id);
       }
-    } catch (e) {
-      notify(t("common.error", lang), e instanceof Error ? e.message : String(e));
+      hydrated.current = true;
+    } catch {
+      // Decryption and transport errors can contain implementation details.
+      // Keep the report closed until a complete load succeeds.
+      setLoadError(true);
     } finally {
       setLoading(false);
-      hydrated.current = true;
     }
+  }
+
+  function retryLoadReport() {
+    hydrated.current = false;
+    setReport(null);
+    setLoadError(false);
+    setLoading(true);
+    void loadReport();
   }
 
   useEffect(() => {
@@ -352,16 +372,70 @@ export default function ReportScreen() {
     );
   }
 
+  if (loadError && !isNew) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.background, paddingTop: topPad, paddingBottom: insets.bottom, paddingHorizontal: 20, justifyContent: "center" }]}>
+        <View style={[styles.loadErrorCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={[styles.loadErrorIcon, { backgroundColor: `${theme.danger}18` }]}>
+            <Ionicons
+              name="alert-circle-outline"
+              size={32}
+              color={theme.dangerText}
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            />
+          </View>
+          <View
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={t("report.loadReportFailed", lang)}
+          >
+            <Text style={[styles.loadErrorTitle, { color: theme.text }]} accessible={false}>
+              {t("report.loadReportFailed", lang)}
+            </Text>
+          </View>
+          <Text style={[styles.loadErrorDescription, { color: theme.textSecondary }]} accessibilityRole="alert">
+            {t("report.loadReportFailedDesc", lang)}
+          </Text>
+          <Pressable
+            onPress={retryLoadReport}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.retry", lang)}
+            style={[styles.loadErrorPrimaryButton, { backgroundColor: theme.tint }]}
+          >
+            <Ionicons name="refresh" size={18} color={theme.onAction} accessible={false} />
+            <Text style={[styles.loadErrorPrimaryText, { color: theme.onAction }]}>{t("common.retry", lang)}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.back", lang)}
+            style={styles.loadErrorBackButton}
+          >
+            <Text style={[styles.loadErrorBackText, { color: theme.tint }]}>{t("common.back", lang)}</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
   const title = report?.missionTitle ?? linkedMissionTitle ?? content.title ?? (missionId ? undefined : t("report.walkinTitle", lang));
   const progress = tr("progress").replace("{done}", String(check.requiredDone)).replace("{total}", String(check.requiredTotal));
+  const compactIssueGrid = windowWidth >= 820;
+  const compactIntro = windowHeight < 960;
+  const visibleMissingCount = checklistExpanded ? check.errors.length : Math.min(compactIntro ? 2 : compactIssueGrid ? 4 : 3, check.errors.length);
   const statusLabel = isLocked ? (report?.archivedAt ? tr("archived") : tr("completed")) : t("report.draft", lang);
   const canDiscard = !isLocked && !!report && (isProtected ? isLeadership : isAuthor && canWrite);
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ paddingTop: topPad + 16, paddingBottom: insets.bottom + 120, paddingHorizontal: 16, gap: 12 }}
+        contentContainerStyle={{ width: "100%", maxWidth: 1040, alignSelf: "center", paddingTop: topPad + (compactIntro ? 8 : 16), paddingBottom: usePersistentActions && canEdit ? 60 + Math.max(insets.bottom, 12) : insets.bottom + 120, paddingHorizontal: 16, gap: compactIntro ? 8 : 12 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -375,33 +449,50 @@ export default function ReportScreen() {
           >
             <Ionicons name="chevron-back" size={28} color={theme.text} />
           </Pressable>
-          <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1} accessibilityRole="header">
-            {title ?? tr("noTitle")}
-          </Text>
+          <View accessibilityRole="header" accessible accessibilityLabel={title ?? tr("noTitle")} style={styles.headerTitle}>
+            <Text style={{ color: theme.text }} numberOfLines={1} accessible={false}>
+              {title ?? tr("noTitle")}
+            </Text>
+          </View>
           <View style={[styles.badge, { backgroundColor: (isLocked ? "#22C55E" : theme.tint) + "22" }]}>
             <Text style={[styles.badgeText, { color: isLocked ? "#16A34A" : theme.tint }]}>{statusLabel}</Text>
           </View>
         </View>
 
-        <View style={[styles.note, { backgroundColor: theme.backgroundTertiary, borderColor: theme.cardBorder }]}>
-          <Ionicons name="medical" size={16} color={theme.tint} />
-          <Text style={[styles.noteText, { color: theme.textSecondary }]}>{t("report.disclaimer", lang)}</Text>
+        <View style={[styles.note, styles.safetyNote, compactIntro && styles.safetyNoteCompact, { backgroundColor: theme.backgroundTertiary, borderColor: theme.warning }]}>
+          <Ionicons
+            name="medical"
+            size={16}
+            color={theme.warning}
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+          <Text style={[styles.noteText, { color: theme.text }]}>{t("report.disclaimer", lang)}</Text>
         </View>
 
-        {localDraftStatus && (
-          <View style={[styles.note, { borderColor: theme.cardBorder, backgroundColor: localDraftStatus === "error" ? theme.danger + "14" : theme.tintLight }]}>
-            <Ionicons name={localDraftStatus === "error" ? "alert-circle-outline" : "cloud-done-outline"} size={16}
-              color={localDraftStatus === "error" ? theme.danger : theme.tint} />
-            <Text style={[styles.noteText, { color: localDraftStatus === "error" ? theme.danger : theme.textSecondary }]}>
-              {t(localDraftStatus === "error" ? "report.draftSaveFailed" : "report.draftRestored", lang)}
-            </Text>
-          </View>
-        )}
-
-        {(isProtected || !!missionId) && !isLocked && (
-          <View style={[styles.note, { borderColor: theme.cardBorder, backgroundColor: theme.card }]}>
-            <Ionicons name="shield-checkmark-outline" size={16} color={theme.tint} />
-            <Text style={[styles.noteText, { color: theme.textSecondary }]}>{tr("protectedHint")}</Text>
+        {(localDraftStatus || ((isProtected || !!missionId) && !isLocked)) && (
+          <View style={[styles.statusStack, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+            {localDraftStatus && (
+              <View style={[styles.statusLine, localDraftStatus === "error" && { backgroundColor: theme.danger + "14" }]}>
+                <Ionicons name={localDraftStatus === "error" ? "alert-circle-outline" : "cloud-done-outline"} size={16}
+                  color={localDraftStatus === "error" ? theme.danger : theme.tint} accessible={false}
+                  accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                <Text
+                  accessibilityRole={localDraftStatus === "error" ? "alert" : undefined}
+                  accessibilityLiveRegion="polite"
+                  style={[styles.noteText, { color: localDraftStatus === "error" ? theme.danger : theme.textSecondary }]}
+                >
+                  {t(localDraftStatus === "error" ? "report.draftSaveFailed" : "report.draftRestored", lang)}
+                </Text>
+              </View>
+            )}
+            {(isProtected || !!missionId) && !isLocked && (
+              <View style={styles.statusLine}>
+                <Ionicons name="shield-checkmark-outline" size={16} color={theme.tint} accessible={false} />
+                <Text style={[styles.noteText, { color: theme.textSecondary }]}>{tr("protectedHint")}</Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -414,6 +505,7 @@ export default function ReportScreen() {
                   key={String(v)}
                   onPress={() => setFirstAid(v)}
                   accessibilityRole="radio"
+                  accessibilityLabel={`${tr("firstAidQuestion")}: ${tr(v ? "firstAidYes" : "firstAidNo")}`}
                   accessibilityState={{ selected: firstAid === v }}
                   style={[styles.option, { borderColor: firstAid === v ? theme.tint : theme.cardBorder, backgroundColor: firstAid === v ? theme.tint + "18" : theme.background }]}
                 >
@@ -426,7 +518,7 @@ export default function ReportScreen() {
         )}
 
         {canEdit && (
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+            <View style={[styles.card, styles.progressCard, compactIntro && styles.progressCardCompact, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
             <Text style={[styles.cardTitle, { color: theme.text }]} accessibilityRole="progressbar"
               accessibilityValue={{ min: 0, max: check.requiredTotal, now: check.requiredDone }}>
               {progress}
@@ -436,25 +528,70 @@ export default function ReportScreen() {
             </View>
             {check.errors.length > 0 && (
               <View style={{ gap: 2 }}>
-                <Text style={[styles.listTitle, { color: theme.textSecondary }]}>{tr("missingTitle")}</Text>
-                {check.errors.map((e) => (
-                  <Pressable key={e.code} onPress={() => jumpTo(e.section)} accessibilityRole="link" style={styles.issue}>
-                    <Ionicons name="ellipse-outline" size={12} color={theme.danger} />
-                    <Text style={{ color: theme.text, flex: 1 }}>{issueLabel(e)}</Text>
-                    <Ionicons name="chevron-forward" size={14} color={theme.textTertiary} />
+                <Text style={[styles.listTitle, { color: theme.textSecondary }]}>{tr("missingTitle")} · {check.errors.length}</Text>
+                <View style={compactIssueGrid ? styles.issueGrid : styles.issueList}>
+                  {check.errors.slice(0, visibleMissingCount).map((e) => (
+                    <Pressable
+                      key={e.code}
+                      onPress={() => jumpTo(e.section)}
+                      accessibilityRole="button"
+                      accessibilityLabel={issueLabel(e)}
+                      accessibilityHint={lang === "de" ? "Zum fehlenden Feld springen" : "Jump to the missing field"}
+                      style={[styles.issue, compactIssueGrid && styles.issueGridItem, compactIssueGrid && { backgroundColor: theme.background, borderColor: theme.cardBorder }]}
+                    >
+                      <Ionicons name="ellipse-outline" size={16} color={theme.danger} accessible={false} />
+                      <Text style={{ color: theme.text, flex: 1 }}>{issueLabel(e)}</Text>
+                      <Ionicons name="chevron-forward" size={16} color={theme.textTertiary} accessible={false} />
+                    </Pressable>
+                  ))}
+                </View>
+                {check.errors.length > (checklistExpanded ? 1 : visibleMissingCount) && (
+                  <Pressable
+                    onPress={() => setChecklistExpanded((expanded) => !expanded)}
+                    accessibilityRole="button"
+                    accessibilityLabel={checklistExpanded
+                      ? (lang === "de" ? "Weniger anzeigen" : "Show fewer")
+                      : tr("showMoreMissingAccessibility")
+                        .replace("{count}", String(check.errors.length - visibleMissingCount))
+                        .replace("{total}", String(check.errors.length))}
+                    accessibilityState={{ expanded: checklistExpanded }}
+                    style={styles.expandIssues}
+                  >
+                    <Text style={[styles.expandIssuesText, { color: theme.tint }]}>
+                      {checklistExpanded ? (lang === "de" ? "Weniger anzeigen" : "Show fewer") : (lang === "de" ? `Alle anzeigen (${check.errors.length - visibleMissingCount})` : `Show all (${check.errors.length - visibleMissingCount})`)}
+                    </Text>
+                    <Ionicons name={checklistExpanded ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} accessible={false} />
                   </Pressable>
-                ))}
+                )}
               </View>
             )}
             {check.warnings.length > 0 && (
               <View style={{ gap: 2 }}>
                 <Text style={[styles.listTitle, { color: theme.textSecondary }]}>{tr("warningsTitle")}</Text>
-                {check.warnings.map((w) => (
-                  <Pressable key={w.code} onPress={() => jumpTo(w.section)} accessibilityRole="link" style={styles.issue}>
-                    <Ionicons name="alert-circle-outline" size={14} color="#D97706" />
+                {(warningsExpanded ? check.warnings : check.warnings.slice(0, 1)).map((w) => (
+                  <Pressable key={w.code} onPress={() => jumpTo(w.section)} accessibilityRole="button"
+                    accessibilityLabel={issueLabel(w)} accessibilityHint={lang === "de" ? "Zum Abschnitt springen" : "Jump to the section"}
+                    style={styles.issue}>
+                    <Ionicons name="alert-circle-outline" size={16} color={theme.warning} accessible={false} />
                     <Text style={{ color: theme.text, flex: 1 }}>{issueLabel(w)}</Text>
                   </Pressable>
                 ))}
+                {check.warnings.length > 1 && (
+                  <Pressable
+                    onPress={() => setWarningsExpanded((expanded) => !expanded)}
+                    accessibilityRole="button"
+                    accessibilityLabel={lang === "de"
+                      ? `${warningsExpanded ? "Weniger" : "Alle Hinweise anzeigen"}, ${check.warnings.length}`
+                      : `${warningsExpanded ? "Show fewer" : "Show all warnings"}, ${check.warnings.length}`}
+                    accessibilityState={{ expanded: warningsExpanded }}
+                    style={styles.expandIssues}
+                  >
+                    <Text style={[styles.expandIssuesText, { color: theme.tint }]}>
+                      {warningsExpanded ? tr("less") : `${tr("more")} (${check.warnings.length - 1})`}
+                    </Text>
+                    <Ionicons name={warningsExpanded ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} accessible={false} />
+                  </Pressable>
+                )}
               </View>
             )}
           </View>
@@ -468,19 +605,20 @@ export default function ReportScreen() {
 
         {isLocked && report && (
           <View style={styles.actionRow}>
-            <Pressable onPress={handleSharePdf} accessibilityRole="button" style={[styles.actionBtn, { backgroundColor: theme.tint }]}>
-              <Ionicons name="share-outline" size={16} color="#fff" />
+            <Pressable onPress={handleSharePdf} accessibilityRole="button" accessibilityLabel={t("report.sharePdf", lang)} style={[styles.actionBtn, { backgroundColor: theme.tint }]}>
+              <Ionicons name="share-outline" size={16} color="#fff" accessible={false} />
               <Text style={styles.actionBtnText}>{t("report.sharePdf", lang)}</Text>
             </Pressable>
-            <Pressable onPress={() => setAddendumOpen((o) => !o)} accessibilityRole="button"
+            <Pressable onPress={() => setAddendumOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={tr("addAddendum")}
               style={[styles.actionBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1 }]}>
-              <Ionicons name="add-circle-outline" size={16} color={theme.tint} />
+              <Ionicons name="add-circle-outline" size={16} color={theme.tint} accessible={false} />
               <Text style={[styles.actionBtnText, { color: theme.tint }]}>{tr("addAddendum")}</Text>
             </Pressable>
             {isLeadership && (
               <Pressable onPress={() => handleArchive(!report.archivedAt)} disabled={busy !== null} accessibilityRole="button"
+                accessibilityLabel={tr(report.archivedAt ? "unarchive" : "archive")}
                 style={[styles.actionBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1 }]}>
-                <Ionicons name={report.archivedAt ? "archive" : "archive-outline"} size={16} color={theme.textSecondary} />
+                <Ionicons name={report.archivedAt ? "archive" : "archive-outline"} size={16} color={theme.textSecondary} accessible={false} />
                 <Text style={[styles.actionBtnText, { color: theme.textSecondary }]}>{tr(report.archivedAt ? "unarchive" : "archive")}</Text>
               </Pressable>
             )}
@@ -546,7 +684,10 @@ export default function ReportScreen() {
           </View>
         )}
 
-        <View onLayout={(e) => { formY.current = e.nativeEvent.layout.y; }}>
+        <View
+          onLayout={(e) => { formY.current = e.nativeEvent.layout.y; }}
+          style={!canEdit ? { width: "100%", maxWidth: 960, alignSelf: "center" } : undefined}
+        >
           <ReportForm
             content={content}
             onChange={setContent}
@@ -555,7 +696,7 @@ export default function ReportScreen() {
             vitalKeys={vitalKeys}
             me={me}
             team={team}
-            withTitle={!missionId}
+            withTitle={!missionId && canEdit}
             focusSection={focusSection}
             onSectionLayout={(s, y) => { sectionY.current[s] = y; }}
           />
@@ -563,7 +704,7 @@ export default function ReportScreen() {
 
         {canEdit && (
           <View style={{ gap: 10 }}>
-            <View style={styles.actionRow}>
+            {!usePersistentActions && <View style={styles.actionRow}>
               <Pressable onPress={handleSave} disabled={busy !== null} accessibilityRole="button"
                 style={[styles.secondaryBtn, { borderColor: theme.tint }]}>
                 {busy === "save" ? <ActivityIndicator color={theme.tint} /> : <Text style={[styles.secondaryBtnText, { color: theme.tint }]}>{t("report.saveDraft", lang)}</Text>}
@@ -572,7 +713,7 @@ export default function ReportScreen() {
                 style={[styles.primaryBtn, { flex: 1, backgroundColor: theme.tint, opacity: check.errors.length > 0 ? 0.6 : 1 }]}>
                 {busy === "complete" ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>{tr("complete")}</Text>}
               </Pressable>
-            </View>
+            </View>}
             {(isNew || canDiscard) && (
               <View style={{ gap: 6 }}>
                 {isProtected && (
@@ -585,8 +726,8 @@ export default function ReportScreen() {
                     style={[styles.input, { backgroundColor: theme.card, color: theme.text, borderColor: theme.cardBorder }]}
                   />
                 )}
-                <Pressable onPress={handleDiscard} disabled={busy !== null} accessibilityRole="button" style={styles.discardBtn}>
-                  <Ionicons name="trash-outline" size={16} color={theme.danger} />
+                <Pressable onPress={handleDiscard} disabled={busy !== null} accessibilityRole="button" accessibilityLabel={tr("discard")} style={styles.discardBtn}>
+                  <Ionicons name="trash-outline" size={16} color={theme.danger} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                   <Text style={{ color: theme.danger, fontFamily: "Inter_500Medium" }}>{tr("discard")}</Text>
                 </Pressable>
               </View>
@@ -597,29 +738,64 @@ export default function ReportScreen() {
           </View>
         )}
       </ScrollView>
-    </View>
+      {usePersistentActions && canEdit && (
+        <View style={[styles.stickyActions, { paddingBottom: Math.max(insets.bottom, 12), backgroundColor: theme.card, borderTopColor: theme.cardBorder }]}>
+          <View style={[styles.actionRow, styles.stickyActionRow]}>
+            <Pressable onPress={handleSave} disabled={busy !== null} accessibilityRole="button"
+              style={[styles.secondaryBtn, { borderColor: theme.tint, backgroundColor: theme.card }]}>
+              {busy === "save" ? <ActivityIndicator color={theme.tint} /> : <Text style={[styles.secondaryBtnText, { color: theme.tint }]}>{t("report.saveDraft", lang)}</Text>}
+            </Pressable>
+            <Pressable onPress={handleComplete} disabled={busy !== null} accessibilityRole="button"
+              style={[styles.primaryBtn, { flex: 1, backgroundColor: theme.tint, opacity: check.errors.length > 0 ? 0.6 : 1 }]}>
+              {busy === "complete" ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>{tr("complete")}</Text>}
+            </Pressable>
+          </View>
+        </View>
+      )}
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  loadErrorCard: { width: "100%", maxWidth: 480, alignSelf: "center", alignItems: "center", padding: 24, borderRadius: 20, borderWidth: 1, gap: 14 },
+  loadErrorIcon: { width: 60, height: 60, borderRadius: 30, alignItems: "center", justifyContent: "center" },
+  loadErrorTitle: { fontSize: 22, lineHeight: 28, textAlign: "center", fontFamily: "Inter_700Bold" },
+  loadErrorDescription: { fontSize: 16, lineHeight: 23, textAlign: "center", fontFamily: "Inter_400Regular", maxWidth: 360 },
+  loadErrorPrimaryButton: { width: "100%", minHeight: 50, borderRadius: 12, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, marginTop: 4 },
+  loadErrorPrimaryText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  loadErrorBackButton: { minHeight: 44, minWidth: 100, alignItems: "center", justifyContent: "center" },
+  loadErrorBackText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   backBtn: { minWidth: 44, minHeight: 44, justifyContent: "center", marginLeft: -8 },
   headerTitle: { fontSize: 20, fontFamily: "Inter_700Bold", flex: 1 },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   badgeText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   note: { flexDirection: "row", alignItems: "flex-start", gap: 8, padding: 12, borderRadius: 12, borderWidth: 1 },
+  safetyNote: { paddingVertical: 10, paddingHorizontal: 12 },
+  safetyNoteCompact: { paddingVertical: 8, paddingHorizontal: 10 },
   noteText: { flex: 1, fontSize: 13, lineHeight: 18, fontFamily: "Inter_400Regular" },
+  statusStack: { gap: 6, padding: 10, borderRadius: 12, borderWidth: 1 },
+  statusLine: { flexDirection: "row", alignItems: "flex-start", gap: 8, padding: 2, borderRadius: 8 },
   card: { borderRadius: 16, borderWidth: 1, padding: 16, gap: 10 },
+  progressCard: { padding: 12, gap: 8 },
+  progressCardCompact: { padding: 10, gap: 6 },
   cardTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   bar: { height: 6, borderRadius: 3, overflow: "hidden" },
   barFill: { height: 6, borderRadius: 3 },
   listTitle: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  issue: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36 },
+  issue: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
+  issueList: { gap: 2 },
+  issueGrid: { flexDirection: "row", flexWrap: "wrap", rowGap: 4, columnGap: 8 },
+  issueGridItem: { width: "49%", borderWidth: 1, borderRadius: 10, paddingHorizontal: 8 },
+  expandIssues: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, alignSelf: "flex-start", paddingHorizontal: 8 },
+  expandIssuesText: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
   option: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 12, padding: 12, minHeight: 48 },
   smallChip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6, minHeight: 36, justifyContent: "center" },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, minHeight: 44 },
   actionRow: { flexDirection: "row", gap: 8 },
+  stickyActions: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, paddingHorizontal: 16 },
+  stickyActionRow: { width: "100%", maxWidth: 1008, alignSelf: "center" },
   actionBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, minHeight: 44, borderRadius: 10 },
   actionBtnText: { color: "#fff", fontFamily: "Inter_600SemiBold", fontSize: 14 },
   addendum: { borderTopWidth: 1, paddingTop: 8, gap: 4 },

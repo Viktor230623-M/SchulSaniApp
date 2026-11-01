@@ -102,6 +102,20 @@ function animation(harness) {
 
 function react(harness) { return { ...harness.hooks, default: { ...harness.hooks, createElement: element } }; }
 
+function findElement(root, predicate) {
+  if (!root) return undefined;
+  if (Array.isArray(root)) {
+    for (const child of root) {
+      const match = findElement(child, predicate);
+      if (match) return match;
+    }
+    return undefined;
+  }
+  if (typeof root !== 'object') return undefined;
+  if (predicate(root)) return root;
+  return findElement(root.props?.children, predicate);
+}
+
 test('web tab selection survives rapid changes and live reduced motion updates', () => {
   let reduced = true;
   let active = true;
@@ -309,10 +323,18 @@ test('absence segment follows the latest tab and live motion preference', async 
     '@/utils/localize': { localized() {} },
   });
   const screen = harness.mount(Absences);
-  const segment = screen.props.children[1].props.ListHeaderComponent.props.children[1];
+  const findModerationSegment = tree => findElement(tree, node =>
+    typeof node.props?.onLayout === 'function'
+    && node.props.children?.some(child => child?.props?.accessibilityRole === 'tab'));
+  const list = findElement(screen, node => node.type === 'FlatList');
+  assert.ok(list, 'absence requests render in a virtualized list');
+  const segment = findModerationSegment(list.props.ListHeaderComponent);
+  assert.ok(segment, 'moderation tabs render in the list header');
   segment.props.onLayout({ nativeEvent: { layout: { width: 206 } } });
   const updated = harness.update();
-  const controls = updated.props.children[1].props.ListHeaderComponent.props.children[1];
+  const updatedList = findElement(updated, node => node.type === 'FlatList');
+  const controls = findModerationSegment(updatedList.props.ListHeaderComponent);
+  assert.ok(controls, 'moderation tabs remain mounted after measuring');
   const [pill, mine, all] = controls.props.children;
   assert.equal(animated.writes.length, 0);
   assert.equal(mine.props.children[0].props.style[1].color, themeModule.getTheme('light').onAction);
@@ -320,7 +342,10 @@ test('absence segment follows the latest tab and live motion preference', async 
   harness.update();
   all.props.onPress();
   const selectedScreen = harness.update();
-  const selectedAll = selectedScreen.props.children[1].props.ListHeaderComponent.props.children[1].props.children[2];
+  const selectedList = findElement(selectedScreen, node => node.type === 'FlatList');
+  const selectedAll = findElement(selectedList.props.ListHeaderComponent, node =>
+    node.props?.accessibilityRole === 'tab' && node.props.accessibilityState?.selected === true);
+  assert.ok(selectedAll, 'the all requests tab becomes selected');
   assert.equal(selectedAll.props.children[0].props.style[1].color, themeModule.getTheme('light').onAction);
   assert.equal(animated.writes.at(-1).target, 1);
   assert.equal(animated.writes.at(-1).result.running, true);

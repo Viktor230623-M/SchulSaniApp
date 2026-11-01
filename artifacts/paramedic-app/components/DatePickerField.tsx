@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
 import { useAppStore } from "@/store/useAppStore";
@@ -11,25 +11,17 @@ interface Props {
   label?: string;
 }
 
-const DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-
 function isSameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
-
-function formatDate(d: Date): string {
-  const day = String(d.getDate()).padStart(2, "0");
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const year = d.getFullYear();
-  return `${day}.${month}.${year}`;
-}
-
-const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
 export function DatePickerField({ value, onChange, label }: Props) {
   const themeKey = useAppStore((s) => s.theme);
   const lang = useAppStore((s) => s.language);
   const theme = getTheme(themeKey);
+  const { width: windowWidth } = useWindowDimensions();
+  const compact = windowWidth < 400;
+  const locale = lang === "de" ? "de-DE" : "en-GB";
   const [open, setOpen] = useState(false);
   const [viewDate, setViewDate] = useState(new Date(value));
 
@@ -44,6 +36,16 @@ export function DatePickerField({ value, onChange, label }: Props) {
   const cells: (number | null)[] = [];
   for (let i = 0; i < startOffset; i++) cells.push(null);
   for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+
+  const formatDate = (date: Date) => date.toLocaleDateString(locale, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+  const monthLabel = viewDate.toLocaleDateString(locale, { month: "long", year: "numeric" });
+  const weekdays = Array.from({ length: 7 }, (_, index) =>
+    new Date(2024, 0, 1 + index).toLocaleDateString(locale, { weekday: "short" }).replace(/\.$/, ""),
+  );
 
   const today = new Date();
 
@@ -64,33 +66,49 @@ export function DatePickerField({ value, onChange, label }: Props) {
       <Pressable
         testID="date-picker-field"
         onPress={() => { setViewDate(new Date(value)); setOpen(true); }}
+        accessibilityRole="button"
+        accessibilityLabel={label ? `${label}, ${formatDate(value)}` : formatDate(value)}
+        accessibilityState={{ expanded: open }}
         style={[styles.field, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}
       >
-        {label && <Text style={[styles.label, { color: theme.textTertiary }]}>{label}</Text>}
+        {label && <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>}
         <View style={styles.fieldRow}>
           <Text style={[styles.fieldValue, { color: theme.text }]}>{formatDate(value)}</Text>
-          <Ionicons name="calendar-outline" size={18} color={theme.textTertiary} />
+          <Ionicons name="calendar-outline" size={18} color={theme.textSecondary} accessible={false} />
         </View>
       </Pressable>
 
-      <Modal visible={open} transparent animationType="fade">
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <Pressable style={[styles.picker, { backgroundColor: theme.card, borderColor: theme.cardBorder }]} onPress={() => {}}>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessible={false}>
+          <Pressable style={[styles.picker, compact && styles.compactPicker, { backgroundColor: theme.card, borderColor: theme.cardBorder }]} onPress={() => {}} accessible={false} accessibilityViewIsModal>
             {/* Header */}
             <View style={styles.header}>
-              <Pressable onPress={prevMonth} style={styles.navBtn}>
-                <Ionicons name="chevron-back" size={20} color={theme.text} />
+              <Pressable
+                onPress={prevMonth}
+                accessibilityRole="button"
+                accessibilityLabel={t("common.previousMonth", lang)}
+                style={styles.navBtn}
+                hitSlop={6}
+              >
+                <Ionicons name="chevron-back" size={20} color={theme.text} accessible={false} />
               </Pressable>
-              <Text style={[styles.monthLabel, { color: theme.text }]}>{MONTHS[month]} {year}</Text>
-              <Pressable testID="date-picker-next" onPress={nextMonth} style={styles.navBtn}>
-                <Ionicons name="chevron-forward" size={20} color={theme.text} />
+              <Text style={[styles.monthLabel, { color: theme.text }]} accessibilityRole="header">{monthLabel}</Text>
+              <Pressable
+                testID="date-picker-next"
+                onPress={nextMonth}
+                accessibilityRole="button"
+                accessibilityLabel={t("common.nextMonth", lang)}
+                style={styles.navBtn}
+                hitSlop={6}
+              >
+                <Ionicons name="chevron-forward" size={20} color={theme.text} accessible={false} />
               </Pressable>
             </View>
 
             {/* Day headers */}
             <View style={styles.grid}>
-              {DAYS.map((d) => (
-                <Text key={d} style={[styles.dayHeader, { color: theme.textTertiary }]}>{d}</Text>
+              {weekdays.map((day, index) => (
+                <Text key={`${index}-${day}`} style={[styles.dayHeader, { color: theme.textSecondary }]}>{day}</Text>
               ))}
 
               {/* Calendar cells */}
@@ -104,16 +122,25 @@ export function DatePickerField({ value, onChange, label }: Props) {
                     key={day}
                     testID={`date-day-${day}`}
                     onPress={() => select(day)}
+                    accessibilityRole="button"
+                    accessibilityLabel={cellDate.toLocaleDateString(locale, {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
+                    accessibilityState={{ selected: isSelected }}
+                    hitSlop={compact ? 2 : 0}
                     style={styles.cell}
                   >
                     <View style={[
                       styles.dayCircle,
-                      isSelected && { backgroundColor: theme.tint },
-                      !isSelected && isToday && { borderWidth: 1.5, borderColor: theme.tint },
+                      isSelected && { backgroundColor: theme.actionFill },
+                      !isSelected && isToday && { borderWidth: 1.5, borderColor: theme.action },
                     ]}>
                       <Text style={[
                         styles.cellText,
-                        { color: isSelected ? "#fff" : isToday ? theme.tint : theme.text },
+                        { color: isSelected ? theme.onAction : isToday ? theme.action : theme.text },
                         isSelected && { fontFamily: "Inter_700Bold" },
                       ]}>
                         {day}
@@ -124,7 +151,12 @@ export function DatePickerField({ value, onChange, label }: Props) {
               })}
             </View>
 
-            <Pressable onPress={() => setOpen(false)} style={[styles.cancelBtn, { borderColor: theme.cardBorder }]}>
+            <Pressable
+              onPress={() => setOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel={t("common.close", lang)}
+              style={[styles.cancelBtn, { borderColor: theme.cardBorder }]}
+            >
               <Text style={[styles.cancelText, { color: theme.textSecondary }]}>{t("common.close", lang)}</Text>
             </Pressable>
           </Pressable>
@@ -135,20 +167,21 @@ export function DatePickerField({ value, onChange, label }: Props) {
 }
 
 const styles = StyleSheet.create({
-  field: { padding: 14, borderRadius: 12, borderWidth: 1 },
-  label: { fontSize: 12, fontFamily: "Inter_400Regular", marginBottom: 4 },
+  field: { padding: 14, borderRadius: 12, borderWidth: 1, minHeight: 52 },
+  label: { fontSize: 12, fontFamily: "Inter_500Medium", marginBottom: 4 },
   fieldRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   fieldValue: { fontSize: 16, fontFamily: "Inter_500Medium" },
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center" },
-  picker: { width: 320, borderRadius: 20, padding: 16, borderWidth: 1, gap: 12 },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", paddingHorizontal: 12 },
+  picker: { width: "100%", maxWidth: 368, borderRadius: 20, padding: 16, borderWidth: 1, gap: 12 },
+  compactPicker: { padding: 8 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  navBtn: { padding: 8 },
+  navBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   monthLabel: { fontSize: 16, fontFamily: "Inter_700Bold" },
   grid: { flexDirection: "row", flexWrap: "wrap" },
-  dayHeader: { width: "14.28%", textAlign: "center", fontSize: 11, fontFamily: "Inter_600SemiBold", paddingBottom: 8 },
-  cell: { width: "14.28%", aspectRatio: 1, alignItems: "center", justifyContent: "center" },
+  dayHeader: { width: "14.28%", textAlign: "center", fontSize: 12, fontFamily: "Inter_600SemiBold", paddingBottom: 8 },
+  cell: { width: "14.28%", aspectRatio: 1, minHeight: 44, alignItems: "center", justifyContent: "center" },
   dayCircle: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   cellText: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 34, includeFontPadding: false },
-  cancelBtn: { paddingVertical: 12, borderRadius: 12, alignItems: "center", borderWidth: 1, marginTop: 4 },
+  cancelBtn: { paddingVertical: 12, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, marginTop: 4, minHeight: 44 },
   cancelText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
 });

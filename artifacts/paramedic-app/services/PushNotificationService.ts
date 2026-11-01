@@ -116,6 +116,11 @@ function normalizeToken(data: unknown): string | null {
   return null;
 }
 
+function isExpectedPushRegistrationUnavailable(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /notifications? (?:are|is) not allowed/i.test(message);
+}
+
 export async function registerForPushNotificationsAsync(): Promise<string | null> {
   try {
     const hasPermission = await requestNotificationPermissions();
@@ -142,7 +147,9 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
 
     return token;
   } catch (err) {
-    console.error("Failed to register for push notifications:", err);
+    if (!isExpectedPushRegistrationUnavailable(err)) {
+      console.error("Failed to register for push notifications:", err);
+    }
     return null;
   }
 }

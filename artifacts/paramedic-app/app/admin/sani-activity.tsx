@@ -191,6 +191,9 @@ export default function SaniActivityScreen() {
           paddingBottom: insets.bottom + 100,
           paddingHorizontal: 16,
           gap: 16,
+          width: "100%",
+          maxWidth: 1152,
+          alignSelf: "center",
         }}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -216,11 +219,19 @@ export default function SaniActivityScreen() {
 
         {users.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Ionicons name="people-outline" size={52} color={theme.textTertiary} />
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              {t("adminActivity.noUsers", lang)}
-            </Text>
-            <Text style={[styles.emptySubtitle, { color: theme.textTertiary }]}>
+            <View accessible={false} accessibilityElementsHidden importantForAccessibility="no">
+              <Ionicons name="people-outline" size={52} color={theme.textTertiary} />
+            </View>
+            <View
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel={t("adminActivity.noUsers", lang)}
+            >
+              <Text accessible={false} style={[styles.emptyTitle, { color: theme.text }]}>
+                {t("adminActivity.noUsers", lang)}
+              </Text>
+            </View>
+            <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
               {t("adminActivity.noUsersDesc", lang)}
             </Text>
           </View>
@@ -345,7 +356,10 @@ const styles = StyleSheet.create({
   emptyCard: {
     borderRadius: 16,
     borderWidth: 1,
-    padding: 40,
+    width: "100%",
+    maxWidth: 760,
+    alignSelf: "center",
+    padding: 32,
     alignItems: "center",
     gap: 12,
   },

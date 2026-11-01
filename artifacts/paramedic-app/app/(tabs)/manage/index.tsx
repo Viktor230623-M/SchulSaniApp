@@ -1,12 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { router, Stack, type Href } from "expo-router";
+import { router, type Href } from "expo-router";
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
-import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, type ThemeColors } from "@/constants/theme";
@@ -21,11 +20,11 @@ interface Eintrag {
   visible: boolean;
 }
 
-function Gruppe({ title, eintraege, theme }: { title: string; eintraege: Eintrag[]; theme: ThemeColors }) {
+function Gruppe({ title, eintraege, theme, grid }: { title: string; eintraege: Eintrag[]; theme: ThemeColors; grid: boolean }) {
   const sichtbar = eintraege.filter((e) => e.visible);
   if (sichtbar.length === 0) return null;
   return (
-    <View style={styles.group}>
+    <View style={[styles.group, grid && styles.groupGridItem]}>
       <Text style={[styles.groupTitle, { color: theme.textTertiary }]}>{title}</Text>
       <View style={[styles.card, appleCardStyle(theme)]}>
         {sichtbar.map((e, i) => (
@@ -61,6 +60,7 @@ export default function ManageScreen() {
   const theme = getTheme(themeKey);
   const dunkel = istDunklesThema(theme.background);
   const contentPadding = useTabListPadding();
+  const { width } = useWindowDimensions();
   const berichteVerwalten = has("reports.read_all") && has("reports.see_patient_info");
 
   const team: Eintrag[] = [
@@ -71,6 +71,12 @@ export default function ManageScreen() {
     {
       key: "roles", icon: "key-outline", title: t("manage.roles", lang), desc: t("manage.rolesDesc", lang),
       href: "/admin/roles", visible: has("roles.manage"),
+    },
+  ];
+  const account: Eintrag[] = [
+    {
+      key: "settings", icon: "settings-outline", title: t("tabs.settings", lang), desc: t("manage.settingsDesc", lang),
+      href: "/settings", visible: true,
     },
   ];
   const schule: Eintrag[] = [
@@ -98,26 +104,23 @@ export default function ManageScreen() {
     },
   ];
   const leer = [...team, ...schule, ...statistik].every((e) => !e.visible);
+  const grid = width >= 1600 && [team, account, schule, statistik].filter((group) => group.some((entry) => entry.visible)).length > 1;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <HeaderIconButton
-              testID="header-settings"
-              onPress={() => router.push("/settings")}
-              accessibilityLabel={t("tabs.settings", lang)}
-              icon="settings-outline"
-            />
-          ),
-        }}
-      />
-      <ScrollView contentContainerStyle={{ ...contentPadding, gap: 20 }} contentInsetAdjustmentBehavior="automatic">
+      <ScrollView contentContainerStyle={{ ...contentPadding, paddingTop: grid ? 24 : contentPadding.paddingTop, flexGrow: 1, justifyContent: "flex-start", gap: 20, width: "100%", maxWidth: grid ? 1120 : 760, alignSelf: "center" }} contentInsetAdjustmentBehavior="automatic">
         <TabScreenHeader title={t("tabs.manage", lang)} theme={theme} lang={lang} dunkel={dunkel} />
-        <Gruppe title={t("manage.team", lang)} eintraege={team} theme={theme} />
-        <Gruppe title={t("manage.school", lang)} eintraege={schule} theme={theme} />
-        <Gruppe title={t("manage.statistics", lang)} eintraege={statistik} theme={theme} />
+        {Platform.OS !== "web" && (
+          <Text accessibilityRole="header" style={[styles.pageTitle, { color: theme.text }]}>
+            {t("tabs.manage", lang)}
+          </Text>
+        )}
+        <View style={grid ? styles.groupsGrid : styles.groupsStack}>
+          <Gruppe title={t("tabs.settings", lang)} eintraege={account} theme={theme} grid={grid} />
+          <Gruppe title={t("manage.team", lang)} eintraege={team} theme={theme} grid={grid} />
+          <Gruppe title={t("manage.school", lang)} eintraege={schule} theme={theme} grid={grid} />
+          <Gruppe title={t("manage.statistics", lang)} eintraege={statistik} theme={theme} grid={grid} />
+        </View>
         {leer && <Text style={[styles.empty, { color: theme.textSecondary }]}>{t("manage.empty", lang)}</Text>}
       </ScrollView>
     </View>
@@ -127,6 +130,10 @@ export default function ManageScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   group: { gap: 8 },
+  groupsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
+  groupsStack: { gap: 20 },
+  groupGridItem: { width: "48%", minWidth: 280, flexGrow: 1 },
+  pageTitle: { fontSize: 28, lineHeight: 36, fontFamily: "Inter_700Bold" },
   groupTitle: { fontSize: 12, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 0.8, marginLeft: 4 },
   card: { borderRadius: 16, overflow: "hidden" },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, paddingHorizontal: 16, minHeight: 56 },

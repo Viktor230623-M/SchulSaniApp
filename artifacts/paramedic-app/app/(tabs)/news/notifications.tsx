@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { router, Stack } from "expo-router";
+import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import {
@@ -54,17 +54,41 @@ function timeAgo(iso: string | null | undefined, lang: AppLanguage) {
 function HighPriorityBanner({ items, theme, lang }: { items: NotificationItem[]; theme: ThemeColors; lang: AppLanguage }) {
   if (items.length === 0) return null;
   return (
-    <View style={[styles.hpSection, { backgroundColor: theme.danger + "20", borderColor: theme.danger + "40" }]}>
+    <View role={Platform.OS === "web" ? "list" : undefined} style={[styles.hpSection, { backgroundColor: withAlpha(theme.danger, 0.08), borderColor: withAlpha(theme.danger, 0.28) }]}>
       <View style={styles.hpHeader}>
-        <Ionicons name="warning" size={16} color={theme.danger} />
-        <Text style={[styles.hpTitle, { color: theme.danger }]}>{t("notifications.highPriority", lang)}</Text>
+        <Ionicons
+          name="warning"
+          size={16}
+          color={theme.danger}
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
+        <Text style={[styles.hpTitle, { color: theme.dangerText }]}>{t("notifications.highPriority", lang)}</Text>
       </View>
       {items.map((n) => (
-        <View key={n.id} style={styles.hpCard}>
+        <View
+          key={n.id}
+          role={Platform.OS === "web" ? "listitem" : undefined}
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={[
+            t("notifications.unread", lang),
+            t("notifications.priorityHigh", lang),
+            n.title,
+            n.body,
+            timeAgo(n.createdAt, lang),
+          ].filter(Boolean).join(". ")}
+          style={styles.hpCard}
+        >
           <View style={[styles.hpDot, { backgroundColor: theme.danger }]} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.hpCardTitle, { color: theme.danger }]}>{n.title}</Text>
-            <Text style={[styles.hpCardBody, { color: theme.danger }]}>{n.body}</Text>
+          <View style={styles.hpCardContent}>
+            <View style={styles.hpCardTop}>
+              <Text style={[styles.hpCardTitle, { color: theme.dangerText }]}>{n.title}</Text>
+              <Text style={[styles.hpTime, { color: theme.textSecondary }]}>{timeAgo(n.createdAt, lang)}</Text>
+            </View>
+            <Text style={[styles.hpCardBody, { color: theme.text }]}>{n.body}</Text>
+            <UnreadBadge theme={theme} lang={lang} />
           </View>
         </View>
       ))}
@@ -72,10 +96,31 @@ function HighPriorityBanner({ items, theme, lang }: { items: NotificationItem[];
   );
 }
 
+function UnreadBadge({ theme, lang }: { theme: ThemeColors; lang: AppLanguage }) {
+  return (
+    <View style={[styles.unreadBadge, { backgroundColor: theme.tintLight }]}>
+      <View style={[styles.unreadDot, { backgroundColor: theme.action }]} />
+      <Text style={[styles.unreadBadgeText, { color: theme.action }]}>{t("notifications.unread", lang)}</Text>
+    </View>
+  );
+}
+
 function NotifCard({ item, theme, lang }: { item: NotificationItem; theme: ThemeColors; lang: AppLanguage }) {
   const conf = notifConfig(item.type);
   return (
-    <View style={[styles.card, appleCardStyle(theme), { borderColor: !item.isRead ? theme.tint + "44" : theme.cardBorder }]}>
+    <View
+      role={Platform.OS === "web" ? "listitem" : undefined}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={[
+        t(item.isRead ? "notifications.read" : "notifications.unread", lang),
+        t(item.priority === "high" ? "notifications.priorityHigh" : "notifications.priorityNormal", lang),
+        item.title,
+        item.body,
+        timeAgo(item.createdAt, lang),
+      ].filter(Boolean).join(". ")}
+      style={[styles.card, appleCardStyle(theme), { borderColor: !item.isRead ? theme.tint + "44" : theme.cardBorder }]}
+    >
       <View style={[styles.iconWrap, { backgroundColor: withAlpha(conf.color, 0.14) }]}>
         <Ionicons name={conf.icon as any} size={20} color={conf.color} />
       </View>
@@ -84,11 +129,11 @@ function NotifCard({ item, theme, lang }: { item: NotificationItem; theme: Theme
           <Text style={[styles.notifTitle, { color: theme.text, fontFamily: !item.isRead ? "Inter_700Bold" : "Inter_500Medium" }]} numberOfLines={1}>
             {item.title}
           </Text>
-          <Text style={[styles.timeText, { color: theme.textTertiary }]}>{timeAgo(item.createdAt, lang)}</Text>
+          <Text style={[styles.timeText, { color: theme.textSecondary }]}>{timeAgo(item.createdAt, lang)}</Text>
         </View>
         <Text style={[styles.notifBody, { color: theme.textSecondary }]} numberOfLines={2}>{item.body}</Text>
+        {!item.isRead && <UnreadBadge theme={theme} lang={lang} />}
       </View>
-      {!item.isRead && <View style={[styles.unreadDot, { backgroundColor: theme.tint }]} />}
     </View>
   );
 }
@@ -139,48 +184,26 @@ export default function NotificationsScreen() {
   const user = useAppStore((s) => s.user);
   const safeNotifications = Array.isArray(notifications) ? notifications : [];
   const highPriority = safeNotifications.filter((n) => n.priority === "high" && !n.isRead);
-  const normal = safeNotifications.filter((n) => n.priority !== "high");
+  const normal = safeNotifications.filter((n) => n.priority !== "high" || n.isRead);
   const unread = safeNotifications.filter((n) => !n.isRead && n.userId === user?.id).length;
   const contentPadding = useTabListPadding();
 
   return (
     <ErrorBoundary>
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <View style={styles.headerBtns}>
-              {unread > 0 && (
-                <HeaderIconButton
-                  onPress={handleMarkAllRead}
-                  disabled={markingAll}
-                  accessibilityLabel={t("notifications.markAllRead", lang)}
-                  icon="checkmark-done"
-                  tone="accent"
-                  loading={markingAll}
-                />
-              )}
-              <HeaderIconButton
-                testID="header-settings"
-                onPress={() => router.push("/settings")}
-                accessibilityLabel={t("tabs.settings", lang)}
-                icon="settings-outline"
-              />
-            </View>
-          ),
-        }}
-      />
       <FlatList
+        accessibilityRole="list"
         data={normal}
         keyExtractor={(n) => n.id}
         contentContainerStyle={{
           ...contentPadding,
           gap: 8,
           flexGrow: 1,
+          alignItems: "stretch",
         }}
         contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={
-          <View>
+          <View style={styles.contentColumn}>
             {loadError && (
               <View style={[styles.card, { backgroundColor: theme.danger + "20", borderColor: theme.danger }]}>
                 <Text style={{ color: theme.danger }}>{loadError}</Text>
@@ -200,7 +223,30 @@ export default function NotificationsScreen() {
                   </Text>
                 ) : null
               }
+              actions={<HeaderIconButton testID="header-settings" onPress={() => router.push("/settings")} accessibilityLabel={t("tabs.settings", lang)} icon="settings-outline" />}
             />
+            {Platform.OS !== "web" && (
+              <View style={styles.contentActions}>
+                {unread > 0 && (
+                  <Pressable
+                    onPress={handleMarkAllRead}
+                    disabled={markingAll}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("notifications.markAllRead", lang)}
+                    accessibilityState={{ disabled: markingAll, busy: markingAll }}
+                    style={({ pressed }) => [styles.markAllBtn, { backgroundColor: theme.card, borderColor: theme.action, opacity: markingAll ? 0.6 : pressed ? 0.85 : 1 }]}
+                  >
+                    {markingAll ? <ActivityIndicator size="small" color={theme.action} /> : (
+                      <View style={styles.markAllContent}>
+                        <Ionicons name="checkmark-done" size={16} color={theme.action} />
+                        <Text style={[styles.markAllText, { color: theme.action }]}>{t("notifications.markAllRead", lang)}</Text>
+                      </View>
+                    )}
+                  </Pressable>
+                )}
+                <HeaderIconButton testID="header-settings" onPress={() => router.push("/settings")} accessibilityLabel={t("tabs.settings", lang)} icon="settings-outline" />
+              </View>
+            )}
             {Platform.OS !== "web" && unread > 0 && (
               <Text style={[styles.unreadHint, { color: theme.tint, marginBottom: 10 }]}>
                 {unread} {t("notifications.unread", lang)}
@@ -227,15 +273,15 @@ export default function NotificationsScreen() {
           </View>
         }
         ListEmptyComponent={
-          !notificationsLoading ? (
+          notificationsLoading ? (
+            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
+          ) : normal.length === 0 && highPriority.length === 0 ? (
             <View style={styles.empty}>
               <MaterialCommunityIcons name="bell-outline" size={52} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("notifications.noNotifications", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("notifications.noNotificationsDesc", lang)}</Text>
             </View>
-          ) : (
-            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
-          )
+          ) : null
         }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
         renderItem={({ item }) => <NotifCard item={item} theme={theme} lang={lang} />}
@@ -248,27 +294,34 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
+  contentActions: { flexDirection: "row", justifyContent: "flex-end", flexWrap: "wrap", gap: 8, marginBottom: 8 },
   markAllRow: { flexDirection: "row", justifyContent: "flex-end", marginTop: 10, marginBottom: 10 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
   markAllBtn: { minHeight: 44, maxWidth: "100%", flexShrink: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
+  markAllContent: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   markAllText: { fontSize: 13, fontFamily: "Inter_500Medium", flexShrink: 1, textAlign: "center" },
-  hpSection: { borderRadius: 14, padding: 14, marginBottom: 14, gap: 10, borderWidth: 1 },
+  hpSection: { width: "100%", maxWidth: 760, alignSelf: "center", borderRadius: 14, padding: 14, marginBottom: 14, gap: 10, borderWidth: 1 },
   hpHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
   hpTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
   hpCard: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   hpDot: { width: 8, height: 8, borderRadius: 4, marginTop: 5, flexShrink: 0 },
-  hpCardTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  hpCardContent: { flex: 1, gap: 4 },
+  hpCardTop: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  hpCardTitle: { flex: 1, fontSize: 13, fontFamily: "Inter_700Bold" },
+  hpTime: { flexShrink: 0, fontSize: 12, fontFamily: "Inter_500Medium" },
   hpCardBody: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 16, marginTop: 2 },
-  card: { flexDirection: "row", padding: 14, gap: 12, alignItems: "center" },
+  contentColumn: { width: "100%", maxWidth: 760, alignSelf: "center" },
+  card: { width: "100%", maxWidth: 760, alignSelf: "center", flexDirection: "row", padding: 14, gap: 12, alignItems: "center" },
   iconWrap: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   cardContent: { flex: 1, gap: 4 },
   cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
   notifTitle: { fontSize: 14, flex: 1 },
   timeText: { fontSize: 11, fontFamily: "Inter_400Regular", flexShrink: 0 },
   notifBody: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, alignSelf: "center", flexShrink: 0 },
+  unreadBadge: { alignSelf: "flex-start", minHeight: 24, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  unreadBadgeText: { fontSize: 12, fontFamily: "Inter_600SemiBold", textTransform: "capitalize" },
+  unreadDot: { width: 7, height: 7, borderRadius: 4, flexShrink: 0 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80, gap: 12 },
   emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
   emptyDesc: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center" },

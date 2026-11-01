@@ -1,14 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { router, Stack } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { router } from "expo-router";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useTabListPadding } from "@/hooks/useScreenInsets";
@@ -35,6 +37,17 @@ export default function ReportsIndexScreen() {
   const [loadError, setLoadError] = useState(false);
   const [mine, setMine] = useState(!isLeadership);
   const [view, setView] = useState<"open" | "completed" | "archive">("open");
+  const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
+  const { width: windowWidth } = useWindowDimensions();
+  // My Mac reports the app's point width, which can be much smaller than the
+  // rendered screenshot width. A 720 pt pane still fits a readable list and
+  // detail column while avoiding the single-column layout on desktop windows.
+  const isWide = windowWidth >= 1024;
+  const visibleReports = useMemo(
+    () => view === "archive" ? reports : reports.filter((report) => (view === "open" ? report.status === "draft" : report.status === "submitted")),
+    [reports, view],
+  );
+  const selectedReport = visibleReports.find((report) => report.id === selectedReportId) ?? null;
 
   const contentPadding = useTabListPadding();
   const canWrite = has("reports.write");
@@ -45,6 +58,12 @@ export default function ReportsIndexScreen() {
   }
 
   useEffect(() => { load(); }, [mine, view === "archive"]);
+
+  useEffect(() => {
+    if (!visibleReports.some((report) => report.id === selectedReportId)) {
+      setSelectedReportId(visibleReports[0]?.id ?? null);
+    }
+  }, [selectedReportId, visibleReports]);
 
   async function load() {
     try {
@@ -74,48 +93,84 @@ export default function ReportsIndexScreen() {
     return "#22C55E";
   };
 
+  const renderDetailField = (label: string, value: string) => (
+    <View
+      style={[styles.detailField, styles.detailFieldGrid]}
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
+    >
+      <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>{label}</Text>
+      <Text style={[styles.detailValue, { color: theme.text }]}>{value}</Text>
+    </View>
+  );
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <View style={styles.headerBtns}>
-              {canWrite && (
-                <HeaderIconButton testID="report-new" onPress={newReport} accessibilityLabel={t("report.walkin", lang)} icon="add" tone="accent" />
-              )}
-              <HeaderIconButton
-                testID="header-settings"
-                onPress={() => router.push("/settings")}
-                accessibilityLabel={t("tabs.settings", lang)}
-                icon="settings-outline"
-              />
-            </View>
-          ),
-        }}
-      />
+      <View style={[styles.workspace, isWide && styles.workspaceWide]}>
       <FlatList
-        data={view === "archive" ? reports : reports.filter((r) => (view === "open" ? r.status === "draft" : r.status === "submitted"))}
+        style={isWide ? [styles.masterList, { backgroundColor: theme.backgroundTertiary, borderColor: theme.cardBorder }] : undefined}
+        data={visibleReports}
         keyExtractor={(r) => r.id}
         contentContainerStyle={{
           ...contentPadding,
           gap: 10,
           flexGrow: 1,
+          alignItems: "stretch",
         }}
+        stickyHeaderIndices={isWide ? [0] : undefined}
         contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={
-          <View>
+          <View style={[styles.contentColumn, isWide && styles.stickyMasterHeader, isWide && { backgroundColor: theme.backgroundTertiary }]}>
             <TabScreenHeader
               title={t("tabs.reports", lang)}
               theme={theme}
               lang={lang}
               dunkel={dunkel}
               actions={canWrite ? (
-                <Pressable onPress={newReport} accessibilityRole="button" accessibilityLabel={t("report.walkin", lang)} style={({ pressed }) => [styles.newBtn, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, opacity: pressed ? 0.85 : 1 }]}>
-                  <Ionicons name="add" size={18} color={theme.onAction} />
-                  <Text style={[styles.newBtnText, { color: theme.onAction }]}>{t("report.walkin", lang)}</Text>
-                </Pressable>
-              ) : undefined}
+                <View style={styles.headerActions}>
+                  <Pressable onPress={newReport} accessibilityRole="button" accessibilityLabel={t("report.walkin", lang)} style={({ pressed }) => [styles.newBtn, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, opacity: pressed ? 0.85 : 1 }]}>
+                    <Ionicons name="add" size={18} color={theme.onAction} />
+                    <Text style={[styles.newBtnText, { color: theme.onAction }]}>{t("report.walkin", lang)}</Text>
+                  </Pressable>
+                  <HeaderIconButton testID="header-settings" onPress={() => router.push("/settings")} accessibilityLabel={t("tabs.settings", lang)} icon="settings-outline" />
+                </View>
+              ) : <HeaderIconButton testID="header-settings" onPress={() => router.push("/settings")} accessibilityLabel={t("tabs.settings", lang)} icon="settings-outline" />}
             />
+            {Platform.OS !== "web" && (
+              <View style={styles.paneHeader}>
+                <View style={styles.paneTitleGroup}>
+                  <Text accessible={false} style={[styles.paneTitle, { color: theme.text }]}>{t("tabs.reports", lang)}</Text>
+                  {!loading && !loadError && (
+                    <View style={[styles.paneCount, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                      <Text style={[styles.paneCountText, { color: theme.textSecondary }]}>{visibleReports.length}</Text>
+                    </View>
+                  )}
+                </View>
+                <View style={styles.paneActions}>
+                  {canWrite && (
+                    <Pressable
+                      testID="report-new"
+                      onPress={newReport}
+                      accessibilityRole="button"
+                      accessibilityLabel={t("report.newReport", lang)}
+                      style={({ pressed }) => [
+                        styles.newBtn,
+                        {
+                          backgroundColor: theme.actionFill,
+                          borderColor: theme.action,
+                          borderWidth: 1,
+                          opacity: pressed ? 0.85 : 1,
+                        },
+                      ]}
+                    >
+                      <Ionicons name="add" size={18} color={theme.onAction} accessible={false} />
+                      <Text style={[styles.newBtnText, { color: theme.onAction }]}>{t("report.newReport", lang)}</Text>
+                    </Pressable>
+                  )}
+                  <HeaderIconButton testID="header-settings" onPress={() => router.push("/settings")} accessibilityLabel={t("tabs.settings", lang)} icon="settings-outline" />
+                </View>
+              </View>
+            )}
 
             <View style={styles.filterRow}>
               {([
@@ -127,6 +182,7 @@ export default function ReportsIndexScreen() {
                   key={value}
                   label={t(`report.v2.${key}`, lang)}
                   selected={view === value}
+                  accessibilityRole="button"
                   onPress={() => { if (value !== view) { setView(value); setLoading(value === "archive" || view === "archive"); } }}
                   theme={theme}
                 />
@@ -195,18 +251,28 @@ export default function ReportsIndexScreen() {
             c?.incident.location ?? item.location ?? null,
             item.missionTitle && catLabel ? catLabel : null,
           ].filter(Boolean).join(" · ");
+          const statusLabel = item.status === "submitted"
+            ? t(item.archivedAt ? "report.v2.archived" : "report.v2.completed", lang)
+            : t(item.documentationRequired ? "report.v2.incomplete" : "report.draft", lang);
+          const dateLabel = `${new Date(item.createdAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-US", {
+            day: "2-digit", month: "2-digit", year: "numeric",
+          })}${item.missionId ? (lang === "de" ? " · Einsatz" : " · Mission") : ` · ${t("report.noMission", lang)}`}${item.status === "draft" && item.documentationRequired ? ` · ${lang === "de" ? "geschützt" : "protected"}` : ""}`;
           const color = outcomeColor(disposition ?? null);
           return (
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={[title, meta, statusLabel, dateLabel].filter(Boolean).join(", ")}
+              accessibilityHint={isWide ? (lang === "de" ? "Details rechts anzeigen" : "Show details on the right") : (lang === "de" ? "Bericht öffnen" : "Open report")}
+              accessibilityState={{ selected: isWide && selectedReportId === item.id }}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push(`/report/${item.id}`);
+                if (isWide) setSelectedReportId(item.id);
+                else router.push(`/report/${item.id}`);
               }}
-              accessibilityRole="button"
-              style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
+              style={({ pressed }) => [styles.card, styles.contentCard, { backgroundColor: theme.card, borderColor: isWide && selectedReportId === item.id ? theme.tint : theme.cardBorder, opacity: pressed ? 0.84 : 1 }]}
             >
               <View style={styles.cardTop}>
-                <View style={[styles.outcomeIndicator, { backgroundColor: color + "20", borderColor: color + "40" }]}>
+                <View style={[styles.outcomeIndicator, { backgroundColor: color + "20", borderColor: color + "40" }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                   <Ionicons
                     name={
                       disposition === "ambulance_112" || disposition === "hospital"
@@ -229,37 +295,128 @@ export default function ReportsIndexScreen() {
                 </View>
                 <View style={[
                   styles.statusPill,
-                  { backgroundColor: item.status === "submitted" ? "#22C55E20" : theme.tintLight }
+                  { backgroundColor: theme.tintLight }
                 ]}>
                   <Text style={[
                     styles.statusPillText,
-                    { color: item.status === "submitted" ? "#22C55E" : theme.tint }
+                    { color: theme.action }
                   ]}>
-                    {item.status === "submitted"
-                      ? t(item.archivedAt ? "report.v2.archived" : "report.v2.completed", lang)
-                      : t(item.documentationRequired ? "report.v2.incomplete" : "report.draft", lang)}
+                    {statusLabel}
                   </Text>
                 </View>
               </View>
-              <Text style={[styles.cardDate, { color: theme.textTertiary }]}>
-                {new Date(item.createdAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-US", {
-                  day: "2-digit", month: "2-digit", year: "numeric",
-                })}
-                {item.missionId ? (lang === "de" ? " · Einsatz" : " · Mission") : ` · ${t("report.noMission", lang)}`}
-                {item.status === "draft" && item.documentationRequired ? ` · ${lang === "de" ? "geschützt" : "protected"}` : ""}
+              <Text style={[styles.cardDate, { color: theme.textSecondary }]}>
+                {dateLabel}
               </Text>
             </Pressable>
           );
         }}
         showsVerticalScrollIndicator={false}
       />
+      {isWide && (
+        <View style={styles.detailPane}>
+          {selectedReport ? (
+            <View style={styles.detailCard}>
+              <View style={styles.detailHeadingRow}>
+                <View style={styles.detailIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Ionicons name="document-text-outline" size={22} color={theme.tint} />
+                </View>
+                <View
+                  style={{ flex: 1, gap: 4 }}
+                  accessible
+                  accessibilityRole="header"
+                  accessibilityLabel={selectedReport.missionTitle ?? selectedReport.content?.title ?? selectedReport.title ?? t("report.v2.noTitle", lang)}
+                >
+                  <Text accessible={false} style={[styles.detailTitle, { color: theme.text }]}>{selectedReport.missionTitle ?? selectedReport.content?.title ?? selectedReport.title ?? t("report.v2.noTitle", lang)}</Text>
+                  <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>
+                    {selectedReport.status === "submitted" ? t(selectedReport.archivedAt ? "report.v2.archived" : "report.v2.completed", lang) : t("report.draft", lang)}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.detailFields}>
+                {renderDetailField(lang === "de" ? "Datum" : "Date", new Date(selectedReport.createdAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB", { day: "2-digit", month: "long", year: "numeric" }))}
+                {renderDetailField(lang === "de" ? "Ort" : "Location", selectedReport.content?.incident.location ?? selectedReport.location ?? (lang === "de" ? "Nicht angegeben" : "Not provided"))}
+                {renderDetailField(lang === "de" ? "Einsatz" : "Mission", selectedReport.missionTitle ?? (selectedReport.missionId ? (lang === "de" ? "Verknüpft" : "Linked") : t("report.noMission", lang)))}
+                {selectedReport.content?.incident.categories.length || selectedReport.category ? (
+                  renderDetailField(lang === "de" ? "Kategorie" : "Category", (selectedReport.content?.incident.categories.length ? selectedReport.content.incident.categories : [selectedReport.category!]).map((value) => {
+                      const key = `report.categories.${value}`;
+                      const translated = t(key, lang);
+                      return translated.startsWith("report.") ? value : translated;
+                    }).join(", "))
+                ) : null}
+                {(selectedReport.content?.outcome.disposition ?? selectedReport.outcome) ? (
+                  renderDetailField(lang === "de" ? "Ergebnis" : "Outcome", (() => {
+                        const disposition = selectedReport.content?.outcome.disposition ?? selectedReport.outcome!;
+                        const translated = t(`report.v2.dispositions.${disposition}`, lang);
+                        return translated.startsWith("report.") ? disposition : translated;
+                      })())
+                ) : null}
+              </View>
+              {!!(selectedReport.content?.incident.injuryDescription?.trim() || selectedReport.content?.incident.mechanism?.trim() || selectedReport.description?.trim()) && (
+                <View style={[styles.detailSummary, { borderTopColor: theme.cardBorder }]}>
+                  <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>{lang === "de" ? "Ereignis" : "Incident"}</Text>
+                  <Text style={[styles.detailSummaryText, { color: theme.text }]} numberOfLines={4}>
+                    {selectedReport.content?.incident.injuryDescription?.trim() || selectedReport.content?.incident.mechanism?.trim() || selectedReport.description?.trim()}
+                  </Text>
+                </View>
+              )}
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push(`/report/${selectedReport.id}`);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={lang === "de" ? "Bericht öffnen" : "Open report"}
+                style={({ pressed }) => [styles.openReportButton, { backgroundColor: theme.actionFill, borderColor: theme.action, opacity: pressed ? 0.84 : 1 }]}
+              >
+                <Ionicons name="arrow-forward" size={18} color={theme.onAction} accessible={false} />
+                <Text style={[styles.openReportText, { color: theme.onAction }]}>{lang === "de" ? "Bericht öffnen" : "Open report"}</Text>
+              </Pressable>
+            </View>
+          ) : (
+              <View style={styles.detailEmpty}>
+              <Ionicons name="document-text-outline" size={36} color={theme.textTertiary} accessible={false} />
+              <Text style={[styles.detailEmptyText, { color: theme.textSecondary }]}>{lang === "de" ? "Wähle einen Bericht aus, um die Details anzuzeigen." : "Select a report to view its details."}</Text>
+            </View>
+          )}
+        </View>
+      )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headerBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
   container: { flex: 1 },
+  contentColumn: { width: "100%", maxWidth: 760, alignSelf: "center" },
+  contentCard: { width: "100%", maxWidth: 760, alignSelf: "center" },
+  paneHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48, marginBottom: 8 },
+  paneTitleGroup: { flexDirection: "row", alignItems: "center", gap: 8 },
+  paneTitle: { fontSize: 20, fontFamily: "Inter_700Bold" },
+  paneCount: { minWidth: 28, height: 24, paddingHorizontal: 7, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  paneCountText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  paneActions: { flexDirection: "row", alignItems: "center", gap: 4 },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  workspace: { flex: 1 },
+  workspaceWide: { width: "100%", maxWidth: 1600, alignSelf: "center", flexDirection: "row", gap: 24, paddingHorizontal: 16 },
+  masterList: { width: "42%", minWidth: 320, maxWidth: 520, flexGrow: 0, flexShrink: 0, borderWidth: 1, borderRadius: 16, overflow: "hidden" },
+  stickyMasterHeader: { paddingBottom: 8, zIndex: 1 },
+  detailPane: { flex: 1, minWidth: 320, paddingTop: 20, paddingBottom: 24, alignItems: "stretch", justifyContent: "flex-start" },
+  detailCard: { width: "100%", maxWidth: 900, alignSelf: "flex-start", paddingHorizontal: 24, paddingVertical: 8, gap: 24 },
+  detailHeadingRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  detailIcon: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(59,130,246,0.12)" },
+  detailTitle: { fontSize: 22, lineHeight: 28, fontFamily: "Inter_700Bold" },
+  detailFields: { flexDirection: "row", flexWrap: "wrap", gap: 16, paddingTop: 8, paddingBottom: 8 },
+  detailField: { gap: 4 },
+  detailFieldGrid: { flexGrow: 1, flexBasis: "42%", minWidth: 140 },
+  detailSummary: { gap: 8, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth },
+  detailSummaryText: { fontSize: 16, lineHeight: 24, fontFamily: "Inter_400Regular" },
+  detailLabel: { fontSize: 12, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 0.4 },
+  detailValue: { fontSize: 16, lineHeight: 23, fontFamily: "Inter_500Medium" },
+  openReportButton: { minHeight: 48, borderRadius: 12, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16 },
+  openReportText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  detailEmpty: { width: "100%", maxWidth: 900, flexGrow: 1, minHeight: 200, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
+  detailEmptyText: { fontSize: 15, fontFamily: "Inter_500Medium", textAlign: "center", lineHeight: 22 },
   newBtn: {
     minHeight: 44, maxWidth: "100%", flexShrink: 1, justifyContent: "center",
     flexDirection: "row",

@@ -1,5 +1,5 @@
-import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import React, { useState } from "react";
+import { Pressable, View, Text, StyleSheet } from "react-native";
 import Svg, { Ellipse, Path, Rect } from "react-native-svg";
 import * as Haptics from "expo-haptics";
 
@@ -90,7 +90,9 @@ export default function BodyMap({
   editable = true,
 }: Props) {
   const themeKey = useAppStore((s) => s.theme);
+  const lang = useAppStore((s) => s.language);
   const theme = getTheme(themeKey);
+  const [listOpen, setListOpen] = useState(false);
 
   const onRegionPress = (key: string) => {
     if (!editable) return;
@@ -100,23 +102,31 @@ export default function BodyMap({
 
   const renderFigure = (regions: Region[], caption: string) => (
     <View style={styles.figure}>
-      <Svg viewBox="0 0 100 220" style={styles.svg}>
+      <Svg accessible={false} viewBox="0 0 100 220" style={styles.svg}>
         <Path
           d={OUTLINE}
           fill={theme.card}
-          stroke={theme.cardBorder}
-          strokeWidth={1.5}
+          stroke={theme.textSecondary}
+          strokeWidth={1.7}
         />
         {regions.map((r) => {
           const active = hasTerm(value, labelFor(r.key));
           const fill = active ? INJURED : "transparent";
-          const stroke = active ? INJURED : theme.cardBorder;
+          const stroke = active ? INJURED : theme.textSecondary;
           const common = {
             fill,
             fillOpacity: active ? 0.75 : 0,
             stroke,
-            strokeWidth: active ? 1.2 : 0.6,
-            strokeOpacity: active ? 1 : 0.45,
+            strokeWidth: active ? 1.4 : 0.8,
+            strokeOpacity: 1,
+            hitSlop: 14,
+            accessible: true,
+            accessibilityRole: "checkbox" as const,
+            accessibilityLabel: labelFor(r.key),
+            accessibilityState: { checked: active, disabled: !editable },
+            accessibilityHint: editable
+              ? lang === "de" ? "Tippen, um diese Körperstelle zu markieren" : "Tap to mark this body area"
+              : undefined,
             onPress: () => onRegionPress(r.key),
           };
           return r.shape.kind === "ellipse" ? (
@@ -146,9 +156,59 @@ export default function BodyMap({
   );
 
   return (
-    <View style={styles.row}>
-      {renderFigure(FRONT, frontLabel)}
-      {renderFigure(BACK, backLabel)}
+    <View style={styles.container}>
+      <View
+        style={styles.row}
+        accessibilityElementsHidden={editable}
+        importantForAccessibility={editable ? "no-hide-descendants" : "auto"}
+      >
+        {renderFigure(FRONT, frontLabel)}
+        {renderFigure(BACK, backLabel)}
+      </View>
+      {editable && (
+        <View style={styles.accessiblePicker}>
+          <Pressable
+            onPress={() => setListOpen((open) => !open)}
+            accessibilityRole="button"
+            accessibilityLabel={lang === "de" ? "Körperstellen als Liste wählen" : "Choose body areas from a list"}
+            accessibilityState={{ expanded: listOpen }}
+            style={[styles.listToggle, { borderColor: theme.cardBorder }]}
+          >
+            <Text style={[styles.listToggleText, { color: theme.tint }]}>
+              {lang === "de" ? "Körperstellen als Liste wählen" : "Choose body areas from a list"}
+            </Text>
+            <Text style={{ color: theme.tint }}>{listOpen ? "⌃" : "⌄"}</Text>
+          </Pressable>
+          {listOpen && [FRONT, BACK].map((regions, index) => (
+            <View key={index} style={styles.regionGroup}>
+              <Text style={[styles.regionHeading, { color: theme.textSecondary }]}>
+                {index === 0 ? frontLabel : backLabel}
+              </Text>
+              <View style={styles.regionOptions}>
+                {regions.map((region) => {
+                  const label = labelFor(region.key);
+                  const active = hasTerm(value, label);
+                  return (
+                    <Pressable
+                      key={region.key}
+                      onPress={() => onRegionPress(region.key)}
+                      accessibilityRole="checkbox"
+                      accessibilityLabel={label}
+                      accessibilityState={{ checked: active, disabled: !editable }}
+                      style={[styles.regionOption, { backgroundColor: theme.backgroundTertiary, borderColor: active ? theme.danger : theme.cardBorder }]}
+                    >
+                      <Text style={[styles.regionMark, { color: active ? theme.danger : theme.textSecondary }]}>
+                        {active ? "✓" : "○"}
+                      </Text>
+                      <Text style={[styles.regionText, { color: theme.text }]}>{label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -159,8 +219,18 @@ export const BODY_REGION_KEYS = [
 ];
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 12, marginBottom: 12 },
-  figure: { flex: 1, alignItems: "center" },
+  container: { gap: 8 },
+  row: { flexDirection: "row", justifyContent: "center", gap: 16, marginBottom: 12 },
+  figure: { flex: 1, maxWidth: 160, alignItems: "center" },
   svg: { width: "100%", aspectRatio: 100 / 220 },
-  caption: { fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 6 },
+  caption: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginTop: 8 },
+  accessiblePicker: { gap: 12 },
+  listToggle: { minHeight: 44, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  listToggleText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  regionGroup: { gap: 6 },
+  regionHeading: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  regionOptions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  regionOption: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  regionMark: { width: 16, fontSize: 15, fontFamily: "Inter_700Bold", textAlign: "center" },
+  regionText: { fontSize: 13, fontFamily: "Inter_500Medium" },
 });

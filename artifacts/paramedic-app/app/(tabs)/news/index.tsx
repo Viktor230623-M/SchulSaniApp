@@ -1,10 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { router, Stack } from "expo-router";
+import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  type GestureResponderEvent,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -15,6 +17,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 
 import { useListPadding, useTabListPadding } from "@/hooks/useScreenInsets";
@@ -117,36 +120,71 @@ function NewsCard({
     if (confirmed) onDelete(item.id);
   }
 
+  const title = localized(item, "title", lang, item.title);
+  const summary = localized(item, "summary", lang, item.summary);
+  const unread = item.status === "approved" && !item.isRead;
+  const statusLabel = t(item.status === "approved" ? "news.statusApproved" : item.status === "pending" ? "news.statusPending" : "news.statusRejected", lang);
+  const toggleExpanded = () => setExpanded((current) => !current);
+  const handleCardAction = (event: GestureResponderEvent, action: () => void) => {
+    event.stopPropagation();
+    action();
+  };
+
   return (
     <Pressable
-      onPress={() => setExpanded(!expanded)}
-      style={({ pressed }) => [
+      accessible={false}
+      onPress={toggleExpanded}
+      style={[
         styles.card,
         appleCardStyle(theme),
-        {
-          borderColor: item.isRead ? theme.cardBorder : theme.tint + "55",
-          opacity: pressed ? 0.96 : 1,
-        },
+        { borderColor: unread ? theme.tint + "55" : theme.cardBorder },
       ]}
     >
-      <View style={styles.cardRow}>
-        <View style={[styles.catBadge, { backgroundColor: withAlpha(cat.color, 0.14) }]}>
-          <Ionicons name={cat.icon} size={12} color={cat.color} />
-          <Text style={[styles.catText, { color: cat.color }]}>{cat.label}</Text>
-        </View>
-        <StatusChip status={item.status} lang={lang} />
-        {!item.isRead && item.status === "approved" && (
-          <View style={[styles.unreadDot, { backgroundColor: theme.tint }]} />
-        )}
+      <View style={styles.cardHeader}>
+        <Pressable
+          onPress={(event) => handleCardAction(event, toggleExpanded)}
+          accessibilityRole="button"
+          accessibilityLabel={[
+            title,
+            summary,
+            statusLabel,
+            item.status === "approved" ? t(unread ? "news.unreadStatus" : "news.readStatus", lang) : null,
+          ].filter(Boolean).join(". ")}
+          accessibilityHint={t(expanded ? "news.collapseHint" : "news.expandHint", lang)}
+          accessibilityState={{ expanded }}
+          style={({ pressed }) => [styles.cardMain, { opacity: pressed ? 0.84 : 1 }]}
+        >
+          <View style={styles.cardRow}>
+            <View style={[styles.catBadge, { backgroundColor: withAlpha(cat.color, 0.14) }]}>
+              <Ionicons name={cat.icon} size={12} color={cat.color} />
+              <Text style={[styles.catText, { color: cat.color }]}>{cat.label}</Text>
+            </View>
+            <StatusChip status={item.status} lang={lang} />
+            {unread && (
+              <View
+                style={styles.unreadMarker}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Ionicons name="mail-unread-outline" size={13} color={theme.textTertiary} />
+              </View>
+            )}
+          </View>
+          <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
+          <Text style={[styles.summary, { color: theme.textSecondary }]}>{summary}</Text>
+        </Pressable>
         {canDelete && (
-          <Pressable onPress={handleDelete} hitSlop={8} style={styles.deleteIconBtn}>
-            <Ionicons name="trash-outline" size={15} color={theme.textTertiary} />
+          <Pressable
+            onPress={(event) => handleCardAction(event, handleDelete)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t("news.deleteArticle", lang)}
+            style={[styles.deleteIconBtn, { borderColor: theme.cardBorder }]}
+          >
+            <Ionicons name="trash-outline" size={15} color={theme.textSecondary} />
           </Pressable>
         )}
       </View>
-
-      <Text style={[styles.title, { color: theme.text }]}>{localized(item, "title", lang, item.title)}</Text>
-      <Text style={[styles.summary, { color: theme.textSecondary }]}>{localized(item, "summary", lang, item.summary)}</Text>
 
       {isMeeting && (
         <View style={[styles.meetingBox, { backgroundColor: withAlpha("#8B5CF6", 0.08), borderColor: "#8B5CF6" + "33" }]}>
@@ -164,7 +202,7 @@ function NewsCard({
             <View style={styles.meetingActions}>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => (item.signedUp ? onUnsign(item.id) : onSignup(item.id))}
+                onPress={(event) => handleCardAction(event, () => (item.signedUp ? onUnsign(item.id) : onSignup(item.id)))}
                 style={[
                   styles.meetingSignBtn,
                   { backgroundColor: item.signedUp ? theme.backgroundTertiary : "#8B5CF6", borderColor: "#8B5CF6" },
@@ -177,7 +215,7 @@ function NewsCard({
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setShowParticipants(!showParticipants)}
+                onPress={(event) => handleCardAction(event, () => setShowParticipants(!showParticipants))}
                 hitSlop={8}
                 style={styles.meetingCountBtn}
               >
@@ -190,7 +228,11 @@ function NewsCard({
           )}
           {isOwner && item.status === "approved" && (
             <Pressable
-              onPress={() => onToggleNotify(item.id, !item.meetingNotifyOnSignup)}
+              onPress={(event) => handleCardAction(event, () => onToggleNotify(item.id, !item.meetingNotifyOnSignup))}
+              accessibilityRole="button"
+              accessibilityLabel={t("news.meetingNotify", lang)}
+              accessibilityHint={t(item.meetingNotifyOnSignup ? "news.meetingNotifyOff" : "news.meetingNotifyOn", lang)}
+              accessibilityState={{ selected: item.meetingNotifyOnSignup }}
               hitSlop={8}
               style={styles.meetingNotifyRow}
             >
@@ -240,13 +282,15 @@ function NewsCard({
       )}
 
       <View style={styles.cardFooter}>
-        <Text style={[styles.author, { color: theme.textTertiary }]}>
+        <Text style={[styles.author, { color: theme.textSecondary }]}>
           {item.author} · {new Date(item.publishedAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB")}
         </Text>
         <View style={styles.footerActions}>
           {item.status === "approved" && !item.isRead && (
             <Pressable
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onMarkRead(item.id); }}
+              onPress={(event) => handleCardAction(event, () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onMarkRead(item.id); })}
+              accessibilityRole="button"
+              accessibilityLabel={t("news.markRead", lang)}
               style={[styles.smallBtn, { borderColor: theme.tint }]}
             >
               <Text style={[styles.smallBtnText, { color: theme.tint }]}>{t("news.markRead", lang)}</Text>
@@ -255,13 +299,17 @@ function NewsCard({
           {canModerate && item.status === "pending" && (
             <>
               <Pressable
-                onPress={() => onReject(item.id)}
+                onPress={(event) => handleCardAction(event, () => onReject(item.id))}
+                accessibilityRole="button"
+                accessibilityLabel={t("news.reject", lang)}
                 style={[styles.smallBtn, { borderColor: theme.danger }]}
               >
                 <Text style={[styles.smallBtnText, { color: theme.danger }]}>{t("news.reject", lang)}</Text>
               </Pressable>
               <Pressable
-                onPress={() => onApprove(item.id)}
+                onPress={(event) => handleCardAction(event, () => onApprove(item.id))}
+                accessibilityRole="button"
+                accessibilityLabel={t("news.approve", lang)}
                 style={[styles.smallBtn, { borderColor: theme.tint, backgroundColor: theme.tint }]}
               >
                 <Text style={[styles.smallBtnText, { color: "#fff" }]}>{t("news.approve", lang)}</Text>
@@ -270,7 +318,9 @@ function NewsCard({
           )}
           {isOwner && item.status === "rejected" && (
             <Pressable
-              onPress={() => onEdit(item)}
+              onPress={(event) => handleCardAction(event, () => onEdit(item))}
+              accessibilityRole="button"
+              accessibilityLabel={t("common.edit", lang)}
               style={[styles.smallBtn, { borderColor: "#8B5CF6" }]}
             >
               <Text style={[styles.smallBtnText, { color: "#8B5CF6" }]}>{t("common.edit", lang)}</Text>
@@ -283,6 +333,8 @@ function NewsCard({
 }
 
 export default function NewsScreen() {
+  const { width: windowWidth } = useWindowDimensions();
+  const newsContentMinHeight = windowWidth >= 760 ? 160 : 120;
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
@@ -540,6 +592,8 @@ export default function NewsScreen() {
   // Eingabe in Ordnung und wird erst beim Absenden zum Fehler.
   const startZeitFehler = isMeeting && zeitZuHHMM(meetingStartTime) === null;
   const endeZeitFehler = isMeeting && meetingEndTime.length > 0 && zeitZuHHMM(meetingEndTime) === null;
+  const createFormValid = Boolean(newTitle.trim() && newContent.trim()) && !(isMeeting && (startZeitFehler || endeZeitFehler));
+  const createSubmitDisabled = submitting || !createFormValid;
   const editStartZeitFehler = editIsMeeting && zeitZuHHMM(editMeetingStartTime) === null;
   const editEndeZeitFehler =
     editIsMeeting && editMeetingEndTime.length > 0 && zeitZuHHMM(editMeetingEndTime) === null;
@@ -552,43 +606,6 @@ export default function NewsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <View style={styles.headerBtns}>
-              {unread > 0 && (
-                <HeaderIconButton
-                  onPress={handleMarkAllRead}
-                  disabled={markingAll}
-                  accessibilityLabel={t("news.markAllRead", lang)}
-                  icon="checkmark-done"
-                  tone="accent"
-                  loading={markingAll}
-                />
-              )}
-              <HeaderIconButton
-                testID="news-add"
-                onPress={() => setShowCreate(true)}
-                accessibilityLabel={t("news.newArticle", lang)}
-                icon="add"
-                tone="accent"
-              />
-              <HeaderIconButton
-                testID="news-notifications"
-                onPress={() => router.push("/(tabs)/news/notifications")}
-                accessibilityLabel={t("tabs.notifications", lang)}
-                icon="notifications-outline"
-              />
-              <HeaderIconButton
-                testID="header-settings"
-                onPress={() => router.push("/settings")}
-                accessibilityLabel={t("tabs.settings", lang)}
-                icon="settings-outline"
-              />
-            </View>
-          ),
-        }}
-      />
       <FlatList
         data={filtered}
         keyExtractor={(n) => n.id}
@@ -596,10 +613,11 @@ export default function NewsScreen() {
           ...contentPadding,
           gap: 10,
           flexGrow: 1,
+          alignItems: "stretch",
         }}
         contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={
-          <View>
+          <View style={styles.contentColumn}>
             <TabScreenHeader
               title={t("news.title", lang)}
               theme={theme}
@@ -642,9 +660,41 @@ export default function NewsScreen() {
                     onPress={() => setShowCreate(true)}
                     accessibilityLabel={t("news.newArticle", lang)}
                   />
+                  <HeaderIconButton testID="header-settings" onPress={() => router.push("/settings")} accessibilityLabel={t("tabs.settings", lang)} icon="settings-outline" />
                 </>
               }
             />
+
+            {Platform.OS !== "web" && (
+              <View
+                style={[
+                  styles.contentActions,
+                  windowWidth < 760 && styles.compactContentActions,
+                  windowWidth < 760 && { borderTopColor: theme.cardBorder },
+                ]}
+              >
+                {unread > 0 && (
+                  <Pressable
+                    onPress={handleMarkAllRead}
+                    disabled={markingAll}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("news.markAllRead", lang)}
+                    accessibilityState={{ disabled: markingAll, busy: markingAll }}
+                    style={({ pressed }) => [styles.markAllBtn, { backgroundColor: theme.card, borderColor: theme.action, opacity: markingAll ? 0.6 : pressed ? 0.85 : 1 }]}
+                  >
+                    {markingAll ? <ActivityIndicator size="small" color={theme.action} /> : (
+                      <View style={styles.markAllContent}>
+                        <Ionicons name="checkmark-done" size={16} color={theme.action} />
+                        <Text style={[styles.markAllText, { color: theme.action }]}>{t("news.markAllRead", lang)}</Text>
+                      </View>
+                    )}
+                  </Pressable>
+                )}
+                <HeaderIconButton testID="news-notifications" onPress={() => router.push("/(tabs)/news/notifications")} accessibilityLabel={t("tabs.notifications", lang)} icon="notifications-outline" />
+                <HeaderIconButton testID="news-add" onPress={() => setShowCreate(true)} accessibilityLabel={t("news.newArticle", lang)} icon="add" tone="accent" />
+                <HeaderIconButton testID="header-settings" onPress={() => router.push("/settings")} accessibilityLabel={t("tabs.settings", lang)} icon="settings-outline" />
+              </View>
+            )}
 
             {Platform.OS !== "web" && unread > 0 && (
               <Text style={[styles.unreadHint, { color: theme.tint, marginBottom: 8 }]}>
@@ -671,7 +721,9 @@ export default function NewsScreen() {
                     key={f}
                     testID={`news-filter-${f}`}
                     label={label}
+                    accessibilityLabel={filter === f ? `${label}, ${t("news.filterSelected", lang)}` : label}
                     selected={filter === f}
+                    accessibilityRole="button"
                     onPress={() => setFilter(f)}
                     theme={theme}
                     onLayout={(e) => {
@@ -717,39 +769,54 @@ export default function NewsScreen() {
 
       {/* Create Modal */}
       <Modal visible={showCreate} animationType="slide" presentationStyle="formSheet">
-        <View style={[styles.modal, { backgroundColor: theme.background }]}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={[styles.modal, { backgroundColor: theme.background }]}
+        >
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.newArticle", lang)}</Text>
+            <View accessible accessibilityRole="header" accessibilityLabel={t("news.newArticle", lang)}>
+              <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{t("news.newArticle", lang)}</Text>
+            </View>
             <Pressable onPress={() => setShowCreate(false)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} hitSlop={10}>
-              <Ionicons name="close" size={24} color={theme.text} />
+              <Ionicons name="close" size={24} color={theme.text} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
-            <TextInput
-              value={newTitle}
-              onChangeText={setNewTitle}
-              placeholder={t("news.newsTitle", lang)}
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
-            />
-            <TextInput
-              value={newSummary}
-              onChangeText={setNewSummary}
-              placeholder={t("news.summary", lang)}
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
-            />
-            <TextInput
-              value={newContent}
-              onChangeText={setNewContent}
-              placeholder={t("news.content", lang)}
-              placeholderTextColor={theme.textTertiary}
-              multiline
-              numberOfLines={6}
-              style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 120, textAlignVertical: "top" }]}
-            />
+            <View style={styles.formScrollHint}>
+              <Ionicons name="arrow-down" size={14} color={theme.textTertiary} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+              <Text style={[styles.hint, { color: theme.textSecondary }]}>{t("news.formScrollHint", lang)}</Text>
+            </View>
+            <View style={styles.formField}>
+              <Text style={[styles.formLabel, { color: theme.text }]}>{t("news.newsTitle", lang)}</Text>
+              <TextInput
+                value={newTitle}
+                onChangeText={setNewTitle}
+                accessibilityLabel={t("news.newsTitle", lang)}
+                style={[styles.textIn, styles.textInLabeled, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
+              />
+            </View>
+            <View style={styles.formField}>
+              <Text style={[styles.formLabel, { color: theme.text }]}>{t("news.summary", lang)}</Text>
+              <TextInput
+                value={newSummary}
+                onChangeText={setNewSummary}
+                accessibilityLabel={t("news.summary", lang)}
+                style={[styles.textIn, styles.textInLabeled, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
+              />
+            </View>
+            <View style={styles.formField}>
+              <Text style={[styles.formLabel, { color: theme.text }]}>{t("news.content", lang)}</Text>
+              <TextInput
+                value={newContent}
+                onChangeText={setNewContent}
+                accessibilityLabel={t("news.content", lang)}
+                multiline
+                numberOfLines={6}
+                style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, minHeight: newsContentMinHeight, textAlignVertical: "top" }]}
+              />
+            </View>
             <View style={[styles.meetingToggleRow, { borderColor: isMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: isMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}>
-              <Ionicons name="calendar" size={18} color={isMeeting ? "#8B5CF6" : theme.textTertiary} />
+              <Ionicons name="calendar" size={18} color={isMeeting ? "#8B5CF6" : theme.textTertiary} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.meetingToggleText, { color: isMeeting ? "#8B5CF6" : theme.text }]}>
                 {t("news.meetingToggle", lang)}
               </Text>
@@ -772,6 +839,7 @@ export default function NewsScreen() {
                       value={zeitAnzeige(meetingStartTime)}
                       onChangeText={(text) => setMeetingStartTime(zeitZiffern(text))}
                       testID="meeting-start-time"
+                      accessibilityLabel={t("news.meetingStartTime", lang)}
                       placeholder="HH:MM"
                       placeholderTextColor={theme.textTertiary}
                       style={[styles.textInNoBorder, { color: theme.text }]}
@@ -786,6 +854,7 @@ export default function NewsScreen() {
                       value={zeitAnzeige(meetingEndTime)}
                       onChangeText={(text) => setMeetingEndTime(zeitZiffern(text))}
                       testID="meeting-end-time"
+                      accessibilityLabel={t("news.meetingEndTime", lang)}
                       placeholder="HH:MM"
                       placeholderTextColor={theme.textTertiary}
                       style={[styles.textInNoBorder, { color: theme.text }]}
@@ -796,13 +865,14 @@ export default function NewsScreen() {
                   </View>
                 </View>
                 {(startZeitFehler || endeZeitFehler) && (
-                  <Text testID="meeting-time-error" style={[styles.zeitFehler, { color: theme.danger }]}>
+                  <Text testID="meeting-time-error" accessibilityRole="alert" style={[styles.zeitFehler, { color: theme.danger }]}>
                     {t("news.meetingInvalidTime", lang)}
                   </Text>
                 )}
                 <TextInput
                   value={meetingLocation}
                   onChangeText={setMeetingLocation}
+                  accessibilityLabel={t("news.meetingLocation", lang)}
                   placeholder={t("news.meetingLocationPlaceholder", lang)}
                   placeholderTextColor={theme.textTertiary}
                   style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
@@ -824,17 +894,27 @@ export default function NewsScreen() {
               </View>
             )}
 
+          </ScrollView>
+          <View style={[styles.formFooter, { borderTopColor: theme.cardBorder, backgroundColor: theme.background }]}>
             <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.submitHint", lang)}</Text>
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ disabled: createSubmitDisabled }}
               onPress={handleCreate}
-              disabled={submitting}
-              style={[styles.submitBtn, { backgroundColor: theme.tint }]}
+              disabled={createSubmitDisabled}
+              style={[
+                styles.submitBtn,
+                createSubmitDisabled && styles.submitBtnDisabled,
+                {
+                  backgroundColor: createSubmitDisabled ? theme.inputBackground : theme.tint,
+                  borderColor: theme.inputBorder,
+                },
+              ]}
             >
-              {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>{t("news.submit", lang)}</Text>}
+              {submitting ? <ActivityIndicator color={theme.textSecondary} /> : <Text style={[styles.submitBtnText, createSubmitDisabled && { color: theme.textSecondary }]}>{t("news.submit", lang)}</Text>}
             </Pressable>
-          </ScrollView>
-        </View>
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Reject Modal */}
@@ -869,7 +949,11 @@ export default function NewsScreen() {
 
       {/* Edit Modal */}
       <Modal visible={!!editItem} animationType="slide" presentationStyle="formSheet">
-        <View style={[styles.modal, { backgroundColor: theme.background }]}>
+        <KeyboardAvoidingView
+          testID="edit-meeting-form"
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={[styles.modal, { backgroundColor: theme.background }]}
+        >
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.editTitle", lang)}</Text>
             <Pressable onPress={() => setEditItem(null)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} hitSlop={10}>
@@ -877,29 +961,35 @@ export default function NewsScreen() {
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
-            <TextInput
-              value={editTitle}
-              onChangeText={setEditTitle}
-              placeholder={t("news.newsTitle", lang)}
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
-            />
-            <TextInput
-              value={editSummary}
-              onChangeText={setEditSummary}
-              placeholder={t("news.summary", lang)}
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
-            />
-            <TextInput
-              value={editContent}
-              onChangeText={setEditContent}
-              placeholder={t("news.content", lang)}
-              placeholderTextColor={theme.textTertiary}
-              multiline
-              numberOfLines={6}
-              style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 120, textAlignVertical: "top" }]}
-            />
+            <View style={styles.formField}>
+              <Text style={[styles.formLabel, { color: theme.text }]}>{t("news.newsTitle", lang)}</Text>
+              <TextInput
+                value={editTitle}
+                onChangeText={setEditTitle}
+                accessibilityLabel={t("news.newsTitle", lang)}
+                style={[styles.textIn, styles.textInLabeled, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
+              />
+            </View>
+            <View style={styles.formField}>
+              <Text style={[styles.formLabel, { color: theme.text }]}>{t("news.summary", lang)}</Text>
+              <TextInput
+                value={editSummary}
+                onChangeText={setEditSummary}
+                accessibilityLabel={t("news.summary", lang)}
+                style={[styles.textIn, styles.textInLabeled, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
+              />
+            </View>
+            <View style={styles.formField}>
+              <Text style={[styles.formLabel, { color: theme.text }]}>{t("news.content", lang)}</Text>
+              <TextInput
+                value={editContent}
+                onChangeText={setEditContent}
+                accessibilityLabel={t("news.content", lang)}
+                multiline
+                numberOfLines={6}
+                style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 120, textAlignVertical: "top" }]}
+              />
+            </View>
             <View style={[styles.meetingToggleRow, { borderColor: editIsMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: editIsMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}>
               <Ionicons name="calendar" size={18} color={editIsMeeting ? "#8B5CF6" : theme.textTertiary} />
               <Text style={[styles.meetingToggleText, { color: editIsMeeting ? "#8B5CF6" : theme.text }]}>
@@ -924,6 +1014,7 @@ export default function NewsScreen() {
                       value={zeitAnzeige(editMeetingStartTime)}
                       onChangeText={(text) => setEditMeetingStartTime(zeitZiffern(text))}
                       testID="edit-meeting-start-time"
+                      accessibilityLabel={t("news.meetingStartTime", lang)}
                       placeholder="HH:MM"
                       placeholderTextColor={theme.textTertiary}
                       style={[styles.textInNoBorder, { color: theme.text }]}
@@ -938,6 +1029,7 @@ export default function NewsScreen() {
                       value={zeitAnzeige(editMeetingEndTime)}
                       onChangeText={(text) => setEditMeetingEndTime(zeitZiffern(text))}
                       testID="edit-meeting-end-time"
+                      accessibilityLabel={t("news.meetingEndTime", lang)}
                       placeholder="HH:MM"
                       placeholderTextColor={theme.textTertiary}
                       style={[styles.textInNoBorder, { color: theme.text }]}
@@ -948,13 +1040,15 @@ export default function NewsScreen() {
                   </View>
                 </View>
                 {(editStartZeitFehler || editEndeZeitFehler) && (
-                  <Text testID="edit-meeting-time-error" style={[styles.zeitFehler, { color: theme.danger }]}>
+                  <Text testID="edit-meeting-time-error" accessibilityRole="alert" style={[styles.zeitFehler, { color: theme.danger }]}>
                     {t("news.meetingInvalidTime", lang)}
                   </Text>
                 )}
                 <TextInput
                   value={editMeetingLocation}
                   onChangeText={setEditMeetingLocation}
+                  testID="edit-meeting-location"
+                  accessibilityLabel={t("news.meetingLocation", lang)}
                   placeholder={t("news.meetingLocationPlaceholder", lang)}
                   placeholderTextColor={theme.textTertiary}
                   style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
@@ -976,12 +1070,21 @@ export default function NewsScreen() {
               </View>
             )}
 
+          </ScrollView>
+          <View testID="edit-form-footer" style={[styles.formFooter, { borderTopColor: theme.cardBorder, backgroundColor: theme.background }]}>
             <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.editSubmitHint", lang)}</Text>
-            <Pressable onPress={handleEditSubmit} disabled={editSubmitting} style={[styles.submitBtn, { backgroundColor: "#8B5CF6" }]}>
+            <Pressable
+              testID="edit-submit"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: editSubmitting, busy: editSubmitting }}
+              onPress={handleEditSubmit}
+              disabled={editSubmitting}
+              style={[styles.submitBtn, { backgroundColor: "#8B5CF6" }]}
+            >
               {editSubmitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>{t("news.resubmit", lang)}</Text>}
             </Pressable>
-          </ScrollView>
-        </View>
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -991,25 +1094,30 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
-  headerBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
+  contentActions: { flexDirection: "row", justifyContent: "flex-end", flexWrap: "wrap", gap: 8, marginBottom: 8 },
+  compactContentActions: { marginTop: 12, marginBottom: 4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   markAllBtn: { minHeight: 44, maxWidth: "100%", flexShrink: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
+  markAllContent: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   markAllText: { fontSize: 13, fontFamily: "Inter_500Medium", flexShrink: 1, textAlign: "center" },
   filterScroll: { marginBottom: 8 },
-  card: { padding: 14, gap: 8 },
+  contentColumn: { width: "100%", maxWidth: 760, alignSelf: "center" },
+  card: { width: "100%", maxWidth: 760, alignSelf: "center", padding: 14, gap: 8 },
+  cardHeader: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  cardMain: { flex: 1, minWidth: 0, gap: 8 },
   cardRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
   catBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   catText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   chip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   chipText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
-  unreadDot: { width: 8, height: 8, borderRadius: 4 },
-  deleteIconBtn: { marginLeft: "auto" as any, padding: 4 },
+  unreadMarker: { minWidth: 24, minHeight: 24, alignItems: "center", justifyContent: "center" },
+  deleteIconBtn: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1 },
   title: { fontSize: 16, fontFamily: "Inter_700Bold" },
   summary: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
   content: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 22, paddingTop: 8, borderTopWidth: 2, marginTop: 4 },
   rejectionBox: { flexDirection: "row", alignItems: "center", gap: 6, padding: 8, borderRadius: 8 },
   rejectionText: { fontSize: 12, fontFamily: "Inter_400Regular", color: "#EF4444", flex: 1 },
   cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 },
-  author: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  author: { fontSize: 12, fontFamily: "Inter_400Regular" },
   footerActions: { flexDirection: "row", gap: 6 },
   smallBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },
   smallBtnText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
@@ -1019,8 +1127,14 @@ const styles = StyleSheet.create({
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderBottomWidth: 1 },
   modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
   textIn: { padding: 14, borderRadius: 12, borderWidth: 1, fontSize: 15, fontFamily: "Inter_400Regular" },
+  textInLabeled: { minHeight: 48 },
+  formField: { gap: 6 },
+  formScrollHint: { flexDirection: "row", alignItems: "center", gap: 6 },
+  formLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  formFooter: { gap: 12, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20, borderTopWidth: 1 },
   hint: { fontSize: 12, fontFamily: "Inter_400Regular" },
   submitBtn: { paddingVertical: 15, borderRadius: 12, alignItems: "center" },
+  submitBtnDisabled: { borderWidth: 1 },
   submitBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#fff" },
   meetingToggleRow: {
     flexDirection: "row", alignItems: "center", gap: 10,

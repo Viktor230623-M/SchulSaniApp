@@ -244,6 +244,9 @@ export default function SettingsScreen() {
         paddingBottom: insets.bottom + 24,
         paddingHorizontal: 16,
         gap: 20,
+        width: "100%",
+        maxWidth: 760,
+        alignSelf: "center",
       }}
       showsVerticalScrollIndicator={false}
     >
@@ -275,7 +278,7 @@ export default function SettingsScreen() {
           <Text style={[styles.profileEmail, { color: theme.textSecondary }]}>
             {user?.email}
           </Text>
-          <Text style={[styles.rankLabel, { color: theme.textTertiary }]}>
+          <Text style={[styles.rankLabel, { color: theme.textSecondary }]}>
             {t("settings.myRank", lang)}
           </Text>
           {user && (
@@ -298,7 +301,7 @@ export default function SettingsScreen() {
             <Text style={[styles.sectionTitle, { color: theme.text }]}>{t("settings.signInMethods", lang)}</Text>
           </View>
         </View>
-        <Text style={[styles.emptyText, { color: theme.textTertiary }]}>
+        <Text style={[styles.signInDescription, { color: theme.textSecondary }]}>
           {t("settings.signInMethodsDesc", lang)}
         </Text>
         {loadingIdentities ? (
@@ -318,9 +321,12 @@ export default function SettingsScreen() {
             </Pressable>
           </>
         ) : identities.length === 0 ? (
-          <Text style={[styles.emptyText, { color: theme.textTertiary }]}>
-            {t("settings.signInMethodsEmpty", lang)}
-          </Text>
+          <View style={[styles.signInEmptyRow, { backgroundColor: theme.backgroundTertiary }]}>
+            <Ionicons name="information-circle-outline" size={18} color={theme.textSecondary} accessible={false} />
+            <Text style={[styles.signInEmptyText, { color: theme.textSecondary }]}>
+              {t("settings.signInMethodsEmpty", lang)}
+            </Text>
+          </View>
         ) : (
           identities.map((identity) => (
             <View
@@ -339,7 +345,7 @@ export default function SettingsScreen() {
               </View>
               <View style={styles.identityInfo}>
                 <Text style={[styles.userName, { color: theme.text }]}>{identity.displayName}</Text>
-                <Text style={[styles.userEmail, { color: theme.textTertiary }]}>
+                <Text style={[styles.userEmail, { color: theme.textSecondary }]}>
                   {t("settings.linkedOn", lang).replace("{date}", new Date(identity.createdAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-US"))}
                 </Text>
               </View>
@@ -394,13 +400,16 @@ export default function SettingsScreen() {
       </View>
 
       <View style={[styles.section, appleCardStyle(theme)]}>
-        <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
+        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
           {t("settings.language", lang)}
         </Text>
-        <View style={styles.langRow}>
+        <View style={styles.langRow} accessibilityRole="radiogroup" accessibilityLabel={t("settings.language", lang)}>
           {langs.map((l) => (
             <Pressable
               key={l.key}
+              accessibilityRole="radio"
+              accessibilityLabel={`${l.flag} ${l.label}`}
+              accessibilityState={{ checked: lang === l.key }}
               onPress={() => {
                 setLanguage(l.key);
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -411,7 +420,7 @@ export default function SettingsScreen() {
               ]}
             >
               <Text style={styles.langFlag}>{l.flag}</Text>
-              <Text style={[styles.langLabel, { color: lang === l.key ? "#fff" : theme.textSecondary }]}>
+              <Text style={[styles.langLabel, { color: lang === l.key ? theme.onAction : theme.textSecondary }]}>
                 {l.label}
               </Text>
             </Pressable>
@@ -420,12 +429,16 @@ export default function SettingsScreen() {
       </View>
 
       <View style={[styles.section, appleCardStyle(theme)]}>
-        <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
+        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
           {t("settings.theme", lang)}
         </Text>
+        <View accessibilityRole="radiogroup" accessibilityLabel={t("settings.theme", lang)} style={{ gap: 8 }}>
         {themes.map((th) => (
           <Pressable
             key={th.key}
+            accessibilityRole="radio"
+            accessibilityLabel={th.label}
+            accessibilityState={{ checked: themePreference === th.key }}
             onPress={() => {
               setDefaultTheme(th.key);
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -446,29 +459,30 @@ export default function SettingsScreen() {
             )}
           </Pressable>
         ))}
+        </View>
       </View>
 
       {pushState !== "unsupported" && (
         <View style={[styles.section, appleCardStyle(theme)]}>
-          <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
+          <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
             {t("settings.notifications", lang)}
           </Text>
           {pushState === "needs-install" && (
-            <Text style={[styles.emptyText, { color: theme.textTertiary }]}>
+            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
               {t("settings.notificationsNeedsInstall", lang)}
             </Text>
           )}
           {pushState === "denied" && (
-            <Text style={[styles.emptyText, { color: theme.textTertiary }]}>
+            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
               {t("settings.notificationsDenied", lang)}
             </Text>
           )}
           {pushState === "granted" && (
             <>
-              <Text style={[styles.emptyText, { color: theme.textTertiary }]}>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
                 {t("settings.notificationsActive", lang)}
               </Text>
-              <Text style={[styles.emptyText, { color: theme.textTertiary }]}>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
                 {t("settings.notificationsFocusHint", lang)}
               </Text>
             </>
@@ -490,24 +504,28 @@ export default function SettingsScreen() {
 
       <Pressable
         onPress={handleLogout}
+        accessibilityRole="button"
+        accessibilityLabel={t("settings.logout", lang)}
         style={({ pressed }) => [
           styles.logoutBtn,
           { backgroundColor: withAlpha(theme.danger, 0.12), opacity: pressed ? 0.8 : 1 },
         ]}
       >
-        <Ionicons name="log-out-outline" size={20} color="#EF4444" />
-        <Text style={styles.logoutText}>{t("settings.logout", lang)}</Text>
+        <Ionicons name="log-out-outline" size={20} color={theme.dangerText} />
+        <Text style={[styles.logoutText, { color: theme.dangerText }]}>{t("settings.logout", lang)}</Text>
       </Pressable>
 
       <Pressable
         onPress={handleDeleteAccount}
+        accessibilityRole="button"
+        accessibilityLabel={t("settings.deleteAccount", lang)}
         style={({ pressed }) => [
           styles.logoutBtn,
           { borderWidth: 1, borderColor: withAlpha(theme.danger, 0.35), opacity: pressed ? 0.8 : 1 },
         ]}
       >
-        <Ionicons name="trash-outline" size={20} color="#EF4444" />
-        <Text style={styles.logoutText}>{t("settings.deleteAccount", lang)}</Text>
+        <Ionicons name="trash-outline" size={20} color={theme.dangerText} />
+        <Text style={[styles.logoutText, { color: theme.dangerText }]}>{t("settings.deleteAccount", lang)}</Text>
       </Pressable>
 
       {/* Datenverschluesselung — verstaendlich fuer alle, Details aufklappbar. */}
@@ -540,17 +558,18 @@ export default function SettingsScreen() {
           <Ionicons name={showCryptoDetails ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} />
         </Pressable>
         {showCryptoDetails && (
-          <Text style={[styles.cryptoDetails, { color: theme.textTertiary }]}>{t("crypto.settingsDetails", lang)}</Text>
+          <Text style={[styles.cryptoDetails, { color: theme.textSecondary }]}>{t("crypto.settingsDetails", lang)}</Text>
         )}
 
       </View>
 
       <View style={[styles.privacySection, appleCardStyle(theme)]}>
-        <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("settings.legal", lang)}</Text>
+        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>{t("settings.legal", lang)}</Text>
         <Pressable
           onPress={() => router.push("/privacy-request")}
           accessibilityRole="button"
-          accessibilityLabel={t("settings.privacyRequestHint", lang)}
+          accessibilityLabel={t("settings.privacyRequest", lang)}
+          accessibilityHint={t("settings.privacyRequestHint", lang)}
           style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
         >
           <Ionicons name="person-outline" size={20} color={theme.tint} />
@@ -560,7 +579,8 @@ export default function SettingsScreen() {
         <Pressable
           onPress={() => Linking.openURL(PRIVACY_URL)}
           accessibilityRole="link"
-          accessibilityLabel={t("settings.privacyHint", lang)}
+          accessibilityLabel={t("settings.privacy", lang)}
+          accessibilityHint={t("settings.privacyHint", lang)}
           style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
         >
           <Ionicons name="shield-checkmark-outline" size={20} color={theme.tint} />
@@ -570,7 +590,8 @@ export default function SettingsScreen() {
         <Pressable
           onPress={() => Linking.openURL(IMPRESSUM_URL)}
           accessibilityRole="link"
-          accessibilityLabel={t("settings.impressumHint", lang)}
+          accessibilityLabel={t("settings.impressum", lang)}
+          accessibilityHint={t("settings.impressumHint", lang)}
           style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
         >
           <Ionicons name="document-text-outline" size={20} color={theme.tint} />
@@ -579,7 +600,7 @@ export default function SettingsScreen() {
         </Pressable>
       </View>
 
-      <Text style={[styles.version, { color: theme.textTertiary }]}>
+      <Text style={[styles.version, { color: theme.textSecondary }]}>
         {t("settings.version", lang)} {Constants.expoConfig?.version ?? "2.0.0"} · {SCHOOL_NAME}
       </Text>
     </ScrollView>
@@ -700,7 +721,7 @@ const styles = StyleSheet.create({
   smallRoleBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   smallRoleText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   logoutBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 16, borderRadius: 14 },
-  logoutText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#EF4444" },
+  logoutText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
   version: { textAlign: "center", fontSize: 12, fontFamily: "Inter_400Regular" },
   emptyText: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center", paddingVertical: 8 },
   activityRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, borderTopWidth: 1 },
@@ -710,6 +731,9 @@ const styles = StyleSheet.create({
   identityIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   removeIdentityBtn: { width: 34, height: 34, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   identityInfo: { flex: 1, marginLeft: 10 },
+  signInDescription: { fontSize: 13, lineHeight: 19, fontFamily: "Inter_400Regular" },
+  signInEmptyRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12 },
+  signInEmptyText: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: "Inter_500Medium" },
   identityRetry: { alignSelf: "center", borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
   identityRetryText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   linkProviderRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1 },

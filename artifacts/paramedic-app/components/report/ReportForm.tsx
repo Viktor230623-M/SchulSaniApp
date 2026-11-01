@@ -90,6 +90,9 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
     <Pressable
       onPress={() => setMoreOpen((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
       accessibilityRole="button"
+      accessibilityLabel={moreOpen.has(id)
+        ? `${lang === "de" ? "Weniger Angaben zu" : "Show fewer details for"} ${tr(`sections.${id}`)}`
+        : `${lang === "de" ? "Weitere Angaben zu" : "Show more details for"} ${tr(`sections.${id}`)}`}
       accessibilityState={{ expanded: moreOpen.has(id) }}
       style={{ minHeight: 44, justifyContent: "center" }}
     >
@@ -131,17 +134,17 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
     <View style={{ gap: 12 }}>
       {/* 1 Betroffene Person */}
       {shown("patient") && (
-        <Section title={tr("sections.patient")} open={isOpen("patient")} onLayout={layout("patient")}>
+        <Section title={tr("sections.patient")} open={isOpen("patient")} onLayout={layout("patient")} readOnly={!editable}>
           {withTitle && (
             <Field label={tr("reportTitle")} value={c.title} editable={editable} onChange={(v) => set("title", text(v))}
               placeholder={t("report.walkinNamePlaceholder", lang)} />
           )}
-          <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ width: !editable ? "100%" : undefined, flexDirection: "row", gap: 8 }}>
             <View style={{ flex: 1 }}>
-              <Field label={tr("firstName")} value={c.patient.firstName} editable={editable} onChange={(v) => patient({ firstName: text(v) })} />
+              <Field label={tr("firstName")} value={c.patient.firstName} editable={editable} fullWidth onChange={(v) => patient({ firstName: text(v) })} />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label={tr("lastName")} value={c.patient.lastName} editable={editable} onChange={(v) => patient({ lastName: text(v) })} />
+              <Field label={tr("lastName")} value={c.patient.lastName} editable={editable} fullWidth onChange={(v) => patient({ lastName: text(v) })} />
             </View>
           </View>
           <YesNo label={tr("identityUnknown")} yes={tr("yes")} no={tr("no")} editable={editable}
@@ -159,7 +162,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
 
       {/* 2 Ereignis */}
       {shown("incident") && (
-        <Section title={tr("sections.incident")} open={isOpen("incident")} onLayout={layout("incident")}>
+        <Section title={tr("sections.incident")} open={isOpen("incident")} onLayout={layout("incident")} readOnly={!editable}>
           {editable ? (
             <View style={{ gap: 8 }}>
               <DatePickerField
@@ -202,7 +205,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
               />
             </View>
           ) : c.incident.bodyRegions.length > 0 ? (
-            <ReadOnly label={tr("bodyRegions")} value={c.incident.bodyRegions.map((k) => { const l = regionLabel(k); return l.startsWith("report.") ? k : l; }).join(", ")} />
+            <ReadOnly label={tr("bodyRegions")} value={c.incident.bodyRegions.map((k) => { const l = regionLabel(k); return l.startsWith("report.") ? k : l; }).join(", ")} fullWidth />
           ) : null}
           <Field label={tr("witnesses")} value={c.incident.witnesses} editable={editable && !c.incident.noWitnesses}
             onChange={(v) => incident({ witnesses: text(v) })} placeholder={t("report.witnessesPlaceholder", lang)} />
@@ -218,7 +221,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
 
       {/* 3 Ersteinschaetzung */}
       {shown("assessment") && (
-        <Section title={tr("sections.assessment")} open={isOpen("assessment")} onLayout={layout("assessment")}>
+        <Section title={tr("sections.assessment")} open={isOpen("assessment")} onLayout={layout("assessment")} readOnly={!editable}>
           <YesNo label={tr("majorBleeding")} yes={tr("yes")} no={tr("no")} editable={editable}
             value={c.assessment.majorBleeding} onChange={(v) => assessment({ majorBleeding: v })} />
           <YesNo label={tr("airwayClear")} yes={tr("yes")} no={tr("no")} editable={editable}
@@ -251,7 +254,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
 
       {/* 4 Massnahmen */}
       {shown("care") && (
-        <Section title={tr("sections.care")} open={isOpen("care")} onLayout={layout("care")}>
+        <Section title={tr("sections.care")} open={isOpen("care")} onLayout={layout("care")} readOnly={!editable}>
           <TimeField label={tr("careStartedAt")} value={c.care.startedAt} base={base} editable={editable} nowLabel={tr("now")}
             onChange={(v) => care({ startedAt: v })} />
           <MultiChips label={tr("measures")} options={measureOptions} values={c.care.measures} editable={editable}
@@ -268,10 +271,10 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
           summary={c.vitals.length > 0 ? `${c.vitals.length} × · ${fmtTime(c.vitals[c.vitals.length - 1]!.at, lang)}` : undefined}
           open={isOpen("vitals")}
           onToggle={editable ? () => toggle("vitals") : undefined}
-          onLayout={layout("vitals")}
+          onLayout={layout("vitals")} readOnly={!editable}
         >
           {c.vitals.map((v) => (
-            <View key={v.id} style={{ gap: 8, borderTopWidth: 1, borderTopColor: theme.cardBorder, paddingTop: 8 }}>
+            <View key={v.id} style={{ width: !editable ? "100%" : undefined, gap: 8, borderTopWidth: 1, borderTopColor: theme.cardBorder, paddingTop: 8 }}>
               <TimeField label={tr("time")} value={v.at} base={base} editable={editable} nowLabel={tr("now")}
                 onChange={(at) => at && setVital(v.id, { at })} />
               {!vitalsEntryInRange(v) && <Text style={{ color: theme.danger, fontFamily: "Inter_500Medium" }}>{tr("outOfRange")}</Text>}
@@ -313,7 +316,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
                 )}
               </View>
               {editable && (
-                <ActionLink label={tr("removeEntry")} icon="trash-outline" onPress={() => set("vitals", c.vitals.filter((x) => x.id !== v.id))} />
+                <ActionLink label={tr("removeEntry")} accessibilityLabel={tr("removeMeasurement")} icon="trash-outline" onPress={() => set("vitals", c.vitals.filter((x) => x.id !== v.id))} />
               )}
             </View>
           ))}
@@ -331,10 +334,10 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
           summary={c.timeline.length > 0 ? `${c.timeline.length} ×` : undefined}
           open={isOpen("timeline")}
           onToggle={editable ? () => toggle("timeline") : undefined}
-          onLayout={layout("timeline")}
+          onLayout={layout("timeline")} readOnly={!editable}
         >
           {c.timeline.map((e) => (
-            <View key={e.id} style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+            <View key={e.id} style={{ width: !editable ? "100%" : undefined, flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
               <Text style={{ color: theme.textSecondary, fontFamily: "Inter_600SemiBold", width: 48, paddingTop: 12 }}>{fmtTime(e.at, lang)}</Text>
               <View style={{ flex: 1 }}>
                 {editable ? (
@@ -362,7 +365,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
 
       {/* 7 Ausgang & Uebergabe */}
       {shown("outcome") && (
-        <Section title={tr("sections.outcome")} open={isOpen("outcome")} onLayout={layout("outcome")}>
+        <Section title={tr("sections.outcome")} open={isOpen("outcome")} onLayout={layout("outcome")} readOnly={!editable}>
           <Choice<Disposition> label={tr("disposition")} options={opts(DISPOSITIONS, "dispositions")}
             value={c.outcome.disposition} editable={editable} onChange={(v) => outcome({ disposition: v })} />
           {c.outcome.disposition && EMERGENCY_SERVICE_DISPOSITIONS.has(c.outcome.disposition) && (
@@ -399,12 +402,12 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
 
       {/* 8 Helfer */}
       {shown("responders") && (
-        <Section title={tr("sections.responders")} open={isOpen("responders")} onLayout={layout("responders")}>
+        <Section title={tr("sections.responders")} open={isOpen("responders")} onLayout={layout("responders")} readOnly={!editable}>
           {c.responders.map((r, i) => (
-            <View key={`${r.userId ?? "frei"}-${i}`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+            <View key={`${r.userId ?? "frei"}-${i}`} style={{ width: !editable ? "100%" : undefined, flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
               <View style={{ flex: 1 }}>
                 {r.userId || !editable ? (
-                  <ReadOnly label={tr("responderName")} value={r.name} />
+                  <ReadOnly label={tr("responderName")} value={r.name} fullWidth />
                 ) : (
                   <Field label={tr("responderName")} value={r.name} editable
                     onChange={(v) => set("responders", c.responders.map((x, j) => (j === i ? { ...x, name: v } : x)))} />
@@ -445,13 +448,13 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
       {/* 9 Notizen */}
       {shown("notes") && (
         <Section title={tr("sections.notes")} summary={c.notes} open={isOpen("notes")}
-          onToggle={editable ? () => toggle("notes") : undefined} onLayout={layout("notes")}>
+          onToggle={editable ? () => toggle("notes") : undefined} onLayout={layout("notes")} readOnly={!editable}>
           <Field label={tr("notes")} value={c.notes} editable={editable} multiline onChange={(v) => set("notes", text(v))} />
         </Section>
       )}
 
       {c.legacy && Object.keys(c.legacy).length > 0 && (
-        <Section title={tr("legacyTitle")} open>
+        <Section title={tr("legacyTitle")} open readOnly>
           {Object.entries(c.legacy).map(([k, v]) => (
             <ReadOnly key={k} label={k} value={Array.isArray(v) ? v.join(", ") : String(v)} />
           ))}

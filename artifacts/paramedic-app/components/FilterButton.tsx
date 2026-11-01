@@ -10,6 +10,7 @@ interface FilterButtonProps {
   theme: ThemeColors;
   testID?: string;
   accessibilityRole?: "tab" | "button";
+  accessibilityLabel?: string;
   onLayout?: (event: LayoutChangeEvent) => void;
 }
 
@@ -21,6 +22,7 @@ export function FilterButton({
   theme,
   testID,
   accessibilityRole = "tab",
+  accessibilityLabel,
   onLayout,
 }: FilterButtonProps) {
   return (
@@ -29,6 +31,7 @@ export function FilterButton({
       onPress={onPress}
       onLayout={onLayout}
       accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected }}
       style={({ pressed }) => [
         styles.button,

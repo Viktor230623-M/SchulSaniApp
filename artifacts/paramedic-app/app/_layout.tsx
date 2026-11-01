@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useState } from "react";
-import { StyleSheet, useColorScheme, View } from "react-native";
+import { Appearance, Platform, StyleSheet, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -45,10 +45,12 @@ function notificationTarget(type: string):
   | "/(tabs)/news"
   | "/(tabs)/duty/absences"
   | "/(tabs)/news/notifications"
+  | "/(tabs)/chat"
   | null {
   if (type.startsWith("mission_") || type === "high_priority_alert") return "/(tabs)/missions";
   if (type === "news") return "/(tabs)/news";
   if (type === "loa_update") return "/(tabs)/duty/absences";
+  if (type === "chat") return "/(tabs)/chat";
   return "/(tabs)/news/notifications";
 }
 
@@ -66,9 +68,14 @@ function RootLayoutNav() {
   const login = useAppStore((s) => s.login);
   const setToken = useAppStore((s) => s.setToken);
   const theme = getTheme(useAppStore((s) => s.theme));
+  const themePreference = useAppStore((s) => s.themePreference);
   const systemScheme = useColorScheme();
   const applySystemScheme = useAppStore((s) => s.applySystemScheme);
   useEffect(() => { applySystemScheme(systemScheme); }, [systemScheme, applySystemScheme]);
+  useEffect(() => {
+    if (Platform.OS !== "ios" && Platform.OS !== "android") return;
+    Appearance.setColorScheme(themePreference === "system" ? null : themePreference);
+  }, [themePreference]);
   const user = useAppStore((s) => s.user);
   const cryptoLocked = useAppStore((s) => s.cryptoLocked);
   const profileConfirmedAt = user?.profileConfirmedAt;
@@ -84,6 +91,16 @@ function RootLayoutNav() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      if (process.env["EXPO_PUBLIC_DEMO"] === "1") {
+        const preview = require("@/services/demo/mockFetch");
+        await preview.warteAufDemoKrypto();
+        const restored = preview.demoSitzung();
+        if (cancelled) return;
+        setToken(restored.token);
+        login(restored.user);
+        useAppStore.getState().setCryptoLocked(false);
+        return;
+      }
       const restored = await ApiService.restoreSession();
       if (cancelled) return;
       if (restored) {

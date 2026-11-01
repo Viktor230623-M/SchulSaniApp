@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type KeyboardTypeOptions } from "react-native";
 
 import { getTheme, type ThemeColors } from "@/constants/theme";
 import { useAppStore } from "@/store/useAppStore";
@@ -26,6 +26,7 @@ export function Section({
   onToggle,
   children,
   onLayout,
+  readOnly = false,
 }: {
   title: string;
   summary?: string;
@@ -33,8 +34,11 @@ export function Section({
   onToggle?: () => void;
   children: React.ReactNode;
   onLayout?: (y: number) => void;
+  readOnly?: boolean;
 }) {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const twoColumn = readOnly && width >= 820;
   return (
     <View
       style={[styles.section, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
@@ -42,8 +46,8 @@ export function Section({
     >
       <Pressable
         onPress={onToggle}
-        disabled={!onToggle}
         accessibilityRole={onToggle ? "button" : "header"}
+        accessibilityLabel={title}
         accessibilityState={onToggle ? { expanded: open } : undefined}
         style={styles.sectionHeader}
       >
@@ -53,9 +57,9 @@ export function Section({
             <Text style={[styles.sectionSummary, { color: theme.textSecondary }]} numberOfLines={1}>{summary}</Text>
           )}
         </View>
-        {onToggle && <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={theme.textSecondary} />}
+        {onToggle && <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={theme.textSecondary} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />}
       </Pressable>
-      {open && <View style={styles.sectionBody}>{children}</View>}
+      {open && <View style={[styles.sectionBody, twoColumn && styles.sectionBodyGrid]}>{children}</View>}
     </View>
   );
 }
@@ -68,6 +72,7 @@ export function Field({
   placeholder,
   keyboardType,
   multiline,
+  fullWidth = false,
   invalid,
 }: {
   label: string;
@@ -77,10 +82,11 @@ export function Field({
   placeholder?: string;
   keyboardType?: KeyboardTypeOptions;
   multiline?: boolean;
+  fullWidth?: boolean;
   invalid?: boolean;
 }) {
   const theme = useTheme();
-  if (!editable) return value ? <ReadOnly label={label} value={value} /> : null;
+  if (!editable) return value ? <ReadOnly label={label} value={value} fullWidth={fullWidth || multiline} /> : null;
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
@@ -140,17 +146,33 @@ export function NumberField({
   );
 }
 
-export function ReadOnly({ label, value }: { label: string; value: string }) {
+export function ReadOnly({ label, value, fullWidth = false }: { label: string; value: string; fullWidth?: boolean }) {
   const theme = useTheme();
   return (
-    <View style={styles.readOnly}>
+    <View style={[styles.readOnly, fullWidth && styles.readOnlyFullWidth]}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <Text style={[styles.readOnlyValue, { color: theme.text }]} selectable>{value}</Text>
     </View>
   );
 }
 
-export function Chip({ label, selected, onPress, editable }: { label: string; selected: boolean; onPress: () => void; editable: boolean }) {
+type ChipRole = "button" | "checkbox" | "radio";
+
+export function Chip({
+  label,
+  accessibilityLabel,
+  selected,
+  onPress,
+  editable,
+  accessibilityRole = "button",
+}: {
+  label: string;
+  accessibilityLabel?: string;
+  selected: boolean;
+  onPress: () => void;
+  editable: boolean;
+  accessibilityRole?: ChipRole;
+}) {
   const theme = useTheme();
   return (
     <Pressable
@@ -159,14 +181,18 @@ export function Chip({ label, selected, onPress, editable }: { label: string; se
         onPress();
       }}
       disabled={!editable}
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled: !editable }}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={accessibilityRole === "checkbox"
+        ? { checked: selected, disabled: !editable }
+        : { selected, disabled: !editable }}
       style={[
         styles.chip,
-        { backgroundColor: selected ? theme.tint : theme.background, borderColor: selected ? theme.tint : theme.cardBorder },
+        { backgroundColor: selected ? theme.actionFill : theme.background, borderColor: selected ? theme.action : theme.cardBorder },
       ]}
     >
-      <Text style={[styles.chipText, { color: selected ? "#fff" : theme.text }]}>{label}</Text>
+      {selected && <Ionicons name="checkmark-circle" size={16} color={theme.onAction} />}
+      <Text style={[styles.chipText, { color: selected ? theme.onAction : theme.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -194,7 +220,7 @@ export function Choice<T extends string>({
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <View style={styles.chipRow}>
         {options.map((o) => (
-          <Chip key={o.key} label={o.label} selected={o.key === value} editable={editable}
+          <Chip key={o.key} label={o.label} accessibilityLabel={`${label}: ${o.label}`} selected={o.key === value} editable={editable} accessibilityRole="radio"
             onPress={() => onChange(o.key === value ? undefined : o.key)} />
         ))}
       </View>
@@ -251,7 +277,7 @@ export function MultiChips({
   const theme = useTheme();
   const [free, setFree] = useState("");
   const labelOf = (v: string) => options.find((o) => o.key === v)?.label ?? v;
-  if (!editable) return values.length > 0 ? <ReadOnly label={label} value={values.map(labelOf).join(", ")} /> : null;
+  if (!editable) return values.length > 0 ? <ReadOnly label={label} value={values.map(labelOf).join(", ")} fullWidth /> : null;
   const extra = values.filter((v) => !options.some((o) => o.key === v));
   const toggle = (key: string) => onChange(values.includes(key) ? values.filter((v) => v !== key) : [...values, key]);
   const addFree = () => {
@@ -264,10 +290,10 @@ export function MultiChips({
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <View style={styles.chipRow}>
         {options.map((o) => (
-          <Chip key={o.key} label={o.label} selected={values.includes(o.key)} editable onPress={() => toggle(o.key)} />
+          <Chip key={o.key} label={o.label} selected={values.includes(o.key)} editable accessibilityRole="checkbox" onPress={() => toggle(o.key)} />
         ))}
         {extra.map((v) => (
-          <Chip key={v} label={v} selected editable onPress={() => toggle(v)} />
+          <Chip key={v} label={v} selected editable accessibilityRole="checkbox" onPress={() => toggle(v)} />
         ))}
       </View>
       {freePlaceholder !== undefined && (
@@ -363,11 +389,11 @@ export function TimeField({
   );
 }
 
-export function ActionLink({ label, icon, onPress }: { label: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void }) {
+export function ActionLink({ label, accessibilityLabel = label, icon, onPress }: { label: string; accessibilityLabel?: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void }) {
   const theme = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={styles.actionLink}>
-      <Ionicons name={icon} size={18} color={theme.tint} />
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={styles.actionLink}>
+      <Ionicons name={icon} size={18} color={theme.tint} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       <Text style={[styles.chipText, { color: theme.tint }]}>{label}</Text>
     </Pressable>
   );
@@ -379,14 +405,16 @@ export const styles = StyleSheet.create({
   sectionTitle: { fontSize: 15, fontFamily: "Inter_700Bold" },
   sectionSummary: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
   sectionBody: { paddingHorizontal: 16, paddingBottom: 16, gap: 12 },
+  sectionBodyGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   field: { gap: 6 },
   label: { fontSize: 13, fontFamily: "Inter_500Medium" },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, fontFamily: "Inter_400Regular", minHeight: 44 },
   inputMulti: { minHeight: 88, textAlignVertical: "top" },
-  readOnly: { gap: 2 },
-  readOnlyValue: { fontSize: 15, fontFamily: "Inter_400Regular" },
+  readOnly: { gap: 2, width: "48%" },
+  readOnlyFullWidth: { width: "100%" },
+  readOnlyValue: { fontSize: 15, fontFamily: "Inter_400Regular", maxWidth: 720 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8, minHeight: 36, justifyContent: "center" },
+  chip: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8, minHeight: 44, justifyContent: "center" },
   chipText: { fontSize: 14, fontFamily: "Inter_500Medium" },
   timeRow: { flexDirection: "row", gap: 8, alignItems: "center" },
   timeInput: { flex: 1 },
