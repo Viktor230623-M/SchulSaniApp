@@ -13,8 +13,9 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
+      "appleTeamId": "PD68P8HD55",
       "supportsTablet": true,
-      "buildNumber": "13",
+      "buildNumber": "14",
       "entitlements": {
         "aps-environment": "development"
       },
@@ -83,7 +84,8 @@
           ]
         }
       ],
-      "./plugins/withTabDrawables"
+      "./plugins/withTabDrawables",
+      "./plugins/withPodDeploymentTarget"
     ],
     "experiments": {
       "typedRoutes": true,
