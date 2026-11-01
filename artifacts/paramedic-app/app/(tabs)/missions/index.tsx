@@ -565,6 +565,7 @@ export default function MissionsScreen() {
     removeMission,
   } = useAppStore();
   const [refreshing, setRefreshing] = useState(false);
+  const [initialLoadComplete, setInitialLoadComplete] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [selectedMissionId, setSelectedMissionId] = useState<string | null>(null);
@@ -605,6 +606,7 @@ export default function MissionsScreen() {
       setLoadError(true);
     } finally {
       setMissionsLoading(false);
+      setInitialLoadComplete(true);
     }
   }
 
@@ -638,6 +640,19 @@ export default function MissionsScreen() {
         contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={
           <View style={styles.contentColumn}>
+            {loadError && visibleMissions.length > 0 && (
+              <View style={[styles.inlineLoadError, { backgroundColor: withAlpha(theme.danger, 0.1), borderColor: theme.danger }]}>
+                <Text accessibilityRole="alert" style={[styles.inlineLoadErrorText, { color: theme.dangerText }]}>{t("missions.loadError", lang)}</Text>
+                <Pressable
+                  onPress={() => { void load(); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.retry", lang)}
+                  style={[styles.rejectBtn, styles.inlineRetry, { borderColor: theme.tint }]}
+                >
+                  <Text style={[styles.rejectBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
+                </Pressable>
+              </View>
+            )}
             <TabScreenHeader title={t("missions.title", lang)} theme={theme} lang={lang} dunkel={dunkel} />
             <View style={styles.collectionToolbar}>
             <View style={styles.collectionTabs} accessibilityRole="tablist">
@@ -670,11 +685,11 @@ export default function MissionsScreen() {
           </View>
         }
         ListEmptyComponent={
-          !missionsLoading ? (
+          !missionsLoading && initialLoadComplete ? (
             loadError ? (
               <View style={styles.empty}>
                 <Ionicons name="cloud-offline-outline" size={52} color={theme.danger} accessible={false} />
-                <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("missions.loadError", lang)}</Text>
+                  <Text accessibilityRole="alert" style={[styles.emptyTitle, { color: theme.text }]}>{t("missions.loadError", lang)}</Text>
                 <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("missions.loadErrorDesc", lang)}</Text>
                 <Pressable
                   onPress={() => { void load(); }}
@@ -773,7 +788,10 @@ const styles = StyleSheet.create({
   compactCard: { padding: 10, gap: 4 },
   listCard: { padding: 10, gap: 4 },
   collectionTabs: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  collectionTab: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1 },
+  collectionTab: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1 },
+  inlineLoadError: { width: "100%", flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, padding: 10, borderRadius: 12, borderWidth: 1, marginBottom: 8 },
+  inlineLoadErrorText: { flexShrink: 1, fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  inlineRetry: { flex: 0, minWidth: 88 },
   collectionTabText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   collectionCount: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },

@@ -89,10 +89,19 @@ export default function ChatScreen() {
 
   useEffect(() => {
     if (activeGroupId) void loadMessages(activeGroupId);
-    else { setMessages([]); setLegacyCount(0); setError(null); setLoadFailed(false); }
+    else { setMessages([]); setLegacyCount(0); setError(null); setLoadFailed(false); setLoading(false); }
   }, [activeGroupId, loadMessages]);
 
   const retryLoad = () => activeGroupId ? void loadMessages(activeGroupId) : void loadGroups();
+
+  function openGroup(groupId: string) {
+    setMessages([]);
+    setLegacyCount(0);
+    setLoadFailed(false);
+    setError(null);
+    setLoading(true);
+    setActiveGroupId(groupId);
+  }
 
   async function openCreate() {
     setError(null);
@@ -133,7 +142,7 @@ export default function ChatScreen() {
       const group = await ApiService.createChatGroup(title, selectedIds);
       setGroups((current) => [...current, group]);
       setCreateOpen(false);
-      setActiveGroupId(group.id);
+      openGroup(group.id);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : tr("noKey"));
     } finally {
@@ -330,7 +339,7 @@ export default function ChatScreen() {
           </Pressable> : null}
         </View>
       ) : null}
-      renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityLabel={`${item.title}, ${memberCountLabel(item.memberCount)}`} onPress={() => setActiveGroupId(item.id)} style={({ pressed }) => [styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: pressed ? 0.76 : 1 }]}>
+      renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityLabel={`${item.title}, ${memberCountLabel(item.memberCount)}`} onPress={() => openGroup(item.id)} style={({ pressed }) => [styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: pressed ? 0.76 : 1 }]}>
         <Text style={[styles.groupTitle, { color: theme.text }]}>{item.title}</Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{memberCountLabel(item.memberCount)}{item.keyVersion > 0 ? ` · ${tr("secure")}` : ""}</Text>
       </Pressable>}

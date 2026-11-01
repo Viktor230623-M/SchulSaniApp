@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -317,11 +317,16 @@ export default function DutyScreen() {
 
   const roles = useRoles();
   const [onDutyUsers, setOnDutyUsers] = useState<User[]>([]);
-  const [listLoading, setListLoading] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState(false);
 
   const [weekStart, setWeekStart] = useState<Date>(() => mondayOf(new Date()));
+  const rosterRequestVersion = useRef(0);
   const [shifts, setShifts] = useState<Shift[]>([]);
-  const [rosterLoading, setRosterLoading] = useState(false);
+  const [rosterLoading, setRosterLoading] = useState(true);
+  const [rosterError, setRosterError] = useState(false);
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [statusError, setStatusError] = useState(false);
   const [modal, setModal] = useState<{ shift: Shift | null } | null>(null);
   const [candidates, setCandidates] = useState<RosterCandidate[]>([]);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -333,34 +338,68 @@ export default function DutyScreen() {
   const canManage = (user?.permissions ?? []).includes("roster.manage");
   const canSeeAbsences = ["loa.create", "loa.moderate"].some((p) => (user?.permissions ?? []).includes(p));
 
-  useEffect(() => {
-    // sync own duty status from backend so it's correct after app reopen
-    ApiService.getDutyStatus()
-      .then((s) => setDutyStatus(s.status))
-      .catch(() => {});
+  async function loadDutyStatus() {
+    setStatusLoading(true);
+    setStatusError(false);
+    try {
+      const status = await ApiService.getDutyStatus();
+      setDutyStatus(status.status);
+    } catch (err) {
+      console.error("Failed to load duty status:", err);
+      setStatusError(true);
+    } finally {
+      setStatusLoading(false);
+    }
+  }
+
+  async function loadOnDutyUsers() {
     setListLoading(true);
-    ApiService.getOnDutyUsers()
-      .then(setOnDutyUsers)
-      .catch((err) => {
-        console.error("Failed to load on-duty users:", err);
-        notify(t("common.error", lang), t("duty.updateFailed", lang));
-      })
-      .finally(() => setListLoading(false));
+    setListError(false);
+    try {
+      setOnDutyUsers(await ApiService.getOnDutyUsers());
+    } catch (err) {
+      console.error("Failed to load on-duty users:", err);
+      setListError(true);
+    } finally {
+      setListLoading(false);
+    }
+  }
+
+  async function loadRoster() {
+    const requestVersion = ++rosterRequestVersion.current;
+    const requestedWeek = weekStart;
+    setRosterLoading(true);
+    setRosterError(false);
+    const weekEnd = new Date(requestedWeek.getFullYear(), requestedWeek.getMonth(), requestedWeek.getDate() + 7);
+    try {
+      const result = await ApiService.getShifts(requestedWeek.toISOString(), weekEnd.toISOString());
+      if (requestVersion !== rosterRequestVersion.current) return;
+      setShifts(result);
+    } catch (err) {
+      if (requestVersion !== rosterRequestVersion.current) return;
+      console.error("Failed to load roster:", err);
+      setRosterError(true);
+    } finally {
+      if (requestVersion === rosterRequestVersion.current) setRosterLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    // Sync the backend status after app reopen and load both duty lists.
+    void loadDutyStatus();
+    void loadOnDutyUsers();
   }, []);
 
-  useEffect(() => {
-    setRosterLoading(true);
-    const weekEnd = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7);
-    ApiService.getShifts(weekStart.toISOString(), weekEnd.toISOString())
-      .then(setShifts)
-      .catch((err) => {
-        console.error("Failed to load roster:", err);
-        notify(t("common.error", lang), t("duty.updateFailed", lang));
-      })
-      .finally(() => setRosterLoading(false));
-  }, [weekStart]);
+  useEffect(() => { void loadRoster(); }, [weekStart]);
 
   function moveWeek(delta: number) {
+    rosterRequestVersion.current += 1;
+    setRosterLoading(true);
+    setRosterError(false);
+    if (delta !== 0) {
+      setShifts([]);
+      setSelectedDay(null);
+    }
     setWeekStart((prev) => new Date(prev.getFullYear(), prev.getMonth(), prev.getDate() + 7 * delta));
   }
 
@@ -524,6 +563,20 @@ export default function DutyScreen() {
         )}
 
         <View style={[styles.statusRegion, { backgroundColor: isOnDuty ? theme.tintLight : theme.backgroundTertiary }]}>
+          {statusLoading ? (
+            <View style={styles.statusLoadState}>
+              <ActivityIndicator color={theme.tint} />
+              <Text style={[styles.statusText, { color: theme.textSecondary }]}>{t("duty.statusLoading", lang)}</Text>
+            </View>
+          ) : statusError ? (
+            <View accessibilityRole="alert" style={styles.statusLoadState}>
+              <Text style={[styles.statusLoadErrorText, { color: theme.dangerText }]}>{t("duty.statusLoadFailed", lang)}</Text>
+              <Pressable onPress={() => { void loadDutyStatus(); }} accessibilityRole="button" accessibilityLabel={t("common.retry", lang)} style={styles.inlineRetryButton}>
+                <Text style={[styles.inlineRetryText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
+              </Pressable>
+            </View>
+          ) : (
+          <>
           <View style={styles.statusInfo}>
             <Ionicons
               accessible={false}
@@ -574,6 +627,8 @@ export default function DutyScreen() {
               )}
             </Pressable>
           </View>
+          </>
+          )}
         </View>
 
         {openShifts.length > 0 && (
@@ -683,19 +738,27 @@ export default function DutyScreen() {
           </View>
 
           {selectedDay && (
-            <Pressable onPress={() => setSelectedDay(null)} hitSlop={6}>
-              <Text style={[styles.filterReset, { color: theme.action }]}>{t("duty.rosterAllDays", lang)}</Text>
+            <Pressable onPress={() => setSelectedDay(null)} accessibilityRole="button" accessibilityLabel={t("duty.rosterAllDays", lang)} style={styles.filterReset}>
+              <Text style={[styles.filterResetText, { color: theme.action }]}>{t("duty.rosterAllDays", lang)}</Text>
             </Pressable>
           )}
 
-          {rosterLoading ? (
+          {rosterError && (
+            <View accessibilityRole="alert" style={styles.loadErrorRegion}>
+              <Text style={[styles.loadErrorText, { color: theme.dangerText }]}>{t("duty.rosterLoadFailed", lang)}</Text>
+              <Pressable onPress={() => { void loadRoster(); }} accessibilityRole="button" accessibilityLabel={t("common.retry", lang)} style={styles.inlineRetryButton}>
+                <Text style={[styles.inlineRetryText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
+              </Pressable>
+            </View>
+          )}
+          {rosterLoading && shifts.length === 0 ? (
             <ActivityIndicator color={theme.tint} />
-          ) : dayKeys.length === 0 ? (
+          ) : !rosterLoading && !rosterError && dayKeys.length === 0 ? (
             <View style={{ gap: 4 }}>
               <Text style={[styles.noOne, { color: theme.textSecondary }]}>{t("duty.rosterNoShifts", lang)}</Text>
               <Text style={[styles.hintText, { color: theme.textTertiary }]}>{t("duty.rosterNoShiftsDesc", lang)}</Text>
             </View>
-          ) : visibleDayKeys.length === 0 ? (
+          ) : !rosterLoading && !rosterError && selectedDay && visibleDayKeys.length === 0 ? (
             <Text style={[styles.noOne, { color: theme.textSecondary }]}>{t("duty.rosterNoShiftsDay", lang)}</Text>
           ) : (
             visibleDayKeys.map((k) => (
@@ -707,6 +770,8 @@ export default function DutyScreen() {
                     <View key={s.id} style={[styles.shiftCard, { backgroundColor: theme.backgroundTertiary }]}>
                       <Pressable
                         onPress={canManage ? () => openModal(s) : undefined}
+                        accessibilityRole={canManage ? "button" : undefined}
+                        accessibilityLabel={canManage ? `${t("common.edit", lang)}: ${s.title}` : undefined}
                         style={styles.shiftDetails}
                       >
                         <View style={styles.shiftTimeCol}>
@@ -770,9 +835,17 @@ export default function DutyScreen() {
           <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
             {t("duty.whoIsOnDuty", lang)}
           </Text>
-          {listLoading ? (
+          {listError && (
+            <View accessibilityRole="alert" style={styles.loadErrorRegion}>
+              <Text style={[styles.loadErrorText, { color: theme.dangerText }]}>{t("duty.onDutyLoadFailed", lang)}</Text>
+              <Pressable onPress={() => { void loadOnDutyUsers(); }} accessibilityRole="button" accessibilityLabel={t("common.retry", lang)} style={styles.inlineRetryButton}>
+                <Text style={[styles.inlineRetryText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
+              </Pressable>
+            </View>
+          )}
+          {listLoading && onDutyUsers.length === 0 ? (
             <ActivityIndicator color={theme.tint} />
-          ) : onDutyUsers.length === 0 ? (
+          ) : !listLoading && !listError && onDutyUsers.length === 0 ? (
             <Text style={[styles.noOne, { color: theme.textSecondary }]}>
               {t("duty.noOneDuty", lang)}
             </Text>
@@ -888,6 +961,12 @@ const styles = StyleSheet.create({
   emergencyCancelBtn: { alignSelf: "stretch", paddingVertical: 12, borderRadius: 14, borderWidth: 1, alignItems: "center" },
   emergencyCancelText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   statusRegion: { width: "100%", flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, padding: 8, borderRadius: 14 },
+  statusLoadState: { width: "100%", minHeight: 56, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, paddingHorizontal: 8 },
+  statusLoadErrorText: { flexShrink: 1, minWidth: 0, fontSize: 14, lineHeight: 20, fontFamily: "Inter_600SemiBold" },
+  inlineRetryButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
+  inlineRetryText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  loadErrorRegion: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  loadErrorText: { flexShrink: 1, minWidth: 0, fontSize: 14, lineHeight: 20, fontFamily: "Inter_500Medium" },
   statusInfo: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 170, flexDirection: "row", alignItems: "center", gap: 10 },
   statusCopy: { flex: 1, minWidth: 0, gap: 2 },
   statusTitle: { fontSize: 16, fontFamily: "Inter_700Bold" },
@@ -936,7 +1015,8 @@ const styles = StyleSheet.create({
   vertretungRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, marginTop: 6 },
   joinBtn: { minHeight: 44, maxWidth: "100%", flexShrink: 1, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999, minWidth: 110, alignItems: "center", justifyContent: "center" },
   joinBtnText: { fontSize: 13, fontFamily: "Inter_700Bold", textAlign: "center" },
-  filterReset: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  filterReset: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start", paddingHorizontal: 8 },
+  filterResetText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   miniAction: { minHeight: 44, maxWidth: "100%", flexShrink: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
   miniActionText: { fontSize: 12.5, fontFamily: "Inter_600SemiBold", textAlign: "center" },
   editShiftButton: { width: 44, height: 44, flexShrink: 0, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1 },
