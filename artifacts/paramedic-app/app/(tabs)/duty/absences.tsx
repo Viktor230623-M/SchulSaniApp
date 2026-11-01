@@ -79,7 +79,8 @@ export default function LOAScreen() {
   today.setHours(0, 0, 0, 0);
 
   const [refreshing, setRefreshing] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [fromDate, setFromDate] = useState<Date>(new Date(today));
   const [toDate, setToDate] = useState<Date>(new Date(today));
@@ -114,11 +115,13 @@ export default function LOAScreen() {
 
   async function load() {
     setLoading(true);
+    setLoadError(false);
     try {
       const data = await ApiService.getLOARequests();
       setLOARequests(data);
     } catch (err) {
       console.error("Failed to load LOA requests:", err);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -226,6 +229,21 @@ export default function LOAScreen() {
         contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={
           <View style={[styles.contentColumn, { gap: 12, marginBottom: 4 }]}>
+            {loadError && (
+              <View accessibilityRole="alert" style={[styles.loadError, { backgroundColor: theme.danger + "14", borderColor: theme.danger }]}>
+                <Text style={[styles.loadErrorTitle, { color: theme.dangerText }]}>{t("loa.loadError", lang)}</Text>
+                <Text style={[styles.loadErrorDescription, { color: theme.textSecondary }]}>{t("loa.loadErrorDesc", lang)}</Text>
+                <Pressable
+                  onPress={() => { void load(); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.retry", lang)}
+                  style={[styles.retryBtn, { borderColor: theme.tint }]}
+                >
+                  <Ionicons name="refresh" size={16} color={theme.tint} accessible={false} />
+                  <Text style={[styles.retryBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
+                </Pressable>
+              </View>
+            )}
             <TabScreenHeader
               title={t("loa.title", lang)}
               onBack={() => router.back()}
@@ -282,7 +300,7 @@ export default function LOAScreen() {
           </View>
         }
         ListEmptyComponent={
-          !loading ? (
+          !loading && !loadError ? (
             <View
               accessible={false}
               style={[
@@ -322,9 +340,9 @@ export default function LOAScreen() {
                 </Pressable>
               )}
             </View>
-          ) : (
+          ) : loading ? (
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
-          )
+          ) : null
         }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
         renderItem={({ item }) => (
@@ -520,6 +538,11 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   card: { padding: 14, gap: 8 },
+  loadError: { padding: 14, gap: 8, borderRadius: 14, borderWidth: 1 },
+  loadErrorTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  loadErrorDescription: { fontSize: 13, lineHeight: 19, fontFamily: "Inter_400Regular" },
+  retryBtn: { minHeight: 44, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1 },
+  retryBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   cardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   name: { fontSize: 16, fontFamily: "Inter_600SemiBold", flexShrink: 1, minWidth: 0 },
   dates: { fontSize: 13, fontFamily: "Inter_400Regular" },

@@ -6,6 +6,7 @@ import { THEMES } from '../constants/theme.ts';
 
 const screenPath = fileURLToPath(new URL('../app/(tabs)/duty/absences.tsx', import.meta.url));
 const source = readFileSync(screenPath, 'utf8');
+const i18n = readFileSync(fileURLToPath(new URL('../constants/i18n.ts', import.meta.url)), 'utf8');
 
 function luminance(hex) {
   const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255)
@@ -46,4 +47,20 @@ test('absence moderation actions meet the 44 point touch target minimum', () => 
   const buttonStyle = source.match(/\n  btn: \{([^}]+)\}/)?.[1];
   assert.ok(buttonStyle, 'moderation button style exists');
   assert.match(buttonStyle, /minHeight:\s*44/);
+});
+
+test('absence request loading starts pending and failures preserve cached requests', () => {
+  assert.match(source, /const \[loading, setLoading\] = useState\(true\)/);
+  const load = source.slice(source.indexOf('  async function load()'), source.indexOf('\n  async function onRefresh()'));
+  assert.match(load, /setLOARequests\(data\)/);
+  assert.match(load, /catch \(err\) \{[\s\S]*?setLoadError\(true\);/);
+  assert.doesNotMatch(load, /setLOARequests\(\[\]\)/);
+});
+
+test('absence load error is accessible, retryable, and suppresses the no requests state', () => {
+  assert.match(source, /const \[loadError, setLoadError\] = useState\(false\)/);
+  assert.match(source, /<View accessibilityRole="alert"[^>]*>[\s\S]*?t\("loa\.loadError", lang\)[\s\S]*?t\("loa\.loadErrorDesc", lang\)[\s\S]*?accessibilityRole="button"[\s\S]*?accessibilityLabel=\{t\("common\.retry", lang\)\}/);
+  assert.match(source, /!loading\s*&&\s*!loadError\s*\?/);
+  assert.equal((i18n.match(/loadError: "(?:Could not load absence requests|Abwesenheitsanträge konnten nicht geladen werden)"/g) ?? []).length, 2);
+  assert.equal((i18n.match(/loadErrorDesc: "(?:There may be a connection problem[^"]*Previously loaded requests remain visible|Möglicherweise liegt ein Verbindungsproblem[^"]*Bereits geladene Anträge bleiben sichtbar)[^"]*"/g) ?? []).length, 2);
 });
