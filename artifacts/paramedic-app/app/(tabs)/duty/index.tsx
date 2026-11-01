@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -175,121 +176,127 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.modalBackdrop}>
-        <View style={[styles.modalCard, { maxHeight: windowHeight - 40, backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.modalTitle, { color: theme.text }]}>
-            {shift ? t("duty.rosterEditTitle", lang) : t("duty.rosterNewTitle", lang)}
-          </Text>
-          <View style={styles.modalScrollCue}>
-            <Ionicons accessible={false} accessibilityElementsHidden name="chevron-down" size={14} color={theme.textSecondary} />
-            <Text style={[styles.modalScrollCueText, { color: theme.textSecondary }]}>{t("duty.rosterScrollHint", lang)}</Text>
-          </View>
-          <ScrollView
-            style={{ flex: 1, flexBasis: 0, minHeight: 0, maxHeight: scrollMaxHeight }}
-            contentContainerStyle={{ gap: 12, paddingBottom: 16 }}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator
-            accessibilityHint={t("duty.rosterScrollHint", lang)}
-          >
-            <View style={[styles.inputWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
-              <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldTitle", lang)}</Text>
-              <TextInput
-                value={title}
-                onChangeText={setTitle}
-                accessibilityLabel={t("duty.rosterFieldTitle", lang)}
-                placeholder={t("duty.rosterFieldTitlePlaceholder", lang)}
-                placeholderTextColor={theme.textTertiary}
-                style={[styles.inputText, { color: theme.text }]}
-              />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "height" : undefined}
+        style={styles.modalKeyboardAvoider}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { height: "90%", maxHeight: Math.min(windowHeight - 40, 760), backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>
+              {shift ? t("duty.rosterEditTitle", lang) : t("duty.rosterNewTitle", lang)}
+            </Text>
+            <View style={styles.modalScrollCue}>
+              <Ionicons accessible={false} accessibilityElementsHidden name="chevron-down" size={14} color={theme.textSecondary} />
+              <Text style={[styles.modalScrollCueText, { color: theme.textSecondary }]}>{t("duty.rosterScrollHint", lang)}</Text>
             </View>
-            <View style={[styles.inputWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
-              <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldLocation", lang)}</Text>
-              <TextInput
-                value={location}
-                onChangeText={setLocation}
-                accessibilityLabel={t("duty.rosterFieldLocation", lang)}
-                placeholder={t("duty.rosterFieldLocationPlaceholder", lang)}
-                placeholderTextColor={theme.textTertiary}
-                style={[styles.inputText, { color: theme.text }]}
-              />
-            </View>
-            <DatePickerField value={date} onChange={setDate} label={t("duty.rosterFieldDate", lang)} />
-            <View style={styles.timeRow}>
-              <View style={[styles.inputWrap, { flex: 1, backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
-                <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldStart", lang)}</Text>
+            <ScrollView
+              testID="shift-form-scroll-view"
+              style={{ flex: 1, flexBasis: 0, minHeight: 0, maxHeight: scrollMaxHeight }}
+              contentContainerStyle={{ gap: 12, paddingBottom: 16 }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator
+              accessibilityHint={t("duty.rosterScrollHint", lang)}
+            >
+              <View style={[styles.inputWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
+                <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldTitle", lang)}</Text>
                 <TextInput
-                  value={startTime}
-                  onChangeText={setStartTime}
-                  accessibilityLabel={t("duty.rosterFieldStart", lang)}
-                  placeholder="13:00"
+                  value={title}
+                  onChangeText={setTitle}
+                  accessibilityLabel={t("duty.rosterFieldTitle", lang)}
+                  placeholder={t("duty.rosterFieldTitlePlaceholder", lang)}
                   placeholderTextColor={theme.textTertiary}
                   style={[styles.inputText, { color: theme.text }]}
-                  autoCapitalize="none"
                 />
               </View>
-              <View style={[styles.inputWrap, { flex: 1, backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
-                <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldEnd", lang)}</Text>
+              <View style={[styles.inputWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
+                <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldLocation", lang)}</Text>
                 <TextInput
-                  value={endTime}
-                  onChangeText={setEndTime}
-                  accessibilityLabel={t("duty.rosterFieldEnd", lang)}
-                  placeholder="14:00"
+                  value={location}
+                  onChangeText={setLocation}
+                  accessibilityLabel={t("duty.rosterFieldLocation", lang)}
+                  placeholder={t("duty.rosterFieldLocationPlaceholder", lang)}
                   placeholderTextColor={theme.textTertiary}
                   style={[styles.inputText, { color: theme.text }]}
-                  autoCapitalize="none"
                 />
               </View>
-            </View>
-            {paramedics.length > 0 && (
-              <View>
-                <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldMembers", lang)}</Text>
-                <View style={styles.memberRow}>
-                  {paramedics.map((u) => {
-                    const active = memberIds.has(u.id);
-                    return (
-                      <Pressable
-                        key={u.id}
-                        onPress={() => toggleMember(u.id)}
-                        accessibilityRole="checkbox"
-                        accessibilityLabel={displayName(u)}
-                        accessibilityState={{ checked: active }}
-                        style={[
-                          styles.memberChip,
-                          {
-                            backgroundColor: active ? theme.tint : theme.inputBackground,
-                            borderColor: active ? theme.tint : theme.inputBorder,
-                          },
-                        ]}
-                      >
-                        <Text accessibilityElementsHidden style={[styles.memberChipMark, { color: active ? "#fff" : theme.textSecondary }]}>
-                          {active ? "✓" : "○"}
-                        </Text>
-                        <Text style={[styles.memberChipText, { color: active ? "#fff" : theme.text }]}>{displayName(u)}</Text>
-                      </Pressable>
-                    );
-                  })}
+              <DatePickerField value={date} onChange={setDate} label={t("duty.rosterFieldDate", lang)} />
+              <View style={styles.timeRow}>
+                <View style={[styles.inputWrap, { flex: 1, backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
+                  <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldStart", lang)}</Text>
+                  <TextInput
+                    value={startTime}
+                    onChangeText={setStartTime}
+                    accessibilityLabel={t("duty.rosterFieldStart", lang)}
+                    placeholder="13:00"
+                    placeholderTextColor={theme.textTertiary}
+                    style={[styles.inputText, { color: theme.text }]}
+                    autoCapitalize="none"
+                  />
+                </View>
+                <View style={[styles.inputWrap, { flex: 1, backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
+                  <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldEnd", lang)}</Text>
+                  <TextInput
+                    value={endTime}
+                    onChangeText={setEndTime}
+                    accessibilityLabel={t("duty.rosterFieldEnd", lang)}
+                    placeholder="14:00"
+                    placeholderTextColor={theme.textTertiary}
+                    style={[styles.inputText, { color: theme.text }]}
+                    autoCapitalize="none"
+                  />
                 </View>
               </View>
-            )}
-            {shift && (
-              <Pressable onPress={remove} disabled={saving} accessibilityRole="button" accessibilityLabel={t("duty.rosterDelete", lang)} accessibilityState={{ disabled: saving }} style={[styles.modalDelete, { borderColor: theme.cardBorder }]}>
-                <Text style={[styles.modalDeleteText, { color: theme.danger }]}>{t("duty.rosterDelete", lang)}</Text>
-              </Pressable>
-            )}
-          </ScrollView>
-          <View style={styles.modalFooter}>
-            {error && <Text style={[styles.modalError, { color: theme.danger }]}>{error}</Text>}
-            <View style={styles.modalFooterButtons}>
-              <Pressable onPress={save} disabled={saveDisabled} accessibilityRole="button" accessibilityLabel={t("duty.rosterSave", lang)} accessibilityState={{ disabled: saveDisabled }} style={[styles.modalSave, { backgroundColor: saveDisabled ? theme.backgroundTertiary : theme.tint, borderColor: saveDisabled ? theme.textTertiary : theme.tint, borderWidth: 1 }]}>
-                {saving ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.modalSaveText, saveDisabled && { color: theme.text }]}>{t("duty.rosterSave", lang)}</Text>}
-              </Pressable>
-              <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t("common.cancel", lang)} style={[styles.modalCancel, { backgroundColor: theme.inputBackground, borderColor: theme.cardBorder }]}>
-                <Text style={[styles.modalCancelText, { color: theme.textSecondary }]}>{t("common.cancel", lang)}</Text>
-              </Pressable>
+              {paramedics.length > 0 && (
+                <View>
+                  <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldMembers", lang)}</Text>
+                  <View style={styles.memberRow}>
+                    {paramedics.map((u) => {
+                      const active = memberIds.has(u.id);
+                      return (
+                        <Pressable
+                          key={u.id}
+                          onPress={() => toggleMember(u.id)}
+                          accessibilityRole="checkbox"
+                          accessibilityLabel={displayName(u)}
+                          accessibilityState={{ checked: active }}
+                          style={[
+                            styles.memberChip,
+                            {
+                              backgroundColor: active ? theme.tint : theme.inputBackground,
+                              borderColor: active ? theme.tint : theme.inputBorder,
+                            },
+                          ]}
+                        >
+                          <Text accessibilityElementsHidden style={[styles.memberChipMark, { color: active ? "#fff" : theme.textSecondary }]}>
+                            {active ? "✓" : "○"}
+                          </Text>
+                          <Text style={[styles.memberChipText, { color: active ? "#fff" : theme.text }]}>{displayName(u)}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
+              {shift && (
+                <Pressable onPress={remove} disabled={saving} accessibilityRole="button" accessibilityLabel={t("duty.rosterDelete", lang)} accessibilityState={{ disabled: saving }} style={[styles.modalDelete, { borderColor: theme.cardBorder }]}>
+                  <Text style={[styles.modalDeleteText, { color: theme.danger }]}>{t("duty.rosterDelete", lang)}</Text>
+                </Pressable>
+              )}
+            </ScrollView>
+            <View style={styles.modalFooter}>
+              {error && <Text style={[styles.modalError, { color: theme.danger }]}>{error}</Text>}
+              <View style={styles.modalFooterButtons}>
+                <Pressable onPress={save} disabled={saveDisabled} accessibilityRole="button" accessibilityLabel={t("duty.rosterSave", lang)} accessibilityState={{ disabled: saveDisabled }} style={[styles.modalSave, { backgroundColor: saveDisabled ? theme.backgroundTertiary : theme.tint, borderColor: saveDisabled ? theme.textTertiary : theme.tint, borderWidth: 1 }]}>
+                  {saving ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.modalSaveText, saveDisabled && { color: theme.text }]}>{t("duty.rosterSave", lang)}</Text>}
+                </Pressable>
+                <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t("common.cancel", lang)} style={[styles.modalCancel, { backgroundColor: theme.inputBackground, borderColor: theme.cardBorder }]}>
+                  <Text style={[styles.modalCancelText, { color: theme.textSecondary }]}>{t("common.cancel", lang)}</Text>
+                </Pressable>
+              </View>
             </View>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -946,6 +953,7 @@ const styles = StyleSheet.create({
   shiftLocation: { fontSize: 13, fontFamily: "Inter_400Regular" },
   shiftMembers: { fontSize: 12, fontFamily: "Inter_400Regular" },
   modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", padding: 20 },
+  modalKeyboardAvoider: { flex: 1 },
   modalCard: { width: "100%", maxWidth: 420, borderRadius: 20, padding: 20, borderWidth: 1, gap: 12 },
   modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
   modalScrollCue: { flexDirection: "row", alignItems: "center", gap: 4 },
