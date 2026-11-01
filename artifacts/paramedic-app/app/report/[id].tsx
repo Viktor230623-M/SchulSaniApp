@@ -152,16 +152,24 @@ export default function ReportScreen() {
     hydrated.current = false;
     setLoadError(false);
     setLoading(true);
+    setLocalDraftStatus(null);
     try {
       const r = await ApiService.getIncidentReport(id);
       setReport(r);
       setContent(r.content ?? emptyReportContent());
       if (r.status === "submitted") {
         if (user?.id) await clearIncidentDraft(user.id, id).catch(() => {});
+        hydrated.current = true;
       } else {
-        await restoreLocalDraft(id);
+        try {
+          await restoreLocalDraft(id);
+          hydrated.current = true;
+        } catch {
+          // A device draft failure must not hide a report that loaded from the server.
+          // Keep autosave paused so this fallback content cannot overwrite that draft.
+          setLocalDraftStatus("error");
+        }
       }
-      hydrated.current = true;
     } catch {
       // Decryption and transport errors can contain implementation details.
       // Keep the report closed until a complete load succeeds.
