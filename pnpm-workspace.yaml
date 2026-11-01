@@ -76,16 +76,21 @@ overrides:
   "@esbuild-kit/esm-loader": "npm:tsx@^4.21.0"
   esbuild: "0.27.3"
   # Patched versions for vulnerable transitive deps of express (GHSA advisories: qs DoS, path-to-regexp ReDoS)
-  "qs@>=6.11.1 <6.16.0": "^6.16.0"
+  "qs@>=6.11.1 <6.16.1": "^6.16.1"
+  # React Navigation 7 pins CommonJS query-string 7, which loads the vulnerable
+  # CommonJS decoder. Keep the matching query-string API on its ESM release so
+  # the patched ESM decoder can be used by Metro.
+  "query-string@>=7 <8": "^8.2.0"
+  "decode-uri-component@<0.5.1": "^0.5.1"
   "path-to-regexp@>=8.0.0 <8.4.0": "^8.4.0"
   # GHSA-jqcg-44mw-7w3h (IPv4-mapped-IPv6 trust bypass) und GHSA-vc2v-76pw-4v95
   # (Speicherleck bei abgebrochener Antwort). Patch-Spruenge innerhalb der Major.
   "proxy-addr@<2.0.8": "^2.0.8"
   "compression@<1.8.2": "^1.8.2"
-  # Patched versions for vulnerable transitive deps of the expo toolchain (all within-major bumps)
+  # Patched versions for vulnerable transitive deps of the expo toolchain.
   "shell-quote@<1.11.0": "^1.11.0"
   "fast-uri@>=3 <3.1.2": "^3.1.2"
-  "node-forge@<1.4.0": "^1.4.0"
+  "node-forge@<=1.4.0": "^1.4.2"
   "picomatch@>=2 <2.3.2": "^2.3.2"
   "picomatch@>=3 <3.0.2": "^3.0.2"
   "picomatch@>=4 <4.0.4": "^4.0.4"
@@ -109,6 +114,11 @@ overrides:
   "nanoid@<3.3.18": "^3.3.18"
   "@babel/core@<7.29.6": "^7.29.6"
   "body-parser@>=2 <2.4.0": "^2.4.0"
+  # GHSA-3g3m-2fjr-6pw4 and GHSA-g3hv-75wg-m249 have fixes only in newer majors.
+  glob@>=9.0.0 <14.0.3: ^14.0.3
+  # React Native 0.81 codegen still uses glob 7, which requires minimatch 3 APIs.
+  "glob@7>minimatch": ^3.1.5
+  minimatch@<11.0.1: ^11.0.3
 
 # Nur Meldungen ohne Laufzeitpfad im Backend. image-size sitzt allein in der
 # Expo-Build-Kette (Asset-Vermessung beim Export); der Fix verlangt den Sprung

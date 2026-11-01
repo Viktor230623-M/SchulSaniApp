@@ -40,8 +40,12 @@ const ALLOWED = new Map([
     { reviewBy: "2027-01-31", reason: "sprintf-js <=1.1.3 (DoS durch unbegrenzte Praezision) — nur babel-jest/istanbul ueber react-native (Test-Tooling), Formatstrings stammen nicht von Nutzern. Kein Fix released (1.1.3 ist die neueste Version)." },
   ],
   [
-    "GHSA-vcc3-ghjq-m6fr",
-    { reviewBy: "2026-12-31", reason: "decode-uri-component <=0.4.2 (exponentielle Dekodierung) — im App-Bundle ueber @react-navigation/core > query-string@7 (Deep-Link-Parsing). Der Fix (0.5.0) ist ESM-only, query-string@7 laedt das Paket per require(); ein Override wuerde die Navigation zur Laufzeit brechen. Wirkung: ein praeparierter Link kann nur den Tab des Opfers selbst ausbremsen (kein Server-, kein Datenrisiko). Aufloesen, sobald @react-navigation/core (heute 7.x mit query-string@7) eine Version ohne decode-uri-component <0.4.3 zieht -- beim Expo-SDK-Upgrade pruefen." },
+    "GHSA-gcqx-w48m-w2h4",
+    { reviewBy: "2026-12-31", reason: "deepmerge <=4.3.1 (Prototype Poisoning in zusammengefuehrten Objekten) — ausschliesslich Expo CLI Build-Konfiguration, nicht im App-Bundle oder Backend. npm listet weiterhin 4.3.1 als neueste Version; kein kompatibler Patch ist veroeffentlicht. Beim Expo SDK Upgrade erneut pruefen." },
+  ],
+  [
+    "GHSA-g3hv-75wg-m249",
+    { reviewBy: "2026-12-31", reason: "minimatch 3.1.5 under React Native 0.81 glob 7. The advisory describes the defect in minimatch 10.2.6, while its affected range broadly says all versions before 11.0.1; the upstream advisory database has an open clarification request for 3.1.5. Forcing 11 breaks React Native iOS code generation. Build tooling only; recheck upstream range and React Native compatibility by 2026-12-31." },
   ],
 ]);
 
