@@ -29,6 +29,7 @@ import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
 import { DatePickerField } from "@/components/DatePickerField";
+import { LOA_STATUS_BADGE_ALPHA, LOA_STATUS_BADGE_PALETTE } from "@/constants/loaStatusBadge";
 import type { LOARequest, LOAStatus } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
@@ -49,16 +50,11 @@ function toYMD(d: Date): string {
   return d.toISOString().split("T")[0]!;
 }
 
-function StatusBadge({ status, lang }: { status: LOAStatus; lang: string }) {
-  const cfg = {
-    pending: { key: "loa.pending", color: "#F97316" },
-    approved: { key: "loa.approved", color: "#22C55E" },
-    rejected: { key: "loa.rejected", color: "#EF4444" },
-    appealed: { key: "loa.appealed", color: "#8B5CF6" },
-  }[status];
+function StatusBadge({ status, lang, dunkel }: { status: LOAStatus; lang: string; dunkel: boolean }) {
+  const cfg = LOA_STATUS_BADGE_PALETTE[status];
   return (
-    <View style={[styles.badge, { backgroundColor: withAlpha(cfg.color, 0.14) }]}>
-      <Text style={[styles.badgeText, { color: cfg.color }]}>{t(cfg.key, lang as any)}</Text>
+    <View style={[styles.badge, { backgroundColor: withAlpha(cfg.color, LOA_STATUS_BADGE_ALPHA) }]}>
+      <Text style={[styles.badgeText, { color: cfg.text[dunkel ? "dark" : "light"] }]}>{t(`loa.${status}`, lang as any)}</Text>
     </View>
   );
 }
@@ -349,7 +345,7 @@ export default function LOAScreen() {
           <View style={[styles.card, styles.contentCard, appleCardStyle(theme)]}>
             <View style={styles.cardRow}>
               <Text style={[styles.name, { color: theme.text }]}>{item.userName}</Text>
-              <StatusBadge status={item.status} lang={lang} />
+              <StatusBadge status={item.status} lang={lang} dunkel={dunkel} />
             </View>
             <Text style={[styles.dates, { color: theme.textSecondary }]}>
               {formatDisplayDate(item.fromDate)} – {formatDisplayDate(item.toDate)}
