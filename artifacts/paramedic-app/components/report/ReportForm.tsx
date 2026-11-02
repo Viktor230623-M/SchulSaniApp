@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto";
 import React, { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import {
   CATEGORY_SUGGESTIONS,
@@ -31,6 +31,7 @@ import {
   ActionLink,
   Chip,
   Choice,
+  FocusableReportInput,
   Field,
   MultiChips,
   NumberField,
@@ -341,7 +342,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
               <Text style={{ color: theme.textSecondary, fontFamily: "Inter_600SemiBold", width: 48, paddingTop: 12 }}>{fmtTime(e.at, lang)}</Text>
               <View style={{ flex: 1 }}>
                 {editable ? (
-                  <TextInput
+                  <FocusableReportInput
                     value={e.text}
                     onChangeText={(v) => set("timeline", c.timeline.map((x) => (x.id === e.id ? { ...x, text: v } : x)))}
                     placeholder={tr("timelinePlaceholder")}

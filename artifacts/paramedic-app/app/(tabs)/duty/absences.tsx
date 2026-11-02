@@ -90,6 +90,7 @@ export default function LOAScreen() {
   const [fromDate, setFromDate] = useState<Date>(new Date(today));
   const [toDate, setToDate] = useState<Date>(new Date(today));
   const [reason, setReason] = useState("");
+  const [isReasonFocused, setIsReasonFocused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -528,13 +529,15 @@ export default function LOAScreen() {
                 <TextInput
                   value={reason}
                   onChangeText={setReason}
+                  onFocus={() => setIsReasonFocused(true)}
+                  onBlur={() => setIsReasonFocused(false)}
                   placeholder={t("loa.reasonPlaceholder", lang)}
                   placeholderTextColor={theme.textSecondary}
                   accessibilityLabel={t("loa.reason", lang)}
                   accessibilityHint={t("loa.reasonPlaceholder", lang)}
                   multiline
                   numberOfLines={4}
-                  style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 82, textAlignVertical: "top" }]}
+                  style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: isReasonFocused ? (dunkel ? "#C4B5FD" : "#6D28D9") : theme.inputBorder, borderWidth: isReasonFocused ? 2 : 1, color: theme.text, height: 82, textAlignVertical: "top" }]}
                 />
                 {reasonMissing && (
                   <Text style={[styles.fieldHint, { color: theme.textSecondary }]}>

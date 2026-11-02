@@ -255,6 +255,13 @@ export default function ReportsIndexScreen() {
           const statusLabel = item.status === "submitted"
             ? t(item.archivedAt ? "report.v2.archived" : "report.v2.completed", lang)
             : t(item.documentationRequired ? "report.v2.incomplete" : "report.draft", lang);
+          const statusColor = item.archivedAt
+            ? theme.textSecondary
+            : item.status === "submitted"
+              ? theme.action
+              : item.documentationRequired
+                ? theme.warning
+                : theme.textSecondary;
           const dateLabel = `${new Date(item.createdAt).toLocaleDateString(lang === "de" ? "de-DE" : "en-US", {
             day: "2-digit", month: "2-digit", year: "numeric",
           })}${item.missionId ? (lang === "de" ? " · Einsatz" : " · Mission") : ` · ${t("report.noMission", lang)}`}${item.status === "draft" && item.documentationRequired ? ` · ${lang === "de" ? "geschützt" : "protected"}` : ""}`;
@@ -295,11 +302,11 @@ export default function ReportsIndexScreen() {
                 </View>
                 <View style={[
                   styles.statusPill,
-                  { backgroundColor: theme.tintLight }
+                  { backgroundColor: `${statusColor}20` }
                 ]}>
                   <Text style={[
                     styles.statusPillText,
-                    { color: theme.action }
+                    { color: statusColor }
                   ]}>
                     {statusLabel}
                   </Text>

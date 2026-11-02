@@ -327,8 +327,8 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
 }
 
 export default function DutyScreen() {
-  const [weekRowWidth, setWeekRowWidth] = useState(0);
-  const compactWeekGrid = weekRowWidth < 680;
+  const { width: windowWidth } = useWindowDimensions();
+  const weekCellWidth = windowWidth < 500 ? "48%" : windowWidth < 850 ? "31%" : "18.4%";
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
@@ -726,10 +726,7 @@ export default function DutyScreen() {
             </Pressable>
           </View>
 
-          <View
-            onLayout={({ nativeEvent }) => setWeekRowWidth(nativeEvent.layout.width)}
-            style={[styles.weekRow, compactWeekGrid && styles.weekRowCompact]}
-          >
+          <View style={styles.weekRow}>
             {weekDays.map((wd) => {
               const selected = selectedDay === wd.key;
               const today = wd.key === todayKey;
@@ -742,7 +739,7 @@ export default function DutyScreen() {
                   accessibilityState={{ selected }}
                   style={[
                     styles.weekCell,
-                    compactWeekGrid && styles.weekCellCompact,
+                    { width: weekCellWidth },
                     { borderColor: selected || today ? theme.action : theme.cardBorder },
                     today && { backgroundColor: theme.tintLight },
                   ]}
@@ -1029,16 +1026,14 @@ const styles = StyleSheet.create({
   weekNav: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   rosterWeekLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold", flex: 1, textAlign: "center" },
   rosterDay: { fontSize: 12, fontFamily: "Inter_600SemiBold", textTransform: "capitalize", marginTop: 4 },
-  weekRow: { flexDirection: "row", gap: 8 },
-  weekRowCompact: { flexWrap: "wrap", gap: 4 },
+  weekRow: { width: "100%", minWidth: 0, flexDirection: "row", flexWrap: "wrap", gap: 8 },
   weekCell: {
-    flex: 1, minHeight: 72, alignItems: "center", gap: 3,
+    flex: 0, minWidth: 0, minHeight: 72, alignItems: "center", gap: 3,
     paddingVertical: 10, borderRadius: 14, borderWidth: 1,
   },
-  weekCellCompact: { flex: 0, width: "31%", minWidth: 0, paddingVertical: 8 },
   weekCellDay: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   weekCellDate: { fontSize: 16, fontFamily: "Inter_700Bold" },
-  weekCellNames: { fontSize: 11, fontFamily: "Inter_500Medium", textAlign: "center", paddingHorizontal: 3, lineHeight: 15 },
+  weekCellNames: { flexShrink: 1, fontSize: 11, fontFamily: "Inter_500Medium", textAlign: "center", paddingHorizontal: 3, lineHeight: 15 },
   weekCellOpen: { fontSize: 11, fontFamily: "Inter_700Bold", textTransform: "uppercase", letterSpacing: 0.4 },
   vertretungCard: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 6 },
   vertretungTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },

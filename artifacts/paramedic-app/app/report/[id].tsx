@@ -14,7 +14,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -36,6 +35,7 @@ import {
 import { useTopPad } from "@/hooks/useTopPad";
 import { GlassLoader } from "@/components/GlassLoader";
 import ReportForm from "@/components/report/ReportForm";
+import { FocusableReportInput } from "@/components/report/parts";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { IncidentReport } from "@/models";
@@ -549,6 +549,7 @@ export default function ReportScreen() {
   const compactIntro = windowHeight < 960;
   const visibleMissingCount = checklistExpanded ? check.errors.length : Math.min(compactIntro ? 2 : compactIssueGrid ? 4 : 3, check.errors.length);
   const statusLabel = isLocked ? (report?.archivedAt ? tr("archived") : tr("completed")) : t("report.draft", lang);
+  const statusColor = report?.archivedAt ? theme.textSecondary : isLocked ? theme.action : theme.textSecondary;
   const canDiscard = !isLocked && !!report && (isProtected ? isLeadership : isAuthor && canWrite);
 
   return (
@@ -577,8 +578,8 @@ export default function ReportScreen() {
               {title ?? tr("noTitle")}
             </Text>
           </View>
-          <View style={[styles.badge, { backgroundColor: isLocked ? theme.tintLight : theme.tint + "22" }]}>
-            <Text style={[styles.badgeText, { color: theme.action }]}>{statusLabel}</Text>
+          <View style={[styles.badge, { backgroundColor: `${statusColor}20` }]}>
+            <Text style={[styles.badgeText, { color: statusColor }]}>{statusLabel}</Text>
           </View>
         </View>
 
@@ -794,7 +795,7 @@ export default function ReportScreen() {
                 </View>
               </View>
             )}
-            <TextInput
+            <FocusableReportInput
               value={addendumText}
               onChangeText={setAddendumText}
               multiline
@@ -864,7 +865,7 @@ export default function ReportScreen() {
             {(isNew || canDiscard) && (
               <View style={{ gap: 6 }}>
                 {isProtected && (
-                  <TextInput
+                  <FocusableReportInput
                     value={discardReason}
                     onChangeText={setDiscardReason}
                     placeholder={tr("discardReasonPlaceholder")}

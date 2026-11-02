@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type KeyboardTypeOptions } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type KeyboardTypeOptions, type TextInputProps } from "react-native";
 
 import { getTheme, type ThemeColors } from "@/constants/theme";
 import { useAppStore } from "@/store/useAppStore";
@@ -12,6 +12,26 @@ import { useAppStore } from "@/store/useAppStore";
 
 function useTheme(): ThemeColors {
   return getTheme(useAppStore((s) => s.theme));
+}
+
+export function FocusableReportInput(props: TextInputProps) {
+  const theme = useTheme();
+  const [focused, setFocused] = useState(false);
+  const { onFocus, onBlur, style, ...inputProps } = props;
+  return (
+    <TextInput
+      {...inputProps}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
+      style={[style, focused && { borderColor: theme.action, borderWidth: 2 }]}
+    />
+  );
 }
 
 export interface Option<T extends string> {
@@ -90,7 +110,7 @@ export function Field({
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
-      <TextInput
+      <FocusableReportInput
         value={value ?? ""}
         onChangeText={onChange}
         placeholder={placeholder}
@@ -297,7 +317,7 @@ export function MultiChips({
         ))}
       </View>
       {freePlaceholder !== undefined && (
-        <TextInput
+        <FocusableReportInput
           value={free}
           onChangeText={setFree}
           onSubmitEditing={addFree}
@@ -362,7 +382,7 @@ export function TimeField({
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <View style={styles.timeRow}>
-        <TextInput
+        <FocusableReportInput
           value={text}
           onChangeText={setText}
           onBlur={commit}

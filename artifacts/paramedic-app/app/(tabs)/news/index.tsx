@@ -365,6 +365,7 @@ export default function NewsScreen() {
   const [newTitle, setNewTitle] = useState("");
   const [newSummary, setNewSummary] = useState("");
   const [newContent, setNewContent] = useState("");
+  const [focusedCreateField, setFocusedCreateField] = useState<"title" | "summary" | "content" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [createError, setCreateError] = useState(false);
   const [editItem, setEditItem] = useState<NewsItem | null>(null);
@@ -882,8 +883,10 @@ export default function NewsScreen() {
               <TextInput
                 value={newTitle}
                 onChangeText={setNewTitle}
+                onFocus={() => setFocusedCreateField("title")}
+                onBlur={() => setFocusedCreateField(null)}
                 accessibilityLabel={t("news.newsTitle", lang)}
-                style={[styles.textIn, styles.textInLabeled, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
+                style={[styles.textIn, styles.textInLabeled, { backgroundColor: theme.inputBackground, borderColor: focusedCreateField === "title" ? purpleText : theme.inputBorder, borderWidth: focusedCreateField === "title" ? 2 : 1, color: theme.text }]}
               />
             </View>
             <View style={styles.formField}>
@@ -891,8 +894,10 @@ export default function NewsScreen() {
               <TextInput
                 value={newSummary}
                 onChangeText={setNewSummary}
+                onFocus={() => setFocusedCreateField("summary")}
+                onBlur={() => setFocusedCreateField(null)}
                 accessibilityLabel={t("news.summary", lang)}
-                style={[styles.textIn, styles.textInLabeled, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
+                style={[styles.textIn, styles.textInLabeled, { backgroundColor: theme.inputBackground, borderColor: focusedCreateField === "summary" ? purpleText : theme.inputBorder, borderWidth: focusedCreateField === "summary" ? 2 : 1, color: theme.text }]}
               />
             </View>
             <View style={styles.formField}>
@@ -900,10 +905,12 @@ export default function NewsScreen() {
               <TextInput
                 value={newContent}
                 onChangeText={setNewContent}
+                onFocus={() => setFocusedCreateField("content")}
+                onBlur={() => setFocusedCreateField(null)}
                 accessibilityLabel={t("news.content", lang)}
                 multiline
                 numberOfLines={6}
-                style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, minHeight: newsContentMinHeight, textAlignVertical: "top" }]}
+                style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: focusedCreateField === "content" ? purpleText : theme.inputBorder, borderWidth: focusedCreateField === "content" ? 2 : 1, color: theme.text, minHeight: newsContentMinHeight, textAlignVertical: "top" }]}
               />
             </View>
             <View style={[styles.meetingToggleRow, { borderColor: isMeeting ? purpleText : theme.inputBorder, backgroundColor: isMeeting ? withAlpha(purpleText, 0.08) : theme.inputBackground }]}>
