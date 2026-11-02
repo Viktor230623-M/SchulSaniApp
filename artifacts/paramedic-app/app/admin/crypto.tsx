@@ -195,10 +195,10 @@ export default function CryptoScreen() {
               return (
                 <View key={u.id} style={[styles.userRow, { borderColor: theme.cardBorder }]}>
                   <View style={styles.userInfo}>
-                    <Text style={[styles.userName, { color: theme.text }]} numberOfLines={1}>
+                    <Text style={[styles.userName, { color: theme.text }]}>
                       {[u.firstName, u.lastName].filter(Boolean).join(" ") || u.email}
                     </Text>
-                    <Text style={[styles.userMeta, { color: theme.textTertiary }]} numberOfLines={1}>
+                    <Text style={[styles.userMeta, { color: theme.textTertiary }]}>
                       {u.email ?? u.id}
                     </Text>
                   </View>
@@ -280,15 +280,16 @@ const styles = StyleSheet.create({
   secondaryBtnText: { fontSize: 14, fontWeight: "700" },
   userRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 10,
     borderTopWidth: 1,
     paddingVertical: 10,
   },
-  userInfo: { flex: 1, gap: 2 },
+  userInfo: { flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0, gap: 2 },
   userName: { fontSize: 14, fontWeight: "600" },
   userMeta: { fontSize: 12 },
-  userActions: { flexDirection: "row", gap: 6 },
+  userActions: { flexDirection: "row", flexWrap: "wrap", gap: 6, justifyContent: "flex-end" },
   miniBtn: {
     borderRadius: 8,
     paddingHorizontal: 10,

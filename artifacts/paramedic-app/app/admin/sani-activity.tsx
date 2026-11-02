@@ -249,7 +249,12 @@ export default function SaniActivityScreen() {
                   isExpanded && styles.cardExpanded,
                 ]}
               >
-                <Pressable onPress={() => handleUserPress(activityUser.userId)} style={styles.cardHeader}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isExpanded }}
+                  onPress={() => handleUserPress(activityUser.userId)}
+                  style={styles.cardHeader}
+                >
                   <View style={styles.cardHeaderLeft}>
                     <View style={[styles.avatar, { backgroundColor: cfg.bg }]}>
                       <Text style={[styles.avatarText, { color: cfg.text }]}>
