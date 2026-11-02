@@ -146,7 +146,7 @@ export default function CryptoScreen() {
           <Text style={[styles.cardTitle, { color: theme.text }]}>{t("crypto.dekTitle", lang)}</Text>
           <Text style={[styles.cardHint, { color: theme.textTertiary }]}>{t("crypto.dekHint", lang)}</Text>
           {loading ? (
-            <ActivityIndicator color={theme.tint} style={{ marginTop: 8 }} />
+            <ActivityIndicator color={theme.action} style={{ marginTop: 8 }} />
           ) : latestVersion === null ? (
             <Pressable
               disabled={dekBusy}
@@ -177,10 +177,10 @@ export default function CryptoScreen() {
               <Pressable
                 disabled={dekBusy}
                 onPress={handleCreateDek}
-                style={[styles.secondaryBtn, { borderColor: theme.tint }]}
+                style={[styles.secondaryBtn, { borderColor: theme.action }]}
               >
                 {dekBusy ? (
-                  <ActivityIndicator color={theme.tint} size="small" />
+                  <ActivityIndicator color={theme.action} size="small" />
                 ) : (
                   <Text style={[styles.secondaryBtnText, { color: theme.action }]}>{t("crypto.dekRotate", lang)}</Text>
                 )}
@@ -194,7 +194,7 @@ export default function CryptoScreen() {
           <Text style={[styles.cardTitle, { color: theme.text }]}>{t("crypto.grantsTitle", lang)}</Text>
           <Text style={[styles.cardHint, { color: theme.textTertiary }]}>{t("crypto.grantsHint", lang)}</Text>
           {loading ? (
-            <ActivityIndicator color={theme.tint} style={{ marginTop: 8 }} />
+            <ActivityIndicator color={theme.action} style={{ marginTop: 8 }} />
           ) : usersWithKeys.length === 0 ? (
             <Text style={[styles.empty, { color: theme.textTertiary }]}>{t("crypto.noKeys", lang)}</Text>
           ) : (

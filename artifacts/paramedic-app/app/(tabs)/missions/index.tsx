@@ -173,7 +173,7 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
           styles.contentCard,
           styles.missionSummary,
           appleCardStyle(theme),
-          { borderColor: selected ? theme.tint : theme.cardBorder, opacity: pressed ? 0.82 : 1 },
+          { borderColor: selected ? theme.action : theme.cardBorder, opacity: pressed ? 0.82 : 1 },
         ]}
       >
         <View style={styles.cardHeader}>
@@ -293,7 +293,7 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
               disabled={loading}
               accessibilityRole="button"
               accessibilityLabel={lang === "de" ? "Am Einsatzort angekommen" : "Mark as arrived at scene"}
-              style={({ pressed }) => [styles.rejectBtn, { opacity: pressed ? 0.7 : 1, borderColor: theme.tint }]}
+              style={({ pressed }) => [styles.rejectBtn, { opacity: pressed ? 0.7 : 1, borderColor: theme.action }]}
             >
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Ionicons name="location-outline" size={16} color={theme.action} />
@@ -324,7 +324,7 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
           }}
           accessibilityRole="button"
           accessibilityLabel={t(mission.reportState === "draft" ? "missions.continueReport" : "missions.writeReport", lang)}
-          style={[styles.documentBtn, { backgroundColor: theme.actionFill + "15", borderColor: theme.tint + "40" }]}
+          style={[styles.documentBtn, { backgroundColor: theme.actionFill + "15", borderColor: theme.action }]}
         >
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Ionicons name="document-text-outline" size={16} color={theme.action} />
@@ -494,7 +494,7 @@ function CreateMissionModal({
               style={styles.modalHeaderAction}
             >
               {submitting ? (
-                <ActivityIndicator size="small" color={theme.tint} />
+                <ActivityIndicator size="small" color={theme.action} />
               ) : (
                 <Text style={[styles.modalSubmit, { color: canSubmit ? theme.action : theme.textTertiary }]}>{t("news.create", lang)}</Text>
               )}
@@ -674,7 +674,7 @@ export default function MissionsScreen() {
                   onPress={() => { void load(); }}
                   accessibilityRole="button"
                   accessibilityLabel={t("common.retry", lang)}
-                  style={[styles.rejectBtn, styles.inlineRetry, { borderColor: theme.tint }]}
+                  style={[styles.rejectBtn, styles.inlineRetry, { borderColor: theme.action }]}
                 >
                   <Text style={[styles.rejectBtnText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
                 </Pressable>
@@ -695,7 +695,7 @@ export default function MissionsScreen() {
                     onPress={() => setMissionCollection(collection)}
                     accessibilityRole="tab"
                     accessibilityState={{ selected }}
-                    style={[styles.collectionTab, { backgroundColor: selected ? withAlpha(theme.tint, dunkel ? 0.24 : 0.1) : theme.card, borderColor: selected ? theme.tint : theme.cardBorder }]}
+                    style={[styles.collectionTab, { backgroundColor: selected ? withAlpha(theme.tint, dunkel ? 0.24 : 0.1) : theme.card, borderColor: selected ? theme.action : theme.cardBorder }]}
                   >
                     <Text style={[styles.collectionTabText, { color: selected ? theme.action : theme.textSecondary }]}>{label}</Text>
                     <Text style={[styles.collectionCount, { color: selected ? theme.action : theme.textSecondary }]}>{count}</Text>
@@ -722,7 +722,7 @@ export default function MissionsScreen() {
                   onPress={() => { void load(); }}
                   accessibilityRole="button"
                   accessibilityLabel={t("common.retry", lang)}
-                  style={[styles.rejectBtn, { marginTop: 8, paddingHorizontal: 24, borderColor: theme.tint }]}
+                  style={[styles.rejectBtn, { marginTop: 8, paddingHorizontal: 24, borderColor: theme.action }]}
                 >
                   <Ionicons name="refresh" size={16} color={theme.action} accessible={false} />
                   <Text style={[styles.rejectBtnText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
@@ -736,10 +736,10 @@ export default function MissionsScreen() {
               </View>
             )
           ) : (
-            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
+            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={istDunklesThema(theme.background) ? theme.tintDark : theme.action} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.action} />}
         renderItem={({ item }) => (
           <MissionCard
             mission={item}

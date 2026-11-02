@@ -202,7 +202,7 @@ export default function ReportsIndexScreen() {
                     accessibilityState={{ selected: mine === opt.value }}
                     style={[styles.scopeFilterBtn, {
                       backgroundColor: mine === opt.value ? theme.actionFill + "22" : "transparent",
-                      borderColor: mine === opt.value ? theme.tint : theme.cardBorder,
+                      borderColor: mine === opt.value ? theme.action : theme.cardBorder,
                     }]}
                   >
                     <Text style={[styles.scopeFilterText, { color: mine === opt.value ? theme.action : theme.textSecondary }]}>{opt.label}</Text>
@@ -214,7 +214,7 @@ export default function ReportsIndexScreen() {
         }
         ListEmptyComponent={
           loading ? (
-            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
+            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={istDunklesThema(theme.background) ? theme.tintDark : theme.action} dark={istDunklesThema(theme.background)} /></View>
           ) : loadError ? (
             <View style={styles.empty}>
               <Ionicons name="cloud-offline-outline" size={52} color={theme.danger} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
@@ -224,7 +224,7 @@ export default function ReportsIndexScreen() {
                 onPress={() => { setLoading(true); void load(); }}
                 accessibilityRole="button"
                 accessibilityLabel={t("common.retry", lang)}
-                style={[styles.retryBtn, { borderColor: theme.tint }]}
+                style={[styles.retryBtn, { borderColor: theme.action }]}
               >
                 <Ionicons name="refresh" size={16} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                 <Text style={[styles.retryBtnText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
@@ -238,7 +238,7 @@ export default function ReportsIndexScreen() {
             </View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.action} />}
         renderItem={({ item }) => {
           const c = item.content;
           const disposition = c?.outcome.disposition ?? (item.outcome as string | undefined);
@@ -270,7 +270,7 @@ export default function ReportsIndexScreen() {
                 if (isWide) setSelectedReportId(item.id);
                 else router.push(`/report/${item.id}`);
               }}
-              style={({ pressed }) => [styles.card, styles.contentCard, { backgroundColor: theme.card, borderColor: isWide && selectedReportId === item.id ? theme.tint : theme.cardBorder, opacity: pressed ? 0.84 : 1 }]}
+              style={({ pressed }) => [styles.card, styles.contentCard, { backgroundColor: theme.card, borderColor: isWide && selectedReportId === item.id ? theme.action : theme.cardBorder, opacity: pressed ? 0.84 : 1 }]}
             >
               <View style={styles.cardTop}>
                 <View style={[styles.outcomeIndicator, { backgroundColor: color + "20", borderColor: color + "40" }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

@@ -87,7 +87,7 @@ export default function PasswortWechselnScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <MedicalCross size={64} color={theme.tint} animate />
+            <MedicalCross size={64} color={theme.action} animate />
             <Text style={[styles.heading, { color: theme.text }]}>{t("auth.changePasswordHeading", lang)}</Text>
             <Text style={[styles.body, { color: theme.textSecondary }]}>{t("auth.changePasswordBody", lang)}</Text>
           </View>

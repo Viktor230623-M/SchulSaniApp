@@ -126,7 +126,7 @@ export default function MembersScreen() {
           </View>
         </View>
 
-        {loading ? <ActivityIndicator color={theme.tint} /> : loadError ? <LoadErrorNotice onRetry={load} /> : (
+        {loading ? <ActivityIndicator color={theme.action} /> : loadError ? <LoadErrorNotice onRetry={load} /> : (
           <>
             {canSeePending && (
               <View style={[styles.card, { backgroundColor: theme.card, borderColor: pending.length > 0 ? "#F59E0B" : theme.cardBorder }]}>
@@ -185,7 +185,7 @@ export default function MembersScreen() {
                             {roles.displayName(u.role, lang)}{u.isOwner && isOwner ? ` · ${tr("owner")}` : ""}
                           </Text>
                         </View>
-                        {busy === u.id ? <ActivityIndicator color={theme.tint} /> : (
+                        {busy === u.id ? <ActivityIndicator color={theme.action} /> : (
                           <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={theme.textSecondary} />
                         )}
                       </Pressable>

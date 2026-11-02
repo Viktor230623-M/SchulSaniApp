@@ -176,7 +176,7 @@ function RootLayoutNav() {
   if (authStatus === "loading") {
     return (
       <View style={[styles.laden, { backgroundColor: theme.background }]}>
-        <GlassLoader size={200} color={theme.tint} dark={istDunklesThema(theme.background)} />
+        <GlassLoader size={200} color={istDunklesThema(theme.background) ? theme.tintDark : theme.action} dark={istDunklesThema(theme.background)} />
       </View>
     );
   }

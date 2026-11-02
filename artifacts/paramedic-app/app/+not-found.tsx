@@ -22,7 +22,7 @@ export default function NotFoundScreen() {
       <View style={[styles.container, { backgroundColor: theme.background, paddingTop: topPad, paddingBottom: insets.bottom }]}>
         <View style={styles.inner}>
           <View style={[styles.iconBox, { backgroundColor: theme.tintLight }]}>
-            <MedicalCross size={44} color={theme.tint} />
+            <MedicalCross size={44} color={theme.action} />
           </View>
           <Text style={[styles.title, { color: theme.text }]}>{t("common.notFoundTitle", lang)}</Text>
           <Text style={[styles.body, { color: theme.textSecondary }]}>{t("common.notFoundBody", lang)}</Text>

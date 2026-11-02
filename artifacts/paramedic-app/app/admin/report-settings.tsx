@@ -88,7 +88,7 @@ export default function ReportSettingsScreen() {
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <Text style={[styles.cardTitle, { color: theme.text }]}>{tr("vitalsTitle")}</Text>
           <Text style={[styles.hint, { color: theme.textSecondary }]}>{tr("vitalsHint")}</Text>
-          {vitals === null ? <ActivityIndicator color={theme.tint} /> : vitals === "error" ? <LoadErrorNotice onRetry={loadVitals} /> : VITAL_KEYS.map((k) => {
+          {vitals === null ? <ActivityIndicator color={theme.action} /> : vitals === "error" ? <LoadErrorNotice onRetry={loadVitals} /> : VITAL_KEYS.map((k) => {
             const on = vitals.includes(k);
             return (
               <Pressable key={k} onPress={() => toggle(k)} disabled={!canSettings || saving}
@@ -105,7 +105,7 @@ export default function ReportSettingsScreen() {
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
             <Text style={[styles.cardTitle, { color: theme.text }]}>{tr("openDocs")}</Text>
             <Text style={[styles.hint, { color: theme.textSecondary }]}>{tr("openDocsHint")}</Text>
-            {open === null ? <ActivityIndicator color={theme.tint} /> : open === "error" ? <LoadErrorNotice onRetry={loadOpen} /> : open.length === 0 ? (
+            {open === null ? <ActivityIndicator color={theme.action} /> : open === "error" ? <LoadErrorNotice onRetry={loadOpen} /> : open.length === 0 ? (
               <Text style={{ color: theme.textTertiary }}>{tr("openDocsNone")}</Text>
             ) : open.map((r) => (
               <Pressable key={r.id} onPress={() => router.push(`/report/${r.id}`)} accessibilityRole="link" style={styles.row}>

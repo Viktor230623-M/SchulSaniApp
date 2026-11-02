@@ -339,7 +339,7 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <MedicalCross size={64} color={theme.tint} animate />
+          <MedicalCross size={64} color={theme.action} animate />
           <Text style={[styles.appName, { color: theme.text }]}>{displayName}</Text>
           <Text style={[styles.appSubtitle, { color: theme.textSecondary }]}>
             {t("auth.adminSystem", lang)}

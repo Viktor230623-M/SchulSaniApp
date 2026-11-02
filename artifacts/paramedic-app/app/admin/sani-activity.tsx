@@ -207,7 +207,7 @@ export default function SaniActivityScreen() {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <View style={{ paddingTop: topPad + 20, alignItems: "center", justifyContent: "center", flex: 1 }}>
-          <GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} />
+          <GlassLoader size={140} color={istDunklesThema(theme.background) ? theme.tintDark : theme.action} dark={istDunklesThema(theme.background)} />
         </View>
       </View>
     );
@@ -227,7 +227,7 @@ export default function SaniActivityScreen() {
         }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refreshUsers} tintColor={theme.tint} />
+          <RefreshControl refreshing={refreshing} onRefresh={refreshUsers} tintColor={theme.action} />
         }
       >
         <View style={[styles.headerRow, { borderBottomColor: theme.cardBorder }]}>
@@ -277,7 +277,7 @@ export default function SaniActivityScreen() {
                 key={activityUser.userId}
                 style={[
                   styles.card,
-                  { backgroundColor: theme.card, borderColor: isExpanded ? theme.tint : theme.cardBorder },
+                  { backgroundColor: theme.card, borderColor: isExpanded ? theme.action : theme.cardBorder },
                   isExpanded && styles.cardExpanded,
                 ]}
               >
@@ -318,7 +318,7 @@ export default function SaniActivityScreen() {
                 {isExpanded && (
                   <View style={[styles.activitiesContainer, { borderTopColor: theme.cardBorder }]}>
                     {loadingActivities ? (
-                      <ActivityIndicator size="small" color={theme.tint} style={{ margin: 20 }} />
+                      <ActivityIndicator size="small" color={theme.action} style={{ margin: 20 }} />
                     ) : activitiesLoadError ? (
                       <LoadErrorNotice onRetry={() => void loadUserActivities(activityUser.userId)} />
                     ) : userActivities.length === 0 ? (

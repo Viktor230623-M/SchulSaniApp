@@ -110,7 +110,7 @@ function NewsCard({
 }: NewsCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [showParticipants, setShowParticipants] = useState(false);
-  const cat = categoryConfig(item.category, theme.tint, lang);
+  const cat = categoryConfig(item.category, theme.action, lang);
   const purpleText = istDunklesThema(theme.background) ? "#C4B5FD" : "#6D28D9";
   const purpleAction = "#6D28D9";
   const canDelete = isOwner || canModerate;
@@ -147,7 +147,7 @@ function NewsCard({
       style={[
         styles.card,
         appleCardStyle(theme),
-        { borderColor: unread ? theme.tint + "55" : theme.cardBorder },
+        { borderColor: unread ? theme.action : theme.cardBorder },
       ]}
     >
       <View style={styles.cardHeader}>
@@ -303,7 +303,7 @@ function NewsCard({
               onPress={(event) => handleCardAction(event, () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onMarkRead(item.id); })}
               accessibilityRole="button"
               accessibilityLabel={t("news.markRead", lang)}
-              style={[styles.smallBtn, { borderColor: theme.tint }]}
+              style={[styles.smallBtn, { borderColor: theme.action }]}
             >
               <Text style={[styles.smallBtnText, { color: theme.action }]}>{t("news.markRead", lang)}</Text>
             </Pressable>
@@ -322,7 +322,7 @@ function NewsCard({
                 onPress={(event) => handleCardAction(event, () => onApprove(item.id))}
                 accessibilityRole="button"
                 accessibilityLabel={t("news.approve", lang)}
-                style={[styles.smallBtn, { borderColor: theme.tint, backgroundColor: theme.actionFill }]}
+                style={[styles.smallBtn, { borderColor: theme.action, backgroundColor: theme.actionFill }]}
               >
                 <Text style={[styles.smallBtnText, { color: theme.onAction }]}>{t("news.approve", lang)}</Text>
               </Pressable>
@@ -828,10 +828,10 @@ export default function NewsScreen() {
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("news.noNews", lang)}</Text>
             </View>
           ) : newsLoading ? (
-            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
+            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={istDunklesThema(theme.background) ? theme.tintDark : theme.action} dark={istDunklesThema(theme.background)} /></View>
           ) : null
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.action} />}
         renderItem={({ item }) => (
           <NewsCard
             item={item}

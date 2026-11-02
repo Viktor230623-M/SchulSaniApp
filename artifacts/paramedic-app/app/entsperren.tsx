@@ -95,7 +95,7 @@ export default function EntsperrenScreen() {
         automaticallyAdjustKeyboardInsets
       >
         <View style={styles.header}>
-          <MedicalCross size={56} color={theme.tint} animate />
+          <MedicalCross size={56} color={theme.action} animate />
           <Text style={[styles.title, { color: theme.text }]}>{displayName}</Text>
         </View>
 

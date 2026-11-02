@@ -311,7 +311,7 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
             <View style={styles.modalFooter}>
               {error && <Text accessibilityRole="alert" style={[styles.modalError, { color: theme.dangerText }]}>{error}</Text>}
               <View style={styles.modalFooterButtons}>
-                <Pressable onPress={save} disabled={saveDisabled} accessibilityRole="button" accessibilityLabel={t("duty.rosterSave", lang)} accessibilityState={{ disabled: saveDisabled }} style={[styles.modalSave, { backgroundColor: saveDisabled ? theme.backgroundTertiary : theme.actionFill, borderColor: saveDisabled ? theme.textTertiary : theme.tint, borderWidth: 1 }]}>
+                <Pressable onPress={save} disabled={saveDisabled} accessibilityRole="button" accessibilityLabel={t("duty.rosterSave", lang)} accessibilityState={{ disabled: saveDisabled }} style={[styles.modalSave, { backgroundColor: saveDisabled ? theme.backgroundTertiary : theme.actionFill, borderColor: saveDisabled ? theme.textTertiary : theme.action, borderWidth: 1 }]}>
                   {saving ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.modalSaveText, { color: saveDisabled ? theme.text : theme.onAction }]}>{t("duty.rosterSave", lang)}</Text>}
                 </Pressable>
                 <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t("common.cancel", lang)} style={[styles.modalCancel, { backgroundColor: theme.inputBackground, borderColor: theme.cardBorder }]}>
@@ -594,7 +594,7 @@ export default function DutyScreen() {
         <View style={[styles.statusRegion, { backgroundColor: isOnDuty ? theme.tintLight : theme.backgroundTertiary }]}>
           {statusLoading ? (
             <View style={styles.statusLoadState}>
-              <ActivityIndicator color={theme.tint} />
+              <ActivityIndicator color={theme.action} />
               <Text style={[styles.statusText, { color: theme.textSecondary }]}>{t("duty.statusLoading", lang)}</Text>
             </View>
           ) : statusError ? (
@@ -743,7 +743,7 @@ export default function DutyScreen() {
                   style={[
                     styles.weekCell,
                     compactWeekGrid && styles.weekCellCompact,
-                    { borderColor: selected || today ? theme.tint : theme.cardBorder },
+                    { borderColor: selected || today ? theme.action : theme.cardBorder },
                     today && { backgroundColor: theme.tintLight },
                   ]}
                 >
@@ -754,7 +754,7 @@ export default function DutyScreen() {
                   {wd.open ? (
                     <Text style={[styles.weekCellOpen, { color: theme.danger }]}>{t("duty.rosterOpen", lang)}</Text>
                   ) : (
-                    <Text style={[styles.weekCellNames, { color: wd.names.length ? theme.tintDark : theme.textTertiary }]}>
+                    <Text style={[styles.weekCellNames, { color: wd.names.length ? theme.action : theme.textTertiary }]}>
                       {wd.names.length ? wd.names.join(" · ") : "—"}
                     </Text>
                   )}
@@ -778,7 +778,7 @@ export default function DutyScreen() {
             </View>
           )}
           {rosterLoading && shifts.length === 0 ? (
-            <ActivityIndicator color={theme.tint} />
+            <ActivityIndicator color={theme.action} />
           ) : !rosterLoading && !rosterError && dayKeys.length === 0 ? (
             <View style={{ gap: 4 }}>
               <Text style={[styles.noOne, { color: theme.textSecondary }]}>{t("duty.rosterNoShifts", lang)}</Text>
@@ -801,7 +801,7 @@ export default function DutyScreen() {
                         style={styles.shiftDetails}
                       >
                         <View style={styles.shiftTimeCol}>
-                          <Text style={[styles.shiftTime, { color: theme.tintDark }]}>{fmtTime(new Date(s.startsAt))}</Text>
+                          <Text style={[styles.shiftTime, { color: theme.action }]}>{fmtTime(new Date(s.startsAt))}</Text>
                           <Text style={[styles.shiftTimeEnd, { color: dutyMetaTextColor }]}>{fmtTime(new Date(s.endsAt))}</Text>
                         </View>
                         <View style={styles.shiftInfo}>
@@ -871,7 +871,7 @@ export default function DutyScreen() {
             </View>
           )}
           {listLoading && onDutyUsers.length === 0 ? (
-            <ActivityIndicator color={theme.tint} />
+            <ActivityIndicator color={theme.action} />
           ) : !listLoading && !listError && onDutyUsers.length === 0 ? (
             <Text style={[styles.noOne, { color: theme.textSecondary }]}>
               {t("duty.noOneDuty", lang)}

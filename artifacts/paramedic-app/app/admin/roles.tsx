@@ -153,7 +153,7 @@ export default function RolesScreen() {
         {!canManage ? (
           <Text style={{ color: theme.textTertiary }}>{t("crypto.noAccess", lang)}</Text>
         ) : loading ? (
-          <ActivityIndicator color={theme.tint} />
+          <ActivityIndicator color={theme.action} />
         ) : loadError ? (
           <LoadErrorNotice onRetry={load} />
         ) : (
@@ -175,7 +175,7 @@ export default function RolesScreen() {
                         {role.isLegacy && <Badge label={tr("legacy")} color="#D97706" />}
                       </View>
                     </View>
-                    {busy === role.id ? <ActivityIndicator color={theme.tint} /> : (
+                    {busy === role.id ? <ActivityIndicator color={theme.action} /> : (
                       <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={theme.textSecondary} />
                     )}
                   </Pressable>
@@ -375,7 +375,7 @@ export default function RolesScreen() {
         accessibilityRole="button"
         style={[styles.action, {
           backgroundColor: primary ? (disabled ? theme.backgroundTertiary : theme.actionFill) : "transparent",
-          borderColor: danger ? theme.danger : theme.tint,
+          borderColor: danger ? theme.danger : theme.action,
         }]}
       >
         <Text style={{ color: disabled && primary ? theme.text : color, fontFamily: "Inter_600SemiBold" }}>{label}</Text>

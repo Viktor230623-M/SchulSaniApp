@@ -255,7 +255,7 @@ export default function ChatScreen() {
       {legacyCount > 0 && canManage && activeGroup.keyVersion > 0 ? (
         <View style={[styles.legacyBox, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <Text style={[styles.body, { color: theme.text }]}>{t("chat.legacyPending", lang).replace("{count}", String(legacyCount))}</Text>
-          <Pressable accessibilityRole="button" onPress={() => void migrateHistory()} style={[styles.secondaryButton, { borderColor: theme.tint }]}>
+          <Pressable accessibilityRole="button" onPress={() => void migrateHistory()} style={[styles.secondaryButton, { borderColor: theme.action }]}>
             <Text style={[styles.actionText, { color: theme.action }]}>{tr("migrate")}</Text>
           </Pressable>
         </View>
@@ -269,7 +269,7 @@ export default function ChatScreen() {
           <Text style={[styles.actionText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
         </Pressable> : null}
       </View> : null}
-      {loading ? <ActivityIndicator accessibilityLabel={tr("loading")} color={theme.tint} /> : (
+      {loading ? <ActivityIndicator accessibilityLabel={tr("loading")} color={theme.action} /> : (
         <FlatList
           data={messages}
           keyExtractor={(item) => item.id}
@@ -322,7 +322,7 @@ export default function ChatScreen() {
             <Text style={[styles.actionText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
           </Pressable> : null}
         </View> : null}
-        {loading ? <ActivityIndicator accessibilityLabel={tr("loading")} color={theme.tint} /> : null}
+        {loading ? <ActivityIndicator accessibilityLabel={tr("loading")} color={theme.action} /> : null}
       </>}
       ListEmptyComponent={!loading && !loadFailed ? (
         <View style={[styles.emptyState, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>

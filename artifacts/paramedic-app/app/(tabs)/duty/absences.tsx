@@ -293,7 +293,7 @@ export default function LOAScreen() {
                   onPress={() => { void load(); }}
                   accessibilityRole="button"
                   accessibilityLabel={t("common.retry", lang)}
-                  style={[styles.retryBtn, { borderColor: theme.tint }]}
+                  style={[styles.retryBtn, { borderColor: theme.action }]}
                 >
                   <Ionicons name="refresh" size={16} color={theme.action} accessible={false} />
                   <Text style={[styles.retryBtnText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
@@ -397,10 +397,10 @@ export default function LOAScreen() {
               )}
             </View>
           ) : loading ? (
-            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
+            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={istDunklesThema(theme.background) ? theme.tintDark : theme.action} dark={istDunklesThema(theme.background)} /></View>
           ) : null
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.action} />}
         renderItem={({ item }) => (
           <View style={[styles.card, styles.contentCard, appleCardStyle(theme)]}>
             <View style={styles.cardRow}>
@@ -438,7 +438,7 @@ export default function LOAScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={t("loa.approve", lang)}
                   accessibilityState={{ disabled: moderatingId !== null, busy: approvingId === item.id }}
-                  style={[styles.btn, { backgroundColor: theme.actionFill, borderColor: theme.tint, opacity: moderatingId !== null ? 0.6 : 1 }]}
+                  style={[styles.btn, { backgroundColor: theme.actionFill, borderColor: theme.action, opacity: moderatingId !== null ? 0.6 : 1 }]}
                 >
                   {approvingId === item.id
                     ? <ActivityIndicator color={theme.onAction} />
@@ -450,7 +450,7 @@ export default function LOAScreen() {
               <Pressable
                 onPress={() => resubmit(item)}
                 accessibilityRole="button"
-                style={[styles.btn, { borderColor: theme.tint, marginTop: 8 }]}
+                style={[styles.btn, { borderColor: theme.action, marginTop: 8 }]}
               >
                 <Text style={[styles.btnText, { color: theme.action }]}>{t("loa.resubmit", lang)}</Text>
               </Pressable>

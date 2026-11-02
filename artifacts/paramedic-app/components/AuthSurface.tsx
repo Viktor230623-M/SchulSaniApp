@@ -43,7 +43,7 @@ export function AuthShell({ theme, title, body, children }: AuthShellProps) {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <MedicalCross size={56} color={theme.tint} />
+            <MedicalCross size={56} color={theme.action} />
             <Text style={[styles.brand, { color: theme.text }]}>{APP_NAME}</Text>
             <View accessible accessibilityRole="header" accessibilityLabel={title} style={styles.titleHeader}>
               <Text accessible={false} style={[styles.title, { color: theme.text }]}>{title}</Text>

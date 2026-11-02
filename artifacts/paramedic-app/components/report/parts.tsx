@@ -380,7 +380,7 @@ export function TimeField({
           }}
           accessibilityRole="button"
           accessibilityLabel={`${label}: ${nowLabel}`}
-          style={[styles.nowBtn, { borderColor: theme.tint }]}
+          style={[styles.nowBtn, { borderColor: theme.action }]}
         >
           <Text style={[styles.chipText, { color: theme.action }]}>{nowLabel}</Text>
         </Pressable>

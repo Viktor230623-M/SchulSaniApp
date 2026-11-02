@@ -221,7 +221,7 @@ export default function PrivacyRequestScreen() {
           onPress={openEmail}
           accessibilityRole="link"
           accessibilityLabel={t("privacyRequests.emailFallback", lang)}
-          style={({ pressed }) => [styles.emailButton, { borderColor: theme.tint, opacity: pressed ? 0.7 : 1 }]}
+          style={({ pressed }) => [styles.emailButton, { borderColor: theme.action, opacity: pressed ? 0.7 : 1 }]}
         >
           <Text style={[styles.emailText, { color: theme.action }]}>{t("privacyRequests.emailFallback", lang)}</Text>
         </Pressable>
@@ -230,7 +230,7 @@ export default function PrivacyRequestScreen() {
       <View style={[styles.card, appleCardStyle(theme)]}>
         <Text style={[styles.label, { color: theme.text }]}>{t("privacyRequests.title", lang)}</Text>
         {loading ? (
-          <ActivityIndicator color={theme.tint} />
+          <ActivityIndicator color={theme.action} />
         ) : loadError ? (
           <Text style={[styles.emptyText, { color: theme.danger }]}>{t("privacyRequests.loadFailed", lang)}</Text>
         ) : requests.length === 0 ? (

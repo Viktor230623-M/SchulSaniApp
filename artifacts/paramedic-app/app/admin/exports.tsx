@@ -203,7 +203,7 @@ export default function ExportsScreen() {
         {/* Historie */}
         <Text style={[styles.historyTitle, { color: theme.text }]}>{t("settings.exportHistory", lang)}</Text>
         {loading ? (
-          <ActivityIndicator color={theme.tint} style={{ marginTop: 20 }} />
+          <ActivityIndicator color={theme.action} style={{ marginTop: 20 }} />
         ) : exports.length === 0 ? (
           <Text style={[styles.empty, { color: theme.textTertiary }]}>{t("settings.exportEmpty", lang)}</Text>
         ) : (

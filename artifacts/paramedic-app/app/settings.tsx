@@ -357,7 +357,7 @@ export default function SettingsScreen() {
           {t("settings.signInMethodsDesc", lang)}
         </Text>
         {loadingIdentities ? (
-          <ActivityIndicator color={theme.tint} />
+          <ActivityIndicator color={theme.action} />
         ) : identityError ? (
           <>
             <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.emptyText, { color: theme.dangerText }]}>
@@ -367,7 +367,7 @@ export default function SettingsScreen() {
               onPress={() => void loadIdentities()}
               accessibilityRole="button"
               accessibilityLabel={t("settings.signInMethodsRetry", lang)}
-              style={({ pressed }) => [styles.identityRetry, { borderColor: theme.tint, opacity: pressed ? 0.7 : 1 }]}
+              style={({ pressed }) => [styles.identityRetry, { borderColor: theme.action, opacity: pressed ? 0.7 : 1 }]}
             >
               <Text style={[styles.identityRetryText, { color: theme.action }]}>{t("settings.signInMethodsRetry", lang)}</Text>
             </Pressable>
@@ -444,7 +444,7 @@ export default function SettingsScreen() {
             >
               <Ionicons name={visual.icon} size={18} color={visual.color} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.userName, { color: theme.text, flex: 1 }]}>{provider.displayName}</Text>
-              {busy ? <ActivityIndicator size="small" color={theme.tint} /> : <Text style={[styles.linkProviderText, { color: theme.action }]}>{t("settings.linkSignInMethod", lang)}</Text>}
+              {busy ? <ActivityIndicator size="small" color={theme.action} /> : <Text style={[styles.linkProviderText, { color: theme.action }]}>{t("settings.linkSignInMethod", lang)}</Text>}
             </Pressable>
           );
         })}
@@ -501,7 +501,7 @@ export default function SettingsScreen() {
             style={[
               styles.themeBtn,
               {
-                borderColor: themePreference === th.key ? theme.tint : theme.cardBorder,
+                borderColor: themePreference === th.key ? theme.action : theme.cardBorder,
                 backgroundColor: themePreference === th.key ? theme.tintLight : "transparent",
                 borderWidth: themePreference === th.key ? 2 : 1,
               },

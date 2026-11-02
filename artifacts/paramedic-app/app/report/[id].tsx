@@ -490,7 +490,7 @@ export default function ReportScreen() {
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background, alignItems: "center", justifyContent: "center" }]}>
-        <GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} />
+        <GlassLoader size={140} color={istDunklesThema(theme.background) ? theme.tintDark : theme.action} dark={istDunklesThema(theme.background)} />
       </View>
     );
   }
@@ -642,7 +642,7 @@ export default function ReportScreen() {
         )}
 
         {needsFirstAidAnswer && (
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: firstAid === undefined ? theme.tint : theme.cardBorder }]}>
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: firstAid === undefined ? theme.action : theme.cardBorder }]}>
             <Text style={[styles.cardTitle, { color: theme.text }]}>{tr("firstAidQuestion")}</Text>
             <View style={{ gap: 8 }}>
               {([true, false] as const).map((v) => (
@@ -653,7 +653,7 @@ export default function ReportScreen() {
                   accessibilityRole="radio"
                   accessibilityLabel={`${tr("firstAidQuestion")}: ${tr(v ? "firstAidYes" : "firstAidNo")}`}
                   accessibilityState={{ selected: firstAid === v, disabled: busy !== null }}
-                  style={[styles.option, { borderColor: firstAid === v ? theme.tint : theme.cardBorder, backgroundColor: firstAid === v ? theme.tint + "18" : theme.background }]}
+                  style={[styles.option, { borderColor: firstAid === v ? theme.action : theme.cardBorder, backgroundColor: firstAid === v ? theme.tint + "18" : theme.background }]}
                 >
                   <Ionicons name={firstAid === v ? "radio-button-on" : "radio-button-off"} size={18} color={theme.action} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                   <Text style={{ color: theme.text, fontFamily: "Inter_500Medium", flex: 1 }}>{tr(v ? "firstAidYes" : "firstAidNo")}</Text>
@@ -776,7 +776,7 @@ export default function ReportScreen() {
             <View style={styles.actionRow}>
               {(["addendum", "correction"] as const).map((k) => (
                 <Pressable key={k} onPress={() => setAddendumKind(k)} accessibilityRole="radio" accessibilityState={{ selected: addendumKind === k }}
-                  style={[styles.option, { flex: 1, borderColor: addendumKind === k ? theme.tint : theme.cardBorder }]}>
+                  style={[styles.option, { flex: 1, borderColor: addendumKind === k ? theme.action : theme.cardBorder }]}>
                   <Text style={{ color: theme.text, fontFamily: "Inter_500Medium" }}>{tr(k)}</Text>
                 </Pressable>
               ))}
@@ -787,7 +787,7 @@ export default function ReportScreen() {
                 <View style={[styles.actionRow, { flexWrap: "wrap" }]}>
                   {SECTION_KEYS.map((k) => (
                     <Pressable key={k} onPress={() => setAddendumSection(k)} accessibilityRole="radio" accessibilityState={{ selected: addendumSection === k }}
-                      style={[styles.smallChip, { borderColor: addendumSection === k ? theme.tint : theme.cardBorder, backgroundColor: addendumSection === k ? theme.tint + "18" : "transparent" }]}>
+                      style={[styles.smallChip, { borderColor: addendumSection === k ? theme.action : theme.cardBorder, backgroundColor: addendumSection === k ? theme.tint + "18" : "transparent" }]}>
                       <Text style={{ color: theme.text, fontSize: 13 }}>{tr(`sections.${k}`)}</Text>
                     </Pressable>
                   ))}
@@ -852,8 +852,8 @@ export default function ReportScreen() {
           <View style={{ gap: 10 }}>
             {!usePersistentActions && <View style={styles.actionRow}>
               <Pressable onPress={handleSave} disabled={busy !== null} accessibilityRole="button"
-                style={[styles.secondaryBtn, { borderColor: theme.tint }]}>
-                {busy === "save" ? <ActivityIndicator color={theme.tint} /> : <Text style={[styles.secondaryBtnText, { color: theme.action }]}>{t("report.saveDraft", lang)}</Text>}
+                style={[styles.secondaryBtn, { borderColor: theme.action }]}>
+                {busy === "save" ? <ActivityIndicator color={theme.action} /> : <Text style={[styles.secondaryBtnText, { color: theme.action }]}>{t("report.saveDraft", lang)}</Text>}
               </Pressable>
               <Pressable onPress={handleComplete} disabled={busy !== null} accessibilityRole="button"
                 style={[styles.primaryBtn, { flex: 1, backgroundColor: check.errors.length > 0 ? theme.backgroundTertiary : theme.actionFill }]}
@@ -889,8 +889,8 @@ export default function ReportScreen() {
         <View style={[styles.stickyActions, { paddingBottom: Math.max(insets.bottom, 12), backgroundColor: theme.card, borderTopColor: theme.cardBorder }]}>
           <View style={[styles.actionRow, styles.stickyActionRow]}>
             <Pressable onPress={handleSave} disabled={busy !== null} accessibilityRole="button"
-              style={[styles.secondaryBtn, { borderColor: theme.tint, backgroundColor: theme.card }]}>
-              {busy === "save" ? <ActivityIndicator color={theme.tint} /> : <Text style={[styles.secondaryBtnText, { color: theme.action }]}>{t("report.saveDraft", lang)}</Text>}
+              style={[styles.secondaryBtn, { borderColor: theme.action, backgroundColor: theme.card }]}>
+              {busy === "save" ? <ActivityIndicator color={theme.action} /> : <Text style={[styles.secondaryBtnText, { color: theme.action }]}>{t("report.saveDraft", lang)}</Text>}
             </Pressable>
             <Pressable onPress={handleComplete} disabled={busy !== null} accessibilityRole="button"
               style={[styles.primaryBtn, { flex: 1, backgroundColor: check.errors.length > 0 ? theme.backgroundTertiary : theme.actionFill }]}

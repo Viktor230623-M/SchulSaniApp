@@ -119,7 +119,7 @@ function NotifCard({ item, theme, lang }: { item: NotificationItem; theme: Theme
         item.body,
         timeAgo(item.createdAt, lang),
       ].filter(Boolean).join(". ")}
-      style={[styles.card, appleCardStyle(theme), { borderColor: !item.isRead ? theme.tint + "44" : theme.cardBorder }]}
+      style={[styles.card, appleCardStyle(theme), { borderColor: !item.isRead ? theme.action : theme.cardBorder }]}
     >
       <View style={[styles.iconWrap, { backgroundColor: withAlpha(conf.color, 0.14) }]}>
         <Ionicons name={conf.icon as any} size={20} color={conf.color} />
@@ -287,7 +287,7 @@ export default function NotificationsScreen() {
         }
         ListEmptyComponent={
           notificationsLoading || !initialLoadComplete ? (
-            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
+            <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={istDunklesThema(theme.background) ? theme.tintDark : theme.action} dark={istDunklesThema(theme.background)} /></View>
           ) : normal.length === 0 && highPriority.length === 0 && !loadError ? (
             <View style={styles.empty}>
               <MaterialCommunityIcons name="bell-outline" size={52} color={theme.textTertiary} accessible={false} />
@@ -296,7 +296,7 @@ export default function NotificationsScreen() {
             </View>
           ) : null
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.action} />}
         renderItem={({ item }) => <NotifCard item={item} theme={theme} lang={lang} />}
         showsVerticalScrollIndicator
       />

@@ -74,7 +74,7 @@ export default function NameBestaetigenScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.header}>
-            <MedicalCross size={64} color={theme.tint} animate />
+            <MedicalCross size={64} color={theme.action} animate />
             <Text style={[styles.heading, { color: theme.text }]}>{t("auth.confirmHeading", lang)}</Text>
             <Text style={[styles.body, { color: theme.textSecondary }]}>{t("auth.confirmBody", lang)}</Text>
           </View>

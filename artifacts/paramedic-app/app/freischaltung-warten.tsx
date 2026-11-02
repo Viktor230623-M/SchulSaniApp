@@ -46,7 +46,7 @@ export default function FreischaltungWartenScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <MedicalCross size={64} color={theme.tint} animate />
+          <MedicalCross size={64} color={theme.action} animate />
           <Text style={[styles.schoolName, { color: theme.text }]}>{displayName}</Text>
           <Text style={[styles.title, { color: theme.text }]}>
             {viaOidc ? t("auth.approvalPendingHeading", lang) : t("auth.verifyHeading", lang)}
