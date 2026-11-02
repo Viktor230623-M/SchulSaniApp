@@ -366,12 +366,14 @@ export default function NewsScreen() {
   const [newSummary, setNewSummary] = useState("");
   const [newContent, setNewContent] = useState("");
   const [focusedCreateField, setFocusedCreateField] = useState<"title" | "summary" | "content" | null>(null);
+  const [focusedCreateMeetingField, setFocusedCreateMeetingField] = useState<"startTime" | "endTime" | "location" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [createError, setCreateError] = useState(false);
   const [editItem, setEditItem] = useState<NewsItem | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editSummary, setEditSummary] = useState("");
   const [editContent, setEditContent] = useState("");
+  const [focusedEditField, setFocusedEditField] = useState<"title" | "summary" | "content" | "startTime" | "endTime" | "location" | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState(false);
   const [rejectNewsId, setRejectNewsId] = useState<string | null>(null);
@@ -931,11 +933,13 @@ export default function NewsScreen() {
               <View style={styles.meetingForm}>
                 <DatePickerField value={meetingDate} onChange={setMeetingDate} label={t("news.meetingStart", lang)} />
                 <View style={styles.timeRow}>
-                  <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
+                  <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: focusedCreateMeetingField === "startTime" ? purpleText : theme.inputBorder, borderWidth: focusedCreateMeetingField === "startTime" ? 2 : 1 }]}>
                     <Text style={[styles.meetingTimeLabel, { color: theme.textTertiary }]}>{t("news.meetingStart", lang)}</Text>
                     <TextInput
                       value={zeitAnzeige(meetingStartTime)}
                       onChangeText={(text) => setMeetingStartTime(zeitZiffern(text))}
+                      onFocus={() => setFocusedCreateMeetingField("startTime")}
+                      onBlur={() => setFocusedCreateMeetingField(null)}
                       testID="meeting-start-time"
                       accessibilityLabel={t("news.meetingStartTime", lang)}
                       placeholder="HH:MM"
@@ -946,11 +950,13 @@ export default function NewsScreen() {
                       maxLength={5}
                     />
                   </View>
-                  <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
+                  <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: focusedCreateMeetingField === "endTime" ? purpleText : theme.inputBorder, borderWidth: focusedCreateMeetingField === "endTime" ? 2 : 1 }]}>
                     <Text style={[styles.meetingTimeLabel, { color: theme.textTertiary }]}>{t("news.meetingEnd", lang)}</Text>
                     <TextInput
                       value={zeitAnzeige(meetingEndTime)}
                       onChangeText={(text) => setMeetingEndTime(zeitZiffern(text))}
+                      onFocus={() => setFocusedCreateMeetingField("endTime")}
+                      onBlur={() => setFocusedCreateMeetingField(null)}
                       testID="meeting-end-time"
                       accessibilityLabel={t("news.meetingEndTime", lang)}
                       placeholder="HH:MM"
@@ -970,10 +976,12 @@ export default function NewsScreen() {
                 <TextInput
                   value={meetingLocation}
                   onChangeText={setMeetingLocation}
+                  onFocus={() => setFocusedCreateMeetingField("location")}
+                  onBlur={() => setFocusedCreateMeetingField(null)}
                   accessibilityLabel={t("news.meetingLocation", lang)}
                   placeholder={t("news.meetingLocationPlaceholder", lang)}
                   placeholderTextColor={theme.textTertiary}
-                  style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
+                  style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: focusedCreateMeetingField === "location" ? purpleText : theme.inputBorder, borderWidth: focusedCreateMeetingField === "location" ? 2 : 1, color: theme.text }]}
                 />
                 <View style={styles.meetingNotifyToggle}>
                   <Ionicons name={meetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={meetingNotify ? purpleText : theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
@@ -1086,8 +1094,10 @@ export default function NewsScreen() {
               <TextInput
                 value={editTitle}
                 onChangeText={setEditTitle}
+                onFocus={() => setFocusedEditField("title")}
+                onBlur={() => setFocusedEditField(null)}
                 accessibilityLabel={t("news.newsTitle", lang)}
-                style={[styles.textIn, styles.textInLabeled, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
+                style={[styles.textIn, styles.textInLabeled, { backgroundColor: theme.inputBackground, borderColor: focusedEditField === "title" ? purpleText : theme.inputBorder, borderWidth: focusedEditField === "title" ? 2 : 1, color: theme.text }]}
               />
             </View>
             <View style={styles.formField}>
@@ -1095,8 +1105,10 @@ export default function NewsScreen() {
               <TextInput
                 value={editSummary}
                 onChangeText={setEditSummary}
+                onFocus={() => setFocusedEditField("summary")}
+                onBlur={() => setFocusedEditField(null)}
                 accessibilityLabel={t("news.summary", lang)}
-                style={[styles.textIn, styles.textInLabeled, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
+                style={[styles.textIn, styles.textInLabeled, { backgroundColor: theme.inputBackground, borderColor: focusedEditField === "summary" ? purpleText : theme.inputBorder, borderWidth: focusedEditField === "summary" ? 2 : 1, color: theme.text }]}
               />
             </View>
             <View style={styles.formField}>
@@ -1104,10 +1116,12 @@ export default function NewsScreen() {
               <TextInput
                 value={editContent}
                 onChangeText={setEditContent}
+                onFocus={() => setFocusedEditField("content")}
+                onBlur={() => setFocusedEditField(null)}
                 accessibilityLabel={t("news.content", lang)}
                 multiline
                 numberOfLines={6}
-                style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 120, textAlignVertical: "top" }]}
+                style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: focusedEditField === "content" ? purpleText : theme.inputBorder, borderWidth: focusedEditField === "content" ? 2 : 1, color: theme.text, height: 120, textAlignVertical: "top" }]}
               />
             </View>
             <View style={[styles.meetingToggleRow, { borderColor: editIsMeeting ? purpleText : theme.inputBorder, backgroundColor: editIsMeeting ? withAlpha(purpleText, 0.08) : theme.inputBackground }]}>
@@ -1128,11 +1142,13 @@ export default function NewsScreen() {
               <View style={styles.meetingForm}>
                 <DatePickerField value={editMeetingDate} onChange={setEditMeetingDate} label={t("news.meetingStart", lang)} />
                 <View style={styles.timeRow}>
-                  <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
+                  <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: focusedEditField === "startTime" ? purpleText : theme.inputBorder, borderWidth: focusedEditField === "startTime" ? 2 : 1 }]}>
                     <Text style={[styles.meetingTimeLabel, { color: theme.textTertiary }]}>{t("news.meetingStart", lang)}</Text>
                     <TextInput
                       value={zeitAnzeige(editMeetingStartTime)}
                       onChangeText={(text) => setEditMeetingStartTime(zeitZiffern(text))}
+                      onFocus={() => setFocusedEditField("startTime")}
+                      onBlur={() => setFocusedEditField(null)}
                       testID="edit-meeting-start-time"
                       accessibilityLabel={t("news.meetingStartTime", lang)}
                       placeholder="HH:MM"
@@ -1143,11 +1159,13 @@ export default function NewsScreen() {
                       maxLength={5}
                     />
                   </View>
-                  <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
+                  <View style={[styles.textInWrap, { backgroundColor: theme.inputBackground, borderColor: focusedEditField === "endTime" ? purpleText : theme.inputBorder, borderWidth: focusedEditField === "endTime" ? 2 : 1 }]}>
                     <Text style={[styles.meetingTimeLabel, { color: theme.textTertiary }]}>{t("news.meetingEnd", lang)}</Text>
                     <TextInput
                       value={zeitAnzeige(editMeetingEndTime)}
                       onChangeText={(text) => setEditMeetingEndTime(zeitZiffern(text))}
+                      onFocus={() => setFocusedEditField("endTime")}
+                      onBlur={() => setFocusedEditField(null)}
                       testID="edit-meeting-end-time"
                       accessibilityLabel={t("news.meetingEndTime", lang)}
                       placeholder="HH:MM"
@@ -1167,11 +1185,13 @@ export default function NewsScreen() {
                 <TextInput
                   value={editMeetingLocation}
                   onChangeText={setEditMeetingLocation}
+                  onFocus={() => setFocusedEditField("location")}
+                  onBlur={() => setFocusedEditField(null)}
                   testID="edit-meeting-location"
                   accessibilityLabel={t("news.meetingLocation", lang)}
                   placeholder={t("news.meetingLocationPlaceholder", lang)}
                   placeholderTextColor={theme.textTertiary}
-                  style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
+                  style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: focusedEditField === "location" ? purpleText : theme.inputBorder, borderWidth: focusedEditField === "location" ? 2 : 1, color: theme.text }]}
                 />
                 <View style={styles.meetingNotifyToggle}>
                   <Ionicons name={editMeetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={editMeetingNotify ? purpleText : theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
