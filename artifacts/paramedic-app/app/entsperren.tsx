@@ -3,8 +3,10 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -59,6 +61,10 @@ export default function EntsperrenScreen() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (error && Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(error);
+  }, [error]);
 
   async function handleUnlock() {
     if (!secret.trim()) return;
@@ -138,9 +144,9 @@ export default function EntsperrenScreen() {
           </View>
 
           {!!error && (
-            <View accessibilityRole="alert" style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
+            <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
               <Ionicons name="alert-circle" size={18} color={theme.danger} />
-              <Text style={[styles.errorText, { color: theme.danger }]}>{error}</Text>
+              <Text style={[styles.errorText, { color: theme.dangerText }]}>{error}</Text>
             </View>
           )}
 

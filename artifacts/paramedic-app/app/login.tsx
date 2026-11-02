@@ -6,6 +6,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Platform,
   TextInput,
@@ -327,6 +328,10 @@ export default function LoginScreen() {
   // hartkodierter Schulname aus der Build-Zeit-Konfiguration.
   const displayName = selectedSchool?.name || APP_NAME;
 
+  useEffect(() => {
+    if (redirectError && Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(redirectError);
+  }, [redirectError]);
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView
@@ -493,9 +498,9 @@ export default function LoginScreen() {
             )}
 
             {!!redirectError && (
-              <View style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
+              <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
                 <Ionicons name="alert-circle" size={18} color={theme.danger} />
-                <Text style={[styles.errorText, { color: theme.danger }]}>{redirectError}</Text>
+                <Text style={[styles.errorText, { color: theme.dangerText }]}>{redirectError}</Text>
               </View>
             )}
 

@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -133,10 +134,18 @@ export function AuthButton({ label, loading, disabled, onPress, theme }: { label
 }
 
 export function AuthMessage({ text, error, theme }: { text: string; error?: boolean; theme: AuthTheme }) {
+  React.useEffect(() => {
+    if (error && Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(text);
+  }, [error, text]);
+
   return (
-    <View style={[styles.message, { backgroundColor: error ? withAlpha(theme.danger, 0.12) : withAlpha(theme.tint, 0.12) }]} accessibilityLiveRegion="polite">
+    <View
+      style={[styles.message, { backgroundColor: error ? withAlpha(theme.danger, 0.12) : withAlpha(theme.tint, 0.12) }]}
+      accessibilityRole={error ? "alert" : undefined}
+      accessibilityLiveRegion={error ? "assertive" : "polite"}
+    >
       <Ionicons name={error ? "alert-circle-outline" : "checkmark-circle-outline"} size={18} color={error ? theme.danger : theme.action} />
-      <Text style={[styles.messageText, { color: error ? theme.danger : theme.text }]}>{text}</Text>
+      <Text style={[styles.messageText, { color: error ? theme.dangerText : theme.text }]}>{text}</Text>
     </View>
   );
 }

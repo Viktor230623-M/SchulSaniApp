@@ -79,7 +79,7 @@ export default function StartScreen() {
         style={({ pressed }) => [styles.emergencyBtn, { borderColor: theme.danger, opacity: pressed ? 0.8 : 1 }]}
       >
         <Ionicons name="call" size={18} color={theme.danger} />
-        <Text style={[styles.emergencyText, { color: theme.danger }]}>{t("emergency.call", lang)}</Text>
+        <Text style={[styles.emergencyText, { color: theme.dangerText }]}>{t("emergency.call", lang)}</Text>
       </Pressable>
     </AuthShell>
   );

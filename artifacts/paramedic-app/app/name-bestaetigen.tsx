@@ -1,8 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -36,6 +37,10 @@ export default function NameBestaetigenScreen() {
   const [lastName, setLastName] = useState(user?.lastName ?? "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (error && Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(error);
+  }, [error]);
 
   async function handleConfirm() {
     setLoading(true);
@@ -80,6 +85,7 @@ export default function NameBestaetigenScreen() {
               <TextInput
                 value={firstName}
                 onChangeText={setFirstName}
+                accessibilityLabel={t("common.firstName", lang)}
                 autoCapitalize="words"
                 autoCorrect={false}
                 style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
@@ -93,6 +99,7 @@ export default function NameBestaetigenScreen() {
               <TextInput
                 value={lastName}
                 onChangeText={setLastName}
+                accessibilityLabel={t("common.lastName", lang)}
                 autoCapitalize="words"
                 autoCorrect={false}
                 style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
@@ -103,9 +110,9 @@ export default function NameBestaetigenScreen() {
             </View>
 
             {!!error && (
-              <View style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
+              <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
                 <Ionicons name="alert-circle" size={16} color={theme.danger} />
-                <Text style={[styles.errorText, { color: theme.danger }]}>{error}</Text>
+                <Text style={[styles.errorText, { color: theme.dangerText }]}>{error}</Text>
               </View>
             )}
 
