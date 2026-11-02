@@ -425,7 +425,9 @@ export default function LOAScreen() {
           { backgroundColor: theme.background, borderColor: theme.cardBorder },
         ]}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{t("loa.modalTitle", lang)}</Text>
+            <View accessible accessibilityRole="header" accessibilityLabel={t("loa.modalTitle", lang)} style={{ flex: 1, minWidth: 0 }}>
+              <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{t("loa.modalTitle", lang)}</Text>
+            </View>
             <Pressable
               onPress={() => setShowCreate(false)}
               accessibilityRole="button"
@@ -506,7 +508,9 @@ export default function LOAScreen() {
         >
         <View style={styles.modal}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{t("loa.rejectTitle", lang)}</Text>
+            <View accessible accessibilityRole="header" accessibilityLabel={t("loa.rejectTitle", lang)} style={{ flex: 1, minWidth: 0 }}>
+              <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{t("loa.rejectTitle", lang)}</Text>
+            </View>
             <Pressable onPress={closeRejectModal} disabled={rejectSubmitting} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} accessibilityState={{ disabled: rejectSubmitting }} style={styles.modalCloseButton} hitSlop={6}>
               <Ionicons name="close" size={24} color={theme.text} accessible={false} />
             </Pressable>

@@ -44,7 +44,9 @@ export function AuthShell({ theme, title, body, children }: AuthShellProps) {
           <View style={styles.header}>
             <MedicalCross size={56} color={theme.tint} />
             <Text style={[styles.brand, { color: theme.text }]}>{APP_NAME}</Text>
-            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
+            <View accessible accessibilityRole="header" accessibilityLabel={title} style={styles.titleHeader}>
+              <Text accessible={false} style={[styles.title, { color: theme.text }]}>{title}</Text>
+            </View>
             <Text style={[styles.body, { color: theme.textSecondary }]}>{body}</Text>
           </View>
           <View style={[styles.card, appleCardStyle(theme)]}>{children}</View>
@@ -151,6 +153,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { flexGrow: 1, paddingHorizontal: 24, alignItems: "center" },
   header: { width: "100%", maxWidth: 400, alignItems: "center", marginBottom: 24, gap: 8 },
+  titleHeader: { width: "100%" },
   brand: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginTop: 2 },
   title: { fontSize: 24, lineHeight: 30, fontFamily: "Inter_700Bold", textAlign: "center", marginTop: 12 },
   body: { maxWidth: 350, fontSize: 14, lineHeight: 21, fontFamily: "Inter_400Regular", textAlign: "center" },

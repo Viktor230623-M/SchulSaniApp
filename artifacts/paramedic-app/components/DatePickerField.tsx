@@ -92,7 +92,9 @@ export function DatePickerField({ value, onChange, label }: Props) {
               >
                 <Ionicons name="chevron-back" size={20} color={theme.text} accessible={false} />
               </Pressable>
-              <Text style={[styles.monthLabel, { color: theme.text }]} accessibilityRole="header">{monthLabel}</Text>
+              <View accessible accessibilityRole="header" accessibilityLabel={monthLabel} style={styles.monthLabelHeader}>
+                <Text accessible={false} style={[styles.monthLabel, { color: theme.text }]}>{monthLabel}</Text>
+              </View>
               <Pressable
                 testID="date-picker-next"
                 onPress={nextMonth}
@@ -175,6 +177,7 @@ const styles = StyleSheet.create({
   picker: { width: "100%", maxWidth: 368, borderRadius: 20, padding: 16, borderWidth: 1, gap: 12 },
   compactPicker: { padding: 8 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  monthLabelHeader: { flex: 1, alignItems: "center" },
   navBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   monthLabel: { fontSize: 16, fontFamily: "Inter_700Bold" },
   grid: { flexDirection: "row", flexWrap: "wrap" },

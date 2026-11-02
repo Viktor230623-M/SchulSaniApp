@@ -921,7 +921,9 @@ export default function NewsScreen() {
       <Modal visible={!!rejectNewsId} animationType="slide" presentationStyle="formSheet">
         <View style={[styles.modal, { backgroundColor: theme.background }]}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{t("news.rejectTitle", lang)}</Text>
+            <View accessible accessibilityRole="header" accessibilityLabel={t("news.rejectTitle", lang)}>
+              <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{t("news.rejectTitle", lang)}</Text>
+            </View>
             <Pressable onPress={() => setRejectNewsId(null)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} hitSlop={10}>
               <Ionicons name="close" size={24} color={theme.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             </Pressable>

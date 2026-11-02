@@ -919,7 +919,9 @@ export default function DutyScreen() {
               <View style={[styles.emergencyBadge, { backgroundColor: theme.danger + "1A" }]}>
                 <Ionicons accessible={false} accessibilityElementsHidden name="warning" size={26} color={theme.danger} />
               </View>
-              <Text accessibilityRole="header" style={[styles.emergencyTitle, { color: theme.text }]}>{t("emergency.callConfirm", lang)}</Text>
+              <View accessible accessibilityRole="header" accessibilityLabel={t("emergency.callConfirm", lang)}>
+                <Text accessible={false} style={[styles.emergencyTitle, { color: theme.text }]}>{t("emergency.callConfirm", lang)}</Text>
+              </View>
               <Text style={[styles.emergencyBody, { color: theme.textSecondary }]}>{t("emergency.callBody", lang)}</Text>
               <Pressable
                 onPress={dialEmergency}

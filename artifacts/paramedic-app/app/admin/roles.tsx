@@ -145,7 +145,9 @@ export default function RolesScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel={t("common.back", lang)} onPress={() => router.back()} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={28} color={theme.text} />
           </Pressable>
-          <Text style={[styles.headerTitle, { color: theme.text }]} accessibilityRole="header">{tr("title")}</Text>
+          <View accessible accessibilityRole="header" accessibilityLabel={tr("title")} style={{ flex: 1, minWidth: 0 }}>
+            <Text accessible={false} style={[styles.headerTitle, { color: theme.text }]}>{tr("title")}</Text>
+          </View>
         </View>
 
         {!canManage ? (

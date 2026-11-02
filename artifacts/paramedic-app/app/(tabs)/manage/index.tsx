@@ -25,7 +25,9 @@ function Gruppe({ title, eintraege, theme, grid }: { title: string; eintraege: E
   if (sichtbar.length === 0) return null;
   return (
     <View style={[styles.group, grid && styles.groupGridItem]}>
-      <Text accessibilityRole="header" style={[styles.groupTitle, { color: theme.textTertiary }]}>{title}</Text>
+      <View accessible accessibilityRole="header" accessibilityLabel={title}>
+        <Text accessible={false} style={[styles.groupTitle, { color: theme.textTertiary }]}>{title}</Text>
+      </View>
       <View style={[styles.card, appleCardStyle(theme)]}>
         {sichtbar.map((e, i) => (
           <Pressable
@@ -112,9 +114,11 @@ export default function ManageScreen() {
       <ScrollView contentContainerStyle={{ ...contentPadding, paddingTop: grid ? 24 : contentPadding.paddingTop, flexGrow: 1, justifyContent: "flex-start", gap: 20, width: "100%", maxWidth: grid ? 1120 : 760, alignSelf: "center" }} contentInsetAdjustmentBehavior="automatic">
         <TabScreenHeader title={t("tabs.manage", lang)} theme={theme} lang={lang} dunkel={dunkel} />
         {Platform.OS !== "web" && (
-          <Text accessibilityRole="header" style={[styles.pageTitle, { color: theme.text }]}>
-            {t("tabs.manage", lang)}
-          </Text>
+          <View accessible accessibilityRole="header" accessibilityLabel={t("tabs.manage", lang)}>
+            <Text accessible={false} style={[styles.pageTitle, { color: theme.text }]}>
+              {t("tabs.manage", lang)}
+            </Text>
+          </View>
         )}
         <View style={grid ? styles.groupsGrid : styles.groupsStack}>
           <Gruppe title={t("tabs.settings", lang)} eintraege={account} theme={theme} grid={grid} />
