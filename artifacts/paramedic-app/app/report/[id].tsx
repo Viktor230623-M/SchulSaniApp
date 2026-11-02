@@ -93,7 +93,8 @@ export default function ReportScreen() {
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState<null | "save" | "complete" | "archive" | "discard">(null);
   const [clientDraftId, setClientDraftId] = useState(() => (isNew ? Crypto.randomUUID() : ""));
-  const [localDraftStatus, setLocalDraftStatus] = useState<"restored" | "error" | null>(null);
+  const [localDraftStatus, setLocalDraftStatus] = useState<"restored" | "restoreError" | "restoreConflict" | "saveError" | "saved" | null>(null);
+  const [localDraftRetrying, setLocalDraftRetrying] = useState(false);
   const [addendumOpen, setAddendumOpen] = useState(false);
   const [addendumKind, setAddendumKind] = useState<AddendumKind>("addendum");
   const [addendumSection, setAddendumSection] = useState<SectionKey | undefined>(undefined);
@@ -103,6 +104,9 @@ export default function ReportScreen() {
   const [warningsExpanded, setWarningsExpanded] = useState(false);
   const [focusSection, setFocusSection] = useState<SectionKey | null>(null);
   const hydrated = useRef(false);
+  const localDraftStateKnown = useRef(false);
+  const localDraftRestoreConflict = useRef(false);
+  const userEditedReport = useRef(false);
   const scrollRef = useRef<ScrollView>(null);
   const formY = useRef(0);
   const sectionY = useRef<Partial<Record<SectionKey, number>>>({});
@@ -139,17 +143,71 @@ export default function ReportScreen() {
       const old = (payload as { clientDraftId?: unknown }).clientDraftId;
       if (typeof old === "string" && old) setClientDraftId(old);
     }
+    localDraftStateKnown.current = true;
     setLocalDraftStatus("restored");
   }
 
   async function restoreLocalDraft(key: string) {
-    if (!user?.id) return;
+    if (!user?.id) {
+      localDraftStateKnown.current = true;
+      return;
+    }
     const draft = await loadIncidentDraft(user.id, key);
-    if (draft) applyLocalDraft(draft.payload);
+    localDraftStateKnown.current = true;
+    if (!draft) {
+      setLocalDraftStatus(null);
+      return;
+    }
+    if (userEditedReport.current) {
+      localDraftRestoreConflict.current = true;
+      setLocalDraftStatus("restoreConflict");
+      return;
+    }
+    applyLocalDraft(draft.payload);
+  }
+
+  function markReportEdited() {
+    userEditedReport.current = true;
+    if (localDraftStatus === "restoreError") {
+      localDraftRestoreConflict.current = true;
+      setLocalDraftStatus("restoreConflict");
+    }
+    else if (localDraftStatus === "restored" || localDraftStatus === "saved") setLocalDraftStatus(null);
+  }
+
+  async function retryLocalDraftRestore() {
+    if (!user?.id || localDraftRetrying || userEditedReport.current) return;
+    setLocalDraftRetrying(true);
+    try {
+      await restoreLocalDraft(isNew ? "new" : id);
+      if (localDraftStateKnown.current && !localDraftRestoreConflict.current) hydrated.current = true;
+    } catch {
+      if (userEditedReport.current) localDraftRestoreConflict.current = true;
+      setLocalDraftStatus(userEditedReport.current ? "restoreConflict" : "restoreError");
+    } finally {
+      setLocalDraftRetrying(false);
+    }
+  }
+
+  async function retryLocalDraftSave() {
+    if (!user?.id || localDraftRetrying || !localDraftStateKnown.current) return;
+    setLocalDraftRetrying(true);
+    try {
+      const payload: LocalDraftV2 = { schemaVersion: 2, content, clientDraftId: clientDraftId || undefined, firstAid };
+      await saveIncidentDraft(user.id, isNew ? "new" : id, payload as never);
+      setLocalDraftStatus("saved");
+    } catch {
+      setLocalDraftStatus("saveError");
+    } finally {
+      setLocalDraftRetrying(false);
+    }
   }
 
   async function loadReport() {
     hydrated.current = false;
+    localDraftStateKnown.current = false;
+    localDraftRestoreConflict.current = false;
+    userEditedReport.current = false;
     setLoadError(false);
     setLoading(true);
     setLocalDraftStatus(null);
@@ -163,11 +221,12 @@ export default function ReportScreen() {
       } else {
         try {
           await restoreLocalDraft(id);
-          hydrated.current = true;
+          if (localDraftStateKnown.current) hydrated.current = true;
         } catch {
           // A device draft failure must not hide a report that loaded from the server.
           // Keep autosave paused so this fallback content cannot overwrite that draft.
-          setLocalDraftStatus("error");
+          if (userEditedReport.current) localDraftRestoreConflict.current = true;
+          setLocalDraftStatus(userEditedReport.current ? "restoreConflict" : "restoreError");
         }
       }
     } catch {
@@ -189,10 +248,18 @@ export default function ReportScreen() {
 
   useEffect(() => {
     hydrated.current = false;
+    localDraftStateKnown.current = false;
+    localDraftRestoreConflict.current = false;
+    userEditedReport.current = false;
     if (isNew) {
       restoreLocalDraft("new")
-        .catch(() => setLocalDraftStatus("error"))
-        .finally(() => { hydrated.current = true; });
+        .catch(() => {
+          if (userEditedReport.current) localDraftRestoreConflict.current = true;
+          setLocalDraftStatus(userEditedReport.current ? "restoreConflict" : "restoreError");
+        })
+        .finally(() => {
+          if (localDraftStateKnown.current && !localDraftRestoreConflict.current) hydrated.current = true;
+        });
       return;
     }
     void loadReport();
@@ -204,10 +271,22 @@ export default function ReportScreen() {
     if (!hydrated.current || !canEdit || !user?.id) return;
     const timer = setTimeout(() => {
       const payload: LocalDraftV2 = { schemaVersion: 2, content, clientDraftId: clientDraftId || undefined, firstAid };
-      saveIncidentDraft(user.id, isNew ? "new" : id, payload as never).catch(() => setLocalDraftStatus("error"));
+      saveIncidentDraft(user.id, isNew ? "new" : id, payload as never)
+        .then(() => setLocalDraftStatus("saved"))
+        .catch(() => setLocalDraftStatus("saveError"));
     }, 250);
     return () => clearTimeout(timer);
   }, [content, firstAid, canEdit, user?.id]);
+
+  function handleReportContentChange(nextContent: ReportContentV2) {
+    markReportEdited();
+    setContent(nextContent);
+  }
+
+  function handleFirstAidChange(value: boolean) {
+    markReportEdited();
+    setFirstAid(value);
+  }
 
   function issueLabel(issue: ReportIssue) {
     return tr(`issues.${issue.code}`);
@@ -219,7 +298,30 @@ export default function ReportScreen() {
     if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, formY.current + y - 12), animated: true });
   }
 
-  async function persist(): Promise<IncidentReport> {
+  async function persist(): Promise<IncidentReport | null> {
+    if (localDraftRestoreConflict.current) {
+      const replaceConfirmed = await confirmAction({
+        title: tr("draftReplaceConfirmTitle"),
+        message: tr("draftReplaceConfirmMessage"),
+        confirmLabel: tr("draftReplaceConfirm"),
+        cancelLabel: t("common.cancel", lang),
+        destructive: true,
+      });
+      if (!replaceConfirmed) return null;
+      if (!user?.id) return null;
+      try {
+        const payload: LocalDraftV2 = { schemaVersion: 2, content, clientDraftId: clientDraftId || undefined, firstAid };
+        await saveIncidentDraft(user.id, isNew ? "new" : id, payload as never);
+        localDraftStateKnown.current = true;
+        localDraftRestoreConflict.current = false;
+        hydrated.current = true;
+        setLocalDraftStatus("saved");
+      } catch {
+        setLocalDraftStatus("restoreConflict");
+        await notify(t("common.error", lang), tr("draftConflictSaveBlocked"));
+        return null;
+      }
+    }
     const documentationRequired = !!missionId || firstAid === true || isProtected;
     const saved = await ApiService.saveIncidentReportV2(isNew ? null : id, {
       content,
@@ -244,6 +346,7 @@ export default function ReportScreen() {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const saved = await persist();
+      if (!saved) return;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (isNew) router.replace(`/report/${saved.id}`);
       await notify(t("report.draftSaved", lang));
@@ -272,6 +375,7 @@ export default function ReportScreen() {
     setBusy("complete");
     try {
       const saved = await persist();
+      if (!saved) return;
       const done = await ApiService.submitIncidentReport(saved.id);
       setReport(done);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -482,17 +586,39 @@ export default function ReportScreen() {
         {(localDraftStatus || ((isProtected || !!missionId) && !isLocked)) && (
           <View style={[styles.statusStack, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
             {localDraftStatus && (
-              <View style={[styles.statusLine, localDraftStatus === "error" && { backgroundColor: theme.danger + "14" }]}>
-                <Ionicons name={localDraftStatus === "error" ? "alert-circle-outline" : "cloud-done-outline"} size={16}
-                  color={localDraftStatus === "error" ? theme.danger : theme.action} accessible={false}
+              <View style={[styles.statusLine, ["restoreError", "restoreConflict", "saveError"].includes(localDraftStatus) && { backgroundColor: theme.danger + "14" }]}>
+                <Ionicons name={["restoreError", "restoreConflict", "saveError"].includes(localDraftStatus) ? "alert-circle-outline" : "cloud-done-outline"} size={16}
+                  color={["restoreError", "restoreConflict", "saveError"].includes(localDraftStatus) ? theme.danger : theme.action} accessible={false}
                   accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-                <Text
-                  accessibilityRole={localDraftStatus === "error" ? "alert" : undefined}
-                  accessibilityLiveRegion="polite"
-                  style={[styles.noteText, { color: localDraftStatus === "error" ? theme.danger : theme.textSecondary }]}
-                >
-                  {t(localDraftStatus === "error" ? "report.draftSaveFailed" : "report.draftRestored", lang)}
-                </Text>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text
+                    accessibilityRole={["restoreError", "restoreConflict", "saveError"].includes(localDraftStatus) ? "alert" : undefined}
+                    accessibilityLiveRegion="polite"
+                    style={[styles.noteText, { color: ["restoreError", "restoreConflict", "saveError"].includes(localDraftStatus) ? theme.danger : theme.textSecondary }]}
+                  >
+                    {t(`report.${{
+                      restored: "draftRestored",
+                      restoreError: "draftRestoreFailed",
+                      restoreConflict: "draftRestoreConflict",
+                      saveError: "draftSaveFailed",
+                      saved: "draftSavedLocally",
+                    }[localDraftStatus]}`, lang)}
+                  </Text>
+                  {(localDraftStatus === "restoreError" || localDraftStatus === "saveError") && (
+                    <Pressable
+                      onPress={localDraftStatus === "restoreError" ? retryLocalDraftRestore : retryLocalDraftSave}
+                      disabled={localDraftRetrying}
+                      accessibilityRole="button"
+                      accessibilityLabel={t("common.retry", lang)}
+                      accessibilityState={{ disabled: localDraftRetrying, busy: localDraftRetrying }}
+                      style={styles.expandIssues}
+                    >
+                      {localDraftRetrying
+                        ? <ActivityIndicator color={theme.action} />
+                        : <Text style={[styles.expandIssuesText, { color: theme.action }]}>{t("common.retry", lang)}</Text>}
+                    </Pressable>
+                  )}
+                </View>
               </View>
             )}
             {(isProtected || !!missionId) && !isLocked && (
@@ -511,10 +637,11 @@ export default function ReportScreen() {
               {([true, false] as const).map((v) => (
                 <Pressable
                   key={String(v)}
-                  onPress={() => setFirstAid(v)}
+                  onPress={() => handleFirstAidChange(v)}
+                  disabled={busy !== null}
                   accessibilityRole="radio"
                   accessibilityLabel={`${tr("firstAidQuestion")}: ${tr(v ? "firstAidYes" : "firstAidNo")}`}
-                  accessibilityState={{ selected: firstAid === v }}
+                  accessibilityState={{ selected: firstAid === v, disabled: busy !== null }}
                   style={[styles.option, { borderColor: firstAid === v ? theme.tint : theme.cardBorder, backgroundColor: firstAid === v ? theme.tint + "18" : theme.background }]}
                 >
                   <Ionicons name={firstAid === v ? "radio-button-on" : "radio-button-off"} size={18} color={theme.action} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
@@ -698,8 +825,8 @@ export default function ReportScreen() {
         >
           <ReportForm
             content={content}
-            onChange={setContent}
-            editable={canEdit}
+            onChange={handleReportContentChange}
+            editable={canEdit && busy === null}
             lang={lang}
             vitalKeys={vitalKeys}
             me={me}
