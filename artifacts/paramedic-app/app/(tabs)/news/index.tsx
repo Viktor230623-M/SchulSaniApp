@@ -921,7 +921,7 @@ export default function NewsScreen() {
       <Modal visible={!!rejectNewsId} animationType="slide" presentationStyle="formSheet">
         <View style={[styles.modal, { backgroundColor: theme.background }]}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.rejectTitle", lang)}</Text>
+            <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{t("news.rejectTitle", lang)}</Text>
             <Pressable onPress={() => setRejectNewsId(null)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} hitSlop={10}>
               <Ionicons name="close" size={24} color={theme.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             </Pressable>
@@ -930,6 +930,7 @@ export default function NewsScreen() {
             <TextInput
               value={rejectNewsReason}
               onChangeText={setRejectNewsReason}
+              accessibilityLabel={t("news.rejectTitle", lang)}
               placeholder={t("news.rejectPlaceholder", lang)}
               placeholderTextColor={theme.textTertiary}
               multiline
@@ -939,6 +940,9 @@ export default function NewsScreen() {
             <Pressable
               onPress={handleRejectSubmit}
               disabled={!rejectNewsReason.trim()}
+              accessibilityRole="button"
+              accessibilityLabel={t("news.reject", lang)}
+              accessibilityState={{ disabled: !rejectNewsReason.trim() }}
               style={[styles.submitBtn, { backgroundColor: theme.danger }]}
             >
               <Text style={styles.submitBtnText}>{t("news.reject", lang)}</Text>

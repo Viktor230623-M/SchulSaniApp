@@ -919,16 +919,18 @@ export default function DutyScreen() {
               <View style={[styles.emergencyBadge, { backgroundColor: theme.danger + "1A" }]}>
                 <Ionicons accessible={false} accessibilityElementsHidden name="warning" size={26} color={theme.danger} />
               </View>
-              <Text style={[styles.emergencyTitle, { color: theme.text }]}>{t("emergency.callConfirm", lang)}</Text>
+              <Text accessibilityRole="header" style={[styles.emergencyTitle, { color: theme.text }]}>{t("emergency.callConfirm", lang)}</Text>
               <Text style={[styles.emergencyBody, { color: theme.textSecondary }]}>{t("emergency.callBody", lang)}</Text>
               <Pressable
                 onPress={dialEmergency}
+                accessibilityRole="button"
+                accessibilityLabel={t("emergency.callNow", lang)}
                 style={({ pressed }) => [styles.emergencyCallBtn, { backgroundColor: theme.danger, opacity: pressed ? 0.85 : 1 }]}
               >
                 <Ionicons accessible={false} accessibilityElementsHidden name="call" size={18} color="#fff" />
                 <Text style={styles.emergencyCallBtnText}>{t("emergency.callNow", lang)}</Text>
               </Pressable>
-              <Pressable onPress={() => setEmergencyOpen(false)} style={[styles.emergencyCancelBtn, { borderColor: theme.cardBorder }]}>
+              <Pressable onPress={() => setEmergencyOpen(false)} accessibilityRole="button" accessibilityLabel={t("emergency.cancel", lang)} style={[styles.emergencyCancelBtn, { borderColor: theme.cardBorder }]}>
                 <Text style={[styles.emergencyCancelText, { color: theme.textSecondary }]}>{t("emergency.cancel", lang)}</Text>
               </Pressable>
             </View>
