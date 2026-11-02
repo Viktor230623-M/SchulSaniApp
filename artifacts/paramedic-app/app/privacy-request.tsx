@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
   requestDate: { fontSize: 12 },
   requestActions: { alignItems: "flex-end", gap: 6 },
   status: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  statusButtons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 4, maxWidth: 220 },
-  statusButton: { minHeight: 32, justifyContent: "center", paddingHorizontal: 8, borderRadius: 8, borderWidth: 1 },
+  statusButtons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8, maxWidth: 220 },
+  statusButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8, borderRadius: 8, borderWidth: 1 },
   statusButtonText: { fontSize: 11, fontFamily: "Inter_500Medium" },
 });

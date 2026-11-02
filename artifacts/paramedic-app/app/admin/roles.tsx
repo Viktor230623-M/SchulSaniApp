@@ -264,7 +264,9 @@ export default function RolesScreen() {
                             {COLOR_CHOICES.map((c) => (
                               <Pressable key={c} onPress={() => setRenaming({ ...renaming, color: c })} accessibilityRole="radio"
                                 accessibilityState={{ selected: renaming.color === c }} accessibilityLabel={c}
-                                style={[styles.colorDot, { backgroundColor: c, borderColor: renaming.color === c ? theme.text : "transparent" }]} />
+                                style={styles.colorDotTarget}>
+                                <View style={[styles.colorDot, { backgroundColor: c, borderColor: renaming.color === c ? theme.text : "transparent" }]} />
+                              </Pressable>
                             ))}
                           </View>
                           <View style={styles.actions}>
@@ -397,6 +399,7 @@ const styles = StyleSheet.create({
   linkRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
   permRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, minHeight: 44 },
+  colorDotTarget: { width: 44, height: 44, justifyContent: "center", alignItems: "center", borderRadius: 22 },
   colorDot: { width: 32, height: 32, borderRadius: 16, borderWidth: 2 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   action: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, minHeight: 44, justifyContent: "center" },
