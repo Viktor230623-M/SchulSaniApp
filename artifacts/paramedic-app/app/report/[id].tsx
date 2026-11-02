@@ -801,7 +801,7 @@ const styles = StyleSheet.create({
   expandIssues: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, alignSelf: "flex-start", paddingHorizontal: 8 },
   expandIssuesText: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
   option: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 12, padding: 12, minHeight: 48 },
-  smallChip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6, minHeight: 36, justifyContent: "center" },
+  smallChip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6, minHeight: 44, justifyContent: "center" },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, minHeight: 44 },
   actionRow: { flexDirection: "row", gap: 8 },
   stickyActions: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, paddingHorizontal: 16 },
