@@ -298,7 +298,7 @@ export default function NotificationsScreen() {
         }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
         renderItem={({ item }) => <NotifCard item={item} theme={theme} lang={lang} />}
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator
       />
     </View>
     </ErrorBoundary>

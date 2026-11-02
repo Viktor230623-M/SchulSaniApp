@@ -558,7 +558,7 @@ export default function DutyScreen() {
           alignItems: "center",
         }}
         contentInsetAdjustmentBehavior="automatic"
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator
       >
         <View style={{ width: "100%", maxWidth: 900, gap: 12 }}>
         <TabScreenHeader

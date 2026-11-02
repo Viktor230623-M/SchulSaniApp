@@ -846,7 +846,7 @@ export default function NewsScreen() {
             lang={lang}
           />
         )}
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator
       />
 
       {/* Create Modal */}

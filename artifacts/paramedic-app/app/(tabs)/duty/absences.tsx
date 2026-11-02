@@ -499,7 +499,7 @@ export default function LOAScreen() {
               spreadFormContent && styles.formContentSpread,
             ]}
             keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
+            showsVerticalScrollIndicator
           >
             <View style={styles.formFields}>
               <View style={[styles.dateFields, showDatesSideBySide && styles.dateFieldsRow]}>
@@ -580,7 +580,7 @@ export default function LOAScreen() {
             style={styles.formScroll}
             contentContainerStyle={styles.formContent}
             keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
+            showsVerticalScrollIndicator
           >
             <View style={styles.reasonField}>
               <Text style={[styles.fieldLabel, { color: theme.text }]}>{t("loa.rejectReason", lang)}</Text>
