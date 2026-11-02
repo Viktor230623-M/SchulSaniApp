@@ -823,7 +823,7 @@ const styles = StyleSheet.create({
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   statusBadgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   missionTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
-  detailTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  detailTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   missionDesc: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   metaText: { fontSize: 12, fontFamily: "Inter_400Regular" },
