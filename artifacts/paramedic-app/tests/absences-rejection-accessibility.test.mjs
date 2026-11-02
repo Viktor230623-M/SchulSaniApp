@@ -49,6 +49,11 @@ test('absence moderation actions meet the 44 point touch target minimum', () => 
   assert.match(buttonStyle, /minHeight:\s*44/);
 });
 
+test('absence moderation actions expose button semantics', () => {
+  assert.match(source, /onPress=\{\(\) => \{ setRejectId\(item\.id\); \}\}\s+accessibilityRole="button"/);
+  assert.match(source, /onPress=\{\(\) => handleApprove\(item\.id\)\}\s+accessibilityRole="button"/);
+});
+
 test('absence request loading starts pending and failures preserve cached requests', () => {
   assert.match(source, /const \[loading, setLoading\] = useState\(true\)/);
   const load = source.slice(source.indexOf('  async function load()'), source.indexOf('\n  async function onRefresh()'));

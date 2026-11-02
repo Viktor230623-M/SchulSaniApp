@@ -364,12 +364,14 @@ export default function LOAScreen() {
               <View style={styles.actions}>
                 <Pressable
                   onPress={() => { setRejectId(item.id); }}
+                  accessibilityRole="button"
                   style={[styles.btn, { borderColor: theme.danger }]}
                 >
                   <Text style={[styles.btnText, { color: theme.dangerText }]}>{t("loa.reject", lang)}</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => handleApprove(item.id)}
+                  accessibilityRole="button"
                   style={[styles.btn, { backgroundColor: theme.tint, borderColor: theme.tint }]}
                 >
                   <Text style={[styles.btnText, { color: theme.onAction }]}>{t("loa.approve", lang)}</Text>

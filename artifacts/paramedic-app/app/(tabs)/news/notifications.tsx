@@ -146,21 +146,24 @@ export default function NotificationsScreen() {
   const { notifications, notificationsLoading, setNotifications, setNotificationsLoading, markAllNotificationsRead } = useAppStore();
   const [refreshing, setRefreshing] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
+  const [initialLoadComplete, setInitialLoadComplete] = useState(false);
+  const [markAllError, setMarkAllError] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => { load(); }, []);
-
-  const [loadError, setLoadError] = useState<string | null>(null);
 
   async function load() {
     setNotificationsLoading(true);
     setLoadError(null);
+    setMarkAllError(false);
     try {
       const data = await ApiService.getNotifications();
       setNotifications(data);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Failed to load notifications");
+    } catch {
+      setLoadError(t("notifications.loadError", lang));
     } finally {
       setNotificationsLoading(false);
+      setInitialLoadComplete(true);
     }
   }
 
@@ -172,10 +175,13 @@ export default function NotificationsScreen() {
 
   async function handleMarkAllRead() {
     setMarkingAll(true);
+    setMarkAllError(false);
     try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
     try {
       await ApiService.markAllNotificationsRead();
       markAllNotificationsRead();
+    } catch {
+      setMarkAllError(true);
     } finally {
       setMarkingAll(false);
     }
@@ -211,6 +217,11 @@ export default function NotificationsScreen() {
                   <Text style={{ color: theme.danger, textDecorationLine: "underline" }}>{t("common.retry", lang)}</Text>
                 </Pressable>
               </View>
+            )}
+            {markAllError && (
+              <Text accessibilityRole="alert" style={[styles.actionError, { color: theme.dangerText }]}>
+                {t("notifications.markAllFailed", lang)}
+              </Text>
             )}
             <TabScreenHeader
               title={t("notifications.title", lang)}
@@ -275,7 +286,7 @@ export default function NotificationsScreen() {
           </View>
         }
         ListEmptyComponent={
-          notificationsLoading ? (
+          notificationsLoading || !initialLoadComplete ? (
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           ) : normal.length === 0 && highPriority.length === 0 && !loadError ? (
             <View style={styles.empty}>
@@ -305,6 +316,7 @@ const styles = StyleSheet.create({
   markAllText: { fontSize: 13, fontFamily: "Inter_500Medium", flexShrink: 1, textAlign: "center" },
   loadErrorText: { flexShrink: 1 },
   retryButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
+  actionError: { marginBottom: 8, fontSize: 14, lineHeight: 20, fontFamily: "Inter_500Medium" },
   hpSection: { width: "100%", maxWidth: 760, alignSelf: "center", borderRadius: 14, padding: 14, marginBottom: 14, gap: 10, borderWidth: 1 },
   hpHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
   hpTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
