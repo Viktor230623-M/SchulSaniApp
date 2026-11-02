@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -43,6 +44,7 @@ export default function EntsperrenScreen() {
   const [showSecret, setShowSecret] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const secretInputRef = useRef<TextInput | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,6 +66,8 @@ export default function EntsperrenScreen() {
     setError("");
     try {
       await ensureCryptoUnlocked(secret);
+      secretInputRef.current?.blur();
+      Keyboard.dismiss();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace(HOME_ROUTE);
     } catch (err) {
@@ -109,6 +113,7 @@ export default function EntsperrenScreen() {
           </Text>
           <View style={[styles.secretRow, { borderColor: theme.inputBorder, backgroundColor: theme.inputBackground }]}>
             <TextInput
+              ref={secretInputRef}
               value={secret}
               onChangeText={setSecret}
               placeholder={hasKeypair === false ? t("crypto.unlockCodePlaceholder", lang) : t("crypto.secretPlaceholder", lang)}

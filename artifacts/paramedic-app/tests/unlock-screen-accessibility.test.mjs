@@ -25,3 +25,10 @@ test('unlock content centers when it fits and remains scrollable when it overflo
   assert.match(screen, /card:\s*\{[\s\S]*?width:\s*"100%"[\s\S]*?maxWidth:\s*400/);
   assert.match(screen, /secretToggle:\s*\{\s*minWidth:\s*44,\s*minHeight:\s*44/);
 });
+
+test('successful unlock clears text focus before navigating away', () => {
+  assert.match(screen, /const secretInputRef = useRef<TextInput \| null>\(null\)/);
+  assert.match(screen, /import \{[\s\S]*?Keyboard,[\s\S]*?\} from "react-native"/);
+  assert.match(screen, /await ensureCryptoUnlocked\(secret\);[\s\S]*?secretInputRef\.current\?\.blur\(\);[\s\S]*?Keyboard\.dismiss\(\);[\s\S]*?router\.replace\(HOME_ROUTE\)/);
+  assert.match(screen, /<TextInput\s+ref=\{secretInputRef\}/);
+});
