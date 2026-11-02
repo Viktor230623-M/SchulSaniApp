@@ -864,7 +864,7 @@ export default function ReportScreen() {
                 )}
                 <Pressable onPress={handleDiscard} disabled={busy !== null} accessibilityRole="button" accessibilityLabel={tr("discard")} style={styles.discardBtn}>
                   <Ionicons name="trash-outline" size={16} color={theme.danger} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-                  <Text style={{ color: theme.danger, fontFamily: "Inter_500Medium" }}>{tr("discard")}</Text>
+                  <Text style={{ color: theme.dangerText, fontFamily: "Inter_500Medium" }}>{tr("discard")}</Text>
                 </Pressable>
               </View>
             )}

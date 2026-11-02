@@ -264,7 +264,7 @@ export default function ChatScreen() {
         <Text style={[styles.actionText, { color: theme.action }]}>{tr("members")}</Text>
       </Pressable> : null}
       {error ? <View style={styles.errorRow}>
-        <Text accessibilityRole="alert" style={[styles.error, { color: theme.danger }]}>{error}</Text>
+        <Text accessibilityRole="alert" style={[styles.error, { color: theme.dangerText }]}>{error}</Text>
         {loadFailed ? <Pressable accessibilityRole="button" onPress={retryLoad} style={styles.retryButton}>
           <Text style={[styles.actionText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
         </Pressable> : null}
@@ -317,7 +317,7 @@ export default function ChatScreen() {
           </Pressable> : undefined}
         />
         {error ? <View style={styles.errorRow}>
-          <Text accessibilityRole="alert" style={[styles.error, { color: theme.danger }]}>{error}</Text>
+          <Text accessibilityRole="alert" style={[styles.error, { color: theme.dangerText }]}>{error}</Text>
           {loadFailed ? <Pressable accessibilityRole="button" onPress={retryLoad} style={styles.retryButton}>
             <Text style={[styles.actionText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
           </Pressable> : null}

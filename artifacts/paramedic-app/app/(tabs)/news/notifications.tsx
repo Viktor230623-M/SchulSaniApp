@@ -212,9 +212,9 @@ export default function NotificationsScreen() {
           <View style={styles.contentColumn}>
             {loadError && (
               <View accessibilityRole="alert" style={[styles.card, { backgroundColor: theme.danger + "20", borderColor: theme.danger }]}>
-                <Text style={[styles.loadErrorText, { color: theme.danger }]}>{loadError}</Text>
+                <Text style={[styles.loadErrorText, { color: theme.dangerText }]}>{loadError}</Text>
                 <Pressable onPress={load} accessibilityRole="button" accessibilityLabel={t("common.retry", lang)} style={styles.retryButton}>
-                  <Text style={{ color: theme.danger, textDecorationLine: "underline" }}>{t("common.retry", lang)}</Text>
+                  <Text style={{ color: theme.dangerText, textDecorationLine: "underline" }}>{t("common.retry", lang)}</Text>
                 </Pressable>
               </View>
             )}
