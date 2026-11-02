@@ -463,7 +463,12 @@ function CreateMissionModal({
   ];
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={() => { if (!submitting) onClose(); }}
+    >
       <KeyboardAvoidingView
         style={[styles.modalRoot, { backgroundColor: theme.background }, windowed ? styles.modalRootWindowed : undefined]}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -472,12 +477,14 @@ function CreateMissionModal({
           styles.modalSheet,
           { backgroundColor: theme.background, borderColor: theme.cardBorder },
           windowed ? { flex: 0, width: Math.min(760, windowWidth - 40), maxWidth: 760, height: Math.max(0, Math.min(520, windowHeight - 40)), backgroundColor: theme.card, borderWidth: 1, borderRadius: 20, overflow: "hidden" } : undefined,
-        ]}>
+        ]} accessibilityViewIsModal>
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("common.cancel", lang)} style={styles.modalHeaderAction}>
+            <Pressable onPress={onClose} disabled={submitting} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("common.cancel", lang)} accessibilityState={{ disabled: submitting }} style={styles.modalHeaderAction}>
               <Text style={[styles.modalCancel, { color: theme.textSecondary }]}>{t("common.cancel", lang)}</Text>
             </Pressable>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{t("missions.createTitle", lang)}</Text>
+            <View accessible accessibilityRole="header" accessibilityLabel={t("missions.createTitle", lang)}>
+              <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{t("missions.createTitle", lang)}</Text>
+            </View>
             <Pressable
               onPress={submit}
               disabled={submitting || !canSubmit}
