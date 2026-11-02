@@ -44,7 +44,7 @@ export function AuthShell({ theme, title, body, children }: AuthShellProps) {
           <View style={styles.header}>
             <MedicalCross size={56} color={theme.tint} />
             <Text style={[styles.brand, { color: theme.text }]}>{APP_NAME}</Text>
-            <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
             <Text style={[styles.body, { color: theme.textSecondary }]}>{body}</Text>
           </View>
           <View style={[styles.card, appleCardStyle(theme)]}>{children}</View>
