@@ -81,6 +81,8 @@ export default function EntsperrenScreen() {
         contentContainerStyle={[styles.scroll, { paddingTop: topPad + 40, paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
       >
         <View style={styles.header}>
           <MedicalCross size={56} color={theme.tint} animate />
@@ -112,6 +114,7 @@ export default function EntsperrenScreen() {
               placeholder={hasKeypair === false ? t("crypto.unlockCodePlaceholder", lang) : t("crypto.secretPlaceholder", lang)}
               placeholderTextColor={theme.textTertiary}
               secureTextEntry={!showSecret}
+              accessibilityLabel={hasKeypair === false ? t("crypto.unlockCode", lang) : t("crypto.secret", lang)}
               autoCapitalize="none"
               autoCorrect={false}
               onSubmitEditing={handleUnlock}
@@ -120,6 +123,9 @@ export default function EntsperrenScreen() {
             <Pressable
               onPress={() => setShowSecret((v) => !v)}
               hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={showSecret ? t("crypto.hideSecret", lang) : t("crypto.showSecret", lang)}
+              accessibilityState={{ selected: showSecret }}
               style={styles.secretToggle}
             >
               <Ionicons name={showSecret ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
@@ -127,7 +133,7 @@ export default function EntsperrenScreen() {
           </View>
 
           {!!error && (
-            <View style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
+            <View accessibilityRole="alert" style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
               <Ionicons name="alert-circle" size={18} color={theme.danger} />
               <Text style={[styles.errorText, { color: theme.danger }]}>{error}</Text>
             </View>
@@ -136,6 +142,9 @@ export default function EntsperrenScreen() {
           <Pressable
             disabled={busy || !secret.trim()}
             onPress={handleUnlock}
+            accessibilityRole="button"
+            accessibilityLabel={hasKeypair === false ? t("crypto.setupButton", lang) : t("crypto.unlockButton", lang)}
+            accessibilityState={{ disabled: busy || !secret.trim(), busy }}
             style={({ pressed }) => [
               styles.unlockBtn,
               { backgroundColor: theme.tint, opacity: busy || !secret.trim() ? 0.7 : pressed ? 0.9 : 1 },
