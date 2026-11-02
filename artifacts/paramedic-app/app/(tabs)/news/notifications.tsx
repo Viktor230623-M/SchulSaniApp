@@ -126,7 +126,7 @@ function NotifCard({ item, theme, lang }: { item: NotificationItem; theme: Theme
       </View>
       <View style={styles.cardContent}>
         <View style={styles.cardTop}>
-          <Text style={[styles.notifTitle, { color: theme.text, fontFamily: !item.isRead ? "Inter_700Bold" : "Inter_500Medium" }]} numberOfLines={1}>
+          <Text style={[styles.notifTitle, { color: theme.text, fontFamily: !item.isRead ? "Inter_700Bold" : "Inter_500Medium" }]}>
             {item.title}
           </Text>
           <Text style={[styles.timeText, { color: theme.textSecondary }]}>{timeAgo(item.createdAt, lang)}</Text>
