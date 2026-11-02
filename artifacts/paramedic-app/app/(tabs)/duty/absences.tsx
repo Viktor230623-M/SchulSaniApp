@@ -464,7 +464,7 @@ export default function LOAScreen() {
         visible={showCreate}
         animationType={compactAbsenceModal ? "fade" : "slide"}
         presentationStyle={compactAbsenceModal ? "fullScreen" : "formSheet"}
-        onRequestClose={() => setShowCreate(false)}
+        onRequestClose={() => { if (!submitting) setShowCreate(false); }}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -482,8 +482,10 @@ export default function LOAScreen() {
             </View>
             <Pressable
               onPress={() => setShowCreate(false)}
+              disabled={submitting}
               accessibilityRole="button"
               accessibilityLabel={t("common.close", lang)}
+              accessibilityState={{ disabled: submitting }}
               style={styles.modalCloseButton}
               hitSlop={6}
             >
