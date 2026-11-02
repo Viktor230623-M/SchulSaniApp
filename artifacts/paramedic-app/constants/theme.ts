@@ -52,8 +52,8 @@ const lightTheme: ThemeColors = {
   inputBorder: "#E5E7EB",
   danger: "#EF4444",
   dangerText: "#B91C1C",
-  warning: "#F97316",
-  success: "#22C55E",
+  warning: "#C2410C",
+  success: "#15803D",
   overlay: "rgba(0,0,0,0.5)",
   shadow: "rgba(0,0,0,0.08)",
 };
