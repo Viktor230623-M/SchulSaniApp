@@ -560,7 +560,7 @@ export default function ReportScreen() {
         ref={scrollRef}
         contentContainerStyle={{ width: "100%", maxWidth: 1040, alignSelf: "center", paddingTop: topPad + (compactIntro ? 8 : 16), paddingBottom: usePersistentActions && canEdit ? 60 + Math.max(insets.bottom, 12) : insets.bottom + 120, paddingHorizontal: 16, gap: compactIntro ? 8 : 12 }}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator
       >
         <View style={styles.headerRow}>
           <Pressable

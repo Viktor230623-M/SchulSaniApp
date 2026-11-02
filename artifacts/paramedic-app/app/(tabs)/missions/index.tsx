@@ -759,7 +759,7 @@ export default function MissionsScreen() {
             }}
           />
         )}
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator
       />
       {isWide && (
         <ScrollView style={styles.detailPane} contentContainerStyle={styles.detailContent}>

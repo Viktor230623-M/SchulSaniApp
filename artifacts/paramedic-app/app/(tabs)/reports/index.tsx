@@ -311,7 +311,7 @@ export default function ReportsIndexScreen() {
             </Pressable>
           );
         }}
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator
       />
       {isWide && (
         <ScrollView
