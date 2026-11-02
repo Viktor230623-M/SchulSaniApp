@@ -15,7 +15,7 @@
     "ios": {
       "appleTeamId": "PD68P8HD55",
       "supportsTablet": true,
-      "buildNumber": "14",
+      "buildNumber": "15",
       "entitlements": {
         "aps-environment": "development"
       },
@@ -53,7 +53,7 @@
     },
     "android": {
       "softwareKeyboardLayoutMode": "pan",
-      "versionCode": 11,
+      "versionCode": 15,
       "permissions": [
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
