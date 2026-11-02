@@ -47,7 +47,15 @@ function formatDisplayDate(dateStr: string): string {
 }
 
 function toYMD(d: Date): string {
-  return d.toISOString().split("T")[0]!;
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function fromYMD(value: string): Date {
+  const [year = 1970, month = 1, day = 1] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
 }
 
 function StatusBadge({ status, lang, dunkel }: { status: LOAStatus; lang: string; dunkel: boolean }) {
@@ -85,6 +93,9 @@ export default function LOAScreen() {
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [rejectSubmitting, setRejectSubmitting] = useState(false);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [approveErrorId, setApproveErrorId] = useState<string | null>(null);
+  const approveInFlight = useRef(false);
   const rejectInFlight = useRef(false);
 
   const canModerate = has("loa.moderate");
@@ -132,7 +143,7 @@ export default function LOAScreen() {
   }
 
   async function handleCreate() {
-    if (!reason.trim()) return;
+    if (!reason.trim() || toYMD(toDate) < toYMD(fromDate)) return;
     setSubmitting(true);
     try {
       const req = await ApiService.createLOA({
@@ -163,14 +174,26 @@ export default function LOAScreen() {
   }
 
   const reasonMissing = !reason.trim();
-  const createDisabled = submitting || reasonMissing;
+  const dateRangeInvalid = toYMD(toDate) < toYMD(fromDate);
+  const createDisabled = submitting || reasonMissing || dateRangeInvalid;
   const rejectReasonMissing = !rejectReason.trim();
   const rejectDisabled = rejectSubmitting || rejectReasonMissing || rejectInFlight.current;
 
   async function handleApprove(id: string) {
+    if (approveInFlight.current) return;
+    approveInFlight.current = true;
+    setApprovingId(id);
+    setApproveErrorId(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const updated = await ApiService.approveLOA(id);
-    updateLOA(id, updated);
+    try {
+      const updated = await ApiService.approveLOA(id);
+      updateLOA(id, updated);
+    } catch {
+      setApproveErrorId(id);
+    } finally {
+      approveInFlight.current = false;
+      setApprovingId(null);
+    }
   }
 
   async function handleReject(id: string) {
@@ -201,8 +224,8 @@ export default function LOAScreen() {
   // Statt Widerspruch: einen abgelehnten Antrag mit denselben Daten neu stellen.
   function resubmit(item: { fromDate: string; toDate: string; reason: string }) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setFromDate(new Date(item.fromDate));
-    setToDate(new Date(item.toDate));
+    setFromDate(fromYMD(item.fromDate));
+    setToDate(fromYMD(item.toDate));
     setReason(item.reason);
     setShowCreate(true);
   }
@@ -376,6 +399,11 @@ export default function LOAScreen() {
                 <Text style={[styles.noteText, { color: theme.textSecondary }]}>{item.adminNote}</Text>
               </View>
             )}
+            {approveErrorId === item.id && (
+              <Text accessibilityRole="alert" style={[styles.approveError, { color: theme.dangerText }]}>
+                {t("loa.approveError", lang)}
+              </Text>
+            )}
             {showModerationActions && item.status === "pending" && (
               <View style={styles.actions}>
                 <Pressable
@@ -387,10 +415,15 @@ export default function LOAScreen() {
                 </Pressable>
                 <Pressable
                   onPress={() => handleApprove(item.id)}
+                  disabled={approvingId !== null}
                   accessibilityRole="button"
-                  style={[styles.btn, { backgroundColor: theme.actionFill, borderColor: theme.tint }]}
+                  accessibilityLabel={t("loa.approve", lang)}
+                  accessibilityState={{ disabled: approvingId !== null, busy: approvingId === item.id }}
+                  style={[styles.btn, { backgroundColor: theme.actionFill, borderColor: theme.tint, opacity: approvingId !== null ? 0.6 : 1 }]}
                 >
-                  <Text style={[styles.btnText, { color: theme.onAction }]}>{t("loa.approve", lang)}</Text>
+                  {approvingId === item.id
+                    ? <ActivityIndicator color={theme.onAction} />
+                    : <Text style={[styles.btnText, { color: theme.onAction }]}>{t("loa.approve", lang)}</Text>}
                 </Pressable>
               </View>
             )}
@@ -464,6 +497,11 @@ export default function LOAScreen() {
                   />
                 </View>
               </View>
+              {dateRangeInvalid && (
+                <Text accessibilityRole="alert" style={[styles.fieldHint, { color: theme.dangerText }]}>
+                  {t("loa.dateRangeInvalid", lang)}
+                </Text>
+              )}
               <View style={styles.reasonField}>
                 <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{t("loa.reason", lang)}</Text>
                 <TextInput
@@ -489,11 +527,13 @@ export default function LOAScreen() {
               disabled={createDisabled}
               accessibilityRole="button"
               accessibilityLabel={t("loa.submit", lang)}
-              accessibilityHint={reasonMissing ? t("loa.reasonRequiredHint", lang) : undefined}
+              accessibilityHint={reasonMissing
+                ? t("loa.reasonRequiredHint", lang)
+                : dateRangeInvalid ? t("loa.dateRangeInvalid", lang) : undefined}
               accessibilityState={{ disabled: createDisabled, busy: submitting }}
-              style={[styles.submitBtn, { backgroundColor: reasonMissing || submitting ? theme.backgroundTertiary : theme.actionFill }]}
+              style={[styles.submitBtn, { backgroundColor: createDisabled ? theme.backgroundTertiary : theme.actionFill }]}
             >
-              {submitting ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.submitBtnText, { color: reasonMissing ? theme.text : theme.onAction }]}>{t("loa.submit", lang)}</Text>}
+              {submitting ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.submitBtnText, { color: createDisabled ? theme.text : theme.onAction }]}>{t("loa.submit", lang)}</Text>}
             </Pressable>
           </ScrollView>
         </View>
@@ -578,6 +618,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontFamily: "Inter_600SemiBold", flexShrink: 1, minWidth: 0 },
   dates: { fontSize: 13, fontFamily: "Inter_400Regular" },
   reason: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  approveError: { fontSize: 13, lineHeight: 18, fontFamily: "Inter_500Medium" },
   noteBox: { padding: 10, borderRadius: 8 },
   noteText: { fontSize: 12, fontFamily: "Inter_400Regular" },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, flexShrink: 0 },
