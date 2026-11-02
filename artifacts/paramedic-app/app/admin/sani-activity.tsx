@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -55,6 +55,7 @@ export default function SaniActivityScreen() {
   const [userActivities, setUserActivities] = useState<MissionActivityLog[]>([]);
   const [loadingActivities, setLoadingActivities] = useState(false);
   const [activitiesLoadError, setActivitiesLoadError] = useState(false);
+  const activityRequestId = useRef(0);
 
   const canView = has("activity.view");
 
@@ -83,19 +84,24 @@ export default function SaniActivityScreen() {
     void loadUsers();
   };
 
-  const loadUserActivities = async (userId: string) => {
+  const loadUserActivities = useCallback(async (userId: string) => {
+    const requestId = ++activityRequestId.current;
     setLoadingActivities(true);
     setActivitiesLoadError(false);
     setUserActivities([]);
     try {
       const data = await ApiService.getUserActivity(userId);
+      if (activityRequestId.current !== requestId) return;
       setUserActivities(Array.isArray(data) ? data : []);
     } catch {
+      if (activityRequestId.current !== requestId) return;
       setActivitiesLoadError(true);
     } finally {
-      setLoadingActivities(false);
+      if (activityRequestId.current === requestId) {
+        setLoadingActivities(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (canView) {
@@ -103,12 +109,28 @@ export default function SaniActivityScreen() {
     }
   }, [canView]);
 
-  const handleUserPress = async (userId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedUser(selectedUser === userId ? null : userId);
-    if (selectedUser !== userId) {
-      await loadUserActivities(userId);
+  useEffect(() => {
+    if (!selectedUser) {
+      activityRequestId.current += 1;
+      setUserActivities([]);
+      setActivitiesLoadError(false);
+      setLoadingActivities(false);
+      return;
     }
+
+    void loadUserActivities(selectedUser);
+    return () => {
+      activityRequestId.current += 1;
+    };
+  }, [selectedUser, loadUserActivities]);
+
+  const handleUserPress = (userId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    activityRequestId.current += 1;
+    setUserActivities([]);
+    setActivitiesLoadError(false);
+    setLoadingActivities(false);
+    setSelectedUser((currentUser) => currentUser === userId ? null : userId);
   };
 
   const formatLastActivity = (timestamp: string) => {
