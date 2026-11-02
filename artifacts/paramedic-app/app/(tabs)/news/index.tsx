@@ -39,6 +39,14 @@ import { has, useAppStore } from "@/store/useAppStore";
 import { localized } from "@/utils/localize";
 
 type Filter = "all" | NewsStatus;
+type NewsErrorKey =
+  | "news.markReadError"
+  | "news.markAllReadError"
+  | "news.approveError"
+  | "news.deleteError"
+  | "news.meetingSignupError"
+  | "news.meetingSignoutError"
+  | "news.meetingNotifyError";
 
 function fmtMeetingWhen(item: NewsItem, lang: AppLanguage): string {
   if (!item.meetingAt) return "";
@@ -344,19 +352,25 @@ export default function NewsScreen() {
 
   const [filter, setFilter] = useState<Filter>("all");
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [actionError, setActionError] = useState<NewsErrorKey | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newSummary, setNewSummary] = useState("");
   const [newContent, setNewContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [createError, setCreateError] = useState(false);
   const [editItem, setEditItem] = useState<NewsItem | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editSummary, setEditSummary] = useState("");
   const [editContent, setEditContent] = useState("");
   const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editError, setEditError] = useState(false);
   const [rejectNewsId, setRejectNewsId] = useState<string | null>(null);
   const [rejectNewsReason, setRejectNewsReason] = useState("");
+  const [rejectSubmitting, setRejectSubmitting] = useState(false);
+  const [rejectError, setRejectError] = useState(false);
   // Meeting (create)
   const [isMeeting, setIsMeeting] = useState(false);
   const [meetingDate, setMeetingDate] = useState<Date>(new Date());
@@ -373,6 +387,11 @@ export default function NewsScreen() {
   const [editMeetingNotify, setEditMeetingNotify] = useState(false);
 
   const canModerate = has("news.moderate");
+
+  function showActionError(errorKey: NewsErrorKey) {
+    setActionError(errorKey);
+    void notify(t("common.error", lang), t(errorKey, lang));
+  }
 
   function dateWithTime(d: Date, ziffern: string): Date {
     const [h, m] = (zeitZuHHMM(ziffern) ?? "00:00").split(":").map(Number);
@@ -395,11 +414,12 @@ export default function NewsScreen() {
 
   async function load() {
     setNewsLoading(true);
+    setLoadError(false);
     try {
       const data = await ApiService.getNews();
       setNews(data);
-    } catch (err) {
-      console.error("Failed to load news:", err);
+    } catch {
+      setLoadError(true);
     } finally {
       setNewsLoading(false);
     }
@@ -407,21 +427,32 @@ export default function NewsScreen() {
 
   async function onRefresh() {
     setRefreshing(true);
-    await load();
-    setRefreshing(false);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   async function handleMarkRead(id: string) {
-    await ApiService.markNewsRead(id);
-    updateNewsItem(id, { isRead: true });
+    setActionError(null);
+    try {
+      await ApiService.markNewsRead(id);
+      updateNewsItem(id, { isRead: true });
+    } catch {
+      showActionError("news.markReadError");
+    }
   }
 
   async function handleMarkAllRead() {
     setMarkingAll(true);
+    setActionError(null);
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       await ApiService.markAllNewsRead();
       news.forEach((n) => updateNewsItem(n.id, { isRead: true }));
+    } catch {
+      showActionError("news.markAllReadError");
     } finally {
       setMarkingAll(false);
     }
@@ -429,38 +460,51 @@ export default function NewsScreen() {
 
   async function handleApprove(id: string) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await ApiService.approveNews(id);
-    updateNewsItem(id, { status: "approved" });
+    setActionError(null);
+    try {
+      await ApiService.approveNews(id);
+      updateNewsItem(id, { status: "approved" });
+    } catch {
+      showActionError("news.approveError");
+    }
   }
 
   function handleReject(id: string) {
     setRejectNewsId(id);
     setRejectNewsReason("");
+    setRejectError(false);
   }
 
   async function handleRejectSubmit() {
     if (!rejectNewsId || !rejectNewsReason.trim()) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setRejectSubmitting(true);
     try {
       await ApiService.rejectNews(rejectNewsId, rejectNewsReason.trim());
       updateNewsItem(rejectNewsId, { status: "rejected", rejectionReason: rejectNewsReason.trim() });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Nachricht konnte nicht abgelehnt werden.";
-      notify(t("common.error", lang), message);
-    } finally {
       setRejectNewsId(null);
       setRejectNewsReason("");
+    } catch {
+      setRejectError(true);
+    } finally {
+      setRejectSubmitting(false);
     }
   }
 
   async function handleDelete(id: string) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await ApiService.deleteNews(id);
-    removeNewsItem(id);
+    setActionError(null);
+    try {
+      await ApiService.deleteNews(id);
+      removeNewsItem(id);
+    } catch {
+      showActionError("news.deleteError");
+    }
   }
 
   function handleEdit(item: NewsItem) {
+    setEditError(false);
     setEditItem(item);
     setEditTitle(item.title);
     setEditSummary(item.summary);
@@ -489,6 +533,7 @@ export default function NewsScreen() {
       return;
     }
     setEditSubmitting(true);
+    setEditError(false);
     const meeting = editIsMeeting
       ? {
           meetingAt: dateWithTime(editMeetingDate, editMeetingStartTime).toISOString(),
@@ -497,16 +542,21 @@ export default function NewsScreen() {
           meetingNotifyOnSignup: editMeetingNotify,
         }
       : { meetingAt: null as string | null, meetingEndAt: null as string | null, meetingLocation: null as string | null };
-    const updated = await ApiService.editNews(editItem.id, {
-      title: editTitle,
-      summary: editSummary || editContent.substring(0, 80) + "...",
-      content: editContent,
-      ...meeting,
-    });
-    updateNewsItem(editItem.id, updated);
-    setEditItem(null);
-    setEditSubmitting(false);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    try {
+      const updated = await ApiService.editNews(editItem.id, {
+        title: editTitle,
+        summary: editSummary || editContent.substring(0, 80) + "...",
+        content: editContent,
+        ...meeting,
+      });
+      updateNewsItem(editItem.id, updated);
+      setEditItem(null);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {
+      setEditError(true);
+    } finally {
+      setEditSubmitting(false);
+    }
   }
 
   async function handleCreate() {
@@ -516,57 +566,66 @@ export default function NewsScreen() {
       return;
     }
     setSubmitting(true);
-    const item = await ApiService.createNews({
-      title: newTitle,
-      summary: newSummary || newContent.substring(0, 80) + "...",
-      content: newContent,
-      category: "announcement",
-      author: user ? `${user.firstName} ${user.lastName}` : t("common.unknown", lang),
-      authorId: user?.id ?? "",
-      ...buildMeetingPayload(),
-    });
-    addNewsItem(item);
-    setNewTitle("");
-    setNewSummary("");
-    setNewContent("");
-    setIsMeeting(false);
-    setMeetingLocation("");
-    setMeetingStartTime("1500");
-    setMeetingEndTime("");
-    setMeetingNotify(false);
-    setSubmitting(false);
-    setShowCreate(false);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setCreateError(false);
+    try {
+      const item = await ApiService.createNews({
+        title: newTitle,
+        summary: newSummary || newContent.substring(0, 80) + "...",
+        content: newContent,
+        category: "announcement",
+        author: user ? `${user.firstName} ${user.lastName}` : t("common.unknown", lang),
+        authorId: user?.id ?? "",
+        ...buildMeetingPayload(),
+      });
+      addNewsItem(item);
+      setNewTitle("");
+      setNewSummary("");
+      setNewContent("");
+      setIsMeeting(false);
+      setMeetingLocation("");
+      setMeetingStartTime("1500");
+      setMeetingEndTime("");
+      setMeetingNotify(false);
+      setShowCreate(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {
+      setCreateError(true);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleSignup(id: string) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setActionError(null);
     try {
       const updated = await ApiService.signupNews(id);
       updateNewsItem(id, { meetingSignups: updated.meetingSignups, signedUp: true });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (err) {
-      notify(t("common.error", lang), err instanceof Error ? err.message : "Anmeldung fehlgeschlagen");
+    } catch {
+      showActionError("news.meetingSignupError");
     }
   }
 
   async function handleUnsign(id: string) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setActionError(null);
     try {
       const updated = await ApiService.unsignNews(id);
       updateNewsItem(id, { meetingSignups: updated.meetingSignups, signedUp: false });
-    } catch (err) {
-      notify(t("common.error", lang), err instanceof Error ? err.message : "Abmeldung fehlgeschlagen");
+    } catch {
+      showActionError("news.meetingSignoutError");
     }
   }
 
   async function handleToggleNotify(id: string, enabled: boolean) {
+    setActionError(null);
     try {
       const updated = await ApiService.setMeetingNotify(id, enabled);
       updateNewsItem(id, { meetingNotifyOnSignup: updated.meetingNotifyOnSignup });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (err) {
-      notify(t("common.error", lang), err instanceof Error ? err.message : "Einstellung konnte nicht gespeichert werden");
+    } catch {
+      showActionError("news.meetingNotifyError");
     }
   }
 
@@ -618,6 +677,27 @@ export default function NewsScreen() {
         contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={
           <View style={styles.contentColumn}>
+            {loadError && (
+              <View accessibilityRole="alert" style={[styles.errorNotice, { backgroundColor: withAlpha(theme.danger, 0.1), borderColor: withAlpha(theme.danger, 0.5) }]}>
+                <Text style={[styles.errorNoticeText, { color: theme.text }]}>{t("news.loadError", lang)}</Text>
+                <Text style={[styles.errorNoticeText, { color: theme.textSecondary }]}>{t("news.loadErrorDesc", lang)}</Text>
+                <Pressable
+                  onPress={load}
+                  disabled={newsLoading}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.retry", lang)}
+                  accessibilityState={{ disabled: newsLoading, busy: newsLoading }}
+                  style={[styles.retryButton, { borderColor: theme.action }]}
+                >
+                  <Text style={[styles.retryText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
+                </Pressable>
+              </View>
+            )}
+            {actionError && (
+              <Text accessibilityRole="alert" style={[styles.actionError, { color: theme.dangerText }]}>
+                {t(actionError, lang)}
+              </Text>
+            )}
             <TabScreenHeader
               title={t("news.title", lang)}
               theme={theme}
@@ -736,14 +816,14 @@ export default function NewsScreen() {
           </View>
         }
         ListEmptyComponent={
-          !newsLoading ? (
+          !newsLoading && !loadError ? (
             <View style={styles.empty}>
               <Ionicons name="newspaper-outline" size={52} color={theme.textTertiary} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("news.noNews", lang)}</Text>
             </View>
-          ) : (
+          ) : newsLoading ? (
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
-          )
+          ) : null
         }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
         renderItem={({ item }) => (
@@ -777,7 +857,7 @@ export default function NewsScreen() {
             <View accessible accessibilityRole="header" accessibilityLabel={t("news.newArticle", lang)}>
               <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{t("news.newArticle", lang)}</Text>
             </View>
-            <Pressable onPress={() => setShowCreate(false)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} hitSlop={10}>
+            <Pressable onPress={() => setShowCreate(false)} disabled={submitting} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} accessibilityState={{ disabled: submitting }} hitSlop={10}>
               <Ionicons name="close" size={24} color={theme.text} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             </Pressable>
           </View>
@@ -897,9 +977,10 @@ export default function NewsScreen() {
           </ScrollView>
           <View style={[styles.formFooter, { borderTopColor: theme.cardBorder, backgroundColor: theme.background }]}>
             <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.submitHint", lang)}</Text>
+            {createError && <Text accessibilityRole="alert" style={[styles.actionError, { color: theme.dangerText }]}>{t("news.createError", lang)}</Text>}
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: createSubmitDisabled }}
+              accessibilityState={{ disabled: createSubmitDisabled, busy: submitting }}
               onPress={handleCreate}
               disabled={createSubmitDisabled}
               style={[
@@ -924,11 +1005,12 @@ export default function NewsScreen() {
             <View accessible accessibilityRole="header" accessibilityLabel={t("news.rejectTitle", lang)}>
               <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{t("news.rejectTitle", lang)}</Text>
             </View>
-            <Pressable onPress={() => setRejectNewsId(null)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} hitSlop={10}>
+            <Pressable onPress={() => setRejectNewsId(null)} disabled={rejectSubmitting} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} accessibilityState={{ disabled: rejectSubmitting }} hitSlop={10}>
               <Ionicons name="close" size={24} color={theme.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
+            {rejectError && <Text accessibilityRole="alert" style={[styles.actionError, { color: theme.dangerText }]}>{t("news.rejectError", lang)}</Text>}
             <TextInput
               value={rejectNewsReason}
               onChangeText={setRejectNewsReason}
@@ -941,13 +1023,13 @@ export default function NewsScreen() {
             />
             <Pressable
               onPress={handleRejectSubmit}
-              disabled={!rejectNewsReason.trim()}
+              disabled={!rejectNewsReason.trim() || rejectSubmitting}
               accessibilityRole="button"
               accessibilityLabel={t("news.reject", lang)}
-              accessibilityState={{ disabled: !rejectNewsReason.trim() }}
+              accessibilityState={{ disabled: !rejectNewsReason.trim() || rejectSubmitting, busy: rejectSubmitting }}
               style={[styles.submitBtn, { backgroundColor: theme.danger }]}
             >
-              <Text style={styles.submitBtnText}>{t("news.reject", lang)}</Text>
+              {rejectSubmitting ? <ActivityIndicator color={theme.onAction} /> : <Text style={styles.submitBtnText}>{t("news.reject", lang)}</Text>}
             </Pressable>
           </ScrollView>
         </View>
@@ -962,7 +1044,7 @@ export default function NewsScreen() {
         >
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.editTitle", lang)}</Text>
-            <Pressable onPress={() => setEditItem(null)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} hitSlop={10}>
+            <Pressable onPress={() => setEditItem(null)} disabled={editSubmitting} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} accessibilityState={{ disabled: editSubmitting }} hitSlop={10}>
               <Ionicons name="close" size={24} color={theme.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             </Pressable>
           </View>
@@ -1079,6 +1161,7 @@ export default function NewsScreen() {
           </ScrollView>
           <View testID="edit-form-footer" style={[styles.formFooter, { borderTopColor: theme.cardBorder, backgroundColor: theme.background }]}>
             <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.editSubmitHint", lang)}</Text>
+            {editError && <Text accessibilityRole="alert" style={[styles.actionError, { color: theme.dangerText }]}>{t("news.editError", lang)}</Text>}
             <Pressable
               testID="edit-submit"
               accessibilityRole="button"
@@ -1128,6 +1211,11 @@ const styles = StyleSheet.create({
   smallBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },
   smallBtnText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80, gap: 12 },
+  errorNotice: { width: "100%", gap: 8, padding: 14, borderWidth: 1, borderRadius: 12, marginBottom: 8 },
+  errorNoticeText: { fontSize: 14, lineHeight: 20, fontFamily: "Inter_400Regular" },
+  retryButton: { minHeight: 44, alignSelf: "flex-start", justifyContent: "center", paddingHorizontal: 14, borderWidth: 1, borderRadius: 10 },
+  retryText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  actionError: { fontSize: 14, lineHeight: 20, fontFamily: "Inter_500Medium", paddingVertical: 6 },
   emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
   modal: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderBottomWidth: 1 },
