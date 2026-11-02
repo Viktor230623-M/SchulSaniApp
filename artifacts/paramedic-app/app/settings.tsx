@@ -360,7 +360,7 @@ export default function SettingsScreen() {
           <ActivityIndicator color={theme.tint} />
         ) : identityError ? (
           <>
-            <Text style={[styles.emptyText, { color: theme.dangerText }]}>
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.emptyText, { color: theme.dangerText }]}>
               {t("settings.signInMethodsFailed", lang)}
             </Text>
             <Pressable

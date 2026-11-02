@@ -365,7 +365,7 @@ export default function ChatScreen() {
               <Ionicons name="people-outline" size={20} color={theme.textSecondary} />
               <Text accessibilityRole="text" style={[styles.emptyCandidates, { color: theme.textSecondary }]}>{tr("noCandidates")}</Text>
             </View> : null}
-          {error ? <Text accessibilityRole="alert" style={[styles.error, { color: theme.danger }]}>{error}</Text> : null}
+          {error ? <Text accessibilityRole="alert" style={[styles.error, { color: theme.dangerText }]}>{error}</Text> : null}
           </ScrollView>
           {eligibleCandidates.length > 0 ? <FlatList
             data={eligibleCandidates}
