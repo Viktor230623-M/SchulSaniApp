@@ -734,10 +734,7 @@ export default function DutyScreen() {
                   {wd.open ? (
                     <Text style={[styles.weekCellOpen, { color: theme.danger }]}>{t("duty.rosterOpen", lang)}</Text>
                   ) : (
-                    <Text
-                      numberOfLines={2}
-                      style={[styles.weekCellNames, { color: wd.names.length ? theme.tintDark : theme.textTertiary }]}
-                    >
+                    <Text style={[styles.weekCellNames, { color: wd.names.length ? theme.tintDark : theme.textTertiary }]}>
                       {wd.names.length ? wd.names.join(" · ") : "—"}
                     </Text>
                   )}
@@ -1013,16 +1010,16 @@ const styles = StyleSheet.create({
   rosterWeekLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold", flex: 1, textAlign: "center" },
   rosterDay: { fontSize: 12, fontFamily: "Inter_600SemiBold", textTransform: "capitalize", marginTop: 4 },
   weekRow: { flexDirection: "row", gap: 8 },
-  weekRowCompact: { gap: 4 },
+  weekRowCompact: { flexWrap: "wrap", gap: 4 },
   weekCell: {
-    flex: 1, alignItems: "center", gap: 3,
+    flex: 1, minHeight: 72, alignItems: "center", gap: 3,
     paddingVertical: 10, borderRadius: 14, borderWidth: 1,
   },
-  weekCellCompact: { flex: 1, minWidth: 0, paddingVertical: 6 },
-  weekCellDay: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  weekCellCompact: { flex: 0, width: "31%", minWidth: 0, paddingVertical: 8 },
+  weekCellDay: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   weekCellDate: { fontSize: 16, fontFamily: "Inter_700Bold" },
-  weekCellNames: { fontSize: 9.5, fontFamily: "Inter_500Medium", textAlign: "center", paddingHorizontal: 3, lineHeight: 12 },
-  weekCellOpen: { fontSize: 9.5, fontFamily: "Inter_700Bold", textTransform: "uppercase", letterSpacing: 0.4 },
+  weekCellNames: { fontSize: 11, fontFamily: "Inter_500Medium", textAlign: "center", paddingHorizontal: 3, lineHeight: 15 },
+  weekCellOpen: { fontSize: 11, fontFamily: "Inter_700Bold", textTransform: "uppercase", letterSpacing: 0.4 },
   vertretungCard: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 6 },
   vertretungTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
   vertretungDesc: { fontSize: 12.5, fontFamily: "Inter_400Regular" },
