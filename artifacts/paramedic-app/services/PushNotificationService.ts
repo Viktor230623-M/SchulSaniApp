@@ -24,40 +24,60 @@ Notifications.setNotificationHandler({
 
 let deviceToken: string | null = null;
 
-// Vorab-Nachfrage (HIG: Permission mit Begruendung): die Entscheidung wird
-// pro Sitzung gemerkt. Hat die Person abgelehnt, wird nicht bei jedem Start
-// erneut gefragt -- das Betriebssystem zeigt seinen Dialog ohnehin nur einmal.
+// Vorab-Nachfrage (HIG: Permission mit Begruendung): Die Sitzung merkt sich
+// jede Antwort. "Spaeter" bleibt zusaetzlich ueber Neustarts gespeichert.
 let prePromptDecision: boolean | null = null;
+let prePromptPromise: Promise<boolean> | null = null;
+const PREPROMPT_DEFERRED_STORAGE_KEY = "push-preprompt-deferred";
 
 function prePrompt(): Promise<boolean> {
   if (prePromptDecision !== null) return Promise.resolve(prePromptDecision);
-  const lang = useAppStore.getState().language;
-  return new Promise<boolean>((resolve) => {
-    Alert.alert(
-      t("notifications.promptTitle", lang),
-      t("notifications.promptBody", lang),
-      [
-        { text: t("notifications.promptLater", lang), style: "cancel", onPress: () => resolve(false) },
-        { text: t("notifications.promptAllow", lang), onPress: () => resolve(true) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
-  }).then((agreed) => {
+  if (prePromptPromise) return prePromptPromise;
+  prePromptPromise = (async () => {
+    if ((await AsyncStorage.getItem(PREPROMPT_DEFERRED_STORAGE_KEY)) === "1") {
+      prePromptDecision = false;
+      return false;
+    }
+
+    const lang = useAppStore.getState().language;
+    const agreed = await new Promise<boolean>((resolve) => {
+      Alert.alert(
+        t("notifications.promptTitle", lang),
+        t("notifications.promptBody", lang),
+        [
+          { text: t("notifications.promptLater", lang), style: "cancel", onPress: () => resolve(false) },
+          { text: t("notifications.promptAllow", lang), onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      );
+    });
+
     prePromptDecision = agreed;
+    if (agreed) await AsyncStorage.removeItem(PREPROMPT_DEFERRED_STORAGE_KEY);
+    else await AsyncStorage.setItem(PREPROMPT_DEFERRED_STORAGE_KEY, "1");
     return agreed;
+  })().finally(() => {
+    prePromptPromise = null;
   });
+  return prePromptPromise;
 }
 
-// Das Token uebersteht App-Neustarts: Bei einer Abmeldung nach einem Kaltstart
-// ist es nicht mehr im Speicher, aber der Server kennt es noch.
-const TOKEN_STORAGE_KEY = "push-device-token";
-
-async function rememberToken(token: string | null): Promise<void> {
-  if (token) await AsyncStorage.setItem(TOKEN_STORAGE_KEY, token);
-  else await AsyncStorage.removeItem(TOKEN_STORAGE_KEY);
+export async function getNativeNotificationPermissionState(): Promise<"unsupported" | "denied" | "granted" | "default"> {
+  if (Platform.OS !== "ios" && Platform.OS !== "android") return "unsupported";
+  const permission = await Notifications.getPermissionsAsync();
+  if (permission.granted) return "granted";
+  return permission.canAskAgain ? "default" : "denied";
 }
 
-export async function requestNotificationPermissions(): Promise<boolean> {
+export async function enableNativePushNotificationsFromSettings(): Promise<string | null> {
+  // A direct settings action is explicit intent to reach the OS dialog. Clear
+  // the persisted deferral and skip the in app pre-prompt for this action.
+  await AsyncStorage.removeItem(PREPROMPT_DEFERRED_STORAGE_KEY);
+  prePromptDecision = true;
+  return registerForPushNotificationsAsync(true);
+}
+
+export async function requestNotificationPermissions(skipPrePrompt = false): Promise<boolean> {
   if (!Device.isDevice) {
     console.log("Push notifications require a physical device");
     return false;
@@ -67,9 +87,10 @@ export async function requestNotificationPermissions(): Promise<boolean> {
   let granted = (existingPermissions as { granted: boolean }).granted;
 
   if (!granted) {
-    // Vorab erklaeren, wozu die Berechtigung dient, bevor der Systemdialog
-    // kommt. Verweigert die Person hier, wird gar nicht erst gefragt.
-    if (!(await prePrompt())) {
+    if (!existingPermissions.canAskAgain) return false;
+    // Explain the purpose before the OS dialog unless the person explicitly
+    // started notification setup from Settings.
+    if (!skipPrePrompt && !(await prePrompt())) {
       return false;
     }
     const requestedPermissions = await Notifications.requestPermissionsAsync();
@@ -101,6 +122,15 @@ export async function requestNotificationPermissions(): Promise<boolean> {
   return true;
 }
 
+// Das Token uebersteht App-Neustarts: Bei einer Abmeldung nach einem Kaltstart
+// ist es nicht mehr im Speicher, aber der Server kennt es noch.
+const TOKEN_STORAGE_KEY = "push-device-token";
+
+async function rememberToken(token: string | null): Promise<void> {
+  if (token) await AsyncStorage.setItem(TOKEN_STORAGE_KEY, token);
+  else await AsyncStorage.removeItem(TOKEN_STORAGE_KEY);
+}
+
 /**
  * Native Device-Token holen. Auf iOS ist es das APNs-Token, auf Android das
  * FCM-Token aus der Firebase-Konfiguration des Anbieters (google-services.json
@@ -121,9 +151,9 @@ function isExpectedPushRegistrationUnavailable(error: unknown): boolean {
   return /notifications? (?:are|is) not allowed/i.test(message);
 }
 
-export async function registerForPushNotificationsAsync(): Promise<string | null> {
+export async function registerForPushNotificationsAsync(skipPrePrompt = false): Promise<string | null> {
   try {
-    const hasPermission = await requestNotificationPermissions();
+    const hasPermission = await requestNotificationPermissions(skipPrePrompt);
     if (!hasPermission) {
       return null;
     }

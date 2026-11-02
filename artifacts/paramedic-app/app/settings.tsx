@@ -17,7 +17,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import type { Href } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
+  AppState,
   ActivityIndicator,
+  Linking as NativeLinking,
   Platform,
   Pressable,
   ScrollView,
@@ -37,6 +39,10 @@ import { confirmAction, notify } from "@/lib/dialog";
 import ApiService, { type AuthIdentityInfo } from "@/services/ApiService";
 import { hasIncidentDraftsForUser } from "@/services/incidentDraftStore";
 import { enableWebPush, webPushState } from "@/services/WebPushService";
+import {
+  enableNativePushNotificationsFromSettings,
+  getNativeNotificationPermissionState,
+} from "@/services/PushNotificationService";
 import { has, useAppStore } from "@/store/useAppStore";
 import { HOME_ROUTE } from "@/constants/routes";
 
@@ -65,6 +71,7 @@ export default function SettingsScreen() {
   const [pushState, setPushState] = useState<
     "unsupported" | "needs-install" | "denied" | "granted" | "default"
   >("unsupported");
+  const [pushActionBusy, setPushActionBusy] = useState(false);
   const [identities, setIdentities] = useState<AuthIdentityInfo[]>([]);
   const [providers, setProviders] = useState<Awaited<ReturnType<typeof ApiService.getAuthProviders>>["providers"]>([]);
   const [loadingIdentities, setLoadingIdentities] = useState(false);
@@ -77,7 +84,23 @@ export default function SettingsScreen() {
   const [showCryptoDetails, setShowCryptoDetails] = useState(false);
 
   useEffect(() => {
-    webPushState().then(setPushState);
+    let active = true;
+    const refresh = Platform.OS === "web" ? webPushState : getNativeNotificationPermissionState;
+    const updatePushState = () => {
+      void refresh().then((state) => {
+        if (active) setPushState(state);
+      }).catch(() => {
+        if (active) setPushState("unsupported");
+      });
+    };
+    updatePushState();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") updatePushState();
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
   }, []);
 
   async function loadIdentities() {
@@ -158,9 +181,34 @@ export default function SettingsScreen() {
     }
   }
 
-  async function handleEnableWebPush() {
-    const result = await enableWebPush();
-    setPushState(result === "denied" ? "denied" : result === "granted" ? "granted" : pushState);
+  async function handleEnableNotifications() {
+    if (pushActionBusy) return;
+    setPushActionBusy(true);
+    try {
+      if (Platform.OS === "web") {
+        const result = await enableWebPush();
+        setPushState(result === "denied" ? "denied" : result === "granted" ? "granted" : pushState);
+        return;
+      }
+      await enableNativePushNotificationsFromSettings();
+      setPushState(await getNativeNotificationPermissionState());
+    } catch {
+      await notify(t("common.error", lang), t("settings.notificationsEnableError", lang));
+    } finally {
+      setPushActionBusy(false);
+    }
+  }
+
+  async function handleOpenNotificationSettings() {
+    if (pushActionBusy) return;
+    setPushActionBusy(true);
+    try {
+      await NativeLinking.openSettings();
+    } catch {
+      await notify(t("common.error", lang), t("settings.notificationsEnableError", lang));
+    } finally {
+      setPushActionBusy(false);
+    }
   }
 
 
@@ -482,9 +530,25 @@ export default function SettingsScreen() {
             </Text>
           )}
           {pushState === "denied" && (
-            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-              {t("settings.notificationsDenied", lang)}
-            </Text>
+            <>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                {Platform.OS === "web"
+                  ? t("settings.notificationsDenied", lang)
+                  : t("settings.notificationsDeniedNative", lang)}
+              </Text>
+              {Platform.OS !== "web" && (
+                <Pressable
+                  onPress={handleOpenNotificationSettings}
+                  disabled={pushActionBusy}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("settings.notificationsOpenSettings", lang)}
+                  accessibilityState={{ disabled: pushActionBusy, busy: pushActionBusy }}
+                  style={({ pressed }) => [styles.approveBtn, { backgroundColor: theme.actionFill, opacity: pressed || pushActionBusy ? 0.7 : 1 }]}
+                >
+                  <Text style={[styles.approveBtnText, { color: theme.onAction }]}>{t("settings.notificationsOpenSettings", lang)}</Text>
+                </Pressable>
+              )}
+            </>
           )}
           {pushState === "granted" && (
             <>
@@ -498,14 +562,24 @@ export default function SettingsScreen() {
           )}
           {pushState === "default" && (
             <Pressable
-              onPress={handleEnableWebPush}
+              onPress={handleEnableNotifications}
+              disabled={pushActionBusy}
+              accessibilityRole="button"
+              accessibilityLabel={t("settings.notificationsEnable", lang)}
+              accessibilityState={{ disabled: pushActionBusy, busy: pushActionBusy }}
               style={({ pressed }) => [
                 styles.approveBtn,
-                { backgroundColor: theme.actionFill, opacity: pressed ? 0.9 : 1 },
+                { backgroundColor: theme.actionFill, opacity: pressed || pushActionBusy ? 0.7 : 1 },
               ]}
             >
-              <Ionicons name="notifications-outline" size={16} color={theme.onAction} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-              <Text style={[styles.approveBtnText, { color: theme.onAction }]}>{t("settings.notificationsEnable", lang)}</Text>
+              {pushActionBusy ? (
+                <ActivityIndicator color={theme.onAction} />
+              ) : (
+                <>
+                  <Ionicons name="notifications-outline" size={16} color={theme.onAction} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                  <Text style={[styles.approveBtnText, { color: theme.onAction }]}>{t("settings.notificationsEnable", lang)}</Text>
+                </>
+              )}
             </Pressable>
           )}
         </View>
