@@ -137,13 +137,13 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
     expect(response.status).toBe(404);
   });
 
-  it("does not return removed plaintext messages to the migration client", async () => {
+  it("returns removed plaintext only through the privileged migration route", async () => {
     const response = await api(users.manager, `/groups/${groupId}/legacy`);
     expect(response.status).toBe(200);
-    expect(response.body.messages).toEqual([
+    expect(response.body.messages).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: "chat-http-legacy-visible", content: "legacy visible plaintext" }),
-    ]);
-    expect(JSON.stringify(response.body)).not.toContain("legacy removed plaintext");
+      expect.objectContaining({ id: "chat-http-legacy-removed", content: "legacy removed plaintext" }),
+    ]));
   });
 
   it("serves only encrypted message fields on the regular read route", async () => {
@@ -154,10 +154,10 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
     ]);
     expect(JSON.stringify(response.body)).not.toContain("legacy visible plaintext");
     expect(JSON.stringify(response.body)).not.toContain("legacy removed plaintext");
-    expect(response.body.legacyPendingCount).toBe(1);
+    expect(response.body.legacyPendingCount).toBe(2);
   });
 
-  it("does not let removed legacy rows block adding a new member", async () => {
+  it("blocks adding a new member while removed legacy plaintext remains", async () => {
     const newUserId = "chat-http-new-member";
     const now = new Date();
     await db.insert(dbMod.usersTable).values({
@@ -178,7 +178,7 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
       .set("Authorization", token(users.manager))
       .send({ memberIds, keyVersion: 2, wrappedKeys });
 
-    expect(response.status).toBe(200);
-    expect(response.body.members.map((member: { userId: string }) => member.userId)).toEqual(expect.arrayContaining(memberIds));
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe("CHAT_LEGACY_BACKFILL_REQUIRED");
   });
 });

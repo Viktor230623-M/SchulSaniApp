@@ -19,6 +19,8 @@ The API serves ciphertext only from the normal message route. A group manager wi
 5. Choose **Encrypt older messages** and confirm. The device downloads old messages for this group, encrypts them locally, and submits each replacement.
 6. Refresh the group. The old message count should reach zero and existing history should decrypt normally.
 
+The migration includes rows already marked `removed` so their retained plaintext is encrypted too. The client does not render those messages, and encryption preserves their `removed` status and moderation timestamps.
+
 Only current members receive the group key. When the membership changes, the manager device generates a new group key and wraps it to every member in the resulting roster. The server rejects a membership change while plaintext history remains.
 
 ## Verify without reading message content

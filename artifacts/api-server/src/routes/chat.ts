@@ -313,7 +313,6 @@ router.put("/groups/:groupId/members", requireAuth, requirePermission("roster.ma
       if (addingMembers) {
         const [legacy] = await tx.select({ value: count() }).from(chatMessagesTable).where(and(
           eq(chatMessagesTable.schoolId, schoolId), eq(chatMessagesTable.groupId, groupId),
-          eq(chatMessagesTable.status, "visible"),
           isNotNull(chatMessagesTable.content),
         ));
         if ((legacy?.value ?? 0) > 0) return { error: "legacy_pending" as const };
@@ -404,7 +403,6 @@ router.get("/groups/:groupId/messages", requireAuth, validate({ query: cursorSch
   const nextCursor = hasMore ? encodeCursor(page[page.length - 1]!) : null;
   const [legacyCount] = await db.select({ value: count() }).from(chatMessagesTable).where(and(
     eq(chatMessagesTable.schoolId, schoolId), eq(chatMessagesTable.groupId, groupId),
-    eq(chatMessagesTable.status, "visible"),
     isNotNull(chatMessagesTable.content),
   ));
   res.json({
@@ -497,6 +495,7 @@ router.get("/groups/:groupId/legacy", requireAuth, requirePermission("roster.man
     res.status(400).json({ error: "Invalid cursor", code: "INVALID_CURSOR" });
     return;
   }
+  // Include removed legacy rows for encryption, but never expose them from the normal history route.
   const rows = await db.select({
     id: chatMessagesTable.id,
     authorId: chatMessagesTable.authorId,
@@ -506,7 +505,6 @@ router.get("/groups/:groupId/legacy", requireAuth, requirePermission("roster.man
   }).from(chatMessagesTable).where(and(
     eq(chatMessagesTable.schoolId, schoolId),
     eq(chatMessagesTable.groupId, groupId),
-    eq(chatMessagesTable.status, "visible"),
     isNotNull(chatMessagesTable.content),
     cursorFilter(cursor),
   )).orderBy(desc(chatMessagesTable.createdAt), desc(chatMessagesTable.id)).limit(PAGE_SIZE + 1);
