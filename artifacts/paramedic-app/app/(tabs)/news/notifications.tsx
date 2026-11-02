@@ -131,7 +131,7 @@ function NotifCard({ item, theme, lang }: { item: NotificationItem; theme: Theme
           </Text>
           <Text style={[styles.timeText, { color: theme.textSecondary }]}>{timeAgo(item.createdAt, lang)}</Text>
         </View>
-        <Text style={[styles.notifBody, { color: theme.textSecondary }]} numberOfLines={2}>{item.body}</Text>
+        <Text style={[styles.notifBody, { color: theme.textSecondary }]}>{item.body}</Text>
         {!item.isRead && <UnreadBadge theme={theme} lang={lang} />}
       </View>
     </View>
