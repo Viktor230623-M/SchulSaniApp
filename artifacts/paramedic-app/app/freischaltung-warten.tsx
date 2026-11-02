@@ -1,10 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
+import { AuthLink } from "@/components/AuthSurface";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { useTopPad } from "@/hooks/useTopPad";
 import { APP_NAME } from "@/constants/appConfig";
@@ -39,7 +40,10 @@ export default function FreischaltungWartenScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={[styles.scroll, { paddingTop: topPad + 40, paddingBottom: insets.bottom + 40 }]}>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingTop: topPad + 40, paddingBottom: insets.bottom + 40 }]}
+        showsVerticalScrollIndicator
+      >
         {/* Header */}
         <View style={styles.header}>
           <MedicalCross size={64} color={theme.tint} animate />
@@ -87,10 +91,10 @@ export default function FreischaltungWartenScreen() {
         </View>
 
         {/* Footer */}
-        <Text style={[styles.backHint, { color: theme.textTertiary }]} onPress={() => router.replace("/")}>
-          {t("auth.backToLogin", lang)}
-        </Text>
-      </View>
+        <View style={styles.backLink}>
+          <AuthLink label={t("auth.backToLogin", lang)} onPress={() => router.replace("/")} theme={theme} />
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -98,7 +102,7 @@ export default function FreischaltungWartenScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 24,
     alignItems: "center",
     justifyContent: "center",
@@ -158,10 +162,5 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     fontFamily: "Inter_400Regular",
   },
-  backHint: {
-    marginTop: 32,
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-    textDecorationLine: "underline",
-  },
+  backLink: { marginTop: 32 },
 });

@@ -33,7 +33,7 @@ export function PasswordRequirements({ password, context, theme, lang }: Props) 
     <View style={styles.list} accessibilityRole="list">
       {PASSWORD_RULE_ORDER.map((key) => {
         const met = rules[key];
-        const color = untouched ? theme.textTertiary : met ? theme.success : theme.textSecondary;
+        const color = untouched ? theme.textTertiary : met ? theme.action : theme.textSecondary;
         return (
           <View key={key} style={styles.row} accessibilityRole="text">
             <Ionicons

@@ -319,6 +319,7 @@ export default function LoginScreen() {
   }
 
   const topPad = useTopPad();
+  const warningColor = istDunklesThema(theme.background) ? theme.warning : "#C2410C";
   const showProviderList = !showSchoolPicker && providers !== null && providers.length > 1 && selectedProvider === null;
   const selectedVisual = selectedProvider ? providerVisual(selectedProvider) : null;
   const isLocal = selectedProvider?.type === "local";
@@ -348,8 +349,8 @@ export default function LoginScreen() {
         </View>
 
         {schoolsFailed && (
-          <View style={[styles.noticeCard, { backgroundColor: theme.card, borderColor: theme.warning }]}>
-            <Ionicons name="warning-outline" size={18} color={theme.warning} />
+          <View style={[styles.noticeCard, { backgroundColor: theme.card, borderColor: warningColor }]}>
+            <Ionicons name="warning-outline" size={18} color={warningColor} />
             <Text style={[styles.noticeText, { color: theme.textSecondary }]}>
               {t("auth.providersLoadFailed", lang)}
             </Text>
@@ -357,8 +358,8 @@ export default function LoginScreen() {
         )}
 
         {providersFailed && !showSchoolPicker && (
-          <View style={[styles.noticeCard, { backgroundColor: theme.card, borderColor: theme.warning }]}>
-            <Ionicons name="warning-outline" size={18} color={theme.warning} />
+          <View style={[styles.noticeCard, { backgroundColor: theme.card, borderColor: warningColor }]}>
+            <Ionicons name="warning-outline" size={18} color={warningColor} />
             <Text style={[styles.noticeText, { color: theme.textSecondary }]}>
               {t("auth.providersLoadFailed", lang)}
             </Text>
