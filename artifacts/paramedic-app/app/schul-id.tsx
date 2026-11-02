@@ -56,7 +56,10 @@ export default function SchulIdScreen() {
       <AuthField
         label={t("auth.schulIdLabel", lang)}
         value={id}
-        onChangeText={setId}
+        onChangeText={(value) => {
+          setId(value);
+          setError("");
+        }}
         theme={theme}
         icon="school-outline"
         autoComplete="username"
