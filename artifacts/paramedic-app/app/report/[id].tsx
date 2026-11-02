@@ -778,7 +778,7 @@ const styles = StyleSheet.create({
   loadErrorBackText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   backBtn: { minWidth: 44, minHeight: 44, justifyContent: "center", marginLeft: -8 },
-  headerTitle: { fontSize: 20, fontFamily: "Inter_700Bold", flex: 1 },
+  headerTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold", flex: 1 },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   badgeText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   note: { flexDirection: "row", alignItems: "flex-start", gap: 8, padding: 12, borderRadius: 12, borderWidth: 1 },

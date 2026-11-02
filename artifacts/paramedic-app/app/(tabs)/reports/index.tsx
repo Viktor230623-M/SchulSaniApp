@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
   detailCard: { width: "100%", maxWidth: 900, alignSelf: "flex-start", paddingHorizontal: 24, paddingVertical: 8, gap: 24 },
   detailHeadingRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   detailIcon: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(59,130,246,0.12)" },
-  detailTitle: { fontSize: 22, lineHeight: 28, fontFamily: "Inter_700Bold" },
+  detailTitle: { fontSize: 18, lineHeight: 24, fontFamily: "Inter_600SemiBold" },
   detailFields: { flexDirection: "row", flexWrap: "wrap", gap: 16, paddingTop: 8, paddingBottom: 8 },
   detailField: { gap: 4 },
   detailFieldGrid: { flexGrow: 1, flexBasis: "42%", minWidth: 140 },
