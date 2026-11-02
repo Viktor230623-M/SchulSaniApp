@@ -164,6 +164,7 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
           mission.description ? localized(mission, "description", lang, mission.description) : undefined,
           mission.location,
           fmt(mission.requestedAt),
+          formatMissionDate(mission.requestedAt),
         ].filter(Boolean).join(", ")}
         accessibilityState={{ selected }}
         style={({ pressed }) => [

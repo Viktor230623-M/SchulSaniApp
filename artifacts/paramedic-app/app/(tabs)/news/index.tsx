@@ -155,6 +155,7 @@ function NewsCard({
           accessibilityLabel={[
             title,
             summary,
+            cat.label,
             statusLabel,
             item.status === "approved" ? t(unread ? "news.unreadStatus" : "news.readStatus", lang) : null,
           ].filter(Boolean).join(". ")}
