@@ -20,10 +20,7 @@ export function useNativeTabHeaderOptions(title: string) {
     headerTransparent: false,
     headerStyle: { backgroundColor: theme.background },
     headerTintColor: theme.text,
-    headerTitleStyle: {
-      color: theme.text,
-      ...(Platform.OS === "ios" && { fontFamily: "Inter_700Bold", fontSize: 24 }),
-    },
+    headerTitleStyle: { color: theme.text },
     headerRightContainerStyle: { paddingRight: 8 },
   };
 }
