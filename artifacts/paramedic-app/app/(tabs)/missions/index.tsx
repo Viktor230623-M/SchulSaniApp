@@ -192,7 +192,7 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
           <StatusBadge status={mission.status} lang={lang} textColor={theme.text} />
           {reportOpen && (
             <View style={[styles.statusBadge, { backgroundColor: withAlpha(theme.danger, 0.14) }]}>
-              <Text style={[styles.statusBadgeText, { color: theme.danger }]}>
+              <Text style={[styles.statusBadgeText, { color: theme.dangerText }]}>
                 {t(mission.reportState === "draft" ? "missions.reportDraft" : "missions.reportMissing", lang)}
               </Text>
             </View>
