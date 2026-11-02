@@ -25,7 +25,7 @@ function Gruppe({ title, eintraege, theme, grid }: { title: string; eintraege: E
   if (sichtbar.length === 0) return null;
   return (
     <View style={[styles.group, grid && styles.groupGridItem]}>
-      <Text style={[styles.groupTitle, { color: theme.textTertiary }]}>{title}</Text>
+      <Text accessibilityRole="header" style={[styles.groupTitle, { color: theme.textTertiary }]}>{title}</Text>
       <View style={[styles.card, appleCardStyle(theme)]}>
         {sichtbar.map((e, i) => (
           <Pressable
