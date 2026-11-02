@@ -362,7 +362,9 @@ export default function ChatScreen() {
             <TextInput value={groupTitle} onChangeText={setGroupTitle} maxLength={80} accessibilityLabel={tr("groupName")} placeholder={tr("groupName")} placeholderTextColor={theme.textTertiary} style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]} />
           </> : null}
           {eligibleCandidates.length === 0 ? <View style={[styles.emptyCandidatesState, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-              <Ionicons name="people-outline" size={20} color={theme.textSecondary} />
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Ionicons name="people-outline" size={20} color={theme.textSecondary} />
+              </View>
               <Text accessibilityRole="text" style={[styles.emptyCandidates, { color: theme.textSecondary }]}>{tr("noCandidates")}</Text>
             </View> : null}
           {error ? <Text accessibilityRole="alert" style={[styles.error, { color: theme.dangerText }]}>{error}</Text> : null}
