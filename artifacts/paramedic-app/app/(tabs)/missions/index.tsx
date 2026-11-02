@@ -261,6 +261,8 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
             onPress={doDismiss}
             disabled={loading}
             accessibilityRole="button"
+            accessibilityLabel={t("missions.notAvailable", lang)}
+            accessibilityState={{ disabled: loading }}
             style={({ pressed }) => [styles.rejectBtn, { opacity: pressed ? 0.7 : 1, borderColor: theme.textTertiary }]}
           >
             <Text style={[styles.rejectBtnText, { color: theme.textSecondary }]}>{t("missions.notAvailable", lang)}</Text>
@@ -270,6 +272,7 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
             disabled={loading}
             accessibilityRole="button"
             accessibilityLabel={lang === "de" ? "Einsatz annehmen" : "Accept mission"}
+            accessibilityState={{ disabled: loading }}
             style={({ pressed }) => [styles.acceptBtn, { opacity: pressed ? 0.7 : 1, backgroundColor: theme.actionFill }]}
           >
             {loading ? <ActivityIndicator size="small" color={theme.onAction} /> : (
