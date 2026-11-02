@@ -111,6 +111,8 @@ function NewsCard({
   const [expanded, setExpanded] = useState(false);
   const [showParticipants, setShowParticipants] = useState(false);
   const cat = categoryConfig(item.category, theme.tint, lang);
+  const purpleText = istDunklesThema(theme.background) ? "#C4B5FD" : "#6D28D9";
+  const purpleAction = "#6D28D9";
   const canDelete = isOwner || canModerate;
   const isMeeting = !!item.meetingAt;
   const meetingEnds = item.meetingEndAt ? new Date(item.meetingEndAt) : item.meetingAt ? new Date(item.meetingAt) : null;
@@ -214,11 +216,11 @@ function NewsCard({
                 onPress={(event) => handleCardAction(event, () => (item.signedUp ? onUnsign(item.id) : onSignup(item.id)))}
                 style={[
                   styles.meetingSignBtn,
-                  { backgroundColor: item.signedUp ? theme.backgroundTertiary : "#8B5CF6", borderColor: "#8B5CF6" },
+                  { backgroundColor: item.signedUp ? theme.backgroundTertiary : purpleAction, borderColor: purpleAction },
                 ]}
               >
-                <Ionicons name={item.signedUp ? "checkmark-circle" : "person-add"} size={14} color={item.signedUp ? theme.text : theme.onAction} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-                <Text style={[styles.meetingSignText, { color: item.signedUp ? theme.text : theme.onAction }]}>
+                <Ionicons name={item.signedUp ? "checkmark-circle" : "person-add"} size={14} color={item.signedUp ? theme.text : "#FFFFFF"} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                <Text style={[styles.meetingSignText, { color: item.signedUp ? theme.text : "#FFFFFF" }]}>
                   {item.signedUp ? t("news.meetingSignOut", lang) : t("news.meetingSignUp", lang)}
                 </Text>
               </Pressable>
@@ -331,9 +333,9 @@ function NewsCard({
               onPress={(event) => handleCardAction(event, () => onEdit(item))}
               accessibilityRole="button"
               accessibilityLabel={t("common.edit", lang)}
-              style={[styles.smallBtn, { borderColor: "#8B5CF6" }]}
+              style={[styles.smallBtn, { borderColor: purpleText }]}
             >
-              <Text style={[styles.smallBtnText, { color: "#8B5CF6" }]}>{t("common.edit", lang)}</Text>
+              <Text style={[styles.smallBtnText, { color: purpleText }]}>{t("common.edit", lang)}</Text>
             </Pressable>
           )}
         </View>
@@ -349,6 +351,8 @@ export default function NewsScreen() {
   const themeKey = useAppStore((s) => s.theme);
   const theme = getTheme(themeKey);
   const dunkel = istDunklesThema(theme.background);
+  const purpleText = dunkel ? "#C4B5FD" : "#6D28D9";
+  const purpleAction = "#6D28D9";
   const user = useAppStore((s) => s.user);
   const { news, newsLoading, setNews, setNewsLoading, updateNewsItem, addNewsItem, removeNewsItem } = useAppStore();
 
@@ -902,15 +906,15 @@ export default function NewsScreen() {
                 style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, minHeight: newsContentMinHeight, textAlignVertical: "top" }]}
               />
             </View>
-            <View style={[styles.meetingToggleRow, { borderColor: isMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: isMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}>
-              <Ionicons name="calendar" size={18} color={isMeeting ? "#8B5CF6" : theme.textTertiary} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-              <Text style={[styles.meetingToggleText, { color: isMeeting ? "#8B5CF6" : theme.text }]}>
+            <View style={[styles.meetingToggleRow, { borderColor: isMeeting ? purpleText : theme.inputBorder, backgroundColor: isMeeting ? withAlpha(purpleText, 0.08) : theme.inputBackground }]}>
+              <Ionicons name="calendar" size={18} color={isMeeting ? purpleText : theme.textTertiary} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+              <Text style={[styles.meetingToggleText, { color: isMeeting ? purpleText : theme.text }]}>
                 {t("news.meetingToggle", lang)}
               </Text>
               <Switch
                 value={isMeeting}
                 onValueChange={(wert) => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setIsMeeting(wert); }}
-                trackColor={{ true: "#8B5CF6", false: theme.cardBorder }}
+                trackColor={{ true: purpleAction, false: theme.cardBorder }}
                 thumbColor="#fff"
                 accessibilityLabel={t("news.meetingToggle", lang)}
               />
@@ -965,15 +969,15 @@ export default function NewsScreen() {
                   style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
                 />
                 <View style={styles.meetingNotifyToggle}>
-                  <Ionicons name={meetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={meetingNotify ? "#8B5CF6" : theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                  <Ionicons name={meetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={meetingNotify ? purpleText : theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.meetingToggleText, { color: meetingNotify ? "#8B5CF6" : theme.text }]}>{t("news.meetingNotify", lang)}</Text>
+                    <Text style={[styles.meetingToggleText, { color: meetingNotify ? purpleText : theme.text }]}>{t("news.meetingNotify", lang)}</Text>
                     <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.meetingNotifyHint", lang)}</Text>
                   </View>
                   <Switch
                     value={meetingNotify}
                     onValueChange={setMeetingNotify}
-                    trackColor={{ true: "#8B5CF6", false: theme.cardBorder }}
+                    trackColor={{ true: purpleAction, false: theme.cardBorder }}
                     thumbColor="#fff"
                     accessibilityLabel={t("news.meetingNotify", lang)}
                   />
@@ -1099,15 +1103,15 @@ export default function NewsScreen() {
                 style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 120, textAlignVertical: "top" }]}
               />
             </View>
-            <View style={[styles.meetingToggleRow, { borderColor: editIsMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: editIsMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}>
-              <Ionicons name="calendar" size={18} color={editIsMeeting ? "#8B5CF6" : theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-              <Text style={[styles.meetingToggleText, { color: editIsMeeting ? "#8B5CF6" : theme.text }]}>
+            <View style={[styles.meetingToggleRow, { borderColor: editIsMeeting ? purpleText : theme.inputBorder, backgroundColor: editIsMeeting ? withAlpha(purpleText, 0.08) : theme.inputBackground }]}>
+              <Ionicons name="calendar" size={18} color={editIsMeeting ? purpleText : theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+              <Text style={[styles.meetingToggleText, { color: editIsMeeting ? purpleText : theme.text }]}>
                 {t("news.meetingToggle", lang)}
               </Text>
               <Switch
                 value={editIsMeeting}
                 onValueChange={(wert) => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setEditIsMeeting(wert); }}
-                trackColor={{ true: "#8B5CF6", false: theme.cardBorder }}
+                trackColor={{ true: purpleAction, false: theme.cardBorder }}
                 thumbColor="#fff"
                 accessibilityLabel={t("news.meetingToggle", lang)}
               />
@@ -1163,15 +1167,15 @@ export default function NewsScreen() {
                   style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
                 />
                 <View style={styles.meetingNotifyToggle}>
-                  <Ionicons name={editMeetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={editMeetingNotify ? "#8B5CF6" : theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                  <Ionicons name={editMeetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={editMeetingNotify ? purpleText : theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.meetingToggleText, { color: editMeetingNotify ? "#8B5CF6" : theme.text }]}>{t("news.meetingNotify", lang)}</Text>
+                    <Text style={[styles.meetingToggleText, { color: editMeetingNotify ? purpleText : theme.text }]}>{t("news.meetingNotify", lang)}</Text>
                     <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.meetingNotifyHint", lang)}</Text>
                   </View>
                   <Switch
                     value={editMeetingNotify}
                     onValueChange={setEditMeetingNotify}
-                    trackColor={{ true: "#8B5CF6", false: theme.cardBorder }}
+                    trackColor={{ true: purpleAction, false: theme.cardBorder }}
                     thumbColor="#fff"
                     accessibilityLabel={t("news.meetingNotify", lang)}
                   />
@@ -1189,9 +1193,9 @@ export default function NewsScreen() {
               accessibilityState={{ disabled: editSubmitting, busy: editSubmitting }}
               onPress={handleEditSubmit}
               disabled={editSubmitting}
-              style={[styles.submitBtn, { backgroundColor: "#8B5CF6" }]}
+              style={[styles.submitBtn, { backgroundColor: purpleAction }]}
             >
-              {editSubmitting ? <ActivityIndicator color={theme.onAction} /> : <Text style={[styles.submitBtnText, { color: theme.onAction }]}>{t("news.resubmit", lang)}</Text>}
+              {editSubmitting ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.submitBtnText}>{t("news.resubmit", lang)}</Text>}
             </Pressable>
           </View>
         </KeyboardAvoidingView>
