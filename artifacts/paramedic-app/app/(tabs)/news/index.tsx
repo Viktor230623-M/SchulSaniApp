@@ -224,6 +224,7 @@ function NewsCard({
               </Pressable>
               <Pressable
                 accessibilityRole="button"
+                accessibilityState={{ expanded: showParticipants }}
                 onPress={(event) => handleCardAction(event, () => setShowParticipants(!showParticipants))}
                 hitSlop={8}
                 style={styles.meetingCountBtn}
