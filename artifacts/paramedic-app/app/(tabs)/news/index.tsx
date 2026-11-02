@@ -1000,7 +1000,10 @@ export default function NewsScreen() {
 
       {/* Reject Modal */}
       <Modal visible={!!rejectNewsId} animationType="slide" presentationStyle="formSheet">
-        <View style={[styles.modal, { backgroundColor: theme.background }]}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={[styles.modal, { backgroundColor: theme.background }]}
+        >
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <View accessible accessibilityRole="header" accessibilityLabel={t("news.rejectTitle", lang)}>
               <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{t("news.rejectTitle", lang)}</Text>
@@ -1011,10 +1014,11 @@ export default function NewsScreen() {
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
             {rejectError && <Text accessibilityRole="alert" style={[styles.actionError, { color: theme.dangerText }]}>{t("news.rejectError", lang)}</Text>}
+            <Text accessible={false} style={[styles.formLabel, { color: theme.text }]}>{t("news.rejectReason", lang)}</Text>
             <TextInput
               value={rejectNewsReason}
               onChangeText={setRejectNewsReason}
-              accessibilityLabel={t("news.rejectTitle", lang)}
+              accessibilityLabel={t("news.rejectReason", lang)}
               placeholder={t("news.rejectPlaceholder", lang)}
               placeholderTextColor={theme.textTertiary}
               multiline
@@ -1032,7 +1036,7 @@ export default function NewsScreen() {
               {rejectSubmitting ? <ActivityIndicator color={theme.onAction} /> : <Text style={styles.submitBtnText}>{t("news.reject", lang)}</Text>}
             </Pressable>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Edit Modal */}
