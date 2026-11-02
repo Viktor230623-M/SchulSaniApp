@@ -247,8 +247,8 @@ export default function ReportScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (isNew) router.replace(`/report/${saved.id}`);
       await notify(t("report.draftSaved", lang));
-    } catch (e) {
-      notify(t("common.error", lang), `${e instanceof Error ? e.message : String(e)}\n\n${t("report.offlineDraftSaved", lang)}`);
+    } catch {
+      notify(t("common.error", lang), tr("saveFailed"));
     } finally {
       setBusy(null);
     }
@@ -278,8 +278,8 @@ export default function ReportScreen() {
       await notify(tr("completedSuccess"));
       if (isNew) router.replace(`/report/${saved.id}`);
       else await loadReport();
-    } catch (e) {
-      notify(t("common.error", lang), `${e instanceof Error ? e.message : String(e)}\n\n${t("report.offlineDraftSaved", lang)}`);
+    } catch {
+      notify(t("common.error", lang), tr("completeFailed"));
     } finally {
       setBusy(null);
     }
@@ -290,8 +290,8 @@ export default function ReportScreen() {
     setBusy("archive");
     try {
       setReport(await ApiService.archiveIncidentReport(report.id, archive));
-    } catch (e) {
-      notify(t("common.error", lang), e instanceof Error ? e.message : String(e));
+    } catch {
+      notify(t("common.error", lang), tr("archiveFailed"));
     } finally {
       setBusy(null);
     }
@@ -321,8 +321,8 @@ export default function ReportScreen() {
       await ApiService.discardIncidentReport(report.id, isProtected ? discardReason.trim() : undefined);
       if (user?.id) await clearIncidentDraft(user.id, report.id).catch(() => {});
       router.back();
-    } catch (e) {
-      notify(t("common.error", lang), e instanceof Error ? e.message : String(e));
+    } catch {
+      notify(t("common.error", lang), tr("discardFailed"));
     } finally {
       setBusy(null);
     }
@@ -339,8 +339,8 @@ export default function ReportScreen() {
       setAddendumText("");
       setAddendumOpen(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (e) {
-      notify(t("common.error", lang), e instanceof Error ? e.message : String(e));
+    } catch {
+      notify(t("common.error", lang), tr("addendumFailed"));
     }
   }
 
@@ -367,8 +367,8 @@ export default function ReportScreen() {
       const dest = new File(Paths.cache, filename);
       dest.write(toBase64(bytes), { encoding: "base64" });
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(dest.uri, { mimeType: "application/pdf" });
-    } catch (e) {
-      notify(t("common.error", lang), e instanceof Error ? e.message : String(e));
+    } catch {
+      notify(t("common.error", lang), tr("pdfFailed"));
     }
   }
 
