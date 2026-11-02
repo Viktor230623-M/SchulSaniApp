@@ -1006,7 +1006,12 @@ export default function NewsScreen() {
       </Modal>
 
       {/* Reject Modal */}
-      <Modal visible={!!rejectNewsId} animationType="slide" presentationStyle="formSheet">
+      <Modal
+        visible={!!rejectNewsId}
+        animationType="slide"
+        presentationStyle="formSheet"
+        onRequestClose={() => { if (!rejectSubmitting) setRejectNewsId(null); }}
+      >
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={[styles.modal, { backgroundColor: theme.background }]}
