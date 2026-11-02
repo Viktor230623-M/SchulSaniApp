@@ -278,7 +278,7 @@ export default function ChatScreen() {
           ListEmptyComponent={!loading && !loadFailed ? <Text style={[styles.emptyMessages, { color: theme.textSecondary }]}>{activeGroup.keyVersion === 0 ? tr("locked") : tr("noMessages")}</Text> : null}
           renderItem={({ item }) => <View style={[styles.messageBubble, { alignSelf: item.isMine ? "flex-end" : "flex-start", backgroundColor: item.isMine ? "#166534" : theme.card, borderColor: theme.cardBorder }]}>
             {!item.isMine ? <Text style={[styles.author, { color: theme.textSecondary }]}>{item.authorName ?? ""}</Text> : null}
-            <Text accessibilityLabel={`${item.authorName ?? (item.isMine ? tr("you") : "")}: ${item.content}`} style={[styles.messageText, { color: item.isMine ? "#FFFFFF" : theme.text }]}>{item.content}</Text>
+            <Text accessibilityLabel={item.isMine ? `${tr("you")}: ${item.content}` : item.content} style={[styles.messageText, { color: item.isMine ? "#FFFFFF" : theme.text }]}>{item.content}</Text>
             <Text style={[styles.timestamp, { color: item.isMine ? "rgba(255,255,255,0.78)" : theme.textSecondary }]}>{new Date(item.createdAt).toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</Text>
           </View>}
         />
