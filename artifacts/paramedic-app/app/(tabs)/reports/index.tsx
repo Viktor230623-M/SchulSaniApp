@@ -317,7 +317,7 @@ export default function ReportsIndexScreen() {
         <ScrollView
           style={styles.detailPane}
           contentContainerStyle={styles.detailPaneContent}
-          showsVerticalScrollIndicator={false}
+          showsVerticalScrollIndicator
         >
           {selectedReport ? (
             <View style={styles.detailCard}>
