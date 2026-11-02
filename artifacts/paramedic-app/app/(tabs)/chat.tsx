@@ -21,7 +21,7 @@ import { confirmAction } from "@/lib/dialog";
 import { useListPadding } from "@/hooks/useScreenInsets";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { ChatGroupItem, ChatMemberCandidate, ChatMessageItem } from "@/models";
-import ApiService from "@/services/ApiService";
+import ApiService, { UnlockRequiredError } from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
 
 export default function ChatScreen() {
@@ -59,9 +59,9 @@ export default function ChatScreen() {
     setError(null);
     try {
       setGroups(await ApiService.getChatGroups());
-    } catch (cause) {
+    } catch {
       setLoadFailed(true);
-      setError(cause instanceof Error ? cause.message : tr("error"));
+      setError(tr("error"));
     } finally {
       setLoading(false);
     }
@@ -81,7 +81,7 @@ export default function ChatScreen() {
       setLoadFailed(true);
       setMessages([]);
       setLegacyCount(0);
-      setError(cause instanceof Error ? cause.message : tr("error"));
+      setError(cause instanceof UnlockRequiredError ? tr("locked") : tr("error"));
     } finally {
       setLoading(false);
     }
@@ -110,8 +110,8 @@ export default function ChatScreen() {
     try {
       setCandidates(await ApiService.getChatCandidates());
       setCreateOpen(true);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : tr("error"));
+    } catch {
+      setError(tr("error"));
     }
   }
 
@@ -122,8 +122,8 @@ export default function ChatScreen() {
     try {
       setCandidates(await ApiService.getChatCandidates());
       setMembersOpen(true);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : tr("error"));
+    } catch {
+      setError(tr("error"));
     }
   }
 
