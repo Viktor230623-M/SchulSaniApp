@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, Stack } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -84,6 +84,8 @@ export default function LOAScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [rejectSubmitting, setRejectSubmitting] = useState(false);
+  const rejectInFlight = useRef(false);
 
   const canModerate = has("loa.moderate");
   const canCreate = has("loa.create");
@@ -162,6 +164,8 @@ export default function LOAScreen() {
 
   const reasonMissing = !reason.trim();
   const createDisabled = submitting || reasonMissing;
+  const rejectReasonMissing = !rejectReason.trim();
+  const rejectDisabled = rejectSubmitting || rejectReasonMissing || rejectInFlight.current;
 
   async function handleApprove(id: string) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -170,10 +174,26 @@ export default function LOAScreen() {
   }
 
   async function handleReject(id: string) {
-    if (!rejectReason.trim()) return;
+    if (rejectDisabled || rejectInFlight.current) return;
+    rejectInFlight.current = true;
+    setRejectSubmitting(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const updated = await ApiService.rejectLOA(id, rejectReason);
-    updateLOA(id, updated);
+    try {
+      const updated = await ApiService.rejectLOA(id, rejectReason.trim());
+      updateLOA(id, updated);
+      setRejectId(null);
+      setRejectReason("");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : t("common.error", lang);
+      void notify(t("common.error", lang), message);
+    } finally {
+      rejectInFlight.current = false;
+      setRejectSubmitting(false);
+    }
+  }
+
+  function closeRejectModal() {
+    if (rejectInFlight.current) return;
     setRejectId(null);
     setRejectReason("");
   }
@@ -359,7 +379,7 @@ export default function LOAScreen() {
             {showModerationActions && item.status === "pending" && (
               <View style={styles.actions}>
                 <Pressable
-                  onPress={() => { setRejectId(item.id); }}
+                  onPress={() => { setRejectReason(""); setRejectId(item.id); }}
                   accessibilityRole="button"
                   style={[styles.btn, { borderColor: theme.danger }]}
                 >
@@ -479,7 +499,7 @@ export default function LOAScreen() {
       </Modal>
 
       {/* Reject Modal */}
-      <Modal visible={!!rejectId} animationType="slide" presentationStyle="formSheet" onRequestClose={() => setRejectId(null)}>
+      <Modal visible={!!rejectId} animationType="slide" presentationStyle="formSheet" onRequestClose={closeRejectModal}>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={[styles.modal, { backgroundColor: theme.background }]}
@@ -487,7 +507,7 @@ export default function LOAScreen() {
         <View style={styles.modal}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{t("loa.rejectTitle", lang)}</Text>
-            <Pressable onPress={() => setRejectId(null)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} style={styles.modalCloseButton} hitSlop={6}>
+            <Pressable onPress={closeRejectModal} disabled={rejectSubmitting} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} accessibilityState={{ disabled: rejectSubmitting }} style={styles.modalCloseButton} hitSlop={6}>
               <Ionicons name="close" size={24} color={theme.text} accessible={false} />
             </Pressable>
           </View>
@@ -508,16 +528,25 @@ export default function LOAScreen() {
                 accessibilityHint={t("loa.rejectPlaceholder", lang)}
                 multiline
                 numberOfLines={4}
+                editable={!rejectSubmitting}
                 style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 100, textAlignVertical: "top" }]}
               />
+              {rejectReasonMissing && (
+                <Text style={[styles.fieldHint, { color: theme.textSecondary }]}>
+                  {t("loa.rejectReasonRequiredHint", lang)}
+                </Text>
+              )}
             </View>
             <Pressable
               onPress={() => rejectId && handleReject(rejectId)}
+              disabled={rejectDisabled}
               accessibilityRole="button"
               accessibilityLabel={t("loa.reject", lang)}
-              style={[styles.submitBtn, { backgroundColor: theme.danger }]}
+              accessibilityHint={rejectReasonMissing ? t("loa.rejectReasonRequiredHint", lang) : undefined}
+              accessibilityState={{ disabled: rejectDisabled, busy: rejectSubmitting }}
+              style={[styles.submitBtn, { backgroundColor: rejectDisabled ? theme.backgroundTertiary : theme.danger }]}
             >
-              <Text style={[styles.submitBtnText, { color: "#111827" }]}>{t("loa.reject", lang)}</Text>
+              {rejectSubmitting ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.submitBtnText, { color: rejectDisabled ? theme.text : "#111827" }]}>{t("loa.reject", lang)}</Text>}
             </Pressable>
           </ScrollView>
         </View>
