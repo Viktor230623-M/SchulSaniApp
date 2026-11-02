@@ -462,8 +462,8 @@ export default function ReportScreen() {
               {title ?? tr("noTitle")}
             </Text>
           </View>
-          <View style={[styles.badge, { backgroundColor: (isLocked ? "#22C55E" : theme.tint) + "22" }]}>
-            <Text style={[styles.badgeText, { color: isLocked ? "#16A34A" : theme.action }]}>{statusLabel}</Text>
+          <View style={[styles.badge, { backgroundColor: isLocked ? theme.tintLight : theme.tint + "22" }]}>
+            <Text style={[styles.badgeText, { color: theme.action }]}>{statusLabel}</Text>
           </View>
         </View>
 
