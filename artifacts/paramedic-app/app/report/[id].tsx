@@ -458,7 +458,7 @@ export default function ReportScreen() {
             <Ionicons name="chevron-back" size={28} color={theme.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           </Pressable>
           <View accessibilityRole="header" accessible accessibilityLabel={title ?? tr("noTitle")} style={styles.headerTitle}>
-            <Text style={{ color: theme.text }} numberOfLines={1} accessible={false}>
+            <Text style={[styles.headerTitleText, { color: theme.text }]} numberOfLines={1} accessible={false}>
               {title ?? tr("noTitle")}
             </Text>
           </View>
@@ -778,7 +778,8 @@ const styles = StyleSheet.create({
   loadErrorBackText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   backBtn: { minWidth: 44, minHeight: 44, justifyContent: "center", marginLeft: -8 },
-  headerTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold", flex: 1 },
+  headerTitle: { flex: 1, minWidth: 0 },
+  headerTitleText: { fontSize: 16, lineHeight: 20, fontFamily: "Inter_600SemiBold" },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   badgeText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   note: { flexDirection: "row", alignItems: "flex-start", gap: 8, padding: 12, borderRadius: 12, borderWidth: 1 },
