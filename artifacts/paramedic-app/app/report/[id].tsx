@@ -594,7 +594,7 @@ export default function ReportScreen() {
                   <Text
                     accessibilityRole={["restoreError", "restoreConflict", "saveError"].includes(localDraftStatus) ? "alert" : undefined}
                     accessibilityLiveRegion="polite"
-                    style={[styles.noteText, { color: ["restoreError", "restoreConflict", "saveError"].includes(localDraftStatus) ? theme.danger : theme.textSecondary }]}
+                    style={[styles.noteText, { color: ["restoreError", "restoreConflict", "saveError"].includes(localDraftStatus) ? theme.dangerText : theme.textSecondary }]}
                   >
                     {t(`report.${{
                       restored: "draftRestored",
