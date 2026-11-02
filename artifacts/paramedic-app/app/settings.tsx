@@ -297,7 +297,7 @@ export default function SettingsScreen() {
       >
         <View style={styles.sectionHeaderRow}>
           <View style={styles.adminHeaderLeft}>
-            <Ionicons name="key-outline" size={16} color={theme.tint} />
+            <Ionicons name="key-outline" size={16} color={theme.tint} accessible={false} />
             <Text style={[styles.sectionTitle, { color: theme.text }]}>{t("settings.signInMethods", lang)}</Text>
           </View>
         </View>
@@ -531,20 +531,20 @@ export default function SettingsScreen() {
       {/* Datenverschluesselung — verstaendlich fuer alle, Details aufklappbar. */}
       <View style={[styles.privacySection, appleCardStyle(theme)]}>
         <View style={[styles.cryptoStatusRow, { backgroundColor: withAlpha("#16A34A", 0.12) }]}>
-          <Ionicons name="shield-checkmark" size={20} color="#16A34A" />
+          <Ionicons name="shield-checkmark" size={20} color="#16A34A" accessible={false} />
           <Text style={[styles.cryptoStatusText, { color: theme.text }]}>{t("crypto.settingsStatus", lang)}</Text>
         </View>
 
         <View style={styles.cryptoRow}>
-          <Ionicons name="phone-portrait-outline" size={18} color={theme.tint} />
+          <Ionicons name="phone-portrait-outline" size={18} color={theme.tint} accessible={false} />
           <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWhat", lang)}</Text>
         </View>
         <View style={styles.cryptoRow}>
-          <Ionicons name="lock-closed-outline" size={18} color={theme.tint} />
+          <Ionicons name="lock-closed-outline" size={18} color={theme.tint} accessible={false} />
           <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWhen", lang)}</Text>
         </View>
         <View style={styles.cryptoRow}>
-          <Ionicons name="eye-off-outline" size={18} color={theme.tint} />
+          <Ionicons name="eye-off-outline" size={18} color={theme.tint} accessible={false} />
           <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWho", lang)}</Text>
         </View>
 
@@ -555,7 +555,7 @@ export default function SettingsScreen() {
           style={styles.cryptoDetailsToggle}
         >
           <Text style={[styles.cryptoDetailsToggleText, { color: theme.tint }]}>{t("crypto.settingsDetailsTitle", lang)}</Text>
-          <Ionicons name={showCryptoDetails ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} />
+          <Ionicons name={showCryptoDetails ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} accessible={false} />
         </Pressable>
         {showCryptoDetails && (
           <Text style={[styles.cryptoDetails, { color: theme.textSecondary }]}>{t("crypto.settingsDetails", lang)}</Text>

@@ -738,7 +738,7 @@ export default function NewsScreen() {
         ListEmptyComponent={
           !newsLoading ? (
             <View style={styles.empty}>
-              <Ionicons name="newspaper-outline" size={52} color={theme.textTertiary} />
+              <Ionicons name="newspaper-outline" size={52} color={theme.textTertiary} accessible={false} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("news.noNews", lang)}</Text>
             </View>
           ) : (

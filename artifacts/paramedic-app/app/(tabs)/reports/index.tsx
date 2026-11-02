@@ -216,7 +216,7 @@ export default function ReportsIndexScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           ) : loadError ? (
             <View style={styles.empty}>
-              <Ionicons name="cloud-offline-outline" size={52} color={theme.danger} />
+              <Ionicons name="cloud-offline-outline" size={52} color={theme.danger} accessible={false} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("report.loadError", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("report.loadErrorDesc", lang)}</Text>
               <Pressable
@@ -225,13 +225,13 @@ export default function ReportsIndexScreen() {
                 accessibilityLabel={t("common.retry", lang)}
                 style={[styles.retryBtn, { borderColor: theme.tint }]}
               >
-                <Ionicons name="refresh" size={16} color={theme.tint} />
+                <Ionicons name="refresh" size={16} color={theme.tint} accessible={false} />
                 <Text style={[styles.retryBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
               </Pressable>
             </View>
           ) : (
             <View style={styles.empty}>
-              <Ionicons name="document-text-outline" size={52} color={theme.textTertiary} />
+              <Ionicons name="document-text-outline" size={52} color={theme.textTertiary} accessible={false} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("report.noReports", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("report.noReportsDesc", lang)}</Text>
             </View>
