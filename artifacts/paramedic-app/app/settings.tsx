@@ -261,7 +261,11 @@ export default function SettingsScreen() {
         >
           <Ionicons name="chevron-back" size={26} color={theme.action} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
         </Pressable>
-        <Text style={[styles.heading, { color: theme.text }]}>{t("settings.title", lang)}</Text>
+        <View accessible accessibilityRole="header" accessibilityLabel={t("settings.title", lang)}>
+          <Text style={[styles.heading, { color: theme.text }]} accessible={false}>
+            {t("settings.title", lang)}
+          </Text>
+        </View>
       </View>
 
       <View style={[styles.profileCard, appleCardStyle(theme)]}>
@@ -290,15 +294,15 @@ export default function SettingsScreen() {
         </View>
       </View>
 
-      <View
-        style={[styles.section, appleCardStyle(theme)]}
-        accessibilityRole="summary"
-        accessibilityLabel={t("settings.signInMethods", lang)}
-      >
+      <View style={[styles.section, appleCardStyle(theme)]}>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.adminHeaderLeft}>
             <Ionicons name="key-outline" size={16} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>{t("settings.signInMethods", lang)}</Text>
+            <View accessible accessibilityRole="header" accessibilityLabel={t("settings.signInMethods", lang)}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]} accessible={false}>
+                {t("settings.signInMethods", lang)}
+              </Text>
+            </View>
           </View>
         </View>
         <Text style={[styles.signInDescription, { color: theme.textSecondary }]}>
@@ -399,10 +403,12 @@ export default function SettingsScreen() {
       </View>
 
       <View style={[styles.section, appleCardStyle(theme)]}>
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-          {t("settings.language", lang)}
-        </Text>
-        <View style={styles.langRow} accessibilityRole="radiogroup" accessibilityLabel={t("settings.language", lang)}>
+        <View accessible accessibilityRole="header" accessibilityLabel={t("settings.language", lang)}>
+          <Text style={[styles.sectionTitle, { color: theme.textSecondary }]} accessible={false}>
+            {t("settings.language", lang)}
+          </Text>
+        </View>
+        <View style={styles.langRow} accessibilityRole="radiogroup">
           {langs.map((l) => (
             <Pressable
               key={l.key}
@@ -428,10 +434,12 @@ export default function SettingsScreen() {
       </View>
 
       <View style={[styles.section, appleCardStyle(theme)]}>
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-          {t("settings.theme", lang)}
-        </Text>
-        <View accessibilityRole="radiogroup" accessibilityLabel={t("settings.theme", lang)} style={{ gap: 8 }}>
+        <View accessible accessibilityRole="header" accessibilityLabel={t("settings.theme", lang)}>
+          <Text style={[styles.sectionTitle, { color: theme.textSecondary }]} accessible={false}>
+            {t("settings.theme", lang)}
+          </Text>
+        </View>
+        <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
         {themes.map((th) => (
           <Pressable
             key={th.key}
@@ -463,9 +471,11 @@ export default function SettingsScreen() {
 
       {pushState !== "unsupported" && (
         <View style={[styles.section, appleCardStyle(theme)]}>
-          <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-            {t("settings.notifications", lang)}
-          </Text>
+          <View accessible accessibilityRole="header" accessibilityLabel={t("settings.notifications", lang)}>
+            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]} accessible={false}>
+              {t("settings.notifications", lang)}
+            </Text>
+          </View>
           {pushState === "needs-install" && (
             <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
               {t("settings.notificationsNeedsInstall", lang)}
@@ -563,7 +573,11 @@ export default function SettingsScreen() {
       </View>
 
       <View style={[styles.privacySection, appleCardStyle(theme)]}>
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>{t("settings.legal", lang)}</Text>
+        <View accessible accessibilityRole="header" accessibilityLabel={t("settings.legal", lang)}>
+          <Text style={[styles.sectionTitle, { color: theme.textSecondary }]} accessible={false}>
+            {t("settings.legal", lang)}
+          </Text>
+        </View>
         <Pressable
           onPress={() => router.push("/privacy-request")}
           accessibilityRole="button"
