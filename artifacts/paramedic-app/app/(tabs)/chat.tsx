@@ -48,6 +48,7 @@ export default function ChatScreen() {
   const [createOpen, setCreateOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [groupTitle, setGroupTitle] = useState("");
+  const [groupTitleFocused, setGroupTitleFocused] = useState(false);
   const [candidates, setCandidates] = useState<ChatMemberCandidate[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -107,6 +108,7 @@ export default function ChatScreen() {
     setError(null);
     setSelectedIds([]);
     setGroupTitle("");
+    setGroupTitleFocused(false);
     try {
       setCandidates(await ApiService.getChatCandidates());
       setCreateOpen(true);
@@ -361,7 +363,7 @@ export default function ChatScreen() {
           {membersOpen ? <Text accessibilityRole="text" style={[styles.notice, { backgroundColor: theme.card, color: theme.textSecondary, borderColor: theme.cardBorder }]}>{tr("membersHistoryNotice")}</Text> : null}
           {createOpen ? <>
             <Text style={[styles.inputLabel, { color: theme.text }]}>{tr("groupName")}</Text>
-            <TextInput value={groupTitle} onChangeText={setGroupTitle} maxLength={80} accessibilityLabel={tr("groupName")} placeholder={tr("groupName")} placeholderTextColor={theme.textTertiary} style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]} />
+            <TextInput value={groupTitle} onChangeText={setGroupTitle} onFocus={() => setGroupTitleFocused(true)} onBlur={() => setGroupTitleFocused(false)} maxLength={80} accessibilityLabel={tr("groupName")} placeholder={tr("groupName")} placeholderTextColor={theme.textTertiary} style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: groupTitleFocused ? theme.action : theme.inputBorder, borderWidth: groupTitleFocused ? 2 : 1, color: theme.text }]} />
           </> : null}
           {eligibleCandidates.length === 0 ? <View style={[styles.emptyCandidatesState, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
