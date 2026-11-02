@@ -634,6 +634,7 @@ export default function SettingsScreen() {
         <Pressable
           onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowCryptoDetails((v) => !v); }}
           accessibilityRole="button"
+          accessibilityLabel={t("crypto.settingsDetailsTitle", lang)}
           accessibilityState={{ expanded: showCryptoDetails }}
           style={styles.cryptoDetailsToggle}
         >
