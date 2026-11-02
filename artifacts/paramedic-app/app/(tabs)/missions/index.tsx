@@ -375,17 +375,25 @@ function CompleteMissionModal({
   );
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.decisionBackdrop} onPress={onClose} accessibilityLabel={t("common.cancel", lang)}>
-        <Pressable style={[styles.decisionSheet, { backgroundColor: theme.background }]} onPress={() => {}}>
-          <Text style={[styles.modalTitle, { color: theme.text, textAlign: "center" }]}>{t("missions.completeQuestion", lang)}</Text>
+      <View style={styles.decisionBackdrop} accessibilityViewIsModal>
+        <Pressable
+          style={styles.decisionBackdropDismiss}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={t("common.cancel", lang)}
+        />
+        <View style={[styles.decisionSheet, { backgroundColor: theme.background }]}>
+          <View accessible accessibilityRole="header" accessibilityLabel={t("missions.completeQuestion", lang)}>
+            <Text style={[styles.modalTitle, { color: theme.text, textAlign: "center" }]}>{t("missions.completeQuestion", lang)}</Text>
+          </View>
           {option(t("missions.completeFirstAid", lang), { firstAidGiven: true }, true, t("missions.completeFirstAidHint", lang))}
           {option(t("missions.closeNoHelp", lang), { firstAidGiven: false, closeReason: "no_help_needed" })}
           {option(t("missions.closeFalseAlarm", lang), { firstAidGiven: false, closeReason: "false_alarm" })}
           <Pressable onPress={onClose} accessibilityRole="button" style={styles.decisionCancel}>
             <Text style={[styles.modalCancel, { color: theme.textSecondary }]}>{t("common.cancel", lang)}</Text>
           </Pressable>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -805,7 +813,8 @@ const styles = StyleSheet.create({
   collectionCount: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   card: { padding: 16, gap: 8 },
-  decisionBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", padding: 16 },
+  decisionBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", alignItems: "center", padding: 16 },
+  decisionBackdropDismiss: { ...StyleSheet.absoluteFillObject },
   decisionSheet: { borderRadius: 20, padding: 20, gap: 12, width: "100%", maxWidth: 420, alignSelf: "center" },
   decisionBtn: { borderRadius: 14, borderWidth: 1, paddingVertical: 14, paddingHorizontal: 16, minHeight: 48, justifyContent: "center" },
   decisionText: { fontSize: 16, fontFamily: "Inter_600SemiBold", textAlign: "center" },
