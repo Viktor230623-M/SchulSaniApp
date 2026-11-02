@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AccessibilityInfo,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -101,6 +102,12 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
   const [memberIds, setMemberIds] = useState<Set<string>>(() => new Set(shift?.members.map((m) => m.userId) ?? []));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS === "ios" && error) {
+      AccessibilityInfo.announceForAccessibility(error);
+    }
+  }, [error]);
 
   const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
   const canSave = title.trim().length > 0
@@ -293,7 +300,7 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
               )}
             </ScrollView>
             <View style={styles.modalFooter}>
-              {error && <Text style={[styles.modalError, { color: theme.danger }]}>{error}</Text>}
+              {error && <Text accessibilityRole="alert" style={[styles.modalError, { color: theme.dangerText }]}>{error}</Text>}
               <View style={styles.modalFooterButtons}>
                 <Pressable onPress={save} disabled={saveDisabled} accessibilityRole="button" accessibilityLabel={t("duty.rosterSave", lang)} accessibilityState={{ disabled: saveDisabled }} style={[styles.modalSave, { backgroundColor: saveDisabled ? theme.backgroundTertiary : theme.actionFill, borderColor: saveDisabled ? theme.textTertiary : theme.tint, borderWidth: 1 }]}>
                   {saving ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.modalSaveText, { color: saveDisabled ? theme.text : theme.onAction }]}>{t("duty.rosterSave", lang)}</Text>}
