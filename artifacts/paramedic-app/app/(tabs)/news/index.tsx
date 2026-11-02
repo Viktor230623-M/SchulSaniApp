@@ -72,7 +72,7 @@ function categoryConfig(cat: NewsItem["category"], tint: string, lang: AppLangua
   }[cat];
 }
 
-function StatusChip({ status, lang }: { status: NewsStatus; lang: AppLanguage }) {
+function StatusChip({ status, lang, textColor }: { status: NewsStatus; lang: AppLanguage; textColor: string }) {
   const cfg = {
     pending: { label: t("news.statusPending", lang), color: "#F97316" },
     approved: { label: t("news.statusApproved", lang), color: "#22C55E" },
@@ -80,7 +80,7 @@ function StatusChip({ status, lang }: { status: NewsStatus; lang: AppLanguage })
   }[status];
   return (
     <View style={[styles.chip, { backgroundColor: withAlpha(cfg.color, 0.14) }]}>
-      <Text style={[styles.chipText, { color: cfg.color }]}>{cfg.label}</Text>
+      <Text style={[styles.chipText, { color: textColor }]}>{cfg.label}</Text>
     </View>
   );
 }
@@ -165,9 +165,9 @@ function NewsCard({
           <View style={styles.cardRow}>
             <View style={[styles.catBadge, { backgroundColor: withAlpha(cat.color, 0.14) }]}>
               <Ionicons name={cat.icon} size={12} color={cat.color} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-              <Text style={[styles.catText, { color: cat.color }]}>{cat.label}</Text>
+              <Text style={[styles.catText, { color: theme.text }]}>{cat.label}</Text>
             </View>
-            <StatusChip status={item.status} lang={lang} />
+            <StatusChip status={item.status} lang={lang} textColor={theme.text} />
             {unread && (
               <View
                 style={styles.unreadMarker}
