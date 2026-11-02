@@ -197,10 +197,19 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
         style={styles.modalKeyboardAvoider}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { height: "90%", maxHeight: Math.min(windowHeight - 40, 760), backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>
-              {shift ? t("duty.rosterEditTitle", lang) : t("duty.rosterNewTitle", lang)}
-            </Text>
+          <View
+            style={[styles.modalCard, { height: "90%", maxHeight: Math.min(windowHeight - 40, 760), backgroundColor: theme.card, borderColor: theme.cardBorder }]}
+            accessibilityViewIsModal
+          >
+            <View
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel={shift ? t("duty.rosterEditTitle", lang) : t("duty.rosterNewTitle", lang)}
+            >
+              <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>
+                {shift ? t("duty.rosterEditTitle", lang) : t("duty.rosterNewTitle", lang)}
+              </Text>
+            </View>
             <View style={styles.modalScrollCue}>
               <Ionicons accessible={false} accessibilityElementsHidden name="chevron-down" size={14} color={theme.textSecondary} />
               <Text style={[styles.modalScrollCueText, { color: theme.textSecondary }]}>{t("duty.rosterScrollHint", lang)}</Text>
