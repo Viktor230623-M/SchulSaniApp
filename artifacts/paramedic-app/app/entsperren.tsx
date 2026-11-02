@@ -169,7 +169,7 @@ export default function EntsperrenScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { paddingHorizontal: 24, alignItems: "center" },
+  scroll: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 24, alignItems: "center" },
   header: { alignItems: "center", gap: 12, marginBottom: 32 },
   title: { fontSize: 24, fontFamily: "Inter_700Bold" },
   card: {

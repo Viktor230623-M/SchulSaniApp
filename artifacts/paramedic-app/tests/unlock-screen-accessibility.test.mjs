@@ -17,10 +17,11 @@ test('unlock secret controls expose localized accessible labels and button state
   assert.match(dictionary, /hideSecret: "Hide password or unlock code"/);
 });
 
-test('unlock errors are exposed as alerts and the form remains scrollable with the keyboard', () => {
+test('unlock content centers when it fits and remains scrollable when it overflows', () => {
   assert.match(screen, /<View accessibilityRole="alert" style=\{\[styles\.errorBox/);
   assert.match(screen, /<ScrollView[\s\S]*?keyboardShouldPersistTaps="handled"[\s\S]*?keyboardDismissMode="interactive"[\s\S]*?automaticallyAdjustKeyboardInsets/);
-  assert.match(screen, /scroll:\s*\{\s*paddingHorizontal:\s*24,\s*alignItems:\s*"center"\s*\}/);
+  assert.match(screen, /scroll:\s*\{\s*flexGrow:\s*1,\s*justifyContent:\s*"center",\s*paddingHorizontal:\s*24,\s*alignItems:\s*"center"\s*\}/);
+  assert.match(screen, /contentContainerStyle=\{\[styles\.scroll,\s*\{\s*paddingTop:\s*topPad\s*\+\s*40,\s*paddingBottom:\s*insets\.bottom\s*\+\s*40\s*\}\]\}/);
   assert.match(screen, /card:\s*\{[\s\S]*?width:\s*"100%"[\s\S]*?maxWidth:\s*400/);
   assert.match(screen, /secretToggle:\s*\{\s*minWidth:\s*44,\s*minHeight:\s*44/);
 });
