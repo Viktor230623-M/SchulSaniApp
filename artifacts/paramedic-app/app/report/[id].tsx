@@ -458,7 +458,7 @@ export default function ReportScreen() {
             <Ionicons name="chevron-back" size={28} color={theme.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           </Pressable>
           <View accessibilityRole="header" accessible accessibilityLabel={title ?? tr("noTitle")} style={styles.headerTitle}>
-            <Text style={[styles.headerTitleText, { color: theme.text }]} numberOfLines={1} accessible={false}>
+            <Text style={[styles.headerTitleText, { color: theme.text }]} accessible={false}>
               {title ?? tr("noTitle")}
             </Text>
           </View>
