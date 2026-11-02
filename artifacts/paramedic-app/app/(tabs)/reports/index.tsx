@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -313,7 +314,11 @@ export default function ReportsIndexScreen() {
         showsVerticalScrollIndicator={false}
       />
       {isWide && (
-        <View style={styles.detailPane}>
+        <ScrollView
+          style={styles.detailPane}
+          contentContainerStyle={styles.detailPaneContent}
+          showsVerticalScrollIndicator={false}
+        >
           {selectedReport ? (
             <View style={styles.detailCard}>
               <View style={styles.detailHeadingRow}>
@@ -378,7 +383,7 @@ export default function ReportsIndexScreen() {
               <Text style={[styles.detailEmptyText, { color: theme.textSecondary }]}>{lang === "de" ? "Wähle einen Bericht aus, um die Details anzuzeigen." : "Select a report to view its details."}</Text>
             </View>
           )}
-        </View>
+        </ScrollView>
       )}
       </View>
     </View>
@@ -400,7 +405,8 @@ const styles = StyleSheet.create({
   workspaceWide: { width: "100%", maxWidth: 1600, alignSelf: "center", flexDirection: "row", gap: 24, paddingHorizontal: 16 },
   masterList: { width: "42%", minWidth: 320, maxWidth: 520, flexGrow: 0, flexShrink: 0, borderWidth: 1, borderRadius: 16, overflow: "hidden" },
   stickyMasterHeader: { paddingBottom: 8, zIndex: 1 },
-  detailPane: { flex: 1, minWidth: 320, paddingTop: 20, paddingBottom: 24, alignItems: "stretch", justifyContent: "flex-start" },
+  detailPane: { flex: 1, minWidth: 320 },
+  detailPaneContent: { flexGrow: 1, paddingTop: 20, paddingBottom: 24, alignItems: "stretch" },
   detailCard: { width: "100%", maxWidth: 900, alignSelf: "flex-start", paddingHorizontal: 24, paddingVertical: 8, gap: 24 },
   detailHeadingRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   detailIcon: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(59,130,246,0.12)" },
