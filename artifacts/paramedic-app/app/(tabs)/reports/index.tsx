@@ -129,7 +129,7 @@ export default function ReportsIndexScreen() {
               actions={canWrite ? (
                 <View style={styles.headerActions}>
                   <Pressable onPress={newReport} accessibilityRole="button" accessibilityLabel={t("report.walkin", lang)} style={({ pressed }) => [styles.newBtn, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, opacity: pressed ? 0.85 : 1 }]}>
-                    <Ionicons name="add" size={18} color={theme.onAction} />
+                    <Ionicons name="add" size={18} color={theme.onAction} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                     <Text style={[styles.newBtnText, { color: theme.onAction }]}>{t("report.walkin", lang)}</Text>
                   </Pressable>
                   <HeaderIconButton testID="header-settings" onPress={() => router.push("/settings")} accessibilityLabel={t("tabs.settings", lang)} icon="settings-outline" />
@@ -163,7 +163,7 @@ export default function ReportsIndexScreen() {
                         },
                       ]}
                     >
-                      <Ionicons name="add" size={18} color={theme.onAction} accessible={false} />
+                      <Ionicons name="add" size={18} color={theme.onAction} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                       <Text style={[styles.newBtnText, { color: theme.onAction }]}>{t("report.newReport", lang)}</Text>
                     </Pressable>
                   )}
@@ -216,7 +216,7 @@ export default function ReportsIndexScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           ) : loadError ? (
             <View style={styles.empty}>
-              <Ionicons name="cloud-offline-outline" size={52} color={theme.danger} accessible={false} />
+              <Ionicons name="cloud-offline-outline" size={52} color={theme.danger} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("report.loadError", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("report.loadErrorDesc", lang)}</Text>
               <Pressable
@@ -225,13 +225,13 @@ export default function ReportsIndexScreen() {
                 accessibilityLabel={t("common.retry", lang)}
                 style={[styles.retryBtn, { borderColor: theme.tint }]}
               >
-                <Ionicons name="refresh" size={16} color={theme.action} accessible={false} />
+                <Ionicons name="refresh" size={16} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                 <Text style={[styles.retryBtnText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
               </Pressable>
             </View>
           ) : (
             <View style={styles.empty}>
-              <Ionicons name="document-text-outline" size={52} color={theme.textTertiary} accessible={false} />
+              <Ionicons name="document-text-outline" size={52} color={theme.textTertiary} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("report.noReports", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("report.noReportsDesc", lang)}</Text>
             </View>
@@ -282,8 +282,7 @@ export default function ReportsIndexScreen() {
                           : "arrow-forward-circle"
                     }
                     size={20}
-                    color={color}
-                  />
+                    color={color} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
@@ -319,7 +318,7 @@ export default function ReportsIndexScreen() {
             <View style={styles.detailCard}>
               <View style={styles.detailHeadingRow}>
                 <View style={styles.detailIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Ionicons name="document-text-outline" size={22} color={theme.action} />
+                  <Ionicons name="document-text-outline" size={22} color={theme.action} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                 </View>
                 <View
                   style={{ flex: 1, gap: 4 }}
@@ -369,13 +368,13 @@ export default function ReportsIndexScreen() {
                 accessibilityLabel={lang === "de" ? "Bericht öffnen" : "Open report"}
                 style={({ pressed }) => [styles.openReportButton, { backgroundColor: theme.actionFill, borderColor: theme.action, opacity: pressed ? 0.84 : 1 }]}
               >
-                <Ionicons name="arrow-forward" size={18} color={theme.onAction} accessible={false} />
+                <Ionicons name="arrow-forward" size={18} color={theme.onAction} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                 <Text style={[styles.openReportText, { color: theme.onAction }]}>{lang === "de" ? "Bericht öffnen" : "Open report"}</Text>
               </Pressable>
             </View>
           ) : (
               <View style={styles.detailEmpty}>
-              <Ionicons name="document-text-outline" size={36} color={theme.textTertiary} accessible={false} />
+              <Ionicons name="document-text-outline" size={36} color={theme.textTertiary} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.detailEmptyText, { color: theme.textSecondary }]}>{lang === "de" ? "Wähle einen Bericht aus, um die Details anzuzeigen." : "Select a report to view its details."}</Text>
             </View>
           )}

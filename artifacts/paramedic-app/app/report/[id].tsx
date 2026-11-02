@@ -412,7 +412,7 @@ export default function ReportScreen() {
             accessibilityLabel={t("common.retry", lang)}
             style={[styles.loadErrorPrimaryButton, { backgroundColor: theme.actionFill }]}
           >
-            <Ionicons name="refresh" size={18} color={theme.onAction} accessible={false} />
+            <Ionicons name="refresh" size={18} color={theme.onAction} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             <Text style={[styles.loadErrorPrimaryText, { color: theme.onAction }]}>{t("common.retry", lang)}</Text>
           </Pressable>
           <Pressable
@@ -455,7 +455,7 @@ export default function ReportScreen() {
             accessibilityLabel={t("common.back", lang)}
             style={styles.backBtn}
           >
-            <Ionicons name="chevron-back" size={28} color={theme.text} />
+            <Ionicons name="chevron-back" size={28} color={theme.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           </Pressable>
           <View accessibilityRole="header" accessible accessibilityLabel={title ?? tr("noTitle")} style={styles.headerTitle}>
             <Text style={{ color: theme.text }} numberOfLines={1} accessible={false}>
@@ -497,7 +497,7 @@ export default function ReportScreen() {
             )}
             {(isProtected || !!missionId) && !isLocked && (
               <View style={styles.statusLine}>
-                <Ionicons name="shield-checkmark-outline" size={16} color={theme.action} accessible={false} />
+                <Ionicons name="shield-checkmark-outline" size={16} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                 <Text style={[styles.noteText, { color: theme.textSecondary }]}>{tr("protectedHint")}</Text>
               </View>
             )}
@@ -517,7 +517,7 @@ export default function ReportScreen() {
                   accessibilityState={{ selected: firstAid === v }}
                   style={[styles.option, { borderColor: firstAid === v ? theme.tint : theme.cardBorder, backgroundColor: firstAid === v ? theme.tint + "18" : theme.background }]}
                 >
-                  <Ionicons name={firstAid === v ? "radio-button-on" : "radio-button-off"} size={18} color={theme.action} />
+                  <Ionicons name={firstAid === v ? "radio-button-on" : "radio-button-off"} size={18} color={theme.action} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                   <Text style={{ color: theme.text, fontFamily: "Inter_500Medium", flex: 1 }}>{tr(v ? "firstAidYes" : "firstAidNo")}</Text>
                 </Pressable>
               ))}
@@ -547,9 +547,9 @@ export default function ReportScreen() {
                       accessibilityHint={lang === "de" ? "Zum fehlenden Feld springen" : "Jump to the missing field"}
                       style={[styles.issue, compactIssueGrid && styles.issueGridItem, compactIssueGrid && { backgroundColor: theme.background, borderColor: theme.cardBorder }]}
                     >
-                      <Ionicons name="ellipse-outline" size={16} color={theme.danger} accessible={false} />
+                      <Ionicons name="ellipse-outline" size={16} color={theme.danger} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                       <Text style={{ color: theme.text, flex: 1 }}>{issueLabel(e)}</Text>
-                      <Ionicons name="chevron-forward" size={16} color={theme.textTertiary} accessible={false} />
+                      <Ionicons name="chevron-forward" size={16} color={theme.textTertiary} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                     </Pressable>
                   ))}
                 </View>
@@ -568,7 +568,7 @@ export default function ReportScreen() {
                     <Text style={[styles.expandIssuesText, { color: theme.action }]}>
                       {checklistExpanded ? (lang === "de" ? "Weniger anzeigen" : "Show fewer") : (lang === "de" ? `Alle anzeigen (${check.errors.length - visibleMissingCount})` : `Show all (${check.errors.length - visibleMissingCount})`)}
                     </Text>
-                    <Ionicons name={checklistExpanded ? "chevron-up" : "chevron-down"} size={16} color={theme.action} accessible={false} />
+                    <Ionicons name={checklistExpanded ? "chevron-up" : "chevron-down"} size={16} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                   </Pressable>
                 )}
               </View>
@@ -580,7 +580,7 @@ export default function ReportScreen() {
                   <Pressable key={w.code} onPress={() => jumpTo(w.section)} accessibilityRole="button"
                     accessibilityLabel={issueLabel(w)} accessibilityHint={lang === "de" ? "Zum Abschnitt springen" : "Jump to the section"}
                     style={styles.issue}>
-                    <Ionicons name="alert-circle-outline" size={16} color={theme.warning} accessible={false} />
+                    <Ionicons name="alert-circle-outline" size={16} color={theme.warning} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                     <Text style={{ color: theme.text, flex: 1 }}>{issueLabel(w)}</Text>
                   </Pressable>
                 ))}
@@ -597,7 +597,7 @@ export default function ReportScreen() {
                     <Text style={[styles.expandIssuesText, { color: theme.action }]}>
                       {warningsExpanded ? tr("less") : `${tr("more")} (${check.warnings.length - 1})`}
                     </Text>
-                    <Ionicons name={warningsExpanded ? "chevron-up" : "chevron-down"} size={16} color={theme.action} accessible={false} />
+                    <Ionicons name={warningsExpanded ? "chevron-up" : "chevron-down"} size={16} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                   </Pressable>
                 )}
               </View>
@@ -606,7 +606,7 @@ export default function ReportScreen() {
         )}
         {check.infos.length > 0 && (
           <View style={[styles.note, { borderColor: theme.cardBorder, backgroundColor: theme.card }]}>
-            <Ionicons name="information-circle-outline" size={16} color={theme.action} />
+            <Ionicons name="information-circle-outline" size={16} color={theme.action} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             <Text style={[styles.noteText, { color: theme.textSecondary }]}>{check.infos.map(issueLabel).join("\n")}</Text>
           </View>
         )}
@@ -614,19 +614,19 @@ export default function ReportScreen() {
         {isLocked && report && (
           <View style={styles.actionRow}>
             <Pressable onPress={handleSharePdf} accessibilityRole="button" accessibilityLabel={t("report.sharePdf", lang)} style={[styles.actionBtn, { backgroundColor: theme.actionFill }]}>
-              <Ionicons name="share-outline" size={16} color={theme.onAction} accessible={false} />
+              <Ionicons name="share-outline" size={16} color={theme.onAction} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.actionBtnText, { color: theme.onAction }]}>{t("report.sharePdf", lang)}</Text>
             </Pressable>
             <Pressable onPress={() => setAddendumOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={tr("addAddendum")}
               style={[styles.actionBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1 }]}>
-              <Ionicons name="add-circle-outline" size={16} color={theme.action} accessible={false} />
+              <Ionicons name="add-circle-outline" size={16} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.actionBtnText, { color: theme.action }]}>{tr("addAddendum")}</Text>
             </Pressable>
             {isLeadership && (
               <Pressable onPress={() => handleArchive(!report.archivedAt)} disabled={busy !== null} accessibilityRole="button"
                 accessibilityLabel={tr(report.archivedAt ? "unarchive" : "archive")}
                 style={[styles.actionBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1 }]}>
-                <Ionicons name={report.archivedAt ? "archive" : "archive-outline"} size={16} color={theme.textSecondary} accessible={false} />
+                <Ionicons name={report.archivedAt ? "archive" : "archive-outline"} size={16} color={theme.textSecondary} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                 <Text style={[styles.actionBtnText, { color: theme.textSecondary }]}>{tr(report.archivedAt ? "unarchive" : "archive")}</Text>
               </Pressable>
             )}

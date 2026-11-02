@@ -259,7 +259,7 @@ export default function SettingsScreen() {
           hitSlop={8}
           style={styles.backBtn}
         >
-          <Ionicons name="chevron-back" size={26} color={theme.action} />
+          <Ionicons name="chevron-back" size={26} color={theme.action} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
         </Pressable>
         <Text style={[styles.heading, { color: theme.text }]}>{t("settings.title", lang)}</Text>
       </View>
@@ -297,7 +297,7 @@ export default function SettingsScreen() {
       >
         <View style={styles.sectionHeaderRow}>
           <View style={styles.adminHeaderLeft}>
-            <Ionicons name="key-outline" size={16} color={theme.action} accessible={false} />
+            <Ionicons name="key-outline" size={16} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             <Text style={[styles.sectionTitle, { color: theme.text }]}>{t("settings.signInMethods", lang)}</Text>
           </View>
         </View>
@@ -322,7 +322,7 @@ export default function SettingsScreen() {
           </>
         ) : identities.length === 0 ? (
           <View style={[styles.signInEmptyRow, { backgroundColor: theme.backgroundTertiary }]}>
-            <Ionicons name="information-circle-outline" size={18} color={theme.textSecondary} accessible={false} />
+            <Ionicons name="information-circle-outline" size={18} color={theme.textSecondary} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             <Text style={[styles.signInEmptyText, { color: theme.textSecondary }]}>
               {t("settings.signInMethodsEmpty", lang)}
             </Text>
@@ -340,8 +340,7 @@ export default function SettingsScreen() {
                   name="globe-outline"
                   size={18}
                   color={theme.action}
-                  accessible={false}
-                />
+                  accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               </View>
               <View style={styles.identityInfo}>
                 <Text style={[styles.userName, { color: theme.text }]}>{identity.displayName}</Text>
@@ -364,11 +363,11 @@ export default function SettingsScreen() {
                   {removingIdentity === identity.id ? (
                     <ActivityIndicator size="small" color={theme.danger} />
                   ) : (
-                    <Ionicons name="trash-outline" size={18} color={theme.danger} />
+                    <Ionicons name="trash-outline" size={18} color={theme.danger} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                   )}
                 </Pressable>
               ) : (
-                <Ionicons name="checkmark-circle" size={20} color={theme.success} />
+                <Ionicons name="checkmark-circle" size={20} color={theme.success} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               )}
             </View>
           ))
@@ -391,7 +390,7 @@ export default function SettingsScreen() {
               accessibilityLabel={`${t("settings.addSignInMethod", lang)}: ${provider.displayName}`}
               style={({ pressed }) => [styles.linkProviderRow, { borderColor: theme.cardBorder, backgroundColor: theme.backgroundTertiary, opacity: pressed && !busy ? 0.9 : 1 }]}
             >
-              <Ionicons name={visual.icon} size={18} color={visual.color} />
+              <Ionicons name={visual.icon} size={18} color={visual.color} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.userName, { color: theme.text, flex: 1 }]}>{provider.displayName}</Text>
               {busy ? <ActivityIndicator size="small" color={theme.tint} /> : <Text style={[styles.linkProviderText, { color: theme.action }]}>{t("settings.linkSignInMethod", lang)}</Text>}
             </Pressable>
@@ -455,7 +454,7 @@ export default function SettingsScreen() {
             <View style={[styles.themePreview, { backgroundColor: th.color, borderColor: th.border }]} />
             <Text style={[styles.themeLabel, { color: theme.text }]}>{th.label}</Text>
             {themePreference === th.key && (
-              <Ionicons name="checkmark-circle" size={18} color={theme.action} />
+              <Ionicons name="checkmark-circle" size={18} color={theme.action} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             )}
           </Pressable>
         ))}
@@ -495,7 +494,7 @@ export default function SettingsScreen() {
                 { backgroundColor: theme.actionFill, opacity: pressed ? 0.9 : 1 },
               ]}
             >
-              <Ionicons name="notifications-outline" size={16} color={theme.onAction} />
+              <Ionicons name="notifications-outline" size={16} color={theme.onAction} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.approveBtnText, { color: theme.onAction }]}>{t("settings.notificationsEnable", lang)}</Text>
             </Pressable>
           )}
@@ -511,7 +510,7 @@ export default function SettingsScreen() {
           { backgroundColor: withAlpha(theme.danger, 0.12), opacity: pressed ? 0.8 : 1 },
         ]}
       >
-        <Ionicons name="log-out-outline" size={20} color={theme.dangerText} />
+        <Ionicons name="log-out-outline" size={20} color={theme.dangerText} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
         <Text style={[styles.logoutText, { color: theme.dangerText }]}>{t("settings.logout", lang)}</Text>
       </Pressable>
 
@@ -524,27 +523,27 @@ export default function SettingsScreen() {
           { borderWidth: 1, borderColor: withAlpha(theme.danger, 0.35), opacity: pressed ? 0.8 : 1 },
         ]}
       >
-        <Ionicons name="trash-outline" size={20} color={theme.dangerText} />
+        <Ionicons name="trash-outline" size={20} color={theme.dangerText} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
         <Text style={[styles.logoutText, { color: theme.dangerText }]}>{t("settings.deleteAccount", lang)}</Text>
       </Pressable>
 
       {/* Datenverschluesselung — verstaendlich fuer alle, Details aufklappbar. */}
       <View style={[styles.privacySection, appleCardStyle(theme)]}>
         <View style={[styles.cryptoStatusRow, { backgroundColor: withAlpha("#16A34A", 0.12) }]}>
-          <Ionicons name="shield-checkmark" size={20} color="#16A34A" accessible={false} />
+          <Ionicons name="shield-checkmark" size={20} color="#16A34A" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={[styles.cryptoStatusText, { color: theme.text }]}>{t("crypto.settingsStatus", lang)}</Text>
         </View>
 
         <View style={styles.cryptoRow}>
-          <Ionicons name="phone-portrait-outline" size={18} color={theme.action} accessible={false} />
+          <Ionicons name="phone-portrait-outline" size={18} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWhat", lang)}</Text>
         </View>
         <View style={styles.cryptoRow}>
-          <Ionicons name="lock-closed-outline" size={18} color={theme.action} accessible={false} />
+          <Ionicons name="lock-closed-outline" size={18} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWhen", lang)}</Text>
         </View>
         <View style={styles.cryptoRow}>
-          <Ionicons name="eye-off-outline" size={18} color={theme.action} accessible={false} />
+          <Ionicons name="eye-off-outline" size={18} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={[styles.cryptoRowText, { color: theme.textSecondary }]}>{t("crypto.settingsWho", lang)}</Text>
         </View>
 
@@ -555,7 +554,7 @@ export default function SettingsScreen() {
           style={styles.cryptoDetailsToggle}
         >
           <Text style={[styles.cryptoDetailsToggleText, { color: theme.action }]}>{t("crypto.settingsDetailsTitle", lang)}</Text>
-          <Ionicons name={showCryptoDetails ? "chevron-up" : "chevron-down"} size={16} color={theme.action} accessible={false} />
+          <Ionicons name={showCryptoDetails ? "chevron-up" : "chevron-down"} size={16} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
         </Pressable>
         {showCryptoDetails && (
           <Text style={[styles.cryptoDetails, { color: theme.textSecondary }]}>{t("crypto.settingsDetails", lang)}</Text>
@@ -572,9 +571,9 @@ export default function SettingsScreen() {
           accessibilityHint={t("settings.privacyRequestHint", lang)}
           style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
         >
-          <Ionicons name="person-outline" size={20} color={theme.action} />
+          <Ionicons name="person-outline" size={20} color={theme.action} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={[styles.privacyText, { color: theme.action }]}>{t("settings.privacyRequest", lang)}</Text>
-          <Ionicons name="chevron-forward" size={16} color={theme.textTertiary} />
+          <Ionicons name="chevron-forward" size={16} color={theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
         </Pressable>
         <Pressable
           onPress={() => Linking.openURL(PRIVACY_URL)}
@@ -583,9 +582,9 @@ export default function SettingsScreen() {
           accessibilityHint={t("settings.privacyHint", lang)}
           style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
         >
-          <Ionicons name="shield-checkmark-outline" size={20} color={theme.action} />
+          <Ionicons name="shield-checkmark-outline" size={20} color={theme.action} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={[styles.privacyText, { color: theme.action }]}>{t("settings.privacy", lang)}</Text>
-          <Ionicons name="open-outline" size={16} color={theme.textTertiary} />
+          <Ionicons name="open-outline" size={16} color={theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
         </Pressable>
         <Pressable
           onPress={() => Linking.openURL(IMPRESSUM_URL)}
@@ -594,9 +593,9 @@ export default function SettingsScreen() {
           accessibilityHint={t("settings.impressumHint", lang)}
           style={({ pressed }) => [styles.privacyRow, { opacity: pressed ? 0.7 : 1 }]}
         >
-          <Ionicons name="document-text-outline" size={20} color={theme.action} />
+          <Ionicons name="document-text-outline" size={20} color={theme.action} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={[styles.privacyText, { color: theme.action }]}>{t("settings.impressum", lang)}</Text>
-          <Ionicons name="open-outline" size={16} color={theme.textTertiary} />
+          <Ionicons name="open-outline" size={16} color={theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
         </Pressable>
       </View>
 

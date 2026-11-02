@@ -156,7 +156,7 @@ function NewsCard({
         >
           <View style={styles.cardRow}>
             <View style={[styles.catBadge, { backgroundColor: withAlpha(cat.color, 0.14) }]}>
-              <Ionicons name={cat.icon} size={12} color={cat.color} />
+              <Ionicons name={cat.icon} size={12} color={cat.color} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.catText, { color: cat.color }]}>{cat.label}</Text>
             </View>
             <StatusChip status={item.status} lang={lang} />
@@ -166,7 +166,7 @@ function NewsCard({
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
               >
-                <Ionicons name="mail-unread-outline" size={13} color={theme.textTertiary} />
+                <Ionicons name="mail-unread-outline" size={13} color={theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               </View>
             )}
           </View>
@@ -181,7 +181,7 @@ function NewsCard({
             accessibilityLabel={t("news.deleteArticle", lang)}
             style={[styles.deleteIconBtn, { borderColor: theme.cardBorder }]}
           >
-            <Ionicons name="trash-outline" size={15} color={theme.textSecondary} />
+            <Ionicons name="trash-outline" size={15} color={theme.textSecondary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           </Pressable>
         )}
       </View>
@@ -189,12 +189,12 @@ function NewsCard({
       {isMeeting && (
         <View style={[styles.meetingBox, { backgroundColor: withAlpha("#8B5CF6", 0.08), borderColor: "#8B5CF6" + "33" }]}>
           <View style={styles.meetingRow}>
-            <Ionicons name="calendar" size={15} color="#8B5CF6" />
+            <Ionicons name="calendar" size={15} color="#8B5CF6" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             <Text style={[styles.meetingText, { color: theme.text }]}>{fmtMeetingWhen(item, lang)}</Text>
           </View>
           {item.meetingLocation ? (
             <View style={styles.meetingRow}>
-              <Ionicons name="location-outline" size={15} color="#8B5CF6" />
+              <Ionicons name="location-outline" size={15} color="#8B5CF6" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.meetingText, { color: theme.textSecondary }]}>{item.meetingLocation}</Text>
             </View>
           ) : null}
@@ -208,7 +208,7 @@ function NewsCard({
                   { backgroundColor: item.signedUp ? theme.backgroundTertiary : "#8B5CF6", borderColor: "#8B5CF6" },
                 ]}
               >
-                <Ionicons name={item.signedUp ? "checkmark-circle" : "person-add"} size={14} color={item.signedUp ? theme.text : theme.onAction} />
+                <Ionicons name={item.signedUp ? "checkmark-circle" : "person-add"} size={14} color={item.signedUp ? theme.text : theme.onAction} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                 <Text style={[styles.meetingSignText, { color: item.signedUp ? theme.text : theme.onAction }]}>
                   {item.signedUp ? t("news.meetingSignOut", lang) : t("news.meetingSignUp", lang)}
                 </Text>
@@ -222,7 +222,7 @@ function NewsCard({
                 <Text style={[styles.meetingCountText, { color: theme.textSecondary }]}>
                   {t("news.meetingParticipants", lang).replace("{n}", String(participants.length))}
                 </Text>
-                <Ionicons name={showParticipants ? "chevron-up" : "chevron-down"} size={13} color={theme.textTertiary} />
+                <Ionicons name={showParticipants ? "chevron-up" : "chevron-down"} size={13} color={theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               </Pressable>
             </View>
           )}
@@ -236,7 +236,7 @@ function NewsCard({
               hitSlop={8}
               style={styles.meetingNotifyRow}
             >
-              <Ionicons name={item.meetingNotifyOnSignup ? "notifications" : "notifications-off-outline"} size={13} color={theme.textTertiary} />
+              <Ionicons name={item.meetingNotifyOnSignup ? "notifications" : "notifications-off-outline"} size={13} color={theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.meetingNotifyText, { color: theme.textTertiary }]}>
                 {item.meetingNotifyOnSignup ? t("news.meetingNotifyOn", lang) : t("news.meetingNotifyOff", lang)}
               </Text>
@@ -257,7 +257,7 @@ function NewsCard({
           )}
           {meetingEnded && (
             <View style={styles.meetingEndedRow}>
-              <Ionicons name="time-outline" size={13} color={theme.textTertiary} />
+              <Ionicons name="time-outline" size={13} color={theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.meetingEndedText, { color: theme.textTertiary }]}>{t("news.meetingEnded", lang)}</Text>
             </View>
           )}
@@ -272,7 +272,7 @@ function NewsCard({
 
       {item.rejectionReason && (
         <View style={[styles.rejectionBox, { backgroundColor: withAlpha("#EF4444", 0.1) }]}>
-          <Ionicons name="alert-circle" size={13} color="#EF4444" />
+          <Ionicons name="alert-circle" size={13} color="#EF4444" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <Text style={styles.rejectionText}>
             {canModerate
               ? `${t("news.statusRejected", lang)}: ${item.rejectionReason}`
@@ -684,7 +684,7 @@ export default function NewsScreen() {
                   >
                     {markingAll ? <ActivityIndicator size="small" color={theme.action} /> : (
                       <View style={styles.markAllContent}>
-                        <Ionicons name="checkmark-done" size={16} color={theme.action} />
+                        <Ionicons name="checkmark-done" size={16} color={theme.action} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                         <Text style={[styles.markAllText, { color: theme.action }]}>{t("news.markAllRead", lang)}</Text>
                       </View>
                     )}
@@ -738,7 +738,7 @@ export default function NewsScreen() {
         ListEmptyComponent={
           !newsLoading ? (
             <View style={styles.empty}>
-              <Ionicons name="newspaper-outline" size={52} color={theme.textTertiary} accessible={false} />
+              <Ionicons name="newspaper-outline" size={52} color={theme.textTertiary} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("news.noNews", lang)}</Text>
             </View>
           ) : (
@@ -878,7 +878,7 @@ export default function NewsScreen() {
                   style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
                 />
                 <View style={styles.meetingNotifyToggle}>
-                  <Ionicons name={meetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={meetingNotify ? "#8B5CF6" : theme.textTertiary} />
+                  <Ionicons name={meetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={meetingNotify ? "#8B5CF6" : theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.meetingToggleText, { color: meetingNotify ? "#8B5CF6" : theme.text }]}>{t("news.meetingNotify", lang)}</Text>
                     <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.meetingNotifyHint", lang)}</Text>
@@ -923,7 +923,7 @@ export default function NewsScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.rejectTitle", lang)}</Text>
             <Pressable onPress={() => setRejectNewsId(null)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} hitSlop={10}>
-              <Ionicons name="close" size={24} color={theme.text} />
+              <Ionicons name="close" size={24} color={theme.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
@@ -957,7 +957,7 @@ export default function NewsScreen() {
           <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{t("news.editTitle", lang)}</Text>
             <Pressable onPress={() => setEditItem(null)} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} hitSlop={10}>
-              <Ionicons name="close" size={24} color={theme.text} />
+              <Ionicons name="close" size={24} color={theme.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
@@ -991,7 +991,7 @@ export default function NewsScreen() {
               />
             </View>
             <View style={[styles.meetingToggleRow, { borderColor: editIsMeeting ? "#8B5CF6" : theme.inputBorder, backgroundColor: editIsMeeting ? withAlpha("#8B5CF6", 0.08) : theme.inputBackground }]}>
-              <Ionicons name="calendar" size={18} color={editIsMeeting ? "#8B5CF6" : theme.textTertiary} />
+              <Ionicons name="calendar" size={18} color={editIsMeeting ? "#8B5CF6" : theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
               <Text style={[styles.meetingToggleText, { color: editIsMeeting ? "#8B5CF6" : theme.text }]}>
                 {t("news.meetingToggle", lang)}
               </Text>
@@ -1054,7 +1054,7 @@ export default function NewsScreen() {
                   style={[styles.textIn, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
                 />
                 <View style={styles.meetingNotifyToggle}>
-                  <Ionicons name={editMeetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={editMeetingNotify ? "#8B5CF6" : theme.textTertiary} />
+                  <Ionicons name={editMeetingNotify ? "notifications" : "notifications-off-outline"} size={18} color={editMeetingNotify ? "#8B5CF6" : theme.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.meetingToggleText, { color: editMeetingNotify ? "#8B5CF6" : theme.text }]}>{t("news.meetingNotify", lang)}</Text>
                     <Text style={[styles.hint, { color: theme.textTertiary }]}>{t("news.meetingNotifyHint", lang)}</Text>
