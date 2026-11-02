@@ -355,7 +355,9 @@ export default function ChatScreen() {
       <View style={[styles.modalBackdropContent, { backgroundColor: theme.overlay }]}>
         <View accessibilityViewIsModal style={[styles.modal, { backgroundColor: theme.background }]}>
           <ScrollView style={styles.modalBody} contentContainerStyle={styles.modalBodyContent} keyboardShouldPersistTaps="handled">
-          <Text style={[styles.modalTitle, { color: theme.text }]}>{membersOpen ? tr("members") : tr("createTitle")}</Text>
+          <View accessible accessibilityRole="header" accessibilityLabel={membersOpen ? tr("members") : tr("createTitle")}>
+            <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{membersOpen ? tr("members") : tr("createTitle")}</Text>
+          </View>
           {membersOpen ? <Text accessibilityRole="text" style={[styles.notice, { backgroundColor: theme.card, color: theme.textSecondary, borderColor: theme.cardBorder }]}>{tr("membersHistoryNotice")}</Text> : null}
           {createOpen ? <>
             <Text style={[styles.inputLabel, { color: theme.text }]}>{tr("groupName")}</Text>
