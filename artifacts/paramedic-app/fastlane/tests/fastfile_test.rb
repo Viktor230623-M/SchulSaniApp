@@ -136,6 +136,7 @@ class FastfileTest < Minitest::Test
     assert_equal true, export.fetch(:export_options).fetch(:testFlightInternalTestingOnly)
     assert_equal false, export.fetch(:clean)
     assert_equal "app-store", export.fetch(:export_method)
+    assert_equal "CURRENT_PROJECT_VERSION=4 MARKETING_VERSION=2.1.0", export.fetch(:xcargs)
     assert_equal "build/DerivedData", export.fetch(:derived_data_path)
     assert_equal false, @runner.calls.fetch(:pilot).fetch(:distribute_external)
     assert_equal false, @runner.calls.fetch(:pilot).fetch(:skip_waiting_for_build_processing)

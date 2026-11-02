@@ -59,6 +59,13 @@ platform :ios do
       key_filepath: ENV["APP_STORE_CONNECT_API_KEY_KEY_FILEPATH"]
     )
 
+    app_config = JSON.parse(File.read(File.expand_path("../app.json", __dir__)))
+    build_number = app_config.dig("expo", "ios", "buildNumber")
+    version = app_config.dig("expo", "version")
+    unless build_number.match?(/\A[1-9][0-9]*\z/) && version.match?(/\A[0-9]+\.[0-9]+\.[0-9]+\z/)
+      UI.user_error!("app.json must contain a valid iOS build number and marketing version")
+    end
+
     match(
       type: "appstore",
       app_identifier: "com.schulsaniapp.app",
@@ -84,6 +91,7 @@ platform :ios do
       scheme: ENV["IOS_SCHEME"],
       workspace: ENV["IOS_WORKSPACE"],
       export_method: "app-store",
+      xcargs: "CURRENT_PROJECT_VERSION=#{build_number} MARKETING_VERSION=#{version}",
       export_options: { testFlightInternalTestingOnly: true },
       derived_data_path: "build/DerivedData",
       clean: false
