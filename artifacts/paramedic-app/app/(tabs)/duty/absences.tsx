@@ -94,9 +94,9 @@ export default function LOAScreen() {
   const [rejectReason, setRejectReason] = useState("");
   const [rejectSubmitting, setRejectSubmitting] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [moderatingId, setModeratingId] = useState<string | null>(null);
   const [approveErrorId, setApproveErrorId] = useState<string | null>(null);
-  const approveInFlight = useRef(false);
-  const rejectInFlight = useRef(false);
+  const moderationInFlight = useRef(false);
 
   const canModerate = has("loa.moderate");
   const canCreate = has("loa.create");
@@ -177,11 +177,12 @@ export default function LOAScreen() {
   const dateRangeInvalid = toYMD(toDate) < toYMD(fromDate);
   const createDisabled = submitting || reasonMissing || dateRangeInvalid;
   const rejectReasonMissing = !rejectReason.trim();
-  const rejectDisabled = rejectSubmitting || rejectReasonMissing || rejectInFlight.current;
+  const rejectDisabled = rejectSubmitting || rejectReasonMissing || moderatingId !== null || moderationInFlight.current;
 
   async function handleApprove(id: string) {
-    if (approveInFlight.current) return;
-    approveInFlight.current = true;
+    if (moderationInFlight.current) return;
+    moderationInFlight.current = true;
+    setModeratingId(id);
     setApprovingId(id);
     setApproveErrorId(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -191,14 +192,16 @@ export default function LOAScreen() {
     } catch {
       setApproveErrorId(id);
     } finally {
-      approveInFlight.current = false;
+      moderationInFlight.current = false;
+      setModeratingId(null);
       setApprovingId(null);
     }
   }
 
   async function handleReject(id: string) {
-    if (rejectDisabled || rejectInFlight.current) return;
-    rejectInFlight.current = true;
+    if (rejectDisabled || moderationInFlight.current) return;
+    moderationInFlight.current = true;
+    setModeratingId(id);
     setRejectSubmitting(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
@@ -210,13 +213,14 @@ export default function LOAScreen() {
       const message = err instanceof Error ? err.message : t("common.error", lang);
       void notify(t("common.error", lang), message);
     } finally {
-      rejectInFlight.current = false;
+      moderationInFlight.current = false;
+      setModeratingId(null);
       setRejectSubmitting(false);
     }
   }
 
   function closeRejectModal() {
-    if (rejectInFlight.current) return;
+    if (moderationInFlight.current) return;
     setRejectId(null);
     setRejectReason("");
   }
@@ -408,18 +412,20 @@ export default function LOAScreen() {
               <View style={styles.actions}>
                 <Pressable
                   onPress={() => { setRejectReason(""); setRejectId(item.id); }}
+                  disabled={moderatingId !== null}
                   accessibilityRole="button"
-                  style={[styles.btn, { borderColor: theme.danger }]}
+                  accessibilityState={{ disabled: moderatingId !== null, busy: moderatingId === item.id }}
+                  style={[styles.btn, { borderColor: theme.danger, opacity: moderatingId !== null ? 0.6 : 1 }]}
                 >
                   <Text style={[styles.btnText, { color: theme.dangerText }]}>{t("loa.reject", lang)}</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => handleApprove(item.id)}
-                  disabled={approvingId !== null}
+                  disabled={moderatingId !== null}
                   accessibilityRole="button"
                   accessibilityLabel={t("loa.approve", lang)}
-                  accessibilityState={{ disabled: approvingId !== null, busy: approvingId === item.id }}
-                  style={[styles.btn, { backgroundColor: theme.actionFill, borderColor: theme.tint, opacity: approvingId !== null ? 0.6 : 1 }]}
+                  accessibilityState={{ disabled: moderatingId !== null, busy: approvingId === item.id }}
+                  style={[styles.btn, { backgroundColor: theme.actionFill, borderColor: theme.tint, opacity: moderatingId !== null ? 0.6 : 1 }]}
                 >
                   {approvingId === item.id
                     ? <ActivityIndicator color={theme.onAction} />
@@ -551,7 +557,7 @@ export default function LOAScreen() {
             <View accessible accessibilityRole="header" accessibilityLabel={t("loa.rejectTitle", lang)} style={{ flex: 1, minWidth: 0 }}>
               <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{t("loa.rejectTitle", lang)}</Text>
             </View>
-            <Pressable onPress={closeRejectModal} disabled={rejectSubmitting} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} accessibilityState={{ disabled: rejectSubmitting }} style={styles.modalCloseButton} hitSlop={6}>
+            <Pressable onPress={closeRejectModal} disabled={rejectSubmitting || moderatingId !== null} accessibilityRole="button" accessibilityLabel={t("common.close", lang)} accessibilityState={{ disabled: rejectSubmitting || moderatingId !== null }} style={styles.modalCloseButton} hitSlop={6}>
               <Ionicons name="close" size={24} color={theme.text} accessible={false} />
             </Pressable>
           </View>
@@ -572,7 +578,7 @@ export default function LOAScreen() {
                 accessibilityHint={t("loa.rejectPlaceholder", lang)}
                 multiline
                 numberOfLines={4}
-                editable={!rejectSubmitting}
+                editable={!rejectSubmitting && moderatingId === null}
                 style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text, height: 100, textAlignVertical: "top" }]}
               />
               {rejectReasonMissing && (
