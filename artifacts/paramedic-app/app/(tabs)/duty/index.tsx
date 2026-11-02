@@ -100,6 +100,7 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
   const [startTime, setStartTime] = useState(() => (shift ? fmtTime(new Date(shift.startsAt)) : "13:00"));
   const [endTime, setEndTime] = useState(() => (shift ? fmtTime(new Date(shift.endsAt)) : "14:00"));
   const [memberIds, setMemberIds] = useState<Set<string>>(() => new Set(shift?.members.map((m) => m.userId) ?? []));
+  const [focusedField, setFocusedField] = useState<"title" | "location" | "startTime" | "endTime" | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -222,22 +223,26 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
               showsVerticalScrollIndicator
               accessibilityHint={t("duty.rosterScrollHint", lang)}
             >
-              <View style={[styles.inputWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
+              <View style={[styles.inputWrap, { backgroundColor: theme.inputBackground, borderColor: focusedField === "title" ? theme.action : theme.inputBorder, borderWidth: focusedField === "title" ? 2 : 1 }]}>
                 <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldTitle", lang)}</Text>
                 <TextInput
                   value={title}
                   onChangeText={setTitle}
+                  onFocus={() => setFocusedField("title")}
+                  onBlur={() => setFocusedField(null)}
                   accessibilityLabel={t("duty.rosterFieldTitle", lang)}
                   placeholder={t("duty.rosterFieldTitlePlaceholder", lang)}
                   placeholderTextColor={theme.textTertiary}
                   style={[styles.inputText, { color: theme.text }]}
                 />
               </View>
-              <View style={[styles.inputWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
+              <View style={[styles.inputWrap, { backgroundColor: theme.inputBackground, borderColor: focusedField === "location" ? theme.action : theme.inputBorder, borderWidth: focusedField === "location" ? 2 : 1 }]}>
                 <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldLocation", lang)}</Text>
                 <TextInput
                   value={location}
                   onChangeText={setLocation}
+                  onFocus={() => setFocusedField("location")}
+                  onBlur={() => setFocusedField(null)}
                   accessibilityLabel={t("duty.rosterFieldLocation", lang)}
                   placeholder={t("duty.rosterFieldLocationPlaceholder", lang)}
                   placeholderTextColor={theme.textTertiary}
@@ -246,11 +251,13 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
               </View>
               <DatePickerField value={date} onChange={setDate} label={t("duty.rosterFieldDate", lang)} />
               <View style={styles.timeRow}>
-                <View style={[styles.inputWrap, { flex: 1, backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
+                <View style={[styles.inputWrap, { flex: 1, backgroundColor: theme.inputBackground, borderColor: focusedField === "startTime" ? theme.action : theme.inputBorder, borderWidth: focusedField === "startTime" ? 2 : 1 }]}>
                   <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldStart", lang)}</Text>
                   <TextInput
                     value={startTime}
                     onChangeText={setStartTime}
+                    onFocus={() => setFocusedField("startTime")}
+                    onBlur={() => setFocusedField(null)}
                     accessibilityLabel={t("duty.rosterFieldStart", lang)}
                     placeholder="13:00"
                     placeholderTextColor={theme.textTertiary}
@@ -258,11 +265,13 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
                     autoCapitalize="none"
                   />
                 </View>
-                <View style={[styles.inputWrap, { flex: 1, backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
+                <View style={[styles.inputWrap, { flex: 1, backgroundColor: theme.inputBackground, borderColor: focusedField === "endTime" ? theme.action : theme.inputBorder, borderWidth: focusedField === "endTime" ? 2 : 1 }]}>
                   <Text style={[styles.inputLabel, { color: theme.textTertiary }]}>{t("duty.rosterFieldEnd", lang)}</Text>
                   <TextInput
                     value={endTime}
                     onChangeText={setEndTime}
+                    onFocus={() => setFocusedField("endTime")}
+                    onBlur={() => setFocusedField(null)}
                     accessibilityLabel={t("duty.rosterFieldEnd", lang)}
                     placeholder="14:00"
                     placeholderTextColor={theme.textTertiary}
@@ -1060,13 +1069,13 @@ const styles = StyleSheet.create({
   shiftMembers: { fontSize: 12, fontFamily: "Inter_400Regular" },
   modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", padding: 20 },
   modalKeyboardAvoider: { flex: 1 },
-  modalCard: { width: "100%", maxWidth: 420, borderRadius: 20, padding: 20, borderWidth: 1, gap: 12 },
+  modalCard: { width: "100%", maxWidth: 420, borderRadius: 20, padding: 16, borderWidth: 1, gap: 4 },
   modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
   modalScrollCue: { flexDirection: "row", alignItems: "center", gap: 4 },
   modalScrollCueText: { fontSize: 12, fontFamily: "Inter_500Medium" },
   modalFooter: { gap: 8 },
   modalFooterButtons: { flexDirection: "row", gap: 8 },
-  inputWrap: { padding: 12, borderRadius: 12, borderWidth: 1 },
+  inputWrap: { padding: 8, borderRadius: 12, borderWidth: 1 },
   inputLabel: { fontSize: 12, fontFamily: "Inter_400Regular", marginBottom: 4 },
   inputText: { fontSize: 15, fontFamily: "Inter_500Medium", padding: 0 },
   timeRow: { flexDirection: "row", gap: 12 },
