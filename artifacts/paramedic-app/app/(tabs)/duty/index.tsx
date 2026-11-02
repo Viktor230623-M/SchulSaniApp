@@ -498,14 +498,18 @@ export default function DutyScreen() {
 
   const contentPadding = useTabListPadding();
 
+  const chronologicalShifts = [...shifts].sort(
+    (a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
+  );
   const byDay = new Map<string, Shift[]>();
-  for (const s of shifts) {
+  for (const s of chronologicalShifts) {
     const key = new Date(s.startsAt).toDateString();
     const list = byDay.get(key) ?? [];
     list.push(s);
     byDay.set(key, list);
   }
-  const dayKeys = [...byDay.keys()].sort();
+  // Map insertion order follows chronologicalShifts, so day groups are already chronological.
+  const dayKeys = [...byDay.keys()];
 
   const weekLast = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6);
   const weekRange = t("duty.rosterWeekRange", lang)
@@ -523,7 +527,7 @@ export default function DutyScreen() {
     );
     return { d, key, names, open: dayShifts.some((s) => s.members.length === 0) };
   });
-  const openShifts = shifts.filter((s) => s.members.length === 0);
+  const openShifts = chronologicalShifts.filter((s) => s.members.length === 0);
   const todayKey = new Date().toDateString();
   const rosterDayKeys = selectedDay ? [selectedDay] : dayKeys;
   const visibleDayKeys = rosterDayKeys.filter((key) =>
