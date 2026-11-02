@@ -65,6 +65,15 @@ function fmtShort(d: Date, lang: AppLanguage): string {
   return d.toLocaleDateString(lang === "de" ? "de-DE" : "en-GB", { day: "2-digit", month: "2-digit" });
 }
 
+function shiftActionLabel(action: string, shift: Shift, lang: AppLanguage): string {
+  const startsAt = new Date(shift.startsAt);
+  const endsAt = new Date(shift.endsAt);
+  const timeRange = lang === "de"
+    ? `${fmtTime(startsAt)} bis ${fmtTime(endsAt)}`
+    : `${fmtTime(startsAt)} to ${fmtTime(endsAt)}`;
+  return `${action}: ${shift.title}, ${fmtDay(startsAt, lang)} ${timeRange}`;
+}
+
 function dateWithTime(d: Date, time: string): Date {
   const [h, m] = time.split(":").map(Number);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h ?? 0, m ?? 0);
@@ -648,7 +657,7 @@ export default function DutyScreen() {
                   onPress={() => doJoin(s.id)}
                   disabled={busyShiftId !== null}
                   accessibilityRole="button"
-                  accessibilityLabel={t("duty.joinShift", lang)}
+                  accessibilityLabel={shiftActionLabel(t("duty.joinShift", lang), s, lang)}
                   accessibilityState={{ disabled: busyShiftId !== null, busy: busyShiftId === s.id }}
                   style={({ pressed }) => [styles.joinBtn, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, opacity: pressed ? 0.85 : 1 }]}
                 >
@@ -791,7 +800,7 @@ export default function DutyScreen() {
                           onPress={() => doJoin(s.id)}
                           disabled={busyShiftId !== null}
                           accessibilityRole="button"
-                          accessibilityLabel={t("duty.joinShift", lang)}
+                          accessibilityLabel={shiftActionLabel(t("duty.joinShift", lang), s, lang)}
                           accessibilityState={{ disabled: busyShiftId !== null, busy: busyShiftId === s.id }}
                           style={({ pressed }) => [styles.miniAction, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, opacity: pressed ? 0.85 : 1 }]}
                         >
@@ -807,6 +816,7 @@ export default function DutyScreen() {
                           onPress={() => doLeave(s.id)}
                           disabled={busyShiftId !== null}
                           accessibilityRole="button"
+                          accessibilityLabel={shiftActionLabel(t("duty.leaveShift", lang), s, lang)}
                           accessibilityState={{ disabled: busyShiftId !== null, busy: busyShiftId === s.id }}
                           style={({ pressed }) => [styles.miniAction, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: pressed ? 0.85 : 1 }]}
                         >
