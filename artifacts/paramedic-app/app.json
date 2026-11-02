@@ -15,7 +15,7 @@
     "ios": {
       "appleTeamId": "PD68P8HD55",
       "supportsTablet": true,
-      "buildNumber": "15",
+      "buildNumber": "16",
       "entitlements": {
         "aps-environment": "development"
       },
