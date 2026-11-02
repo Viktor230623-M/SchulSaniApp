@@ -849,7 +849,12 @@ export default function NewsScreen() {
       />
 
       {/* Create Modal */}
-      <Modal visible={showCreate} animationType="slide" presentationStyle="formSheet">
+      <Modal
+        visible={showCreate}
+        animationType="slide"
+        presentationStyle="formSheet"
+        onRequestClose={() => { if (!submitting) setShowCreate(false); }}
+      >
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={[styles.modal, { backgroundColor: theme.background }]}
@@ -1041,7 +1046,12 @@ export default function NewsScreen() {
       </Modal>
 
       {/* Edit Modal */}
-      <Modal visible={!!editItem} animationType="slide" presentationStyle="formSheet">
+      <Modal
+        visible={!!editItem}
+        animationType="slide"
+        presentationStyle="formSheet"
+        onRequestClose={() => { if (!editSubmitting) setEditItem(null); }}
+      >
         <KeyboardAvoidingView
           testID="edit-meeting-form"
           behavior={Platform.OS === "ios" ? "padding" : undefined}
