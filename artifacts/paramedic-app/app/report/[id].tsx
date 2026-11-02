@@ -7,6 +7,7 @@ import * as Crypto from "expo-crypto";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AccessibilityInfo,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -110,6 +111,16 @@ export default function ReportScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const formY = useRef(0);
   const sectionY = useRef<Partial<Record<SectionKey, number>>>({});
+
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    let messageKey: string | undefined;
+    if (localDraftStatus === "restoreError") messageKey = "draftRestoreFailed";
+    else if (localDraftStatus === "restoreConflict") messageKey = "draftRestoreConflict";
+    else if (localDraftStatus === "saveError") messageKey = "draftSaveFailed";
+    if (!messageKey) return;
+    AccessibilityInfo.announceForAccessibility(t(`report.${messageKey}`, lang));
+  }, [lang, localDraftStatus]);
 
   const missionId = paramMissionId ?? report?.missionId ?? null;
   const linkedMissionTitle = useAppStore((s) => (missionId ? s.missions.find((m) => m.id === missionId)?.title : undefined));

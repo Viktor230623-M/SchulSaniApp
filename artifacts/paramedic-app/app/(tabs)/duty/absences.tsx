@@ -4,6 +4,7 @@ import { router, Stack } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AccessibilityInfo,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -178,6 +179,18 @@ export default function LOAScreen() {
   const createDisabled = submitting || reasonMissing || dateRangeInvalid;
   const rejectReasonMissing = !rejectReason.trim();
   const rejectDisabled = rejectSubmitting || rejectReasonMissing || moderatingId !== null || moderationInFlight.current;
+
+  useEffect(() => {
+    if (Platform.OS === "ios" && dateRangeInvalid) {
+      AccessibilityInfo.announceForAccessibility(t("loa.dateRangeInvalid", lang));
+    }
+  }, [dateRangeInvalid, lang]);
+
+  useEffect(() => {
+    if (Platform.OS === "ios" && approveErrorId) {
+      AccessibilityInfo.announceForAccessibility(t("loa.approveError", lang));
+    }
+  }, [approveErrorId, lang]);
 
   async function handleApprove(id: string) {
     if (moderationInFlight.current) return;

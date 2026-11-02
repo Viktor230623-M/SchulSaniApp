@@ -183,8 +183,8 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
           </View>
           <Text style={[styles.timeText, { color: theme.text }]}>{fmt(mission.requestedAt)}</Text>
         </View>
-        <Text style={[styles.missionTitle, { color: theme.text }]} numberOfLines={1}>{localized(mission, "title", lang, mission.title)}</Text>
-        {!!mission.description && <Text style={[styles.missionDesc, { color: theme.textSecondary }]} numberOfLines={1}>{localized(mission, "description", lang, mission.description)}</Text>}
+        <Text style={[styles.missionTitle, { color: theme.text }]} numberOfLines={2}>{localized(mission, "title", lang, mission.title)}</Text>
+        {!!mission.description && <Text style={[styles.missionDesc, { color: theme.textSecondary }]} numberOfLines={2}>{localized(mission, "description", lang, mission.description)}</Text>}
         <View style={styles.metaRow}>
           <Feather name="map-pin" size={13} color={theme.textSecondary} accessible={false} />
           <Text style={[styles.metaText, { color: theme.textSecondary }]} numberOfLines={1}>{mission.location}</Text>
