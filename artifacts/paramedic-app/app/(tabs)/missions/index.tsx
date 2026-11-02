@@ -417,6 +417,7 @@ function CreateMissionModal({
   const [title, setTitle] = useState("");
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
+  const [focusedField, setFocusedField] = useState<"title" | "location" | "description" | null>(null);
   const [priority, setPriority] = useState<MissionPriority>("medium");
   const [submitting, setSubmitting] = useState(false);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
@@ -506,22 +507,26 @@ function CreateMissionModal({
             <TextInput
               value={title}
               onChangeText={setTitle}
+              onFocus={() => setFocusedField("title")}
+              onBlur={() => setFocusedField(null)}
               accessibilityLabel={t("missions.fieldTitle", lang)}
               accessibilityHint={lang === "de" ? "Pflichtfeld" : "Required field"}
               placeholder={t("missions.fieldTitlePlaceholder", lang)}
               placeholderTextColor={theme.textSecondary}
-              style={[styles.input, { backgroundColor: windowed ? theme.background : theme.card, color: theme.text, borderColor: theme.cardBorder }]}
+              style={[styles.input, { backgroundColor: windowed ? theme.background : theme.card, color: theme.text, borderColor: focusedField === "title" ? theme.action : theme.cardBorder, borderWidth: focusedField === "title" ? 2 : 1 }]}
             />
 
             <Text style={[styles.fieldLabel, { color: theme.text }]}>{t("missions.fieldLocation", lang)}</Text>
             <TextInput
               value={location}
               onChangeText={setLocation}
+              onFocus={() => setFocusedField("location")}
+              onBlur={() => setFocusedField(null)}
               accessibilityLabel={t("missions.fieldLocation", lang)}
               accessibilityHint={lang === "de" ? "Pflichtfeld" : "Required field"}
               placeholder={t("missions.fieldLocationPlaceholder", lang)}
               placeholderTextColor={theme.textSecondary}
-              style={[styles.input, { backgroundColor: windowed ? theme.background : theme.card, color: theme.text, borderColor: theme.cardBorder }]}
+              style={[styles.input, { backgroundColor: windowed ? theme.background : theme.card, color: theme.text, borderColor: focusedField === "location" ? theme.action : theme.cardBorder, borderWidth: focusedField === "location" ? 2 : 1 }]}
             />
 
             <Text style={[styles.fieldLabel, { color: theme.text }]}>{t("common.priority", lang)}</Text>
@@ -562,12 +567,14 @@ function CreateMissionModal({
             <TextInput
               value={description}
               onChangeText={setDescription}
+              onFocus={() => setFocusedField("description")}
+              onBlur={() => setFocusedField(null)}
               accessibilityLabel={t("missions.fieldDescription", lang)}
               placeholder={t("missions.fieldDescriptionPlaceholder", lang)}
               placeholderTextColor={theme.textSecondary}
               multiline
               numberOfLines={4}
-              style={[styles.input, styles.textarea, { backgroundColor: windowed ? theme.background : theme.card, color: theme.text, borderColor: theme.cardBorder }]}
+              style={[styles.input, styles.textarea, { backgroundColor: windowed ? theme.background : theme.card, color: theme.text, borderColor: focusedField === "description" ? theme.action : theme.cardBorder, borderWidth: focusedField === "description" ? 2 : 1 }]}
             />
 
           </ScrollView>
@@ -842,8 +849,8 @@ const styles = StyleSheet.create({
   priorityText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   statusBadgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
-  missionTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
-  detailTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  missionTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  detailTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   missionDesc: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   metaText: { fontSize: 12, fontFamily: "Inter_400Regular" },
