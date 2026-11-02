@@ -36,7 +36,7 @@ const lightTheme: ThemeColors = {
   card: "#FFFFFF",
   cardBorder: "#D9D9DE",
   text: "#111827",
-  textSecondary: "#6B7280",
+  textSecondary: "#5D6570",
   textTertiary: "#4B5563",
   tint: "#22C55E",
   action: "#166534",
