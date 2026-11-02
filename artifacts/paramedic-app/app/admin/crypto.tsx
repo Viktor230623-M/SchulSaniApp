@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
+import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
 import type { User } from "@/models";
@@ -41,10 +42,13 @@ export default function CryptoScreen() {
   const [users, setUsers] = useState<User[]>([]);
   const [publicKeys, setPublicKeys] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [dekBusy, setDekBusy] = useState(false);
   const [grantBusy, setGrantBusy] = useState<string | null>(null);
 
   async function load() {
+    setLoading(true);
+    setLoadError(false);
     try {
       const [dek, keys, users] = await Promise.all([
         ApiService.getMyDekWraps(),
@@ -56,8 +60,7 @@ export default function CryptoScreen() {
       setPublicKeys(new Map(keys.map((k) => [k.userId, k.publicKey])));
       setUsers(users);
     } catch {
-      // Teilausfaelle einzelner Abrufe sind kein Abbruchgrund; der Screen bleibt
-      // bedienbar und zeigt an, was geladen werden konnte.
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -132,6 +135,11 @@ export default function CryptoScreen() {
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}>
         <Text style={[styles.desc, { color: theme.textSecondary }]}>{t("crypto.desc", lang)}</Text>
+
+        {loadError ? (
+          <LoadErrorNotice onRetry={() => void load()} />
+        ) : (
+          <>
 
         {/* Datenschluessel */}
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
@@ -231,6 +239,9 @@ export default function CryptoScreen() {
             })
           )}
         </View>
+
+          </>
+        )}
 
       </ScrollView>
     </View>

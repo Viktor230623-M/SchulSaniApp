@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTopPad } from "@/hooks/useTopPad";
 import { useRoles } from "@/hooks/useRoles";
 import { GlassLoader } from "@/components/GlassLoader";
+import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { ActivitySummary, MissionActivityLog, User } from "@/models";
@@ -49,9 +50,11 @@ export default function SaniActivityScreen() {
   const [users, setUsers] = useState<ActivityUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [usersLoadError, setUsersLoadError] = useState(false);
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
   const [userActivities, setUserActivities] = useState<MissionActivityLog[]>([]);
   const [loadingActivities, setLoadingActivities] = useState(false);
+  const [activitiesLoadError, setActivitiesLoadError] = useState(false);
 
   const canView = has("activity.view");
 
@@ -66,21 +69,29 @@ export default function SaniActivityScreen() {
         lastActivityAt: u.lastActivity,
       }));
       setUsers(transformedUsers);
-    } catch (err) {
-      console.error("Failed to load activity users:", err);
+      setUsersLoadError(false);
+    } catch {
+      setUsersLoadError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   };
 
+  const refreshUsers = () => {
+    setRefreshing(true);
+    void loadUsers();
+  };
+
   const loadUserActivities = async (userId: string) => {
     setLoadingActivities(true);
+    setActivitiesLoadError(false);
+    setUserActivities([]);
     try {
       const data = await ApiService.getUserActivity(userId);
       setUserActivities(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error("Failed to load user activities:", err);
+    } catch {
+      setActivitiesLoadError(true);
     } finally {
       setLoadingActivities(false);
     }
@@ -141,9 +152,6 @@ export default function SaniActivityScreen() {
             paddingBottom: insets.bottom + 100,
             paddingHorizontal: 16,
           }}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={loadUsers} tintColor={theme.tint} />
-          }
         >
           <View style={[styles.headerRow, { borderBottomColor: theme.cardBorder }]}>
             <Pressable
@@ -197,7 +205,7 @@ export default function SaniActivityScreen() {
         }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={loadUsers} tintColor={theme.tint} />
+          <RefreshControl refreshing={refreshing} onRefresh={refreshUsers} tintColor={theme.tint} />
         }
       >
         <View style={[styles.headerRow, { borderBottomColor: theme.cardBorder }]}>
@@ -217,7 +225,9 @@ export default function SaniActivityScreen() {
           </Text>
         </View>
 
-        {users.length === 0 ? (
+        {usersLoadError ? (
+          <LoadErrorNotice onRetry={() => void loadUsers()} />
+        ) : users.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
             <View accessible={false} accessibilityElementsHidden importantForAccessibility="no">
               <Ionicons name="people-outline" size={52} color={theme.textTertiary} />
@@ -287,6 +297,8 @@ export default function SaniActivityScreen() {
                   <View style={[styles.activitiesContainer, { borderTopColor: theme.cardBorder }]}>
                     {loadingActivities ? (
                       <ActivityIndicator size="small" color={theme.tint} style={{ margin: 20 }} />
+                    ) : activitiesLoadError ? (
+                      <LoadErrorNotice onRetry={() => void loadUserActivities(activityUser.userId)} />
                     ) : userActivities.length === 0 ? (
                       <View style={styles.noActivities}>
                         <Text style={[styles.noActivitiesText, { color: theme.textSecondary }]}>
