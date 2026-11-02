@@ -97,16 +97,15 @@ export default function ChipTextField({
               style={[
                 styles.chip,
                 {
-                  backgroundColor: active ? theme.tint : theme.card,
-                  borderColor: active ? theme.tint : theme.cardBorder,
-                  opacity: editable ? 1 : 0.6,
+                  backgroundColor: editable ? (active ? theme.actionFill : theme.card) : theme.backgroundTertiary,
+                  borderColor: editable && active ? theme.action : theme.cardBorder,
                 },
               ]}
             >
               <Text
                 style={[
                   styles.chipText,
-                  { color: active ? "#fff" : theme.text },
+                  { color: editable && active ? theme.onAction : editable ? theme.text : theme.textTertiary },
                 ]}
               >
                 {s.label}

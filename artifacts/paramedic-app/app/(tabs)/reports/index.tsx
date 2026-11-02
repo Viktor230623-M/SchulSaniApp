@@ -200,11 +200,11 @@ export default function ReportsIndexScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: mine === opt.value }}
                     style={[styles.scopeFilterBtn, {
-                      backgroundColor: mine === opt.value ? theme.tint + "22" : "transparent",
+                      backgroundColor: mine === opt.value ? theme.actionFill + "22" : "transparent",
                       borderColor: mine === opt.value ? theme.tint : theme.cardBorder,
                     }]}
                   >
-                    <Text style={[styles.scopeFilterText, { color: mine === opt.value ? theme.tint : theme.textSecondary }]}>{opt.label}</Text>
+                    <Text style={[styles.scopeFilterText, { color: mine === opt.value ? theme.action : theme.textSecondary }]}>{opt.label}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -225,8 +225,8 @@ export default function ReportsIndexScreen() {
                 accessibilityLabel={t("common.retry", lang)}
                 style={[styles.retryBtn, { borderColor: theme.tint }]}
               >
-                <Ionicons name="refresh" size={16} color={theme.tint} accessible={false} />
-                <Text style={[styles.retryBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
+                <Ionicons name="refresh" size={16} color={theme.action} accessible={false} />
+                <Text style={[styles.retryBtnText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
               </Pressable>
             </View>
           ) : (
@@ -319,7 +319,7 @@ export default function ReportsIndexScreen() {
             <View style={styles.detailCard}>
               <View style={styles.detailHeadingRow}>
                 <View style={styles.detailIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Ionicons name="document-text-outline" size={22} color={theme.tint} />
+                  <Ionicons name="document-text-outline" size={22} color={theme.action} />
                 </View>
                 <View
                   style={{ flex: 1, gap: 4 }}

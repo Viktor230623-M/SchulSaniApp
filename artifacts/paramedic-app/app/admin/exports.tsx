@@ -167,9 +167,9 @@ export default function ExportsScreen() {
                   key={iv}
                   disabled={savingInterval}
                   onPress={() => changeInterval(iv)}
-                  style={[styles.segment, active && { backgroundColor: theme.tint }]}
+                  style={[styles.segment, active && { backgroundColor: theme.actionFill }]}
                 >
-                  <Text style={[styles.segmentText, { color: active ? "#fff" : theme.textSecondary }]}>
+                  <Text style={[styles.segmentText, { color: active ? theme.onAction : theme.textSecondary }]}>
                     {t(`settings.interval${iv === "semiannual" ? "Semiannual" : iv === "annual" ? "Annual" : "FiveYears"}`, lang)}
                   </Text>
                 </Pressable>
@@ -180,7 +180,7 @@ export default function ExportsScreen() {
 
         {/* Warnung */}
         <View style={[styles.warnCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <Ionicons name="warning-outline" size={20} color={theme.warning ?? theme.tint} />
+          <Ionicons name="warning-outline" size={20} color={theme.warning ?? theme.action} />
           <Text style={[styles.warnText, { color: theme.textSecondary }]}>{t("settings.exportWarnDelete", lang)}</Text>
         </View>
 
@@ -188,14 +188,14 @@ export default function ExportsScreen() {
         <Pressable
           disabled={creating}
           onPress={createExport}
-          style={[styles.createBtn, { backgroundColor: theme.tint }]}
+          style={[styles.createBtn, { backgroundColor: creating ? theme.backgroundTertiary : theme.actionFill }]}
         >
           {creating ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={theme.text} />
           ) : (
             <>
-              <Ionicons name="download-outline" size={18} color="#fff" />
-              <Text style={styles.createBtnText}>{t("settings.exportNow", lang)}</Text>
+              <Ionicons name="download-outline" size={18} color={theme.onAction} />
+              <Text style={[styles.createBtnText, { color: theme.onAction }]}>{t("settings.exportNow", lang)}</Text>
             </>
           )}
         </Pressable>
@@ -224,7 +224,7 @@ export default function ExportsScreen() {
                     </Text>
                   )}
                   <View style={[styles.statusChip, { backgroundColor: ready ? theme.tint + "22" : theme.cardBorder }]}>
-                    <Text style={[styles.statusText, { color: ready ? theme.tint : theme.textTertiary }]}>
+                    <Text style={[styles.statusText, { color: ready ? theme.action : theme.textTertiary }]}>
                       {ready ? t("settings.exportReady", lang) : t("settings.exportDownloaded", lang)}
                     </Text>
                   </View>
@@ -233,14 +233,14 @@ export default function ExportsScreen() {
                   <Pressable
                     disabled={downloadingId !== null}
                     onPress={() => downloadExport(exp)}
-                    style={[styles.downloadBtn, { backgroundColor: theme.tint }]}
+                    style={[styles.downloadBtn, { backgroundColor: downloadingId === exp.id ? theme.backgroundTertiary : theme.actionFill }]}
                   >
                     {downloadingId === exp.id ? (
-                      <ActivityIndicator color="#fff" size="small" />
+                      <ActivityIndicator color={theme.text} size="small" />
                     ) : (
                       <>
-                        <Ionicons name="arrow-down" size={16} color="#fff" />
-                        <Text style={styles.downloadBtnText}>{t("settings.exportDownload", lang)}</Text>
+                        <Ionicons name="arrow-down" size={16} color={theme.onAction} />
+                        <Text style={[styles.downloadBtnText, { color: theme.onAction }]}>{t("settings.exportDownload", lang)}</Text>
                       </>
                     )}
                   </Pressable>

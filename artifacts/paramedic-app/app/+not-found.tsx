@@ -30,11 +30,11 @@ export default function NotFoundScreen() {
             onPress={() => router.replace("/")}
             style={({ pressed }) => [
               styles.button,
-              { backgroundColor: theme.tint, opacity: pressed ? 0.85 : 1 },
+              { backgroundColor: theme.actionFill, opacity: pressed ? 0.85 : 1 },
             ]}
           >
-            <Ionicons name="home-outline" size={18} color="#fff" />
-            <Text style={styles.buttonText}>{t("common.backHome", lang)}</Text>
+            <Ionicons name="home-outline" size={18} color={theme.onAction} />
+            <Text style={[styles.buttonText, { color: theme.onAction }]}>{t("common.backHome", lang)}</Text>
           </Pressable>
         </View>
       </View>

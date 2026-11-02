@@ -96,7 +96,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
       accessibilityState={{ expanded: moreOpen.has(id) }}
       style={{ minHeight: 44, justifyContent: "center" }}
     >
-      <Text style={{ color: theme.tint, fontFamily: "Inter_500Medium" }}>{moreOpen.has(id) ? tr("less") : tr("more")}</Text>
+      <Text style={{ color: theme.action, fontFamily: "Inter_500Medium" }}>{moreOpen.has(id) ? tr("less") : tr("more")}</Text>
     </Pressable>
   ) : null;
 

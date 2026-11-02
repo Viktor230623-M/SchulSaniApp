@@ -267,8 +267,8 @@ export default function SaniActivityScreen() {
                   </View>
                   <View style={styles.cardHeaderRight}>
                     <View style={[styles.statBadge, { backgroundColor: theme.tintLight }]}>
-                      <Ionicons name="document-text-outline" size={12} color={theme.tint} />
-                      <Text style={[styles.statText, { color: theme.tint }]}>{activityUser.totalLogs}</Text>
+                      <Ionicons name="document-text-outline" size={12} color={theme.action} />
+                      <Text style={[styles.statText, { color: theme.action }]}>{activityUser.totalLogs}</Text>
                     </View>
                     <Ionicons
                       name={isExpanded ? "chevron-up" : "chevron-down"}

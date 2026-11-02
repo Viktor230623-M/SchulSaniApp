@@ -99,9 +99,9 @@ export default function KontoLoeschenScreen() {
             <Pressable
               onPress={handleDelete}
               disabled={loading || !password}
-              style={({ pressed }) => [styles.confirmButton, { backgroundColor: theme.danger, opacity: loading ? 0.7 : !password ? 0.4 : pressed ? 0.9 : 1 }]}
+              style={({ pressed }) => [styles.confirmButton, { backgroundColor: !password || loading ? theme.backgroundTertiary : theme.danger, opacity: pressed && password && !loading ? 0.9 : 1 }]}
             >
-              {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.confirmButtonText}>{t("settings.deleteAccountPasswordButton", lang)}</Text>}
+              {loading ? <ActivityIndicator color={theme.text} size="small" /> : <Text style={[styles.confirmButtonText, { color: theme.text }]}>{t("settings.deleteAccountPasswordButton", lang)}</Text>}
             </Pressable>
           </View>
 

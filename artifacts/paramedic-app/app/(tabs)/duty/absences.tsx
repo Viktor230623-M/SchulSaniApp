@@ -239,8 +239,8 @@ export default function LOAScreen() {
                   accessibilityLabel={t("common.retry", lang)}
                   style={[styles.retryBtn, { borderColor: theme.tint }]}
                 >
-                  <Ionicons name="refresh" size={16} color={theme.tint} accessible={false} />
-                  <Text style={[styles.retryBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
+                  <Ionicons name="refresh" size={16} color={theme.action} accessible={false} />
+                  <Text style={[styles.retryBtnText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
                 </Pressable>
               </View>
             )}
@@ -291,7 +291,7 @@ export default function LOAScreen() {
                   <Text style={[styles.segmentText, { color: tab === "all" ? theme.onAction : theme.textSecondary }]}>
                     {t("loa.allRequests", lang)}
                     {othersRequests.filter((r) => r.status === "pending").length > 0 && (
-                      <Text style={{ color: tab === "all" ? theme.onAction : theme.tint }}>{" "}({othersRequests.filter((r) => r.status === "pending").length})</Text>
+                      <Text style={{ color: tab === "all" ? theme.onAction : theme.action }}>{" "}({othersRequests.filter((r) => r.status === "pending").length})</Text>
                     )}
                   </Text>
                 </Pressable>
@@ -372,7 +372,7 @@ export default function LOAScreen() {
                 <Pressable
                   onPress={() => handleApprove(item.id)}
                   accessibilityRole="button"
-                  style={[styles.btn, { backgroundColor: theme.tint, borderColor: theme.tint }]}
+                  style={[styles.btn, { backgroundColor: theme.actionFill, borderColor: theme.tint }]}
                 >
                   <Text style={[styles.btnText, { color: theme.onAction }]}>{t("loa.approve", lang)}</Text>
                 </Pressable>
@@ -384,7 +384,7 @@ export default function LOAScreen() {
                 accessibilityRole="button"
                 style={[styles.btn, { borderColor: theme.tint, marginTop: 8 }]}
               >
-                <Text style={[styles.btnText, { color: theme.tint }]}>{t("loa.resubmit", lang)}</Text>
+                <Text style={[styles.btnText, { color: theme.action }]}>{t("loa.resubmit", lang)}</Text>
               </Pressable>
             )}
           </View>
@@ -473,9 +473,9 @@ export default function LOAScreen() {
               accessibilityLabel={t("loa.submit", lang)}
               accessibilityHint={reasonMissing ? t("loa.reasonRequiredHint", lang) : undefined}
               accessibilityState={{ disabled: createDisabled, busy: submitting }}
-              style={[styles.submitBtn, { backgroundColor: reasonMissing ? theme.backgroundTertiary : theme.actionFill, opacity: submitting ? 0.7 : 1 }]}
+              style={[styles.submitBtn, { backgroundColor: reasonMissing || submitting ? theme.backgroundTertiary : theme.actionFill }]}
             >
-              {submitting ? <ActivityIndicator color={theme.onAction} /> : <Text style={[styles.submitBtnText, { color: reasonMissing ? theme.textSecondary : theme.onAction }]}>{t("loa.submit", lang)}</Text>}
+              {submitting ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.submitBtnText, { color: reasonMissing ? theme.text : theme.onAction }]}>{t("loa.submit", lang)}</Text>}
             </Pressable>
           </ScrollView>
         </View>

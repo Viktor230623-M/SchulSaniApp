@@ -25,7 +25,7 @@ export function AppGateScreen({ gate }: { gate: Extract<AppGateState, { status: 
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <Ionicons name={cfg.icon} size={64} color={theme.tint} />
+      <Ionicons name={cfg.icon} size={64} color={theme.action} />
       <Text style={[styles.title, { color: theme.text }]}>{cfg.title}</Text>
       <Text style={[styles.desc, { color: theme.textSecondary }]}>{cfg.desc}</Text>
       {gate.status === "update" && (
@@ -35,9 +35,9 @@ export function AppGateScreen({ gate }: { gate: Extract<AppGateState, { status: 
             void Linking.openURL(url);
           }}
           accessibilityRole="button"
-          style={[styles.btn, { backgroundColor: theme.tint }]}
+          style={[styles.btn, { backgroundColor: theme.actionFill }]}
         >
-          <Text style={styles.btnText}>{t("gate.updateNow", lang)}</Text>
+          <Text style={[styles.btnText, { color: theme.onAction }]}>{t("gate.updateNow", lang)}</Text>
         </Pressable>
       )}
     </View>

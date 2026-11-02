@@ -143,22 +143,22 @@ export default function CryptoScreen() {
             <Pressable
               disabled={dekBusy}
               onPress={handleCreateDek}
-              style={[styles.primaryBtn, { backgroundColor: theme.tint }]}
+              style={[styles.primaryBtn, { backgroundColor: theme.actionFill }]}
             >
               {dekBusy ? (
-                <ActivityIndicator color="#fff" size="small" />
+                <ActivityIndicator color={theme.text} size="small" />
               ) : (
                 <>
-                  <Ionicons name="key-outline" size={16} color="#fff" />
-                  <Text style={styles.primaryBtnText}>{t("crypto.dekCreate", lang)}</Text>
+                  <Ionicons name="key-outline" size={16} color={theme.onAction} />
+                  <Text style={[styles.primaryBtnText, { color: theme.onAction }]}>{t("crypto.dekCreate", lang)}</Text>
                 </>
               )}
             </Pressable>
           ) : (
             <>
               <View style={styles.statusRow}>
-                <View style={[styles.statusChip, { backgroundColor: theme.tint + "22" }]}>
-                  <Text style={[styles.statusText, { color: theme.tint }]}>
+                <View style={[styles.statusChip, { backgroundColor: theme.actionFill + "22" }]}>
+                  <Text style={[styles.statusText, { color: theme.action }]}>
                     {t("crypto.dekVersion", lang).replace("{v}", String(latestVersion))}
                   </Text>
                 </View>
@@ -174,7 +174,7 @@ export default function CryptoScreen() {
                 {dekBusy ? (
                   <ActivityIndicator color={theme.tint} size="small" />
                 ) : (
-                  <Text style={[styles.secondaryBtnText, { color: theme.tint }]}>{t("crypto.dekRotate", lang)}</Text>
+                  <Text style={[styles.secondaryBtnText, { color: theme.action }]}>{t("crypto.dekRotate", lang)}</Text>
                 )}
               </Pressable>
             </>
@@ -206,12 +206,12 @@ export default function CryptoScreen() {
                     <Pressable
                       disabled={busy || latestVersion === null}
                       onPress={() => handleGrant(u, false)}
-                      style={[styles.miniBtn, { backgroundColor: theme.tint, opacity: latestVersion === null ? 0.5 : 1 }]}
+                      style={[styles.miniBtn, { backgroundColor: latestVersion === null ? theme.backgroundTertiary : theme.actionFill }]}
                     >
                       {busy ? (
-                        <ActivityIndicator color="#fff" size="small" />
+                        <ActivityIndicator color={theme.onAction} size="small" />
                       ) : (
-                        <Text style={styles.miniBtnText}>{t("crypto.grantButton", lang)}</Text>
+                        <Text style={[styles.miniBtnText, { color: latestVersion === null ? theme.text : theme.onAction }]}>{t("crypto.grantButton", lang)}</Text>
                       )}
                     </Pressable>
                     {isOwner && (
@@ -220,9 +220,9 @@ export default function CryptoScreen() {
                         onPress={() => handleGrant(u, true)}
                         accessibilityRole="button"
                         accessibilityLabel={t("crypto.recoverButton", lang)}
-                        style={[styles.miniBtn, styles.miniBtnOutline, { borderColor: theme.cardBorder, opacity: latestVersion === null ? 0.5 : 1 }]}
+                        style={[styles.miniBtn, styles.miniBtnOutline, { backgroundColor: latestVersion === null ? theme.backgroundTertiary : theme.card, borderColor: theme.cardBorder }]}
                       >
-                        <Text style={[styles.miniBtnOutlineText, { color: theme.textSecondary }]}>{t("crypto.recoverButton", lang)}</Text>
+                        <Text style={[styles.miniBtnOutlineText, { color: latestVersion === null ? theme.text : theme.textSecondary }]}>{t("crypto.recoverButton", lang)}</Text>
                       </Pressable>
                     )}
                   </View>

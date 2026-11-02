@@ -96,7 +96,7 @@ export default function EntsperrenScreen() {
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View style={styles.iconRow}>
             <View style={[styles.iconBox, { backgroundColor: theme.tintLight }]}>
-              <Ionicons name="lock-closed-outline" size={22} color={theme.tint} />
+              <Ionicons name="lock-closed-outline" size={22} color={theme.action} />
             </View>
             <View style={styles.copy}>
               <Text style={[styles.cardTitle, { color: theme.text }]}>
@@ -150,17 +150,17 @@ export default function EntsperrenScreen() {
             accessibilityRole="button"
             accessibilityLabel={hasKeypair === false ? t("crypto.setupButton", lang) : t("crypto.unlockButton", lang)}
             accessibilityState={{ disabled: busy || !secret.trim(), busy }}
-            style={({ pressed }) => [
+            style={[
               styles.unlockBtn,
-              { backgroundColor: theme.tint, opacity: busy || !secret.trim() ? 0.7 : pressed ? 0.9 : 1 },
+              { backgroundColor: busy || !secret.trim() ? theme.backgroundTertiary : theme.actionFill },
             ]}
           >
             {busy ? (
-              <ActivityIndicator color="#fff" size="small" />
+              <ActivityIndicator color={theme.textTertiary} size="small" />
             ) : (
               <>
-                <Ionicons name="key-outline" size={18} color="#fff" />
-                <Text style={styles.unlockBtnText}>
+                <Ionicons name="key-outline" size={18} color={secret.trim() ? theme.onAction : theme.textTertiary} />
+                <Text style={[styles.unlockBtnText, { color: secret.trim() ? theme.onAction : theme.textTertiary }]}>
                   {hasKeypair === false ? t("crypto.setupButton", lang) : t("crypto.unlockButton", lang)}
                 </Text>
               </>

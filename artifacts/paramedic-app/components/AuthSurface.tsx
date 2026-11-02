@@ -119,9 +119,13 @@ export function AuthButton({ label, loading, disabled, onPress, theme }: { label
       accessibilityState={{ busy: loading, disabled }}
       disabled={disabled || loading}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, { backgroundColor: theme.tint, opacity: disabled || loading ? 0.45 : pressed ? 0.82 : 1 }]}
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: disabled || loading ? theme.backgroundTertiary : theme.actionFill },
+        pressed && !disabled && !loading && { opacity: 0.9 },
+      ]}
     >
-      {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{label}</Text>}
+      {loading ? <ActivityIndicator color={theme.textTertiary} /> : <Text style={[styles.buttonText, { color: disabled ? theme.textTertiary : theme.onAction }]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -129,7 +133,7 @@ export function AuthButton({ label, loading, disabled, onPress, theme }: { label
 export function AuthMessage({ text, error, theme }: { text: string; error?: boolean; theme: AuthTheme }) {
   return (
     <View style={[styles.message, { backgroundColor: error ? withAlpha(theme.danger, 0.12) : withAlpha(theme.tint, 0.12) }]} accessibilityLiveRegion="polite">
-      <Ionicons name={error ? "alert-circle-outline" : "checkmark-circle-outline"} size={18} color={error ? theme.danger : theme.tint} />
+      <Ionicons name={error ? "alert-circle-outline" : "checkmark-circle-outline"} size={18} color={error ? theme.danger : theme.action} />
       <Text style={[styles.messageText, { color: error ? theme.danger : theme.text }]}>{text}</Text>
     </View>
   );

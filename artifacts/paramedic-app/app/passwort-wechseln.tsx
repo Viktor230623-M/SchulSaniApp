@@ -108,9 +108,9 @@ export default function PasswortWechselnScreen() {
             <Pressable
               onPress={handleChange}
               disabled={loading || !currentPassword || !newPassword || !repeatPassword}
-              style={({ pressed }) => [styles.confirmButton, { backgroundColor: theme.tint, opacity: loading ? 0.7 : !currentPassword || !newPassword || !repeatPassword ? 0.4 : pressed ? 0.9 : 1 }]}
+              style={[styles.confirmButton, { backgroundColor: !currentPassword || !newPassword || !repeatPassword ? theme.backgroundTertiary : theme.actionFill }]}
             >
-              {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.confirmButtonText}>{t("auth.changePasswordButton", lang)}</Text>}
+              {loading ? <ActivityIndicator color={currentPassword && newPassword && repeatPassword ? theme.onAction : theme.textTertiary} size="small" /> : <Text style={[styles.confirmButtonText, { color: currentPassword && newPassword && repeatPassword ? theme.onAction : theme.textTertiary }]}>{t("auth.changePasswordButton", lang)}</Text>}
             </Pressable>
           </View>
 

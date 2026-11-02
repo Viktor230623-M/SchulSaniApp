@@ -231,7 +231,7 @@ export default function NotificationsScreen() {
               dunkel={dunkel}
               subtitle={
                 unread > 0 ? (
-                  <Text style={[styles.unreadHint, { color: theme.tint }]}>
+                  <Text style={[styles.unreadHint, { color: theme.action }]}>
                     {unread} {t("notifications.unread", lang)}
                   </Text>
                 ) : null
@@ -261,7 +261,7 @@ export default function NotificationsScreen() {
               </View>
             )}
             {Platform.OS !== "web" && unread > 0 && (
-              <Text style={[styles.unreadHint, { color: theme.tint, marginBottom: 10 }]}>
+              <Text style={[styles.unreadHint, { color: theme.action, marginBottom: 10 }]}>
                 {unread} {t("notifications.unread", lang)}
               </Text>
             )}

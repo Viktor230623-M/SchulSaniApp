@@ -52,7 +52,7 @@ export function Section({
         style={styles.sectionHeader}
       >
         <View style={{ flex: 1 }}>
-          <Text style={[styles.sectionTitle, { color: theme.tint }]}>{title}</Text>
+          <Text style={[styles.sectionTitle, { color: theme.action }]}>{title}</Text>
           {!open && !!summary && (
             <Text style={[styles.sectionSummary, { color: theme.textSecondary }]} numberOfLines={1}>{summary}</Text>
           )}
@@ -382,7 +382,7 @@ export function TimeField({
           accessibilityLabel={`${label}: ${nowLabel}`}
           style={[styles.nowBtn, { borderColor: theme.tint }]}
         >
-          <Text style={[styles.chipText, { color: theme.tint }]}>{nowLabel}</Text>
+          <Text style={[styles.chipText, { color: theme.action }]}>{nowLabel}</Text>
         </Pressable>
       </View>
     </View>
@@ -393,8 +393,8 @@ export function ActionLink({ label, accessibilityLabel = label, icon, onPress }:
   const theme = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={styles.actionLink}>
-      <Ionicons name={icon} size={18} color={theme.tint} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-      <Text style={[styles.chipText, { color: theme.tint }]}>{label}</Text>
+      <Ionicons name={icon} size={18} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+      <Text style={[styles.chipText, { color: theme.action }]}>{label}</Text>
     </Pressable>
   );
 }

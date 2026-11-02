@@ -91,9 +91,9 @@ export default function ReportSettingsScreen() {
             return (
               <Pressable key={k} onPress={() => toggle(k)} disabled={!canSettings || saving}
                 accessibilityRole="switch" accessibilityState={{ checked: on, disabled: !canSettings }}
-                style={[styles.row, { opacity: canSettings ? 1 : 0.6 }]}>
-                <Ionicons name={on ? "checkbox" : "square-outline"} size={22} color={theme.tint} />
-                <Text style={{ color: theme.text, fontSize: 15 }}>{t(`report.v2.${k}`, lang)}</Text>
+                style={[styles.row, { backgroundColor: canSettings ? theme.card : theme.backgroundTertiary }]}>
+                <Ionicons name={on ? "checkbox" : "square-outline"} size={22} color={canSettings ? theme.action : theme.textTertiary} />
+                <Text style={{ color: canSettings ? theme.text : theme.textTertiary, fontSize: 15 }}>{t(`report.v2.${k}`, lang)}</Text>
               </Pressable>
             );
           })}

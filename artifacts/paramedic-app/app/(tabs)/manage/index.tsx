@@ -40,7 +40,7 @@ function Gruppe({ title, eintraege, theme, grid }: { title: string; eintraege: E
               pressed && { opacity: 0.7 },
             ]}
           >
-            <Ionicons name={e.icon} size={22} color={theme.tint} />
+            <Ionicons name={e.icon} size={22} color={theme.action} />
             <View style={styles.rowText}>
               <Text style={[styles.rowTitle, { color: theme.text }]}>{e.title}</Text>
               <Text style={[styles.rowDesc, { color: theme.textSecondary }]}>{e.desc}</Text>

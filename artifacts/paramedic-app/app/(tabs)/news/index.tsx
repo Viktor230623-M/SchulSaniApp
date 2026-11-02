@@ -208,8 +208,8 @@ function NewsCard({
                   { backgroundColor: item.signedUp ? theme.backgroundTertiary : "#8B5CF6", borderColor: "#8B5CF6" },
                 ]}
               >
-                <Ionicons name={item.signedUp ? "checkmark-circle" : "person-add"} size={14} color={item.signedUp ? theme.text : "#fff"} />
-                <Text style={[styles.meetingSignText, { color: item.signedUp ? theme.text : "#fff" }]}>
+                <Ionicons name={item.signedUp ? "checkmark-circle" : "person-add"} size={14} color={item.signedUp ? theme.text : theme.onAction} />
+                <Text style={[styles.meetingSignText, { color: item.signedUp ? theme.text : theme.onAction }]}>
                   {item.signedUp ? t("news.meetingSignOut", lang) : t("news.meetingSignUp", lang)}
                 </Text>
               </Pressable>
@@ -293,7 +293,7 @@ function NewsCard({
               accessibilityLabel={t("news.markRead", lang)}
               style={[styles.smallBtn, { borderColor: theme.tint }]}
             >
-              <Text style={[styles.smallBtnText, { color: theme.tint }]}>{t("news.markRead", lang)}</Text>
+              <Text style={[styles.smallBtnText, { color: theme.action }]}>{t("news.markRead", lang)}</Text>
             </Pressable>
           )}
           {canModerate && item.status === "pending" && (
@@ -310,9 +310,9 @@ function NewsCard({
                 onPress={(event) => handleCardAction(event, () => onApprove(item.id))}
                 accessibilityRole="button"
                 accessibilityLabel={t("news.approve", lang)}
-                style={[styles.smallBtn, { borderColor: theme.tint, backgroundColor: theme.tint }]}
+                style={[styles.smallBtn, { borderColor: theme.tint, backgroundColor: theme.actionFill }]}
               >
-                <Text style={[styles.smallBtnText, { color: "#fff" }]}>{t("news.approve", lang)}</Text>
+                <Text style={[styles.smallBtnText, { color: theme.onAction }]}>{t("news.approve", lang)}</Text>
               </Pressable>
             </>
           )}
@@ -625,7 +625,7 @@ export default function NewsScreen() {
               dunkel={dunkel}
               subtitle={
                 unread > 0 ? (
-                  <Text style={[styles.unreadHint, { color: theme.tint }]}>
+                  <Text style={[styles.unreadHint, { color: theme.action }]}>
                     {unread} {t("news.unread", lang)}
                   </Text>
                 ) : null
@@ -697,7 +697,7 @@ export default function NewsScreen() {
             )}
 
             {Platform.OS !== "web" && unread > 0 && (
-              <Text style={[styles.unreadHint, { color: theme.tint, marginBottom: 8 }]}>
+              <Text style={[styles.unreadHint, { color: theme.action, marginBottom: 8 }]}>
                 {unread} {t("news.unread", lang)}
               </Text>
             )}
@@ -906,7 +906,7 @@ export default function NewsScreen() {
                 styles.submitBtn,
                 createSubmitDisabled && styles.submitBtnDisabled,
                 {
-                  backgroundColor: createSubmitDisabled ? theme.inputBackground : theme.tint,
+                  backgroundColor: createSubmitDisabled ? theme.inputBackground : theme.actionFill,
                   borderColor: theme.inputBorder,
                 },
               ]}
@@ -1081,7 +1081,7 @@ export default function NewsScreen() {
               disabled={editSubmitting}
               style={[styles.submitBtn, { backgroundColor: "#8B5CF6" }]}
             >
-              {editSubmitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>{t("news.resubmit", lang)}</Text>}
+              {editSubmitting ? <ActivityIndicator color={theme.onAction} /> : <Text style={[styles.submitBtnText, { color: theme.onAction }]}>{t("news.resubmit", lang)}</Text>}
             </Pressable>
           </View>
         </KeyboardAvoidingView>

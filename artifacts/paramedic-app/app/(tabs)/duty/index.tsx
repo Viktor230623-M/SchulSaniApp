@@ -262,15 +262,15 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
                           style={[
                             styles.memberChip,
                             {
-                              backgroundColor: active ? theme.tint : theme.inputBackground,
-                              borderColor: active ? theme.tint : theme.inputBorder,
+                              backgroundColor: active ? theme.actionFill : theme.inputBackground,
+                              borderColor: active ? theme.action : theme.inputBorder,
                             },
                           ]}
                         >
-                          <Text accessibilityElementsHidden style={[styles.memberChipMark, { color: active ? "#fff" : theme.textSecondary }]}>
+                          <Text accessibilityElementsHidden style={[styles.memberChipMark, { color: active ? theme.onAction : theme.textSecondary }]}>
                             {active ? "✓" : "○"}
                           </Text>
-                          <Text style={[styles.memberChipText, { color: active ? "#fff" : theme.text }]}>{displayName(u)}</Text>
+                          <Text style={[styles.memberChipText, { color: active ? theme.onAction : theme.text }]}>{displayName(u)}</Text>
                         </Pressable>
                       );
                     })}
@@ -286,8 +286,8 @@ function ShiftModal({ shift, defaultDate, paramedics, lang, theme, onClose, onSa
             <View style={styles.modalFooter}>
               {error && <Text style={[styles.modalError, { color: theme.danger }]}>{error}</Text>}
               <View style={styles.modalFooterButtons}>
-                <Pressable onPress={save} disabled={saveDisabled} accessibilityRole="button" accessibilityLabel={t("duty.rosterSave", lang)} accessibilityState={{ disabled: saveDisabled }} style={[styles.modalSave, { backgroundColor: saveDisabled ? theme.backgroundTertiary : theme.tint, borderColor: saveDisabled ? theme.textTertiary : theme.tint, borderWidth: 1 }]}>
-                  {saving ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.modalSaveText, saveDisabled && { color: theme.text }]}>{t("duty.rosterSave", lang)}</Text>}
+                <Pressable onPress={save} disabled={saveDisabled} accessibilityRole="button" accessibilityLabel={t("duty.rosterSave", lang)} accessibilityState={{ disabled: saveDisabled }} style={[styles.modalSave, { backgroundColor: saveDisabled ? theme.backgroundTertiary : theme.actionFill, borderColor: saveDisabled ? theme.textTertiary : theme.tint, borderWidth: 1 }]}>
+                  {saving ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.modalSaveText, { color: saveDisabled ? theme.text : theme.onAction }]}>{t("duty.rosterSave", lang)}</Text>}
                 </Pressable>
                 <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t("common.cancel", lang)} style={[styles.modalCancel, { backgroundColor: theme.inputBackground, borderColor: theme.cardBorder }]}>
                   <Text style={[styles.modalCancelText, { color: theme.textSecondary }]}>{t("common.cancel", lang)}</Text>
@@ -820,7 +820,7 @@ export default function DutyScreen() {
                           accessibilityLabel={`${t("common.edit", lang)}: ${s.title}`}
                           style={({ pressed }) => [styles.editShiftButton, { backgroundColor: theme.background, borderColor: theme.cardBorder, opacity: pressed ? 0.72 : 1 }]}
                         >
-                    <Ionicons accessible={false} accessibilityElementsHidden name="pencil" size={18} color={theme.tint} />
+                    <Ionicons accessible={false} accessibilityElementsHidden name="pencil" size={18} color={theme.action} />
                         </Pressable>
                       )}
                     </View>
@@ -853,7 +853,7 @@ export default function DutyScreen() {
             onDutyUsers.map((u) => (
               <View key={u.id} style={styles.userRow}>
                 <View style={[styles.avatar, { backgroundColor: theme.tintLight }]}>
-                  <Text style={[styles.avatarText, { color: theme.tint }]}>
+                  <Text style={[styles.avatarText, { color: theme.action }]}>
                     {(u.firstName?.[0] ?? "?").toUpperCase()}{(u.lastName?.[0] ?? "").toUpperCase()}
                   </Text>
                 </View>
@@ -865,7 +865,7 @@ export default function DutyScreen() {
                     {roles.displayName(u.role, lang)}
                   </Text>
                 </View>
-                <View style={[styles.onDutyPip, { backgroundColor: theme.tint }]} />
+                <View style={[styles.onDutyPip, { backgroundColor: theme.actionFill }]} />
               </View>
             ))
           )}

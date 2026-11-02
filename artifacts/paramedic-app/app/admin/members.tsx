@@ -151,9 +151,9 @@ export default function MembersScreen() {
                           })}
                           disabled={busy === u.id}
                           accessibilityRole="button"
-                          style={[styles.primaryBtn, { backgroundColor: "#16A34A" }]}
+                          style={[styles.primaryBtn, { backgroundColor: busy === u.id ? theme.backgroundTertiary : theme.actionFill }]}
                         >
-                          {busy === u.id ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>{tr("approve")}</Text>}
+                          {busy === u.id ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.primaryBtnText, { color: theme.onAction }]}>{tr("approve")}</Text>}
                         </Pressable>
                       </>
                     )}
@@ -242,8 +242,8 @@ export default function MembersScreen() {
   function Action({ label, onPress, primary, danger, disabled }: { label: string; onPress: () => void; primary?: boolean; danger?: boolean; disabled?: boolean }) {
     return (
       <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"
-        style={[styles.action, { backgroundColor: primary ? theme.tint : "transparent", borderColor: danger ? theme.danger : theme.tint, opacity: disabled ? 0.5 : 1 }]}>
-        <Text style={{ color: danger ? theme.danger : primary ? "#fff" : theme.tint, fontFamily: "Inter_600SemiBold" }}>{label}</Text>
+        style={[styles.action, { backgroundColor: primary ? (disabled ? theme.backgroundTertiary : theme.actionFill) : "transparent", borderColor: danger ? theme.danger : theme.action }]}>
+        <Text style={{ color: danger ? theme.danger : primary ? (disabled ? theme.text : theme.onAction) : theme.action, fontFamily: "Inter_600SemiBold" }}>{label}</Text>
       </Pressable>
     );
   }

@@ -296,8 +296,8 @@ export default function ChatScreen() {
             maxLength={2000}
             style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder, color: theme.text }]}
           />
-          <Pressable accessibilityRole="button" accessibilityLabel={tr("send")} accessibilityState={{ disabled: !draft.trim() || busy || activeGroup.keyVersion < 1 }} disabled={!draft.trim() || busy || activeGroup.keyVersion < 1} onPress={() => void sendMessage()} style={[styles.sendButton, { backgroundColor: theme.actionFill, opacity: !draft.trim() || busy || activeGroup.keyVersion < 1 ? 0.5 : 1 }]}>
-            <Text style={[styles.primaryText, { color: theme.onAction }]}>{busy ? tr("sending") : tr("send")}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("send")} accessibilityState={{ disabled: !draft.trim() || busy || activeGroup.keyVersion < 1 }} disabled={!draft.trim() || busy || activeGroup.keyVersion < 1} onPress={() => void sendMessage()} style={[styles.sendButton, { backgroundColor: !draft.trim() || busy || activeGroup.keyVersion < 1 ? theme.backgroundTertiary : theme.actionFill }]}>
+            <Text style={[styles.primaryText, { color: !draft.trim() || busy || activeGroup.keyVersion < 1 ? theme.textTertiary : theme.onAction }]}>{busy ? tr("sending") : tr("send")}</Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -374,9 +374,9 @@ export default function ChatScreen() {
             renderItem={({ item }) => {
               const checked = selectedIds.includes(item.id);
               const disabled = !item.hasEncryptionKey;
-              return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} accessibilityLabel={`${item.name}${disabled ? `, ${tr("noKey")}` : ""}`} disabled={disabled} onPress={() => toggleMember(item.id)} style={[styles.candidateRow, { borderBottomColor: theme.cardBorder, opacity: disabled ? 0.55 : 1 }]}>
-                <Text style={[styles.body, { color: theme.text }]}>{item.name}</Text>
-                <Text style={[styles.actionText, { color: checked ? theme.action : theme.textTertiary }]}>{checked ? "✓" : "○"}</Text>
+              return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} accessibilityLabel={`${item.name}${disabled ? `, ${tr("noKey")}` : ""}`} disabled={disabled} onPress={() => toggleMember(item.id)} style={[styles.candidateRow, { backgroundColor: disabled ? theme.backgroundTertiary : theme.card, borderBottomColor: theme.cardBorder }]}>
+                <Text style={[styles.body, { color: disabled ? theme.textTertiary : theme.text }]}>{item.name}</Text>
+                <Text style={[styles.actionText, { color: disabled ? theme.textTertiary : checked ? theme.action : theme.textTertiary }]}>{checked ? "✓" : "○"}</Text>
               </Pressable>;
             }}
           /> : null}
@@ -384,8 +384,8 @@ export default function ChatScreen() {
             <Pressable accessibilityRole="button" onPress={() => { setCreateOpen(false); setMembersOpen(false); }} style={styles.modalButton}>
               <Text style={[styles.actionText, { color: theme.textSecondary }]}>{tr("cancel")}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || (createOpen && !groupTitle.trim()) }} disabled={busy || (createOpen && !groupTitle.trim())} onPress={() => void (membersOpen ? saveMembers() : createGroup())} style={[styles.modalButton, { backgroundColor: theme.actionFill, opacity: busy || (createOpen && !groupTitle.trim()) ? 0.5 : 1 }]}>
-              <Text style={[styles.primaryText, { color: theme.onAction }]}>{busy ? tr("sending") : tr("save")}</Text>
+            <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || (createOpen && !groupTitle.trim()) }} disabled={busy || (createOpen && !groupTitle.trim())} onPress={() => void (membersOpen ? saveMembers() : createGroup())} style={[styles.modalButton, { backgroundColor: busy || (createOpen && !groupTitle.trim()) ? theme.backgroundTertiary : theme.actionFill }]}>
+              <Text style={[styles.primaryText, { color: busy || (createOpen && !groupTitle.trim()) ? theme.text : theme.onAction }]}>{busy ? tr("sending") : tr("save")}</Text>
             </Pressable>
           </View>
         </View>

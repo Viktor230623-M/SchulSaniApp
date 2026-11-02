@@ -410,7 +410,7 @@ export default function ReportScreen() {
             onPress={retryLoadReport}
             accessibilityRole="button"
             accessibilityLabel={t("common.retry", lang)}
-            style={[styles.loadErrorPrimaryButton, { backgroundColor: theme.tint }]}
+            style={[styles.loadErrorPrimaryButton, { backgroundColor: theme.actionFill }]}
           >
             <Ionicons name="refresh" size={18} color={theme.onAction} accessible={false} />
             <Text style={[styles.loadErrorPrimaryText, { color: theme.onAction }]}>{t("common.retry", lang)}</Text>
@@ -421,7 +421,7 @@ export default function ReportScreen() {
             accessibilityLabel={t("common.back", lang)}
             style={styles.loadErrorBackButton}
           >
-            <Text style={[styles.loadErrorBackText, { color: theme.tint }]}>{t("common.back", lang)}</Text>
+            <Text style={[styles.loadErrorBackText, { color: theme.action }]}>{t("common.back", lang)}</Text>
           </Pressable>
         </View>
       </View>
@@ -463,7 +463,7 @@ export default function ReportScreen() {
             </Text>
           </View>
           <View style={[styles.badge, { backgroundColor: (isLocked ? "#22C55E" : theme.tint) + "22" }]}>
-            <Text style={[styles.badgeText, { color: isLocked ? "#16A34A" : theme.tint }]}>{statusLabel}</Text>
+            <Text style={[styles.badgeText, { color: isLocked ? "#16A34A" : theme.action }]}>{statusLabel}</Text>
           </View>
         </View>
 
@@ -484,7 +484,7 @@ export default function ReportScreen() {
             {localDraftStatus && (
               <View style={[styles.statusLine, localDraftStatus === "error" && { backgroundColor: theme.danger + "14" }]}>
                 <Ionicons name={localDraftStatus === "error" ? "alert-circle-outline" : "cloud-done-outline"} size={16}
-                  color={localDraftStatus === "error" ? theme.danger : theme.tint} accessible={false}
+                  color={localDraftStatus === "error" ? theme.danger : theme.action} accessible={false}
                   accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                 <Text
                   accessibilityRole={localDraftStatus === "error" ? "alert" : undefined}
@@ -497,7 +497,7 @@ export default function ReportScreen() {
             )}
             {(isProtected || !!missionId) && !isLocked && (
               <View style={styles.statusLine}>
-                <Ionicons name="shield-checkmark-outline" size={16} color={theme.tint} accessible={false} />
+                <Ionicons name="shield-checkmark-outline" size={16} color={theme.action} accessible={false} />
                 <Text style={[styles.noteText, { color: theme.textSecondary }]}>{tr("protectedHint")}</Text>
               </View>
             )}
@@ -517,7 +517,7 @@ export default function ReportScreen() {
                   accessibilityState={{ selected: firstAid === v }}
                   style={[styles.option, { borderColor: firstAid === v ? theme.tint : theme.cardBorder, backgroundColor: firstAid === v ? theme.tint + "18" : theme.background }]}
                 >
-                  <Ionicons name={firstAid === v ? "radio-button-on" : "radio-button-off"} size={18} color={theme.tint} />
+                  <Ionicons name={firstAid === v ? "radio-button-on" : "radio-button-off"} size={18} color={theme.action} />
                   <Text style={{ color: theme.text, fontFamily: "Inter_500Medium", flex: 1 }}>{tr(v ? "firstAidYes" : "firstAidNo")}</Text>
                 </Pressable>
               ))}
@@ -532,7 +532,7 @@ export default function ReportScreen() {
               {progress}
             </Text>
             <View style={[styles.bar, { backgroundColor: theme.cardBorder }]}>
-              <View style={[styles.barFill, { backgroundColor: theme.tint, width: `${(check.requiredDone / check.requiredTotal) * 100}%` }]} />
+              <View style={[styles.barFill, { backgroundColor: theme.actionFill, width: `${(check.requiredDone / check.requiredTotal) * 100}%` }]} />
             </View>
             {check.errors.length > 0 && (
               <View style={{ gap: 2 }}>
@@ -565,10 +565,10 @@ export default function ReportScreen() {
                     accessibilityState={{ expanded: checklistExpanded }}
                     style={styles.expandIssues}
                   >
-                    <Text style={[styles.expandIssuesText, { color: theme.tint }]}>
+                    <Text style={[styles.expandIssuesText, { color: theme.action }]}>
                       {checklistExpanded ? (lang === "de" ? "Weniger anzeigen" : "Show fewer") : (lang === "de" ? `Alle anzeigen (${check.errors.length - visibleMissingCount})` : `Show all (${check.errors.length - visibleMissingCount})`)}
                     </Text>
-                    <Ionicons name={checklistExpanded ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} accessible={false} />
+                    <Ionicons name={checklistExpanded ? "chevron-up" : "chevron-down"} size={16} color={theme.action} accessible={false} />
                   </Pressable>
                 )}
               </View>
@@ -594,10 +594,10 @@ export default function ReportScreen() {
                     accessibilityState={{ expanded: warningsExpanded }}
                     style={styles.expandIssues}
                   >
-                    <Text style={[styles.expandIssuesText, { color: theme.tint }]}>
+                    <Text style={[styles.expandIssuesText, { color: theme.action }]}>
                       {warningsExpanded ? tr("less") : `${tr("more")} (${check.warnings.length - 1})`}
                     </Text>
-                    <Ionicons name={warningsExpanded ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} accessible={false} />
+                    <Ionicons name={warningsExpanded ? "chevron-up" : "chevron-down"} size={16} color={theme.action} accessible={false} />
                   </Pressable>
                 )}
               </View>
@@ -606,21 +606,21 @@ export default function ReportScreen() {
         )}
         {check.infos.length > 0 && (
           <View style={[styles.note, { borderColor: theme.cardBorder, backgroundColor: theme.card }]}>
-            <Ionicons name="information-circle-outline" size={16} color={theme.tint} />
+            <Ionicons name="information-circle-outline" size={16} color={theme.action} />
             <Text style={[styles.noteText, { color: theme.textSecondary }]}>{check.infos.map(issueLabel).join("\n")}</Text>
           </View>
         )}
 
         {isLocked && report && (
           <View style={styles.actionRow}>
-            <Pressable onPress={handleSharePdf} accessibilityRole="button" accessibilityLabel={t("report.sharePdf", lang)} style={[styles.actionBtn, { backgroundColor: theme.tint }]}>
-              <Ionicons name="share-outline" size={16} color="#fff" accessible={false} />
-              <Text style={styles.actionBtnText}>{t("report.sharePdf", lang)}</Text>
+            <Pressable onPress={handleSharePdf} accessibilityRole="button" accessibilityLabel={t("report.sharePdf", lang)} style={[styles.actionBtn, { backgroundColor: theme.actionFill }]}>
+              <Ionicons name="share-outline" size={16} color={theme.onAction} accessible={false} />
+              <Text style={[styles.actionBtnText, { color: theme.onAction }]}>{t("report.sharePdf", lang)}</Text>
             </Pressable>
             <Pressable onPress={() => setAddendumOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={tr("addAddendum")}
               style={[styles.actionBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1 }]}>
-              <Ionicons name="add-circle-outline" size={16} color={theme.tint} accessible={false} />
-              <Text style={[styles.actionBtnText, { color: theme.tint }]}>{tr("addAddendum")}</Text>
+              <Ionicons name="add-circle-outline" size={16} color={theme.action} accessible={false} />
+              <Text style={[styles.actionBtnText, { color: theme.action }]}>{tr("addAddendum")}</Text>
             </Pressable>
             {isLeadership && (
               <Pressable onPress={() => handleArchive(!report.archivedAt)} disabled={busy !== null} accessibilityRole="button"
@@ -669,16 +669,16 @@ export default function ReportScreen() {
               onPress={handleAddendum}
               disabled={!addendumText.trim() || (addendumKind === "correction" && !addendumSection)}
               accessibilityRole="button"
-              style={[styles.primaryBtn, { backgroundColor: theme.tint, opacity: !addendumText.trim() || (addendumKind === "correction" && !addendumSection) ? 0.5 : 1 }]}
+              style={[styles.primaryBtn, { backgroundColor: !addendumText.trim() || (addendumKind === "correction" && !addendumSection) ? theme.backgroundTertiary : theme.actionFill }]}
             >
-              <Text style={styles.primaryBtnText}>{tr(addendumKind)}</Text>
+              <Text style={[styles.primaryBtnText, { color: !addendumText.trim() || (addendumKind === "correction" && !addendumSection) ? theme.text : theme.onAction }]}>{tr(addendumKind)}</Text>
             </Pressable>
           </View>
         )}
 
         {report?.addenda && report.addenda.length > 0 && (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Text style={[styles.cardTitle, { color: theme.tint }]}>{t("report.addendumTitle", lang)}</Text>
+            <Text style={[styles.cardTitle, { color: theme.action }]}>{t("report.addendumTitle", lang)}</Text>
             {report.addenda.map((a, i) => (
               <View key={i} style={[styles.addendum, { borderTopColor: theme.cardBorder }]}>
                 <Text style={{ color: theme.textTertiary, fontSize: 12 }}>
@@ -715,11 +715,12 @@ export default function ReportScreen() {
             {!usePersistentActions && <View style={styles.actionRow}>
               <Pressable onPress={handleSave} disabled={busy !== null} accessibilityRole="button"
                 style={[styles.secondaryBtn, { borderColor: theme.tint }]}>
-                {busy === "save" ? <ActivityIndicator color={theme.tint} /> : <Text style={[styles.secondaryBtnText, { color: theme.tint }]}>{t("report.saveDraft", lang)}</Text>}
+                {busy === "save" ? <ActivityIndicator color={theme.tint} /> : <Text style={[styles.secondaryBtnText, { color: theme.action }]}>{t("report.saveDraft", lang)}</Text>}
               </Pressable>
               <Pressable onPress={handleComplete} disabled={busy !== null} accessibilityRole="button"
-                style={[styles.primaryBtn, { flex: 1, backgroundColor: theme.tint, opacity: check.errors.length > 0 ? 0.6 : 1 }]}>
-                {busy === "complete" ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>{tr("complete")}</Text>}
+                style={[styles.primaryBtn, { flex: 1, backgroundColor: check.errors.length > 0 ? theme.backgroundTertiary : theme.actionFill }]}
+              >
+                {busy === "complete" ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.primaryBtnText, { color: check.errors.length > 0 ? theme.text : theme.onAction }]}>{tr("complete")}</Text>}
               </Pressable>
             </View>}
             {(isNew || canDiscard) && (
@@ -751,11 +752,12 @@ export default function ReportScreen() {
           <View style={[styles.actionRow, styles.stickyActionRow]}>
             <Pressable onPress={handleSave} disabled={busy !== null} accessibilityRole="button"
               style={[styles.secondaryBtn, { borderColor: theme.tint, backgroundColor: theme.card }]}>
-              {busy === "save" ? <ActivityIndicator color={theme.tint} /> : <Text style={[styles.secondaryBtnText, { color: theme.tint }]}>{t("report.saveDraft", lang)}</Text>}
+              {busy === "save" ? <ActivityIndicator color={theme.tint} /> : <Text style={[styles.secondaryBtnText, { color: theme.action }]}>{t("report.saveDraft", lang)}</Text>}
             </Pressable>
             <Pressable onPress={handleComplete} disabled={busy !== null} accessibilityRole="button"
-              style={[styles.primaryBtn, { flex: 1, backgroundColor: theme.tint, opacity: check.errors.length > 0 ? 0.6 : 1 }]}>
-              {busy === "complete" ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>{tr("complete")}</Text>}
+              style={[styles.primaryBtn, { flex: 1, backgroundColor: check.errors.length > 0 ? theme.backgroundTertiary : theme.actionFill }]}
+            >
+              {busy === "complete" ? <ActivityIndicator color={theme.text} /> : <Text style={[styles.primaryBtnText, { color: check.errors.length > 0 ? theme.text : theme.onAction }]}>{tr("complete")}</Text>}
             </Pressable>
           </View>
         </View>

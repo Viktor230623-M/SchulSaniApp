@@ -16,7 +16,7 @@ export function LoadErrorNotice({ onRetry, message }: { onRetry: () => void; mes
     <View style={styles.box} accessibilityRole="alert">
       <Text style={[styles.text, { color: theme.textSecondary }]}>{message ?? t("common.loadFailed", lang)}</Text>
       <Pressable onPress={onRetry} accessibilityRole="button" style={[styles.btn, { borderColor: theme.tint }]}>
-        <Text style={[styles.btnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
+        <Text style={[styles.btnText, { color: theme.action }]}>{t("common.retry", lang)}</Text>
       </Pressable>
     </View>
   );

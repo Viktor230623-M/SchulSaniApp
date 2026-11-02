@@ -168,7 +168,7 @@ export default function RolesScreen() {
                       <Text style={[styles.roleName, { color: theme.text }]}>{name(role)}</Text>
                       <View style={styles.badgeRow}>
                         <Text style={{ color: theme.textSecondary, fontSize: 13 }}>{role.userCount} {tr("members")}</Text>
-                        {role.isSystem && <Badge label={tr("standard")} color={theme.tint} />}
+                        {role.isSystem && <Badge label={tr("standard")} color={theme.action} />}
                         {!role.isActive && <Badge label={tr("inactive")} color="#6B7280" />}
                         {role.isLegacy && <Badge label={tr("legacy")} color="#D97706" />}
                       </View>
@@ -211,8 +211,8 @@ export default function RolesScreen() {
                         accessibilityState={{ expanded: !!advanced[role.id] }}
                         style={styles.linkRow}
                       >
-                        <Ionicons name={advanced[role.id] ? "chevron-up" : "chevron-down"} size={16} color={theme.tint} />
-                        <Text style={{ color: theme.tint, fontFamily: "Inter_500Medium" }}>{tr("advanced")}</Text>
+                        <Ionicons name={advanced[role.id] ? "chevron-up" : "chevron-down"} size={16} color={theme.action} />
+                        <Text style={{ color: theme.action, fontFamily: "Inter_500Medium" }}>{tr("advanced")}</Text>
                       </Pressable>
                       {advanced[role.id] && (
                         <View style={{ gap: 2 }}>
@@ -229,7 +229,7 @@ export default function RolesScreen() {
                                 accessibilityState={{ checked: on, disabled: locked }}
                                 style={[styles.permRow, { opacity: locked ? 0.5 : 1 }]}
                               >
-                                <Ionicons name={on ? "checkbox" : "square-outline"} size={20} color={theme.tint} />
+                                <Ionicons name={on ? "checkbox" : "square-outline"} size={20} color={theme.action} />
                                 <View style={{ flex: 1 }}>
                                   <Text style={{ color: theme.text }}>{perm.description}</Text>
                                   <Text style={{ color: theme.textTertiary, fontSize: 11 }}>
@@ -343,9 +343,9 @@ export default function RolesScreen() {
               </View>
             ) : (
               <Pressable onPress={() => setCreating({ name: "", from: "sanitaeter" })} accessibilityRole="button"
-                style={[styles.primaryBtn, { backgroundColor: theme.tint }]}>
-                <Ionicons name="add" size={18} color="#fff" />
-                <Text style={styles.primaryBtnText}>{tr("newRole")}</Text>
+                style={[styles.primaryBtn, { backgroundColor: theme.actionFill }]}>
+                <Ionicons name="add" size={18} color={theme.onAction} />
+                <Text style={[styles.primaryBtnText, { color: theme.onAction }]}>{tr("newRole")}</Text>
               </Pressable>
             )}
           </>
@@ -363,19 +363,18 @@ export default function RolesScreen() {
   }
 
   function Action({ label, onPress, primary, danger, disabled }: { label: string; onPress: () => void; primary?: boolean; danger?: boolean; disabled?: boolean }) {
-    const color = danger ? theme.danger : primary ? "#fff" : theme.tint;
+    const color = danger ? theme.danger : primary ? theme.onAction : theme.action;
     return (
       <Pressable
         onPress={onPress}
         disabled={disabled}
         accessibilityRole="button"
         style={[styles.action, {
-          backgroundColor: primary ? theme.tint : "transparent",
+          backgroundColor: primary ? (disabled ? theme.backgroundTertiary : theme.actionFill) : "transparent",
           borderColor: danger ? theme.danger : theme.tint,
-          opacity: disabled ? 0.5 : 1,
         }]}
       >
-        <Text style={{ color, fontFamily: "Inter_600SemiBold" }}>{label}</Text>
+        <Text style={{ color: disabled && primary ? theme.text : color, fontFamily: "Inter_600SemiBold" }}>{label}</Text>
       </Pressable>
     );
   }

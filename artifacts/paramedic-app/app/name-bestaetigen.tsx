@@ -112,12 +112,12 @@ export default function NameBestaetigenScreen() {
             <Pressable
               onPress={handleConfirm}
               disabled={!canConfirm || loading}
-              style={({ pressed }) => [
+              style={[
                 styles.confirmButton,
-                { backgroundColor: theme.tint, opacity: !canConfirm ? 0.4 : loading ? 0.7 : pressed ? 0.9 : 1 },
+                { backgroundColor: canConfirm ? theme.actionFill : theme.backgroundTertiary },
               ]}
             >
-              {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.confirmButtonText}>{t("auth.confirmButton", lang)}</Text>}
+              {loading ? <ActivityIndicator color={canConfirm ? theme.onAction : theme.textTertiary} size="small" /> : <Text style={[styles.confirmButtonText, { color: canConfirm ? theme.onAction : theme.textTertiary }]}>{t("auth.confirmButton", lang)}</Text>}
             </Pressable>
           </View>
 

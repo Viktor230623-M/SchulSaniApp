@@ -375,7 +375,7 @@ export default function LoginScreen() {
                   { borderColor: theme.inputBorder, backgroundColor: theme.inputBackground, opacity: pressed ? 0.8 : 1 },
                 ]}
               >
-                <Ionicons name="school-outline" size={20} color={theme.tint} />
+                <Ionicons name="school-outline" size={20} color={theme.action} />
                 <Text style={[styles.providerText, { color: theme.text }]}>{school.name}</Text>
                 <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />
               </Pressable>
@@ -394,8 +394,8 @@ export default function LoginScreen() {
             }}
             style={styles.backRow}
           >
-            <Ionicons name="chevron-back" size={18} color={theme.tint} />
-            <Text style={[styles.backText, { color: theme.tint }]}>{t("auth.chooseSchool", lang)}</Text>
+            <Ionicons name="chevron-back" size={18} color={theme.action} />
+            <Text style={[styles.backText, { color: theme.action }]}>{t("auth.chooseSchool", lang)}</Text>
           </Pressable>
         )}
 
@@ -434,8 +434,8 @@ export default function LoginScreen() {
                 onPress={() => setSelectedProvider(null)}
                 style={styles.backRow}
               >
-                <Ionicons name="chevron-back" size={18} color={theme.tint} />
-                <Text style={[styles.backText, { color: theme.tint }]}>{t("auth.backToProviders", lang)}</Text>
+                <Ionicons name="chevron-back" size={18} color={theme.action} />
+                <Text style={[styles.backText, { color: theme.action }]}>{t("auth.backToProviders", lang)}</Text>
               </Pressable>
             )}
 
@@ -487,7 +487,7 @@ export default function LoginScreen() {
                   </Pressable>
                 </View>
                 <Pressable accessibilityRole="link" onPress={() => router.push("/passwort-vergessen")} style={styles.localLink}>
-                  <Text style={[styles.localLinkText, { color: theme.tint }]}>{t("auth.forgotPassword", lang)}</Text>
+                  <Text style={[styles.localLinkText, { color: theme.action }]}>{t("auth.forgotPassword", lang)}</Text>
                 </Pressable>
               </View>
             )}
@@ -519,18 +519,18 @@ export default function LoginScreen() {
                 accessibilityLabel={t("auth.providerLogin", lang).replace("{provider}", selectedProvider.displayName)}
                 onPress={() => (isLocal ? handleLocalLogin() : handleRedirect(selectedProvider))}
                 disabled={redirecting || (isLocal && (!username || !password))}
-                style={({ pressed }) => [
+                style={[
                   styles.loginButton,
-                  { backgroundColor: theme.tint, opacity: redirecting || (isLocal && (!username || !password)) ? 0.7 : pressed ? 0.9 : 1 },
+                  { backgroundColor: redirecting || (isLocal && (!username || !password)) ? theme.backgroundTertiary : theme.actionFill },
                 ]}
               >
                 {redirecting ? (
                   <View style={styles.loadingRow}>
-                    <ActivityIndicator color="#fff" size="small" />
-                    <Text style={styles.loginButtonText}>{t("auth.redirecting", lang)}</Text>
+                    <ActivityIndicator color={theme.textTertiary} size="small" />
+                    <Text style={[styles.loginButtonText, { color: theme.textTertiary }]}>{t("auth.redirecting", lang)}</Text>
                   </View>
                 ) : (
-                  <Text style={styles.loginButtonText}>
+                  <Text style={[styles.loginButtonText, { color: isLocal && (!username || !password) ? theme.textTertiary : theme.onAction }]}>
                     {isLocal ? t("auth.loginButton", lang) : t("auth.providerLogin", lang).replace("{provider}", selectedProvider.displayName)}
                   </Text>
                 )}
@@ -553,8 +553,8 @@ export default function LoginScreen() {
               disabled={resendState === "sending"}
               style={styles.footerLink}
             >
-              <Ionicons name="mail-unread-outline" size={17} color={theme.tint} />
-              <Text style={[styles.footerLinkText, { color: theme.tint, textDecorationLine: "underline" }]}>
+              <Ionicons name="mail-unread-outline" size={17} color={theme.action} />
+              <Text style={[styles.footerLinkText, { color: theme.action, textDecorationLine: "underline" }]}>
                 {resendState === "sending" ? t("auth.redirecting", lang) : t("auth.resendVerification", lang)}
               </Text>
             </Pressable>
@@ -569,7 +569,7 @@ export default function LoginScreen() {
               onPress={() => router.push("/schul-id")}
               style={styles.footerLink}
             >
-              <Ionicons name="key-outline" size={17} color={theme.tint} />
+              <Ionicons name="key-outline" size={17} color={theme.action} />
               <Text style={[styles.footerLinkText, { color: theme.text, textDecorationLine: "underline" }]}>{t("auth.loginWithSchoolId", lang)}</Text>
             </Pressable>
           )}
@@ -579,7 +579,7 @@ export default function LoginScreen() {
             onPress={() => router.push("/lizenz")}
             style={styles.footerLink}
           >
-            <Ionicons name="help-circle-outline" size={17} color={theme.tint} />
+            <Ionicons name="help-circle-outline" size={17} color={theme.action} />
             <Text style={[styles.footerLinkText, { color: theme.text, textDecorationLine: "underline" }]}>{t("auth.schoolNotIncluded", lang)}</Text>
           </Pressable>
         </View>

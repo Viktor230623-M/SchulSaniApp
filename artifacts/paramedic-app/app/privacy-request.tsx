@@ -135,7 +135,7 @@ export default function PrivacyRequestScreen() {
           hitSlop={8}
           style={styles.backButton}
         >
-          <Text style={[styles.backText, { color: theme.tint }]}>‹</Text>
+          <Text style={[styles.backText, { color: theme.action }]}>‹</Text>
         </Pressable>
         <Text style={[styles.title, { color: theme.text }]}>{t("privacyRequests.title", lang)}</Text>
       </View>
@@ -212,9 +212,9 @@ export default function PrivacyRequestScreen() {
           disabled={saving}
           accessibilityRole="button"
           accessibilityLabel={t("privacyRequests.submit", lang)}
-          style={({ pressed }) => [styles.submit, { backgroundColor: theme.tint, opacity: pressed || saving ? 0.7 : 1 }]}
+          style={[styles.submit, { backgroundColor: saving ? theme.backgroundTertiary : theme.actionFill }]}
         >
-          {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{t("privacyRequests.submit", lang)}</Text>}
+          {saving ? <ActivityIndicator color={theme.textTertiary} /> : <Text style={[styles.submitText, { color: theme.onAction }]}>{t("privacyRequests.submit", lang)}</Text>}
         </Pressable>
 
         <Pressable
@@ -223,7 +223,7 @@ export default function PrivacyRequestScreen() {
           accessibilityLabel={t("privacyRequests.emailFallback", lang)}
           style={({ pressed }) => [styles.emailButton, { borderColor: theme.tint, opacity: pressed ? 0.7 : 1 }]}
         >
-          <Text style={[styles.emailText, { color: theme.tint }]}>{t("privacyRequests.emailFallback", lang)}</Text>
+          <Text style={[styles.emailText, { color: theme.action }]}>{t("privacyRequests.emailFallback", lang)}</Text>
         </Pressable>
       </View>
 
@@ -246,7 +246,7 @@ export default function PrivacyRequestScreen() {
                 </Text>
               </View>
               <View style={styles.requestActions}>
-                <Text style={[styles.status, { color: theme.tint }]}>{statusLabel(request.status, lang)}</Text>
+                <Text style={[styles.status, { color: theme.action }]}>{statusLabel(request.status, lang)}</Text>
                 {canManageRequests && (
                   <View style={styles.statusButtons}>
                     {(["in_review", "fulfilled", "rejected"] as const).map((status) => (

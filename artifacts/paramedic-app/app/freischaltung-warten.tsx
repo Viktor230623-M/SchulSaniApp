@@ -55,7 +55,7 @@ export default function FreischaltungWartenScreen() {
             <Ionicons
               name={istDunklesThema(theme.background) ? "moon-outline" : "time-outline"}
               size={48}
-              color={theme.tint}
+              color={theme.action}
             />
           </View>
           <Text style={[styles.heading, { color: theme.text }]}>
@@ -78,7 +78,7 @@ export default function FreischaltungWartenScreen() {
 
           {viaOidc && (
             <View style={[styles.hintRow, { backgroundColor: withAlpha(theme.tint, 0.06) }]}>
-              <Ionicons name="checkmark-circle-outline" size={18} color={theme.tint} />
+              <Ionicons name="checkmark-circle-outline" size={18} color={theme.action} />
               <Text style={[styles.hintText, { color: theme.textSecondary }]}>
                 {t("auth.approvalPendingIdentityVerified", lang)}
               </Text>

@@ -8,7 +8,7 @@ export default {
   light: {
     text: "#111827",
     textSecondary: "#6B7280",
-    textTertiary: "#9CA3AF",
+    textTertiary: "#4B5563",
     background: "#FFFFFF",
     backgroundSecondary: "#F9FAFB",
     backgroundTertiary: "#F3F4F6",

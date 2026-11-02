@@ -174,10 +174,10 @@ export default function BodyMap({
             accessibilityState={{ expanded: listOpen }}
             style={[styles.listToggle, { borderColor: theme.cardBorder }]}
           >
-            <Text style={[styles.listToggleText, { color: theme.tint }]}>
+            <Text style={[styles.listToggleText, { color: theme.action }]}>
               {lang === "de" ? "Körperstellen als Liste wählen" : "Choose body areas from a list"}
             </Text>
-            <Text style={{ color: theme.tint }}>{listOpen ? "⌃" : "⌄"}</Text>
+            <Text style={{ color: theme.action }}>{listOpen ? "⌃" : "⌄"}</Text>
           </Pressable>
           {listOpen && [FRONT, BACK].map((regions, index) => (
             <View key={index} style={styles.regionGroup}>
