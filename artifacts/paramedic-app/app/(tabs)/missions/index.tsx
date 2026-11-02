@@ -156,7 +156,15 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
       <Pressable
         onPress={onSelect}
         accessibilityRole="button"
-        accessibilityLabel={`${localized(mission, "title", lang, mission.title)}, ${mission.location}, ${t(`missions.${mission.status}`, lang)}`}
+        accessibilityLabel={[
+          localized(mission, "title", lang, mission.title),
+          t(`missions.${mission.priority}`, lang),
+          mission.status === "archived" ? t("activityLog.actions.dismissed", lang) : t(`missions.${mission.status}`, lang),
+          reportOpen ? t(mission.reportState === "draft" ? "missions.reportDraft" : "missions.reportMissing", lang) : undefined,
+          mission.description ? localized(mission, "description", lang, mission.description) : undefined,
+          mission.location,
+          fmt(mission.requestedAt),
+        ].filter(Boolean).join(", ")}
         accessibilityState={{ selected }}
         style={({ pressed }) => [
           styles.card,
