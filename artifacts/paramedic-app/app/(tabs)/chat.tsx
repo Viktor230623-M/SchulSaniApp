@@ -350,7 +350,7 @@ export default function ChatScreen() {
 
   return <View style={[styles.container, { backgroundColor: theme.background }]}>
     {pageContent}
-    <Modal visible={createOpen || membersOpen} transparent animationType="slide" onRequestClose={() => { setCreateOpen(false); setMembersOpen(false); }}>
+    <Modal visible={createOpen || membersOpen} transparent animationType="slide" onRequestClose={() => { if (busy) return; setCreateOpen(false); setMembersOpen(false); }}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalBackdrop}>
       <View style={[styles.modalBackdropContent, { backgroundColor: theme.overlay }]}>
         <View accessibilityViewIsModal style={[styles.modal, { backgroundColor: theme.background }]}>
@@ -385,7 +385,7 @@ export default function ChatScreen() {
             }}
           /> : null}
           <View style={[styles.modalActions, { paddingBottom: Math.max(12, insets.bottom) }]}>
-            <Pressable accessibilityRole="button" onPress={() => { setCreateOpen(false); setMembersOpen(false); }} style={styles.modalButton}>
+            <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => { setCreateOpen(false); setMembersOpen(false); }} style={[styles.modalButton, busy ? { opacity: 0.5 } : null]}>
               <Text style={[styles.actionText, { color: theme.textSecondary }]}>{tr("cancel")}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || (createOpen && !groupTitle.trim()) }} disabled={busy || (createOpen && !groupTitle.trim())} onPress={() => void (membersOpen ? saveMembers() : createGroup())} style={[styles.modalButton, { backgroundColor: busy || (createOpen && !groupTitle.trim()) ? theme.backgroundTertiary : theme.actionFill }]}>
