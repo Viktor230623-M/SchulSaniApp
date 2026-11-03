@@ -15,6 +15,7 @@ import {
   type Orientation,
   type PersonType,
   type ReportContentV2,
+  type ReportIssue,
   type SectionKey,
   type Skin,
   type VitalKey,
@@ -62,6 +63,9 @@ export interface ReportFormProps {
   onSectionLayout?: (section: SectionKey, y: number) => void;
   /** Von aussen geoeffneter Abschnitt (Sprung aus der Fehlerliste). */
   focusSection?: SectionKey | null;
+  /** Fehlender Wert, zu dem die Fehlerliste den Fokus verschiebt. */
+  focusIssue?: ReportIssue | null;
+  focusRequestId?: number;
   /** Berichte ohne Einsatz tragen einen eigenen Namen. */
   withTitle: boolean;
 }
@@ -71,7 +75,25 @@ function fmtTime(iso: string | undefined, lang: AppLanguage): string {
   return new Date(iso).toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-export default function ReportForm({ content: c, onChange, editable, lang, vitalKeys, me, team, onSectionLayout, focusSection, withTitle }: ReportFormProps) {
+function firstOutOfRangeVitalKey(content: Content): string | undefined {
+  for (const entry of content.vitals) {
+    const readings: [string, number | undefined, readonly [number, number]][] = [
+      ["pulse", entry.pulse, VITAL_RANGES.pulse],
+      ["respRate", entry.respRate, VITAL_RANGES.respRate],
+      ["spo2", entry.spo2, VITAL_RANGES.spo2],
+      ["bpSystolic", entry.bpSystolic, VITAL_RANGES.bpSystolic],
+      ["bpDiastolic", entry.bpDiastolic, VITAL_RANGES.bpDiastolic],
+      ["temperature", entry.temperature, VITAL_RANGES.temperature],
+      ["glucose", entry.glucose, VITAL_RANGES.glucose],
+      ["painScore", entry.painScore, VITAL_RANGES.painScore],
+    ];
+    const invalid = readings.find(([, value, [min, max]]) => value !== undefined && (value < min || value > max));
+    if (invalid) return `${entry.id}:${invalid[0]}`;
+  }
+  return undefined;
+}
+
+export default function ReportForm({ content: c, onChange, editable, lang, vitalKeys, me, team, onSectionLayout, focusSection, focusIssue, focusRequestId, withTitle }: ReportFormProps) {
   const theme = getTheme(useAppStore((s) => s.theme));
   const tr = (k: string) => t(`report.v2.${k}`, lang);
   const opts = <T extends string>(keys: readonly T[], group: string): Option<T>[] =>
@@ -80,7 +102,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
   const [moreOpen, setMoreOpen] = useState<Set<string>>(new Set());
   // Lesend leere Abschnitte weglassen; beim Schreiben bleiben alle sichtbar.
   const shown = (s: SectionKey) => editable || sectionHasContent(c, s);
-  const isOpen = (s: SectionKey) => ALWAYS_OPEN.has(s) || opened.has(s) || focusSection === s || !editable;
+  const isOpen = (s: SectionKey) => ALWAYS_OPEN.has(s) || opened.has(s) || focusSection === s || (focusIssue?.code === "patient_name" && c.patient.identityUnknown && s === "incident") || !editable;
   const toggle = (s: SectionKey) => setOpened((prev) => {
     const next = new Set(prev);
     if (next.has(s)) next.delete(s); else next.add(s);
@@ -112,6 +134,8 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
   const text = (v: string) => (v.trim() === "" ? undefined : v);
 
   const base = c.incident.occurredAt;
+  const focusFor = (code: ReportIssue["code"]) => focusIssue?.code === code ? focusRequestId : undefined;
+  const invalidVitalKey = focusIssue?.code === "vital_out_of_range" ? firstOutOfRangeVitalKey(c) : undefined;
   const layout = (s: SectionKey) => (y: number) => onSectionLayout?.(s, y);
   const categoryOptions: Option<string>[] = CATEGORY_SUGGESTIONS.map((k) => ({ key: k, label: t(`report.categories.${k}`, lang) }));
   const measureOptions: Option<string>[] = MEASURE_SUGGESTIONS.map((k) => {
@@ -142,7 +166,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
           )}
           <View style={{ width: !editable ? "100%" : undefined, flexDirection: "row", gap: 8 }}>
             <View style={{ flex: 1 }}>
-              <Field label={tr("firstName")} value={c.patient.firstName} editable={editable} fullWidth onChange={(v) => patient({ firstName: text(v) })} />
+              <Field label={tr("firstName")} value={c.patient.firstName} editable={editable} fullWidth focusRequest={!c.patient.identityUnknown ? focusFor("patient_name") : undefined} onChange={(v) => patient({ firstName: text(v) })} />
             </View>
             <View style={{ flex: 1 }}>
               <Field label={tr("lastName")} value={c.patient.lastName} editable={editable} fullWidth onChange={(v) => patient({ lastName: text(v) })} />
@@ -168,6 +192,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
             <View style={{ gap: 8 }}>
               <DatePickerField
                 label={tr("occurredAt")}
+                focusRequest={focusFor("occurred_at")}
                 value={base ? new Date(base) : new Date()}
                 onChange={(d) => {
                   const prev = base ? new Date(base) : new Date();
@@ -181,14 +206,14 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
           ) : base ? (
             <ReadOnly label={tr("occurredAt")} value={new Date(base).toLocaleString(lang === "de" ? "de-DE" : "en-GB", { dateStyle: "medium", timeStyle: "short" })} />
           ) : null}
-          <Field label={tr("location")} value={c.incident.location} editable={editable} onChange={(v) => incident({ location: text(v) })}
+          <Field label={tr("location")} value={c.incident.location} editable={editable} focusRequest={focusFor("location")} onChange={(v) => incident({ location: text(v) })}
             placeholder={t("report.placeholders.location", lang)} />
           <MultiChips label={tr("categories")} options={categoryOptions} values={c.incident.categories} editable={editable}
             onChange={(v) => incident({ categories: v })} freePlaceholder={t("report.categoryPlaceholder", lang)} />
           <Field label={tr("mechanism")} value={c.incident.mechanism} editable={editable} multiline
-            placeholder={tr("mechanismPlaceholder")} onChange={(v) => incident({ mechanism: text(v) })} />
+            focusRequest={focusFor("mechanism")} placeholder={tr("mechanismPlaceholder")} onChange={(v) => incident({ mechanism: text(v) })} />
           <Field label={tr("injuryDescription")} value={c.incident.injuryDescription} editable={editable} multiline
-            onChange={(v) => incident({ injuryDescription: text(v) })} />
+            focusRequest={focusFor("injury") ?? (focusIssue?.code === "patient_name" && c.patient.identityUnknown ? focusRequestId : undefined)} onChange={(v) => incident({ injuryDescription: text(v) })} />
           {editable ? (
             <View style={styles.field}>
               <Text style={[styles.label, { color: theme.textSecondary }]}>{tr("bodyRegions")}</Text>
@@ -209,7 +234,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
             <ReadOnly label={tr("bodyRegions")} value={c.incident.bodyRegions.map((k) => { const l = regionLabel(k); return l.startsWith("report.") ? k : l; }).join(", ")} fullWidth />
           ) : null}
           <Field label={tr("witnesses")} value={c.incident.witnesses} editable={editable && !c.incident.noWitnesses}
-            onChange={(v) => incident({ witnesses: text(v) })} placeholder={t("report.witnessesPlaceholder", lang)} />
+            focusRequest={focusFor("witnesses")} onChange={(v) => incident({ witnesses: text(v) })} placeholder={t("report.witnessesPlaceholder", lang)} />
           <YesNo label={tr("noWitnesses")} yes={tr("yes")} no={tr("no")} editable={editable}
             value={c.incident.noWitnesses} onChange={(v) => incident({ noWitnesses: v, ...(v ? { witnesses: undefined } : {}) })} />
           {moreToggle("incident")}
@@ -257,9 +282,9 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
       {shown("care") && (
         <Section title={tr("sections.care")} open={isOpen("care")} onLayout={layout("care")} readOnly={!editable}>
           <TimeField label={tr("careStartedAt")} value={c.care.startedAt} base={base} editable={editable} nowLabel={tr("now")}
-            onChange={(v) => care({ startedAt: v })} />
+            focusRequest={focusFor("care_started_at")} onChange={(v) => care({ startedAt: v })} />
           <MultiChips label={tr("measures")} options={measureOptions} values={c.care.measures} editable={editable}
-            onChange={(v) => care({ measures: v })} freePlaceholder={t("report.measuresPlaceholder", lang)} />
+            focusRequest={focusFor("measures")} onChange={(v) => care({ measures: v })} freePlaceholder={t("report.measuresPlaceholder", lang)} />
           <Field label={tr("measuresNotes")} value={c.care.measuresNotes} editable={editable} multiline
             onChange={(v) => care({ measuresNotes: text(v) })} />
         </Section>
@@ -282,37 +307,45 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {shownVitals.has("pulse") && (
                   <View style={{ minWidth: 120, flex: 1 }}>
-                    <NumberField label={tr("pulse")} value={v.pulse} editable={editable} range={VITAL_RANGES.pulse} onChange={(n) => setVital(v.id, { pulse: n })} />
+                    <NumberField label={tr("pulse")} value={v.pulse} editable={editable} focusRequest={invalidVitalKey === `${v.id}:pulse` ? focusFor("vital_out_of_range") : undefined} range={VITAL_RANGES.pulse} onChange={(n) => setVital(v.id, { pulse: n })} />
                   </View>
                 )}
                 {shownVitals.has("respRate") && (
                   <View style={{ minWidth: 120, flex: 1 }}>
-                    <NumberField label={tr("respRate")} value={v.respRate} editable={editable} range={VITAL_RANGES.respRate} onChange={(n) => setVital(v.id, { respRate: n })} />
+                    <NumberField label={tr("respRate")} value={v.respRate} editable={editable} focusRequest={invalidVitalKey === `${v.id}:respRate` ? focusFor("vital_out_of_range") : undefined} range={VITAL_RANGES.respRate} onChange={(n) => setVital(v.id, { respRate: n })} />
                   </View>
                 )}
                 {shownVitals.has("spo2") && (
                   <View style={{ minWidth: 120, flex: 1 }}>
-                    <NumberField label={tr("spo2")} value={v.spo2} editable={editable} range={VITAL_RANGES.spo2} onChange={(n) => setVital(v.id, { spo2: n })} />
+                    <NumberField label={tr("spo2")} value={v.spo2} editable={editable} focusRequest={invalidVitalKey === `${v.id}:spo2` ? focusFor("vital_out_of_range") : undefined} range={VITAL_RANGES.spo2} onChange={(n) => setVital(v.id, { spo2: n })} />
                   </View>
                 )}
                 {shownVitals.has("bloodPressure") && (
-                  <View style={{ minWidth: 200, flex: 2, flexDirection: "row", gap: 8 }}>
-                    <View style={{ flex: 1 }}>
-                      <NumberField label={`${tr("bloodPressure")} sys`} value={v.bpSystolic} editable={editable} range={VITAL_RANGES.bpSystolic} onChange={(n) => setVital(v.id, { bpSystolic: n })} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <NumberField label="dia" value={v.bpDiastolic} editable={editable} range={VITAL_RANGES.bpDiastolic} onChange={(n) => setVital(v.id, { bpDiastolic: n })} />
+                  <View style={{ minWidth: 200, flex: 2, gap: 4 }}>
+                    <Text style={{ color: theme.textSecondary, fontFamily: "Inter_500Medium", fontSize: 14 }}>{tr("bloodPressure")}</Text>
+                    <View style={{ flexDirection: "row", gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <NumberField label={lang === "de" ? "sys" : "systolic"} accessibilityLabel={`${tr("bloodPressure")}, ${lang === "de" ? "systolisch" : "systolic"}`} value={v.bpSystolic} editable={editable} focusRequest={invalidVitalKey === `${v.id}:bpSystolic` ? focusFor("vital_out_of_range") : undefined} range={VITAL_RANGES.bpSystolic} onChange={(n) => setVital(v.id, { bpSystolic: n })} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <NumberField label={lang === "de" ? "dia" : "diastolic"} accessibilityLabel={`${tr("bloodPressure")}, ${lang === "de" ? "diastolisch" : "diastolic"}`} value={v.bpDiastolic} editable={editable} focusRequest={invalidVitalKey === `${v.id}:bpDiastolic` ? focusFor("vital_out_of_range") : undefined} range={VITAL_RANGES.bpDiastolic} onChange={(n) => setVital(v.id, { bpDiastolic: n })} />
+                      </View>
                     </View>
                   </View>
                 )}
                 {shownVitals.has("temperature") && (
                   <View style={{ minWidth: 120, flex: 1 }}>
-                    <NumberField label={tr("temperature")} value={v.temperature} editable={editable} decimal range={VITAL_RANGES.temperature} onChange={(n) => setVital(v.id, { temperature: n })} />
+                    <NumberField label={tr("temperature")} value={v.temperature} editable={editable} focusRequest={invalidVitalKey === `${v.id}:temperature` ? focusFor("vital_out_of_range") : undefined} decimal range={VITAL_RANGES.temperature} onChange={(n) => setVital(v.id, { temperature: n })} />
                   </View>
                 )}
                 {shownVitals.has("glucose") && (
                   <View style={{ minWidth: 120, flex: 1 }}>
-                    <NumberField label={tr("glucose")} value={v.glucose} editable={editable} range={VITAL_RANGES.glucose} onChange={(n) => setVital(v.id, { glucose: n })} />
+                    <NumberField label={tr("glucose")} value={v.glucose} editable={editable} focusRequest={invalidVitalKey === `${v.id}:glucose` ? focusFor("vital_out_of_range") : undefined} range={VITAL_RANGES.glucose} onChange={(n) => setVital(v.id, { glucose: n })} />
+                  </View>
+                )}
+                {v.painScore !== undefined && (
+                  <View style={{ minWidth: 120, flex: 1 }}>
+                    <NumberField label={tr("painScore")} value={v.painScore} editable={editable} focusRequest={invalidVitalKey === `${v.id}:painScore` ? focusFor("vital_out_of_range") : undefined} range={VITAL_RANGES.painScore} onChange={(n) => setVital(v.id, { painScore: n })} />
                   </View>
                 )}
               </View>
@@ -368,7 +401,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
       {shown("outcome") && (
         <Section title={tr("sections.outcome")} open={isOpen("outcome")} onLayout={layout("outcome")} readOnly={!editable}>
           <Choice<Disposition> label={tr("disposition")} options={opts(DISPOSITIONS, "dispositions")}
-            value={c.outcome.disposition} editable={editable} onChange={(v) => outcome({ disposition: v })} />
+            value={c.outcome.disposition} editable={editable} focusRequest={focusFor("disposition")} onChange={(v) => outcome({ disposition: v })} />
           {c.outcome.disposition && EMERGENCY_SERVICE_DISPOSITIONS.has(c.outcome.disposition) && (
             <>
               <TimeField label={tr("emsCalledAt")} value={c.outcome.emergencyServices?.calledAt} base={base} editable={editable} nowLabel={tr("now")}
@@ -376,11 +409,13 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
               <TimeField label={tr("emsArrivedAt")} value={c.outcome.emergencyServices?.arrivedAt} base={base} editable={editable} nowLabel={tr("now")}
                 onChange={(v) => ems({ arrivedAt: v })} />
               <TimeField label={tr("emsHandoverAt")} value={c.outcome.emergencyServices?.handoverAt} base={base} editable={editable} nowLabel={tr("now")}
+                focusRequest={focusFor("handover_time")}
                 onChange={(v) => ems({ handoverAt: v })} />
             </>
           )}
           {(c.patient.type === "student" || c.outcome.guardiansInformed !== undefined) && (
             <YesNo label={tr("guardiansInformed")} yes={tr("yes")} no={tr("no")} editable={editable}
+              focusRequest={focusFor("guardians")}
               value={c.outcome.guardiansInformed}
               onChange={(v) => outcome({ guardiansInformed: v, guardiansInformedAt: v ? (c.outcome.guardiansInformedAt ?? new Date().toISOString()) : undefined })} />
           )}
@@ -425,7 +460,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
               {me && !c.responders.some((r) => r.userId === me.userId) && (
                 <ActionLink label={tr("addMe")} icon="person-add-outline" onPress={() => set("responders", [...c.responders, { userId: me.userId, name: me.name }])} />
               )}
-              <ActionLink label={tr("addResponder")} icon="add-circle-outline" onPress={() => set("responders", [...c.responders, { name: "" }])} />
+              <ActionLink label={tr("addResponder")} icon="add-circle-outline" focusRequest={c.responders.length === 0 ? focusFor("responders") : undefined} onPress={() => set("responders", [...c.responders, { name: "" }])} />
             </View>
           )}
           {editable && (() => {

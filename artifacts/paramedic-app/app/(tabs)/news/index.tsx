@@ -864,6 +864,7 @@ export default function NewsScreen() {
         onRequestClose={() => { if (!submitting) setShowCreate(false); }}
       >
         <KeyboardAvoidingView
+          accessibilityViewIsModal
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={[styles.modal, { backgroundColor: theme.background }]}
         >
@@ -1032,6 +1033,7 @@ export default function NewsScreen() {
         onRequestClose={() => { if (!rejectSubmitting) setRejectNewsId(null); }}
       >
         <KeyboardAvoidingView
+          accessibilityViewIsModal
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={[styles.modal, { backgroundColor: theme.background }]}
         >
@@ -1078,6 +1080,7 @@ export default function NewsScreen() {
         onRequestClose={() => { if (!editSubmitting) setEditItem(null); }}
       >
         <KeyboardAvoidingView
+          accessibilityViewIsModal
           testID="edit-meeting-form"
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={[styles.modal, { backgroundColor: theme.background }]}

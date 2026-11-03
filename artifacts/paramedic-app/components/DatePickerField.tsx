@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, findNodeHandle, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
 import { useAppStore } from "@/store/useAppStore";
@@ -9,13 +9,14 @@ interface Props {
   value: Date;
   onChange: (date: Date) => void;
   label?: string;
+  focusRequest?: number;
 }
 
 function isSameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-export function DatePickerField({ value, onChange, label }: Props) {
+export function DatePickerField({ value, onChange, label, focusRequest }: Props) {
   const themeKey = useAppStore((s) => s.theme);
   const lang = useAppStore((s) => s.language);
   const theme = getTheme(themeKey);
@@ -24,6 +25,12 @@ export function DatePickerField({ value, onChange, label }: Props) {
   const locale = lang === "de" ? "de-DE" : "en-GB";
   const [open, setOpen] = useState(false);
   const [viewDate, setViewDate] = useState(new Date(value));
+  const fieldRef = useRef<View>(null);
+  useEffect(() => {
+    if (focusRequest === undefined || !fieldRef.current) return;
+    const handle = findNodeHandle(fieldRef.current);
+    if (handle !== null) void AccessibilityInfo.setAccessibilityFocus(handle);
+  }, [focusRequest]);
 
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
@@ -64,6 +71,7 @@ export function DatePickerField({ value, onChange, label }: Props) {
   return (
     <>
       <Pressable
+        ref={fieldRef}
         testID="date-picker-field"
         onPress={() => { setViewDate(new Date(value)); setOpen(true); }}
         accessibilityRole="button"

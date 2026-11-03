@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type KeyboardTypeOptions, type TextInputProps } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, findNodeHandle, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type KeyboardTypeOptions, type TextInputProps } from "react-native";
 
 import { getTheme, type ThemeColors } from "@/constants/theme";
 import { useAppStore } from "@/store/useAppStore";
@@ -14,13 +14,14 @@ function useTheme(): ThemeColors {
   return getTheme(useAppStore((s) => s.theme));
 }
 
-export function FocusableReportInput(props: TextInputProps) {
+export const FocusableReportInput = React.forwardRef<TextInput, TextInputProps>(function FocusableReportInput(props, ref) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
   const { onFocus, onBlur, style, ...inputProps } = props;
   return (
     <TextInput
       {...inputProps}
+      ref={ref}
       onFocus={(event) => {
         setFocused(true);
         onFocus?.(event);
@@ -32,6 +33,16 @@ export function FocusableReportInput(props: TextInputProps) {
       style={[style, focused && { borderColor: theme.action, borderWidth: 2 }]}
     />
   );
+});
+
+function useFocusRequest(ref: React.RefObject<View | TextInput | null>, request?: number) {
+  useEffect(() => {
+    if (request === undefined || !ref.current) return;
+    const control = ref.current;
+    if ("focus" in control && typeof control.focus === "function") control.focus();
+    const handle = findNodeHandle(control);
+    if (handle !== null) void AccessibilityInfo.setAccessibilityFocus(handle);
+  }, [ref, request]);
 }
 
 export interface Option<T extends string> {
@@ -86,6 +97,7 @@ export function Section({
 
 export function Field({
   label,
+  accessibilityLabel,
   value,
   onChange,
   editable,
@@ -94,8 +106,10 @@ export function Field({
   multiline,
   fullWidth = false,
   invalid,
+  focusRequest,
 }: {
   label: string;
+  accessibilityLabel?: string;
   value: string | undefined;
   onChange: (v: string) => void;
   editable: boolean;
@@ -104,20 +118,24 @@ export function Field({
   multiline?: boolean;
   fullWidth?: boolean;
   invalid?: boolean;
+  focusRequest?: number;
 }) {
   const theme = useTheme();
-  if (!editable) return value ? <ReadOnly label={label} value={value} fullWidth={fullWidth || multiline} /> : null;
+  const inputRef = useRef<TextInput>(null);
+  useFocusRequest(inputRef as React.RefObject<View | TextInput | null>, focusRequest);
+  if (!editable) return value ? <ReadOnly label={label} accessibilityLabel={accessibilityLabel} value={value} fullWidth={fullWidth || multiline} /> : null;
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <FocusableReportInput
+        ref={inputRef}
         value={value ?? ""}
         onChangeText={onChange}
         placeholder={placeholder}
         placeholderTextColor={theme.textTertiary}
         keyboardType={keyboardType}
         multiline={multiline}
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel ?? label}
         style={[
           styles.input,
           multiline && styles.inputMulti,
@@ -130,18 +148,22 @@ export function Field({
 
 export function NumberField({
   label,
+  accessibilityLabel,
   value,
   onChange,
   editable,
   range,
   decimal,
+  focusRequest,
 }: {
   label: string;
+  accessibilityLabel?: string;
   value: number | undefined;
   onChange: (v: number | undefined) => void;
   editable: boolean;
   range?: readonly [number, number];
   decimal?: boolean;
+  focusRequest?: number;
 }) {
   const [text, setText] = useState(value === undefined ? "" : String(value));
   useEffect(() => {
@@ -153,10 +175,12 @@ export function NumberField({
   return (
     <Field
       label={label}
+      accessibilityLabel={accessibilityLabel}
       value={editable ? text : value === undefined ? undefined : String(value)}
       editable={editable}
       keyboardType={decimal ? "decimal-pad" : "number-pad"}
       invalid={invalid}
+      focusRequest={focusRequest}
       onChange={(t) => {
         setText(t);
         const n = Number(t.replace(",", "."));
@@ -166,11 +190,11 @@ export function NumberField({
   );
 }
 
-export function ReadOnly({ label, value, fullWidth = false }: { label: string; value: string; fullWidth?: boolean }) {
+export function ReadOnly({ label, accessibilityLabel, value, fullWidth = false }: { label: string; accessibilityLabel?: string; value: string; fullWidth?: boolean }) {
   const theme = useTheme();
   return (
     <View style={[styles.readOnly, fullWidth && styles.readOnlyFullWidth]}>
-      <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
+      <Text accessibilityLabel={accessibilityLabel ?? label} style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <Text style={[styles.readOnlyValue, { color: theme.text }]} selectable>{value}</Text>
     </View>
   );
@@ -185,6 +209,7 @@ export function Chip({
   onPress,
   editable,
   accessibilityRole = "button",
+  focusRequest,
 }: {
   label: string;
   accessibilityLabel?: string;
@@ -192,10 +217,14 @@ export function Chip({
   onPress: () => void;
   editable: boolean;
   accessibilityRole?: ChipRole;
+  focusRequest?: number;
 }) {
   const theme = useTheme();
+  const controlRef = useRef<View>(null);
+  useFocusRequest(controlRef, focusRequest);
   return (
     <Pressable
+      ref={controlRef}
       onPress={() => {
         Haptics.selectionAsync();
         onPress();
@@ -223,12 +252,14 @@ export function Choice<T extends string>({
   value,
   onChange,
   editable,
+  focusRequest,
 }: {
   label: string;
   options: Option<T>[];
   value: T | undefined;
   onChange: (v: T | undefined) => void;
   editable: boolean;
+  focusRequest?: number;
 }) {
   const theme = useTheme();
   if (!editable) {
@@ -239,8 +270,8 @@ export function Choice<T extends string>({
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <View style={styles.chipRow}>
-        {options.map((o) => (
-          <Chip key={o.key} label={o.label} accessibilityLabel={`${label}: ${o.label}`} selected={o.key === value} editable={editable} accessibilityRole="radio"
+        {options.map((o, index) => (
+          <Chip key={o.key} label={o.label} accessibilityLabel={`${label}: ${o.label}`} selected={o.key === value} editable={editable} accessibilityRole="radio" focusRequest={index === 0 ? focusRequest : undefined}
             onPress={() => onChange(o.key === value ? undefined : o.key)} />
         ))}
       </View>
@@ -256,6 +287,7 @@ export function YesNo({
   editable,
   yes,
   no,
+  focusRequest,
 }: {
   label: string;
   value: boolean | undefined;
@@ -263,12 +295,14 @@ export function YesNo({
   editable: boolean;
   yes: string;
   no: string;
+  focusRequest?: number;
 }) {
   return (
     <Choice
       label={label}
       editable={editable}
       options={[{ key: "yes", label: yes }, { key: "no", label: no }]}
+      focusRequest={focusRequest}
       value={value === undefined ? undefined : value ? "yes" : "no"}
       onChange={(v) => onChange(v === undefined ? undefined : v === "yes")}
     />
@@ -286,6 +320,7 @@ export function MultiChips({
   onChange,
   editable,
   freePlaceholder,
+  focusRequest,
 }: {
   label: string;
   options: Option<string>[];
@@ -293,12 +328,15 @@ export function MultiChips({
   onChange: (v: string[]) => void;
   editable: boolean;
   freePlaceholder?: string;
+  focusRequest?: number;
 }) {
   const theme = useTheme();
   const [free, setFree] = useState("");
+  const extra = values.filter((v) => !options.some((o) => o.key === v));
+  const freeInputRef = useRef<TextInput>(null);
+  useFocusRequest(freeInputRef as React.RefObject<View | TextInput | null>, freePlaceholder !== undefined ? focusRequest : undefined);
   const labelOf = (v: string) => options.find((o) => o.key === v)?.label ?? v;
   if (!editable) return values.length > 0 ? <ReadOnly label={label} value={values.map(labelOf).join(", ")} fullWidth /> : null;
-  const extra = values.filter((v) => !options.some((o) => o.key === v));
   const toggle = (key: string) => onChange(values.includes(key) ? values.filter((v) => v !== key) : [...values, key]);
   const addFree = () => {
     const term = free.trim();
@@ -309,8 +347,8 @@ export function MultiChips({
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <View style={styles.chipRow}>
-        {options.map((o) => (
-          <Chip key={o.key} label={o.label} selected={values.includes(o.key)} editable accessibilityRole="checkbox" onPress={() => toggle(o.key)} />
+        {options.map((o, index) => (
+          <Chip key={o.key} label={o.label} selected={values.includes(o.key)} editable accessibilityRole="checkbox" focusRequest={index === 0 && freePlaceholder === undefined ? focusRequest : undefined} onPress={() => toggle(o.key)} />
         ))}
         {extra.map((v) => (
           <Chip key={v} label={v} selected editable accessibilityRole="checkbox" onPress={() => toggle(v)} />
@@ -318,6 +356,7 @@ export function MultiChips({
       </View>
       {freePlaceholder !== undefined && (
         <FocusableReportInput
+          ref={freeInputRef}
           value={free}
           onChangeText={setFree}
           onSubmitEditing={addFree}
@@ -359,6 +398,7 @@ export function TimeField({
   editable,
   base,
   nowLabel,
+  focusRequest,
 }: {
   label: string;
   value: string | undefined;
@@ -367,9 +407,12 @@ export function TimeField({
   /** Tag, auf den sich die Uhrzeit bezieht (Zeitpunkt des Ereignisses). */
   base?: string;
   nowLabel: string;
+  focusRequest?: number;
 }) {
   const theme = useTheme();
   const [text, setText] = useState(hhmm(value));
+  const inputRef = useRef<TextInput>(null);
+  useFocusRequest(inputRef as React.RefObject<View | TextInput | null>, focusRequest);
   useEffect(() => { setText(hhmm(value)); }, [value]);
   if (!editable) return value ? <ReadOnly label={label} value={hhmm(value)} /> : null;
   const commit = () => {
@@ -383,6 +426,7 @@ export function TimeField({
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <View style={styles.timeRow}>
         <FocusableReportInput
+          ref={inputRef}
           value={text}
           onChangeText={setText}
           onBlur={commit}
@@ -409,10 +453,12 @@ export function TimeField({
   );
 }
 
-export function ActionLink({ label, accessibilityLabel = label, icon, onPress }: { label: string; accessibilityLabel?: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void }) {
+export function ActionLink({ label, accessibilityLabel = label, icon, onPress, focusRequest }: { label: string; accessibilityLabel?: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void; focusRequest?: number }) {
   const theme = useTheme();
+  const controlRef = useRef<View>(null);
+  useFocusRequest(controlRef, focusRequest);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={styles.actionLink}>
+    <Pressable ref={controlRef} onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={styles.actionLink}>
       <Ionicons name={icon} size={18} color={theme.action} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       <Text style={[styles.chipText, { color: theme.action }]}>{label}</Text>
     </Pressable>

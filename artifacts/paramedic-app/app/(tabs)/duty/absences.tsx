@@ -468,6 +468,7 @@ export default function LOAScreen() {
         onRequestClose={() => { if (!submitting) setShowCreate(false); }}
       >
         <KeyboardAvoidingView
+          accessibilityViewIsModal
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={compactAbsenceModal
             ? [styles.modalBackdrop, { backgroundColor: theme.background }]
@@ -567,6 +568,7 @@ export default function LOAScreen() {
       {/* Reject Modal */}
       <Modal visible={!!rejectId} animationType="slide" presentationStyle="formSheet" onRequestClose={closeRejectModal}>
         <KeyboardAvoidingView
+          accessibilityViewIsModal
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={[styles.modal, { backgroundColor: theme.background }]}
         >

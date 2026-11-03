@@ -104,6 +104,9 @@ export default function ReportScreen() {
   const [checklistExpanded, setChecklistExpanded] = useState(false);
   const [warningsExpanded, setWarningsExpanded] = useState(false);
   const [focusSection, setFocusSection] = useState<SectionKey | null>(null);
+  const [focusIssue, setFocusIssue] = useState<ReportIssue | null>(null);
+  const [focusRequestId, setFocusRequestId] = useState(0);
+  const [stickyActionsHeight, setStickyActionsHeight] = useState(72);
   const hydrated = useRef(false);
   const localDraftStateKnown = useRef(false);
   const localDraftRestoreConflict = useRef(false);
@@ -303,9 +306,11 @@ export default function ReportScreen() {
     return tr(`issues.${issue.code}`);
   }
 
-  function jumpTo(section: SectionKey) {
-    setFocusSection(section);
-    const y = sectionY.current[section];
+  function jumpTo(issue: ReportIssue) {
+    setFocusSection(issue.section);
+    setFocusIssue(issue);
+    setFocusRequestId((requestId) => requestId + 1);
+    const y = sectionY.current[issue.section];
     if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, formY.current + y - 12), animated: true });
   }
 
@@ -372,7 +377,7 @@ export default function ReportScreen() {
     if (check.errors.length > 0) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       await notify(tr("cannotComplete"), check.errors.map((e) => `• ${issueLabel(e)}`).join("\n"));
-      jumpTo(check.errors[0]!.section);
+      jumpTo(check.errors[0]!);
       return;
     }
     const warnings = check.warnings.map((w) => `• ${issueLabel(w)}`).join("\n");
@@ -559,7 +564,7 @@ export default function ReportScreen() {
     >
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ width: "100%", maxWidth: 1040, alignSelf: "center", paddingTop: topPad + (compactIntro ? 8 : 16), paddingBottom: usePersistentActions && canEdit ? 60 + Math.max(insets.bottom, 12) : insets.bottom + 120, paddingHorizontal: 16, gap: compactIntro ? 8 : 12 }}
+        contentContainerStyle={{ width: "100%", maxWidth: 1040, alignSelf: "center", paddingTop: topPad + (compactIntro ? 8 : 16), paddingBottom: usePersistentActions && canEdit ? stickyActionsHeight + 12 : insets.bottom + 120, paddingHorizontal: 16, gap: compactIntro ? 8 : 12 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator
       >
@@ -680,7 +685,7 @@ export default function ReportScreen() {
                   {check.errors.slice(0, visibleMissingCount).map((e) => (
                     <Pressable
                       key={e.code}
-                      onPress={() => jumpTo(e.section)}
+                      onPress={() => jumpTo(e)}
                       accessibilityRole="button"
                       accessibilityLabel={issueLabel(e)}
                       accessibilityHint={lang === "de" ? "Zum fehlenden Feld springen" : "Jump to the missing field"}
@@ -716,7 +721,7 @@ export default function ReportScreen() {
               <View style={{ gap: 2 }}>
                 <Text style={[styles.listTitle, { color: theme.textSecondary }]}>{tr("warningsTitle")}</Text>
                 {(warningsExpanded ? check.warnings : check.warnings.slice(0, 1)).map((w) => (
-                  <Pressable key={w.code} onPress={() => jumpTo(w.section)} accessibilityRole="button"
+                  <Pressable key={w.code} onPress={() => jumpTo(w)} accessibilityRole="button"
                     accessibilityLabel={issueLabel(w)} accessibilityHint={lang === "de" ? "Zum Abschnitt springen" : "Jump to the section"}
                     style={styles.issue}>
                     <Ionicons name="alert-circle-outline" size={16} color={theme.warning} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
@@ -845,6 +850,8 @@ export default function ReportScreen() {
             team={team}
             withTitle={!missionId && canEdit}
             focusSection={focusSection}
+            focusIssue={focusIssue}
+            focusRequestId={focusRequestId}
             onSectionLayout={(s, y) => { sectionY.current[s] = y; }}
           />
         </View>
@@ -887,7 +894,7 @@ export default function ReportScreen() {
         )}
       </ScrollView>
       {usePersistentActions && canEdit && (
-        <View style={[styles.stickyActions, { paddingBottom: Math.max(insets.bottom, 12), backgroundColor: theme.card, borderTopColor: theme.cardBorder }]}>
+        <View onLayout={(event) => setStickyActionsHeight(event.nativeEvent.layout.height)} style={[styles.stickyActions, { paddingBottom: Math.max(insets.bottom, 12), backgroundColor: theme.card, borderTopColor: theme.cardBorder }]}>
           <View style={[styles.actionRow, styles.stickyActionRow]}>
             <Pressable onPress={handleSave} disabled={busy !== null} accessibilityRole="button"
               style={[styles.secondaryBtn, { borderColor: theme.action, backgroundColor: theme.card }]}>
