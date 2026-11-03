@@ -17,6 +17,27 @@ import {
 
 const AKTUELLER_DEMO_USER = DEMO_MANAGER;
 
+interface DemoRuntime {
+  initialized: boolean;
+  cryptoReady: Promise<void>;
+  dekWrap: string | null;
+  fetchInstalled: boolean;
+  originalFetch: typeof fetch;
+  handler: (path: string, method: string, body: Record<string, unknown>) => unknown;
+}
+
+const demoGlobal = globalThis as typeof globalThis & { __schulsaniAppDemoRuntime?: DemoRuntime };
+const demoRuntime = demoGlobal.__schulsaniAppDemoRuntime ?? (demoGlobal.__schulsaniAppDemoRuntime = {
+  initialized: false,
+  cryptoReady: Promise.resolve(),
+  dekWrap: null,
+  fetchInstalled: false,
+  originalFetch: globalThis.fetch.bind(globalThis),
+  handler: () => ({}),
+});
+if (typeof demoRuntime.fetchInstalled !== "boolean") demoRuntime.fetchInstalled = false;
+if (typeof demoRuntime.originalFetch !== "function") demoRuntime.originalFetch = globalThis.fetch.bind(globalThis);
+
 /**
  * Oeffentliche Vorschau ohne Server: ein Ersatz fuer `fetch`, der die eigenen
  * API-Aufrufe abfaengt und aus festen Daten beantwortet. Geschrieben wird nur in
@@ -42,28 +63,29 @@ const jetzt = () => new Date().toISOString();
 // Demo-Kryptografie: Damit auch neue Protokolle erstellt und eingereicht werden
 // koennen, bekommt die Vorschau eine echte Sitzung (Schluesselpaar + DEK). Der
 // Schluessel existiert nur im Speicher dieser Seite und wird nie persistiert.
-let demoDekWrap: string | null = null;
-let demoCryptoReady: Promise<void> = Promise.resolve();
-
 async function demoCryptoBereitstellen(): Promise<void> {
+  let success = false;
   try {
     const s = await loadSodium();
     const kp = s.crypto_box_keypair();
     const dek = s.randombytes_buf(32);
-    demoDekWrap = toBase64(s.crypto_box_seal(dek, kp.publicKey));
+    demoRuntime.dekWrap = toBase64(s.crypto_box_seal(dek, kp.publicKey));
     setCryptoSession({
       kek: s.randombytes_buf(32),
       keypair: kp,
       saltEnc: "demo",
     });
+    success = true;
   } catch {
     // Ohne Krypto bleibt die Vorschau bedienbar; nur Protokoll-Erstellung
     // schlaegt dann mit dem ueblichen Entsperr-Hinweis fehl.
+  } finally {
+    if (!success) demoRuntime.initialized = false;
   }
 }
 
 export function warteAufDemoKrypto(): Promise<void> {
-  return demoCryptoReady;
+  return demoRuntime.cryptoReady;
 }
 
 export function demoSitzung(): { token: string; user: typeof AKTUELLER_DEMO_USER } {
@@ -111,7 +133,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
     if (zweites === "dek") {
       // Ein DEK-Umschlag fuer die Demo-Sitzung, damit neue Protokolle
       // ver- und entschluesselt werden koennen.
-      return { wraps: demoDekWrap ? [{ dekVersion: 1, wrappedDek: demoDekWrap }] : [] };
+      return { wraps: demoRuntime.dekWrap ? [{ dekVersion: 1, wrappedDek: demoRuntime.dekWrap }] : [] };
     }
     // Ohne `hasKeypair` im Body laesst syncCryptoLockState die Sperre aus --
     // in der Vorschau gibt es keine Schluessel und nichts zu entsperren.
@@ -332,15 +354,21 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
   return {};
 }
 
-export function installiereVorschau(): void {
-  demoCryptoReady = demoCryptoBereitstellen();
+demoRuntime.handler = antwort;
 
-  const echtesFetch = globalThis.fetch.bind(globalThis);
+export function installiereVorschau(): void {
+  demoRuntime.handler = antwort;
+  if (!demoRuntime.initialized) {
+    demoRuntime.initialized = true;
+    demoRuntime.cryptoReady = demoCryptoBereitstellen();
+  }
+
+  if (demoRuntime.fetchInstalled) return;
 
   globalThis.fetch = async (eingabe: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof eingabe === "string" ? eingabe : eingabe instanceof URL ? eingabe.href : eingabe.url;
     const trenner = url.indexOf("/api/");
-    if (trenner === -1) return echtesFetch(eingabe as RequestInfo, init);
+    if (trenner === -1) return demoRuntime.originalFetch(eingabe as RequestInfo, init);
 
     const pfad = url.slice(trenner + 4).split("?")[0];
     const methode = (init?.method ?? "GET").toUpperCase();
@@ -353,6 +381,7 @@ export function installiereVorschau(): void {
       }
     }
 
-    return json(antwort(pfad, methode, koerper));
+    return json(demoRuntime.handler(pfad, methode, koerper));
   };
+  demoRuntime.fetchInstalled = true;
 }
