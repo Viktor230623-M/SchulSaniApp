@@ -377,7 +377,7 @@ export default function LoginScreen() {
                 onPress={() => pickSchool(school)}
                 style={({ pressed }) => [
                   styles.providerRow,
-                  { borderColor: theme.inputBorder, backgroundColor: theme.inputBackground, opacity: pressed ? 0.8 : 1 },
+                  { borderColor: pressed ? theme.action : theme.inputBorder, backgroundColor: theme.inputBackground },
                 ]}
               >
                 <Ionicons name="school-outline" size={20} color={theme.action} />
@@ -418,7 +418,7 @@ export default function LoginScreen() {
                   disabled={redirecting}
                   style={({ pressed }) => [
                     styles.providerRow,
-                    { borderColor: theme.inputBorder, backgroundColor: theme.inputBackground, opacity: redirecting ? 0.6 : pressed ? 0.8 : 1 },
+                    { borderColor: pressed ? theme.action : theme.inputBorder, backgroundColor: theme.inputBackground, opacity: redirecting ? 0.6 : 1 },
                   ]}
                 >
                   <Ionicons name={visual.icon} size={20} color={visual.color} />
