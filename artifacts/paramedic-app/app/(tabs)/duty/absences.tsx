@@ -389,7 +389,9 @@ export default function LOAScreen() {
               <View accessible={true} accessibilityRole="header" accessibilityLabel={t("loa.noRequests", lang)}>
                 <Text accessible={false} style={[styles.emptyTitle, { color: theme.text }]}>{t("loa.noRequests", lang)}</Text>
               </View>
-              <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("loa.noRequestsDesc", lang)}</Text>
+              <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>
+                {t(canModerate && tab === "all" ? "loa.noOtherRequestsDesc" : "loa.noRequestsDesc", lang)}
+              </Text>
               {canCreate && (
                 <Pressable
                   onPress={() => {
