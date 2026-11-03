@@ -255,10 +255,15 @@ export default function LOAScreen() {
     : tab === "mine"
     ? ownRequests
     : othersRequests;
+  const pendingRequestCount = othersRequests.filter((r) => r.status === "pending").length;
+  const allRequestsLabel = pendingRequestCount > 0
+    ? t("loa.allRequests", lang) + ", " + pendingRequestCount + " " + t("loa.pending", lang).toLocaleLowerCase(lang === "de" ? "de-DE" : "en-GB")
+    : t("loa.allRequests", lang);
   const showModerationActions = canModerate && tab === "all";
   const showHeaderCreateAction = canCreate && (loading || visible.length > 0);
 
   const contentPadding = useTabListPadding();
+  const segmentWidthForLayout = Math.max(0, Math.min(760, windowWidth - contentPadding.paddingLeft - contentPadding.paddingRight));
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -321,7 +326,8 @@ export default function LOAScreen() {
             )}
             {canModerate && (
               <View
-                style={[styles.segmentRow, { backgroundColor: theme.backgroundTertiary }]}
+                accessibilityRole="tablist"
+                style={[styles.segmentRow, { width: segmentWidthForLayout, backgroundColor: theme.backgroundTertiary }]}
                 onLayout={(e) => setSegmentWidth(e.nativeEvent.layout.width)}
               >
                 {segmentWidth > 0 && (
@@ -332,6 +338,7 @@ export default function LOAScreen() {
                 <Pressable
                   onPress={() => switchTab("mine")}
                   accessibilityRole="tab"
+                  accessibilityLabel={t("loa.myRequests", lang)}
                   accessibilityState={{ selected: tab === "mine" }}
                   style={styles.segmentBtn}
                 >
@@ -342,13 +349,14 @@ export default function LOAScreen() {
                 <Pressable
                   onPress={() => switchTab("all")}
                   accessibilityRole="tab"
+                  accessibilityLabel={allRequestsLabel}
                   accessibilityState={{ selected: tab === "all" }}
                   style={styles.segmentBtn}
                 >
                   <Text style={[styles.segmentText, { color: tab === "all" ? theme.onAction : theme.textSecondary }]}>
                     {t("loa.allRequests", lang)}
-                    {othersRequests.filter((r) => r.status === "pending").length > 0 && (
-                      <Text style={{ color: tab === "all" ? theme.onAction : theme.action }}>{" "}({othersRequests.filter((r) => r.status === "pending").length})</Text>
+                    {pendingRequestCount > 0 && (
+                      <Text style={{ color: tab === "all" ? theme.onAction : theme.action }}> ({pendingRequestCount})</Text>
                     )}
                   </Text>
                 </Pressable>
@@ -652,10 +660,10 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", gap: 8, marginTop: 8 },
   btn: { flex: 1, minHeight: 44, paddingVertical: 12, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   btnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  segmentRow: { flexDirection: "row", borderRadius: 12, padding: 3 },
+  segmentRow: { maxWidth: 760, alignSelf: "center", flexDirection: "row", borderRadius: 12, padding: 3 },
   segmentPill: { position: "absolute", top: 3, bottom: 3, left: 3, borderRadius: 10 },
-  segmentBtn: { flex: 1, minHeight: 44, paddingVertical: 9, borderRadius: 10, alignItems: "center", zIndex: 1 },
-  segmentText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  segmentBtn: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: 44, paddingVertical: 9, borderRadius: 10, alignItems: "center", justifyContent: "center", zIndex: 1 },
+  segmentText: { fontSize: 13, fontFamily: "Inter_600SemiBold", textAlign: "center" },
   empty: { width: "100%", maxWidth: 760, alignSelf: "center", alignItems: "center", paddingHorizontal: 24, paddingVertical: 24, gap: 10, borderRadius: 22, borderWidth: 1 },
   emptyIconWrap: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", marginBottom: 2 },
   emptyTitle: { fontSize: 20, fontFamily: "Inter_600SemiBold", textAlign: "center" },
