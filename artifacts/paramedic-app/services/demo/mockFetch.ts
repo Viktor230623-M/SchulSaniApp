@@ -7,13 +7,15 @@ import { loadSodium } from "../crypto/sodium";
 import {
   BENACHRICHTIGUNGEN,
   EINSAETZE,
-  ICH,
+  DEMO_MANAGER,
   NEUIGKEITEN,
   PROTOKOLLE,
   ROLLEN,
   SCHICHTEN,
   TEAM,
 } from "./daten";
+
+const AKTUELLER_DEMO_USER = DEMO_MANAGER;
 
 /**
  * Oeffentliche Vorschau ohne Server: ein Ersatz fuer `fetch`, der die eigenen
@@ -30,7 +32,7 @@ const stand = {
   news: NEUIGKEITEN.map((n) => ({ ...n })),
   benachrichtigungen: BENACHRICHTIGUNGEN.map((n) => ({ ...n })),
   loa: [] as LOARequest[],
-  dienst: { userId: ICH.id, status: "on_duty", updatedAt: new Date().toISOString() } as DutyStatus,
+  dienst: { userId: AKTUELLER_DEMO_USER.id, status: "on_duty", updatedAt: new Date().toISOString() } as DutyStatus,
 };
 
 let laufendeNummer = 100;
@@ -64,8 +66,8 @@ export function warteAufDemoKrypto(): Promise<void> {
   return demoCryptoReady;
 }
 
-export function demoSitzung(): { token: string; user: typeof ICH } {
-  return { token: "demo", user: ICH };
+export function demoSitzung(): { token: string; user: typeof AKTUELLER_DEMO_USER } {
+  return { token: "demo", user: AKTUELLER_DEMO_USER };
 }
 
 function json(koerper: unknown, status = 200): Response {
@@ -89,7 +91,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
 
   if (bereich === "auth") {
     if (zweites === "session") {
-      return { token: "demo", user: ICH, permissions: ICH.permissions };
+      return { token: "demo", user: AKTUELLER_DEMO_USER, permissions: AKTUELLER_DEMO_USER.permissions };
     }
     if (zweites === "providers") {
       return { providers: [{ key: "local", displayName: "E-Mail", type: "local" }], joinCodeRequired: false };
@@ -100,7 +102,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
       return { multiTenant: true, schools: [{ id: "demo", name: "Demo-Schule", joinCodeRequired: false }] };
     }
     if (zweites === "login") {
-      return { token: "demo", user: ICH, permissions: ICH.permissions };
+      return { token: "demo", user: AKTUELLER_DEMO_USER, permissions: AKTUELLER_DEMO_USER.permissions };
     }
     return {};
   }
@@ -138,7 +140,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
     if (!m) return {};
     if (drittes === "accept") {
       m.status = "accepted";
-      m.assignedParamedicId = ICH.id;
+      m.assignedParamedicId = AKTUELLER_DEMO_USER.id;
       m.acceptedAt = jetzt();
     }
     if (drittes === "arrive") m.arrivedAt = m.arrivedAt ?? jetzt();
@@ -146,7 +148,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
       const ersteHilfe = koerper.firstAidGiven === true;
       m.status = "completed";
       m.completedAt = jetzt();
-      m.completedBy = ICH.id;
+      m.completedBy = AKTUELLER_DEMO_USER.id;
       m.documentationRequired = ersteHilfe;
       m.closeReason = ersteHilfe ? null : (koerper.closeReason as Mission["closeReason"]) ?? null;
       m.reportState = ersteHilfe ? "none" : undefined;
@@ -162,7 +164,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
       if (methode === "POST") {
         const neu: Shift = {
           id: naechsteId("s"),
-          schoolId: ICH.schoolId,
+          schoolId: AKTUELLER_DEMO_USER.schoolId,
           title: String(koerper.title ?? "Schicht"),
           location: (koerper.location as string) ?? null,
           startsAt: String(koerper.startsAt ?? jetzt()),
@@ -179,12 +181,12 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
     const s = schicht(zweites);
     if (!s) return {};
     if (drittes === "join") {
-      if (!s.members.some((m) => m.userId === ICH.id)) {
-        s.members.push({ userId: ICH.id, userName: `${ICH.firstName} ${ICH.lastName}` });
+      if (!s.members.some((m) => m.userId === AKTUELLER_DEMO_USER.id)) {
+        s.members.push({ userId: AKTUELLER_DEMO_USER.id, userName: `${AKTUELLER_DEMO_USER.firstName} ${AKTUELLER_DEMO_USER.lastName}` });
       }
     }
     if (drittes === "leave") {
-      s.members = s.members.filter((m) => m.userId !== ICH.id);
+      s.members = s.members.filter((m) => m.userId !== AKTUELLER_DEMO_USER.id);
     }
     if (methode === "DELETE" && !drittes) {
       stand.schichten = stand.schichten.filter((x) => x.id !== s.id);
@@ -195,15 +197,15 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
 
   if (bereich === "incident-reports") {
     if (zweites === "responder-candidates") {
-      return [ICH, ...TEAM].map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}` }));
+      return [AKTUELLER_DEMO_USER, ...TEAM].map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}` }));
     }
     if (!zweites) {
       if (methode === "POST") {
         const neu = {
           ...(koerper.metadata as Record<string, unknown>),
           id: naechsteId("r"),
-          schoolId: ICH.schoolId,
-          authorId: ICH.id,
+          schoolId: AKTUELLER_DEMO_USER.schoolId,
+          authorId: AKTUELLER_DEMO_USER.id,
           status: "draft",
           createdAt: jetzt(),
           updatedAt: jetzt(),
@@ -229,7 +231,7 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
     if (zweites === "on-duty") return TEAM.slice(0, 2);
     if (methode === "POST") {
       stand.dienst = {
-        userId: ICH.id,
+        userId: AKTUELLER_DEMO_USER.id,
         status: (koerper.status as "on_duty" | "off_duty") ?? "off_duty",
         updatedAt: jetzt(),
       };
@@ -252,8 +254,8 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
           category: (koerper.category as NewsItem["category"]) ?? "announcement",
           status: "pending",
           publishedAt: jetzt(),
-          author: `${ICH.firstName} ${ICH.lastName}`,
-          authorId: ICH.id,
+          author: `${AKTUELLER_DEMO_USER.firstName} ${AKTUELLER_DEMO_USER.lastName}`,
+          authorId: AKTUELLER_DEMO_USER.id,
           isRead: false,
           translationsJson: null,
         };
@@ -295,8 +297,8 @@ function antwort(pfad: string, methode: string, koerper: Record<string, unknown>
       if (methode === "POST") {
         const neu: LOARequest = {
           id: naechsteId("l"),
-          userId: String(koerper.userId ?? ICH.id),
-          userName: String(koerper.userName ?? `${ICH.firstName} ${ICH.lastName}`),
+          userId: String(koerper.userId ?? AKTUELLER_DEMO_USER.id),
+          userName: String(koerper.userName ?? `${AKTUELLER_DEMO_USER.firstName} ${AKTUELLER_DEMO_USER.lastName}`),
           fromDate: String(koerper.fromDate ?? jetzt()),
           toDate: String(koerper.toDate ?? jetzt()),
           reason: String(koerper.reason ?? ""),

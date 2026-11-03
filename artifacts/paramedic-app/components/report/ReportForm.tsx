@@ -136,6 +136,12 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
   const base = c.incident.occurredAt;
   const focusFor = (code: ReportIssue["code"]) => focusIssue?.code === code ? focusRequestId : undefined;
   const invalidVitalKey = focusIssue?.code === "vital_out_of_range" ? firstOutOfRangeVitalKey(c) : undefined;
+  const responderFocusIndex = focusIssue?.code === "responders"
+    ? c.responders.findIndex((responder) => !responder.userId && !responder.name.trim())
+    : -1;
+  const needsFocusResponder = focusIssue?.code === "responders"
+    && responderFocusIndex < 0
+    && !c.responders.some((responder) => !responder.userId && responder.name.trim());
   const layout = (s: SectionKey) => (y: number) => onSectionLayout?.(s, y);
   const categoryOptions: Option<string>[] = CATEGORY_SUGGESTIONS.map((k) => ({ key: k, label: t(`report.categories.${k}`, lang) }));
   const measureOptions: Option<string>[] = MEASURE_SUGGESTIONS.map((k) => {
@@ -166,10 +172,14 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
           )}
           <View style={{ width: !editable ? "100%" : undefined, flexDirection: "row", gap: 8 }}>
             <View style={{ flex: 1 }}>
-              <Field label={tr("firstName")} value={c.patient.firstName} editable={editable} fullWidth focusRequest={!c.patient.identityUnknown ? focusFor("patient_name") : undefined} onChange={(v) => patient({ firstName: text(v) })} />
+              <Field label={tr("firstName")} value={c.patient.firstName} editable={editable} fullWidth
+                focusRequest={!c.patient.identityUnknown && !c.patient.firstName?.trim() ? focusFor("patient_name") : undefined}
+                onChange={(v) => patient({ firstName: text(v) })} />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label={tr("lastName")} value={c.patient.lastName} editable={editable} fullWidth onChange={(v) => patient({ lastName: text(v) })} />
+              <Field label={tr("lastName")} value={c.patient.lastName} editable={editable} fullWidth
+                focusRequest={!c.patient.identityUnknown && !!c.patient.firstName?.trim() && !c.patient.lastName?.trim() ? focusFor("patient_name") : undefined}
+                onChange={(v) => patient({ lastName: text(v) })} />
             </View>
           </View>
           <YesNo label={tr("identityUnknown")} yes={tr("yes")} no={tr("no")} editable={editable}
@@ -446,6 +456,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
                   <ReadOnly label={tr("responderName")} value={r.name} fullWidth />
                 ) : (
                   <Field label={tr("responderName")} value={r.name} editable
+                    focusRequest={i === responderFocusIndex ? focusFor("responders") : undefined}
                     onChange={(v) => set("responders", c.responders.map((x, j) => (j === i ? { ...x, name: v } : x)))} />
                 )}
               </View>
@@ -455,12 +466,20 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
               )}
             </View>
           ))}
+          {editable && needsFocusResponder && (
+            <View key={`frei-${c.responders.length}`} style={{ width: !editable ? "100%" : undefined, flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Field label={tr("responderName")} value="" editable focusRequest={focusFor("responders")}
+                  onChange={(name) => set("responders", [...c.responders, { name }])} />
+              </View>
+            </View>
+          )}
           {editable && (
             <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap" }}>
               {me && !c.responders.some((r) => r.userId === me.userId) && (
                 <ActionLink label={tr("addMe")} icon="person-add-outline" onPress={() => set("responders", [...c.responders, { userId: me.userId, name: me.name }])} />
               )}
-              <ActionLink label={tr("addResponder")} icon="add-circle-outline" focusRequest={c.responders.length === 0 ? focusFor("responders") : undefined} onPress={() => set("responders", [...c.responders, { name: "" }])} />
+              <ActionLink label={tr("addResponder")} icon="add-circle-outline" onPress={() => set("responders", [...c.responders, { name: "" }])} />
             </View>
           )}
           {editable && (() => {

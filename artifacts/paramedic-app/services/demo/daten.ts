@@ -54,6 +54,17 @@ export const ICH: User = {
   updatedAt: heute(7, 40, -30),
 };
 
+/** Separate manager persona for the local mock preview. */
+export const DEMO_MANAGER: User = {
+  ...ICH,
+  id: "demo-u-manager",
+  firstName: "Demo",
+  lastName: "Leitung",
+  email: "demo-leitung@demo-schule.de",
+  role: "leitung",
+  permissions: templatePermissions("leitung"),
+};
+
 export const TEAM: User[] = [
   ICH,
   {
