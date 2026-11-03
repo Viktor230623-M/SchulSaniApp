@@ -115,9 +115,9 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
 
   async function doDismiss() {
     const confirmed = await confirmAction({
-      title: t("missions.notAvailable", lang),
-      message: t("missions.notAvailableConfirm", lang),
-      confirmLabel: t("missions.notAvailable", lang),
+      title: t("missions.dismissTitle", lang),
+      message: t("missions.dismissConfirm", lang),
+      confirmLabel: t("missions.dismissAction", lang),
       cancelLabel: t("common.cancel", lang),
     });
     if (!confirmed) return;
@@ -261,11 +261,11 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
             onPress={doDismiss}
             disabled={loading}
             accessibilityRole="button"
-            accessibilityLabel={t("missions.notAvailable", lang)}
+            accessibilityLabel={t("missions.dismissForMe", lang)}
             accessibilityState={{ disabled: loading }}
             style={({ pressed }) => [styles.rejectBtn, { opacity: pressed ? 0.7 : 1, borderColor: theme.textTertiary }]}
           >
-            <Text style={[styles.rejectBtnText, { color: theme.textSecondary }]}>{t("missions.notAvailable", lang)}</Text>
+            <Text style={[styles.rejectBtnText, { color: theme.textSecondary }]}>{t("missions.dismissForMe", lang)}</Text>
           </Pressable>
           <Pressable
             onPress={doAccept}
