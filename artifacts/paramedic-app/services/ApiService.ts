@@ -27,7 +27,7 @@ import * as secureStore from "./crypto/secureStore";
 import { rewrapPrivateKey } from "./crypto/rewrapPrivateKey";
 import { createPasswordChangePayload } from "./crypto/passwordChangePayload";
 import { parseDekWrapResponse, type DekWrap } from "./crypto/dekResponse";
-import { parseCryptoKeyStatusResponse } from "./crypto/cryptoKeyResponse";
+import { parseCryptoKeyStatusResponse, resolveCryptoLockedState } from "./crypto/cryptoKeyResponse";
 import { clearIncidentDraftsForUser } from "./incidentDraftStore";
 import { fromBase64, toBase64 } from "./crypto/encoding";
 import { loadSodium } from "./crypto/sodium";
@@ -201,12 +201,11 @@ async function currentUserId(): Promise<string> {
 export async function syncCryptoLockState(): Promise<void> {
   try {
     const resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
-    const data = await resp.json().catch(() => ({}));
-    const known = typeof data.hasKeypair === "boolean";
-    await setStoreCryptoLocked(known && !keyManager.isUnlocked());
+    await setStoreCryptoLocked(await resolveCryptoLockedState(resp, () => keyManager.isUnlocked()));
   } catch {
-    // Netzfehler sperrt nicht: Ein erfolgreicher Login soll nicht wegen eines
-    // fehlgeschlagenen Krypto-Abrufs als Fehler enden.
+    // Ohne bestaetigten Serverzustand bleiben geschuetzte Bereiche gesperrt;
+    // ein erneuter Statusabruf kann den Zustand spaeter aktualisieren.
+    await setStoreCryptoLocked(true);
   }
 }
 

@@ -51,3 +51,16 @@ export async function parseCryptoKeyStatusResponse(
     ...(typeof data.cryptoSecretConfigured === "boolean" ? { cryptoSecretConfigured: data.cryptoSecretConfigured } : {}),
   };
 }
+
+/** A failed or malformed status lookup must keep protected app areas locked for retry. */
+export async function resolveCryptoLockedState(
+  response: Pick<Response, "ok" | "json">,
+  isUnlocked: () => boolean,
+): Promise<boolean> {
+  try {
+    const status = await parseCryptoKeyStatusResponse(response);
+    return status.hasKeypair && !isUnlocked();
+  } catch {
+    return true;
+  }
+}
