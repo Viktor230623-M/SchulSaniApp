@@ -60,12 +60,14 @@ describe.skipIf(!DB_URL)("Bearer-Ausstellung ueber OIDC-Handoff, Apple-nativ und
     native: "s3-native-school",
     apple: "s3-apple-school",
     joinCode: "s3-joincode-school",
+    selection: "s3-selection-school",
   };
 
   beforeAll(async () => {
     process.env["DATABASE_URL"] = DB_URL;
     process.env["JWT_SECRET"] = JWT_SECRET;
     process.env["ALLOWED_ORIGINS"] = "https://sani.test.local";
+    process.env["AUTH_RELAY_BASE_URL"] = "https://auth-relay.test.local";
     process.env["APP_NAME"] = "SchulSaniTest";
     process.env["SCHOOL_JOIN_CODE"] = "geheim-testcode";
     process.env["SCHOOL_ID"] = schoolIds.native;
@@ -128,6 +130,88 @@ describe.skipIf(!DB_URL)("Bearer-Ausstellung ueber OIDC-Handoff, Apple-nativ und
     const nativeSession = await request(app).post("/api/auth/native-session").send({ code, verifier });
     expect(nativeSession.status).toBe(200);
     await assertSidBindsSession(nativeSession.body.token, nativeSession.body.user.id);
+  });
+
+  it("OIDC relay: account selection uses a one time first party handoff", async () => {
+    process.env["SCHOOL_ID"] = schoolIds.selection;
+    const groupId = "s3-selection-group";
+    const subject = "s3-selection-subject";
+    const now = new Date();
+    await db.insert(dbMod.usersTable).values([
+      {
+        id: "s3-selection-account-one",
+        role: "sanitaeter",
+        isApproved: true,
+        schoolId: schoolIds.selection,
+        accountGroupId: groupId,
+        firstName: "Jana",
+        lastName: "Sanitaeterin",
+        email: "selection-one@vitest.beispiel.invalid",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "s3-selection-account-two",
+        role: "leitung",
+        isApproved: true,
+        schoolId: schoolIds.selection,
+        accountGroupId: groupId,
+        firstName: "Jana",
+        lastName: "Admin",
+        email: "selection-two@vitest.beispiel.invalid",
+        createdAt: new Date(now.getTime() + 1),
+        updatedAt: now,
+      },
+    ]);
+    await db.insert(dbMod.userIdentitiesTable).values({
+      id: "s3-selection-identity",
+      userId: "s3-selection-account-one",
+      schoolId: schoolIds.selection,
+      authProvider: "oidc-beispiel",
+      externalSubject: subject,
+      emailAtLink: "selection-one@vitest.beispiel.invalid",
+      lastUsedAt: now,
+    });
+    oidcResult.value = {
+      subject,
+      profile: { firstName: "Jana", lastName: "Sanitaeterin", email: "selection-one@vitest.beispiel.invalid", emailVerified: true, phone: "" },
+    };
+
+    const callback = await request(app).get("/api/auth/oidc-beispiel/callback").query({ code: "irrelevant", state: "irrelevant" });
+    expect(callback.status).toBe(302);
+    const relayLocation = new URL(callback.headers["location"]!);
+    expect(relayLocation.origin).toBe("https://sani.test.local");
+    expect(relayLocation.pathname).toBe("/api/auth/handoff");
+    expect(callback.headers["set-cookie"]).toBeUndefined();
+    const handoffCode = relayLocation.searchParams.get("code");
+    expect(handoffCode).toBeTruthy();
+
+    const landing = await request(app).get("/api/auth/handoff").query({ code: handoffCode });
+    expect(landing.status).toBe(302);
+    expect(landing.headers["location"]).toBe("https://sani.test.local/login?chooseAccount=1");
+    const cookies = ([] as string[]).concat(landing.headers["set-cookie"] ?? []);
+    const selectionCookie = cookies.find((cookie) => cookie.startsWith("sani-account-selection="));
+    expect(selectionCookie).toBeDefined();
+    expect(selectionCookie).not.toContain("Domain=");
+    expect(selectionCookie).toContain("Path=/api/auth/account-selection");
+    const cookiePair = selectionCookie!.split(";")[0]!;
+
+    const candidates = await request(app).get("/api/auth/account-selection/current").set("Cookie", cookiePair);
+    expect(candidates.status).toBe(200);
+    expect(candidates.body.accounts).toHaveLength(2);
+
+    const replay = await request(app).get("/api/auth/handoff").query({ code: handoffCode });
+    expect(replay.status).toBe(401);
+
+    const completion = await request(app)
+      .post("/api/auth/account-selection/complete")
+      .set("Cookie", cookiePair)
+      .send({ accountId: "s3-selection-account-two" });
+    expect(completion.status).toBe(200);
+    const cleared = ([] as string[]).concat(completion.headers["set-cookie"] ?? [])
+      .find((cookie) => cookie.startsWith("sani-account-selection="));
+    expect(cleared).not.toContain("Domain=");
+    expect(cleared).toContain("Expires=Thu, 01 Jan 1970 00:00:00 GMT");
   });
 
   it("apple/native/complete: das ausgestellte Token ist an die neu angelegte Sitzung gebunden", async () => {

@@ -173,13 +173,12 @@ const NATIVE_HANDOFF_TTL_MS = 2 * 60 * 1000;
 const nativeHandoffs = new Map<string, { sessionToken?: string; selection?: AccountSelectionChallenge; verifierHash: string; expiresAt: number }>();
 
 // Web-Handoff im Relay-Modus: Die OIDC-Callback-Antwort geht durch den Relay
-// an einen Browser, der auf der zentralen Domain steht. Ein dort gesetztes
-// Session-Cookie waere third-party (Domain der Instanz, Top-Level-Domain der
-// zentralen Domain) und wuerde von modernen Browsern verworfen. Stattdessen
-// bekommt der Browser einen einmaligen Code und navigiert damit first-party
-// zur Instanz; /api/auth/handoff setzt die Sitzung dort.
+// an einen Browser auf der zentralen Domain. Statt dort ein Cookie fuer eine
+// andere Herkunft zu setzen, bekommt der Browser einen einmaligen Code und
+// navigiert first-party zur Instanz; /api/auth/handoff setzt dort das
+// Session- oder Kontowahl-Cookie.
 const WEB_HANDOFF_TTL_MS = 2 * 60 * 1000;
-const webHandoffs = new Map<string, { sessionToken: string; expiresAt: number }>();
+const webHandoffs = new Map<string, { sessionToken?: string; selectionToken?: string; expiresAt: number }>();
 
 function createWebHandoff(sessionToken: string): string {
   const now = Date.now();
@@ -191,6 +190,16 @@ function createWebHandoff(sessionToken: string): string {
     sessionToken,
     expiresAt: now + WEB_HANDOFF_TTL_MS,
   });
+  return code;
+}
+
+function createWebSelectionHandoff(selectionToken: string): string {
+  const now = Date.now();
+  for (const [code, handoff] of webHandoffs) {
+    if (handoff.expiresAt <= now) webHandoffs.delete(code);
+  }
+  const code = randomUUID();
+  webHandoffs.set(code, { selectionToken, expiresAt: now + WEB_HANDOFF_TTL_MS });
   return code;
 }
 
@@ -669,8 +678,8 @@ router.post("/account-selection/complete", authLimiter, async (req, res) => {
   const cookieToken = typeof req.cookies?.[ACCOUNT_SELECTION_COOKIE] === "string" ? req.cookies[ACCOUNT_SELECTION_COOKIE] : "";
   const selectionToken = bodyToken || cookieToken;
   const accountId = typeof req.body?.accountId === "string" ? req.body.accountId : "";
-  await finishAccountSelection(selectionToken, accountId, res);
   if (cookieToken) res.clearCookie(ACCOUNT_SELECTION_COOKIE, { path: "/api/auth/account-selection" });
+  await finishAccountSelection(selectionToken, accountId, res);
 });
 
 router.get("/accounts/group/candidates", requireAuthAllowUnconfirmedProfile, async (req: AuthRequest, res) => {
@@ -1137,13 +1146,28 @@ router.get("/handoff", sessionLimiter, async (req, res) => {
     return;
   }
   webHandoffs.delete(code);
+  if (handoff.selectionToken) {
+    res.cookie(ACCOUNT_SELECTION_COOKIE, handoff.selectionToken, {
+      httpOnly: true,
+      secure: process.env["NODE_ENV"] === "production" || process.env["COOKIE_SECURE"] === "true",
+      sameSite: "lax",
+      path: "/api/auth/account-selection",
+      maxAge: 5 * 60 * 1000,
+    });
+    res.redirect(new URL("/login?chooseAccount=1", config.allowedOrigins[0] ?? "http://localhost").toString());
+    return;
+  }
+  if (!handoff.sessionToken) {
+    res.status(401).json({ error: "Uebergabecode ist abgelaufen." });
+    return;
+  }
   const resolved = await resolveSession(handoff.sessionToken);
   if (!resolved) {
     res.status(401).json({ error: "Sitzung ist abgelaufen." });
     return;
   }
   // First-party auf der Instanz: der Browser ist jetzt auf der eigenen
-  // Domain, das Cookie landet dort und nicht auf der zentralen.
+  // Herkunft, das Cookie landet dort und nicht auf der Relay-Domain.
   res.cookie(SESSION_COOKIE, handoff.sessionToken, sessionCookieOptions());
   res.redirect(config.allowedOrigins[0] ?? "/");
 });
@@ -2029,6 +2053,11 @@ async function completeOidcCallback(req: import("express").Request, res: import(
         const landingUrl = new URL(authResult.returnTo);
         landingUrl.searchParams.set("code", handoffCode);
         res.redirect(landingUrl.toString());
+        return;
+      }
+      if (relaySettings) {
+        const handoffCode = createWebSelectionHandoff(selection.selectionToken);
+        res.redirect(`${config.allowedOrigins[0]}/api/auth/handoff?code=${handoffCode}`);
         return;
       }
       res.cookie(ACCOUNT_SELECTION_COOKIE, selection.selectionToken, {
