@@ -4,10 +4,7 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -16,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { PasswordRequirements } from "@/components/PasswordRequirements";
 import { checkPassword, passwordRuleMessageKey } from "@/constants/passwordPolicy";
 import { useTopPad } from "@/hooks/useTopPad";
@@ -75,8 +73,7 @@ export default function PasswortWechselnScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
-        <ScrollView
+      <KeyboardAwareScrollViewCompat
           contentContainerStyle={[styles.scroll, { paddingTop: topPad + 40, paddingBottom: insets.bottom + 40 }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -117,8 +114,7 @@ export default function PasswortWechselnScreen() {
           <Pressable onPress={handleLogout} style={styles.logoutLink}>
             <Text style={[styles.logoutLinkText, { color: theme.textTertiary }]}>{t("settings.logout", lang)}</Text>
           </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollViewCompat>
     </View>
   );
 }

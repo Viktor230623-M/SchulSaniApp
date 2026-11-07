@@ -24,7 +24,7 @@ import type {
 } from "@/models";
 import * as keyManager from "./crypto/keyManager";
 import * as secureStore from "./crypto/secureStore";
-import { rewrapPrivateKey } from "./crypto/rewrapPrivateKey";
+import { rewrapPrivateKey, WrongEncryptionSecretError } from "./crypto/rewrapPrivateKey";
 import { createPasswordChangePayload } from "./crypto/passwordChangePayload";
 import { parseDekWrapResponse, type DekWrap } from "./crypto/dekResponse";
 import { parseCryptoKeyStatusResponse, resolveCryptoLockedState } from "./crypto/cryptoKeyResponse";
@@ -446,7 +446,13 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
       throw new Error("Schluesselmaterial ist unvollstaendig.");
     }
     const kek = await keyManager.deriveKey(secret, data.saltEnc);
-    const privateKey = await keyManager.decryptWithKey(data.encryptedPrivateKey, kek);
+    let privateKey: Uint8Array;
+    try {
+      privateKey = await keyManager.decryptWithKey(data.encryptedPrivateKey, kek);
+    } catch (cause) {
+      if (cause instanceof keyManager.CryptoAuthenticationError) throw new WrongEncryptionSecretError();
+      throw cause;
+    }
     keyManager.setCryptoSession({
       kek,
       keypair: { publicKey: fromBase64(data.publicKey), privateKey },

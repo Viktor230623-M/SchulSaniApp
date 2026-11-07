@@ -3,6 +3,9 @@ import * as Crypto from "expo-crypto";
 
 import { loadSodium, type Sodium } from "./sodium";
 import { fromBase64, toBase64, utf8ToBytes, bytesToUtf8 } from "./encoding";
+import { CryptoAuthenticationError, CryptoDataError } from "./cryptoErrors";
+
+export { CryptoAuthenticationError, CryptoDataError };
 
 // Muss exakt den Werten des Servers entsprechen (auth/providers/local.ts).
 export const ARGON2_OPSLIMIT_MODERATE = 3;
@@ -14,6 +17,20 @@ export const KEY_LENGTH = 32;
 export interface KeyPair {
   publicKey: Uint8Array;
   privateKey: Uint8Array;
+}
+
+function isExpectedAuthenticationFailure(cause: unknown, message: string): boolean {
+  return cause instanceof Error && cause.message === message;
+}
+
+function isSecretboxAuthenticationFailure(cause: unknown): boolean {
+  return isExpectedAuthenticationFailure(cause, "wrong secret key for the given ciphertext") ||
+    isExpectedAuthenticationFailure(cause, "[react-native-libsodium][crypto_secretbox_open_easy] crypto_secretbox_open_easy failed");
+}
+
+function isSealedBoxAuthenticationFailure(cause: unknown): boolean {
+  return isExpectedAuthenticationFailure(cause, "incorrect key pair for the given ciphertext") ||
+    isExpectedAuthenticationFailure(cause, "[react-native-libsodium][crypto_box_seal_open] crypto_box_seal_open failed");
 }
 
 // Sitzungszustand: Der KEK und der entschluesselte private Schluessel leben
@@ -92,11 +109,24 @@ export async function encryptWithKey(data: Uint8Array, key: Uint8Array): Promise
 /** Wirft bei fehlgeschlagener Authentifizierung -- Chiffrat wird nie verwendet. */
 export async function decryptWithKey(blobBase64: string, key: Uint8Array): Promise<Uint8Array> {
   const s = await sodium();
-  const blob = fromBase64(blobBase64);
-  if (blob.length < 25) throw new Error("Ungueltiges Chiffrat");
+  let blob: Uint8Array;
+  try {
+    blob = fromBase64(blobBase64);
+  } catch {
+    throw new CryptoDataError();
+  }
+  // secretbox ciphertext includes a 16 byte authenticator after the 24 byte nonce.
+  if (blob.length < 40) throw new CryptoDataError();
   const nonce = blob.subarray(0, 24);
   const ciphertext = blob.subarray(24);
-  return s.crypto_secretbox_open_easy(ciphertext, nonce, key);
+  try {
+    return s.crypto_secretbox_open_easy(ciphertext, nonce, key);
+  } catch (cause) {
+    if (isSecretboxAuthenticationFailure(cause)) {
+      throw new CryptoAuthenticationError();
+    }
+    throw cause;
+  }
 }
 
 /** DEK fuer eine Person verpacken (crypto_box_seal). */
@@ -108,7 +138,22 @@ export async function wrapFor(dek: Uint8Array, recipientPublicKeyBase64: string)
 /** Eigenen DEK-Umschlag oeffnen. */
 export async function unwrapDek(wrappedDekBase64: string, own: KeyPair): Promise<Uint8Array> {
   const s = await sodium();
-  return s.crypto_box_seal_open(fromBase64(wrappedDekBase64), own.publicKey, own.privateKey);
+  let wrappedDek: Uint8Array;
+  try {
+    wrappedDek = fromBase64(wrappedDekBase64);
+  } catch {
+    throw new CryptoDataError();
+  }
+  // crypto_box_seal prepends an ephemeral public key (32 bytes) and MAC (16 bytes).
+  if (wrappedDek.length < 48) throw new CryptoDataError();
+  try {
+    return s.crypto_box_seal_open(wrappedDek, own.publicKey, own.privateKey);
+  } catch (cause) {
+    if (isSealedBoxAuthenticationFailure(cause)) {
+      throw new CryptoAuthenticationError();
+    }
+    throw cause;
+  }
 }
 
 // --- Fingerprint-Pinning oeffentlicher Schluessel --------------------------
