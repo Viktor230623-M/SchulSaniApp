@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { router, Stack, type Href } from "expo-router";
+import { Redirect, router, Stack, type Href } from "expo-router";
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
@@ -10,6 +10,9 @@ import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, type ThemeColors } from "@/constants/theme";
+import { useNativeTabHeaderOptions } from "@/components/nativeTabHeader";
+import { canSeeManagement } from "@workspace/domain";
+import { HOME_ROUTE } from "@/constants/routes";
 import { has, useAppStore } from "@/store/useAppStore";
 
 interface Eintrag {
@@ -57,13 +60,21 @@ function Gruppe({ title, eintraege, theme }: { title: string; eintraege: Eintrag
 export default function ManageScreen() {
   const lang = useAppStore((s) => s.language);
   const themeKey = useAppStore((s) => s.theme);
-  useAppStore((s) => s.user?.permissions);
+  const permissions = useAppStore((s) => s.user?.permissions);
+  const isOwner = useAppStore((s) => s.user?.isOwner === true);
   const theme = getTheme(themeKey);
   const dunkel = istDunklesThema(theme.background);
   const contentPadding = useTabListPadding();
+  const nativeHeaderOptions = useNativeTabHeaderOptions(t("tabs.manage", lang));
   const berichteVerwalten = has("reports.read_all") && has("reports.see_patient_info");
 
+  if (!canSeeManagement(permissions ?? [])) return <Redirect href={HOME_ROUTE} />;
+
   const team: Eintrag[] = [
+    {
+      key: "accounts", icon: "people-circle-outline", title: t("manage.accountGroups", lang), desc: t("manage.accountGroupsDesc", lang),
+      href: "/admin/account-groups" as Href, visible: isOwner,
+    },
     {
       key: "members", icon: "people-outline", title: t("manage.members", lang), desc: t("manage.membersDesc", lang),
       href: "/admin/members", visible: has("users.read_all") || has("users.read_pending"),
@@ -103,6 +114,7 @@ export default function ManageScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen
         options={{
+          ...nativeHeaderOptions,
           headerRight: () => (
             <HeaderIconButton
               testID="header-settings"
@@ -113,8 +125,20 @@ export default function ManageScreen() {
           ),
         }}
       />
-      <ScrollView contentContainerStyle={{ ...contentPadding, gap: 20 }} contentInsetAdjustmentBehavior="automatic">
-        <TabScreenHeader title={t("tabs.manage", lang)} theme={theme} lang={lang} dunkel={dunkel} />
+      <ScrollView contentContainerStyle={{ ...contentPadding, gap: 20 }} contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}>
+        <TabScreenHeader
+          title={t("tabs.manage", lang)}
+          theme={theme}
+          lang={lang}
+          dunkel={dunkel}
+          actions={Platform.OS === "web" ? (
+            <HeaderIconButton
+              onPress={() => router.replace(HOME_ROUTE)}
+              accessibilityLabel={t("common.back", lang)}
+              icon="arrow-back"
+            />
+          ) : undefined}
+        />
         <Gruppe title={t("manage.team", lang)} eintraege={team} theme={theme} />
         <Gruppe title={t("manage.school", lang)} eintraege={schule} theme={theme} />
         <Gruppe title={t("manage.statistics", lang)} eintraege={statistik} theme={theme} />

@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -14,6 +15,7 @@ import {
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
+import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
 import { GlassLoader } from "@/components/GlassLoader";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
@@ -77,8 +79,16 @@ export default function ReportsIndexScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen
         options={{
+          headerLeft: () => <ManagementHeaderButton />,
           headerRight: () => (
             <View style={styles.headerBtns}>
+              <HeaderIconButton
+                testID="reports-refresh"
+                onPress={() => { void onRefresh(); }}
+                loading={refreshing}
+                accessibilityLabel={t("common.refresh", lang)}
+                icon="refresh"
+              />
               {canWrite && (
                 <HeaderIconButton testID="report-new" onPress={newReport} accessibilityLabel={t("report.walkin", lang)} icon="add" tone="accent" />
               )}
@@ -108,12 +118,17 @@ export default function ReportsIndexScreen() {
               theme={theme}
               lang={lang}
               dunkel={dunkel}
-              actions={canWrite ? (
-                <Pressable onPress={newReport} accessibilityRole="button" accessibilityLabel={t("report.walkin", lang)} style={({ pressed }) => [styles.newBtn, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, opacity: pressed ? 0.85 : 1 }]}>
-                  <Ionicons name="add" size={18} color={theme.onAction} />
-                  <Text style={[styles.newBtnText, { color: theme.onAction }]}>{t("report.walkin", lang)}</Text>
-                </Pressable>
-              ) : undefined}
+              actions={
+                <>
+                  {canWrite && (
+                    <Pressable onPress={newReport} accessibilityRole="button" accessibilityLabel={t("report.walkin", lang)} style={({ pressed }) => [styles.newBtn, { backgroundColor: theme.actionFill, borderColor: theme.action, borderWidth: 1, opacity: pressed ? 0.85 : 1 }]}>
+                      <Ionicons name="add" size={18} color={theme.onAction} />
+                      <Text style={[styles.newBtnText, { color: theme.onAction }]}>{t("report.walkin", lang)}</Text>
+                    </Pressable>
+                  )}
+                  <ManagementHeaderButton />
+                </>
+              }
             />
 
             <View style={styles.filterRow}>
@@ -185,7 +200,7 @@ export default function ReportsIndexScreen() {
             </View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={Platform.OS === "ios" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
         renderItem={({ item }) => {
           const c = item.content;
           const disposition = c?.outcome.disposition ?? (item.outcome as string | undefined);

@@ -300,6 +300,7 @@ test('absence segment follows the latest tab and live motion preference', async 
     '@/components/TabScreenHeader': { TabScreenHeader: 'Header' },
     '@/components/HeaderIconButton': { HeaderIconButton: 'Button' },
     '@/components/GlassLoader': { GlassLoader: 'Loader' },
+    '@/components/LoadErrorNotice': { LoadErrorNotice: 'LoadErrorNotice' },
     '@/components/AppleSurface': { appleCardStyle: () => ({}) },
     '@/components/DatePickerField': { DatePickerField: 'DatePicker' },
     '@/constants/i18n': { t: key => key }, '@/constants/theme': themeModule,
@@ -309,10 +310,10 @@ test('absence segment follows the latest tab and live motion preference', async 
     '@/utils/localize': { localized() {} },
   });
   const screen = harness.mount(Absences);
-  const segment = screen.props.children[1].props.ListHeaderComponent.props.children[1];
+  const segment = screen.props.children[1].props.ListHeaderComponent.props.children[2];
   segment.props.onLayout({ nativeEvent: { layout: { width: 206 } } });
   const updated = harness.update();
-  const controls = updated.props.children[1].props.ListHeaderComponent.props.children[1];
+  const controls = updated.props.children[1].props.ListHeaderComponent.props.children[2];
   const [pill, mine, all] = controls.props.children;
   assert.equal(animated.writes.length, 0);
   assert.equal(mine.props.children[0].props.style[1].color, themeModule.getTheme('light').onAction);
@@ -320,7 +321,7 @@ test('absence segment follows the latest tab and live motion preference', async 
   harness.update();
   all.props.onPress();
   const selectedScreen = harness.update();
-  const selectedAll = selectedScreen.props.children[1].props.ListHeaderComponent.props.children[1].props.children[2];
+  const selectedAll = selectedScreen.props.children[1].props.ListHeaderComponent.props.children[2].props.children[2];
   assert.equal(selectedAll.props.children[0].props.style[1].color, themeModule.getTheme('light').onAction);
   assert.equal(animated.writes.at(-1).target, 1);
   assert.equal(animated.writes.at(-1).result.running, true);

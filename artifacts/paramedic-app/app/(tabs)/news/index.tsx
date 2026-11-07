@@ -20,6 +20,8 @@ import {
 import { useListPadding, useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
+import { LoadErrorNotice } from "@/components/LoadErrorNotice";
+import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
 import { GlassSurface } from "@/components/GlassSurface";
 import { GLASS } from "@/constants/glass";
 import { GlassLoader } from "@/components/GlassLoader";
@@ -291,6 +293,7 @@ export default function NewsScreen() {
 
   const [filter, setFilter] = useState<Filter>("all");
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -345,8 +348,10 @@ export default function NewsScreen() {
     try {
       const data = await ApiService.getNews();
       setNews(data);
+      setLoadError(false);
     } catch (err) {
       console.error("Failed to load news:", err);
+      setLoadError(true);
     } finally {
       setNewsLoading(false);
     }
@@ -553,8 +558,16 @@ export default function NewsScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen
         options={{
+          headerLeft: () => <ManagementHeaderButton />,
           headerRight: () => (
             <View style={styles.headerBtns}>
+              <HeaderIconButton
+                testID="news-refresh"
+                onPress={() => { void onRefresh(); }}
+                loading={refreshing}
+                accessibilityLabel={t("common.refresh", lang)}
+                icon="refresh"
+              />
               {unread > 0 && (
                 <HeaderIconButton
                   onPress={handleMarkAllRead}
@@ -599,6 +612,7 @@ export default function NewsScreen() {
         contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={
           <View>
+            {loadError && filtered.length > 0 && <LoadErrorNotice onRetry={load} />}
             <TabScreenHeader
               title={t("news.title", lang)}
               theme={theme}
@@ -613,6 +627,7 @@ export default function NewsScreen() {
               }
               actions={
                 <>
+                  <ManagementHeaderButton />
                   <HeaderIconButton
                     icon="notifications-outline"
                     testID="news-notifications-web"
@@ -697,15 +712,17 @@ export default function NewsScreen() {
         }
         ListEmptyComponent={
           !newsLoading ? (
-            <View style={styles.empty}>
-              <Ionicons name="newspaper-outline" size={52} color={theme.textTertiary} />
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("news.noNews", lang)}</Text>
-            </View>
+            loadError ? <LoadErrorNotice onRetry={load} /> : (
+              <View style={styles.empty}>
+                <Ionicons name="newspaper-outline" size={52} color={theme.textTertiary} />
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("news.noNews", lang)}</Text>
+              </View>
+            )
           ) : (
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={Platform.OS === "ios" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
         renderItem={({ item }) => (
           <NewsCard
             item={item}

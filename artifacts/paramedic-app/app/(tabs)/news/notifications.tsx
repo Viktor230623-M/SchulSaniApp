@@ -36,6 +36,7 @@ function notifConfig(type: NotificationType) {
     loa_update: { icon: "calendar", color: "#CA8A04" },
     reminder: { icon: "alarm", color: "#F97316" },
     high_priority_alert: { icon: "warning", color: "#EF4444" },
+    chat: { icon: "chatbubbles", color: "#16A34A" },
   };
   return map[type] ?? map["reminder"]!;
 }
@@ -150,6 +151,13 @@ export default function NotificationsScreen() {
         options={{
           headerRight: () => (
             <View style={styles.headerBtns}>
+              <HeaderIconButton
+                testID="notifications-refresh"
+                onPress={() => { void onRefresh(); }}
+                loading={refreshing}
+                accessibilityLabel={t("common.refresh", lang)}
+                icon="refresh"
+              />
               {unread > 0 && (
                 <HeaderIconButton
                   onPress={handleMarkAllRead}
@@ -237,7 +245,7 @@ export default function NotificationsScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={Platform.OS === "ios" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
         renderItem={({ item }) => <NotifCard item={item} theme={theme} lang={lang} />}
         showsVerticalScrollIndicator={false}
       />

@@ -86,12 +86,12 @@ export default function TabLayout() {
           }}
         />
         <Tabs.Screen
-          name="manage"
+          name="chat"
           options={{
-            ...webHref("manage"),
-            title: t("tabs.manage", lang),
-            tabBarLabel: t("tabs.manageShort", lang),
-            tabBarIcon: ({ color }) => <Ionicons name="people-outline" size={22} color={color} />,
+            ...webHref("chat"),
+            title: t("tabs.chat", lang),
+            tabBarLabel: t("tabs.chatShort", lang),
+            tabBarIcon: ({ color }) => <Ionicons name="chatbubbles-outline" size={22} color={color} />,
           }}
         />
       </Tabs>
@@ -146,9 +146,9 @@ export default function TabLayout() {
             drawable="tab_news"
           />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="manage" hidden={!visible.has("manage")}>
-          <Label>{t("tabs.manageShort", lang)}</Label>
-          <Icon sf={{ default: "person.2", selected: "person.2.fill" }} />
+        <NativeTabs.Trigger name="chat" hidden={!visible.has("chat")}>
+          <Label>{t("tabs.chatShort", lang)}</Label>
+          <Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} />
         </NativeTabs.Trigger>
       </NativeTabs>
     </ThemeProvider>

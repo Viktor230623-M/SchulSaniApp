@@ -18,6 +18,7 @@ import {
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
+import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
 import { useRoles } from "@/hooks/useRoles";
 import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -447,6 +448,7 @@ export default function DutyScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen
         options={{
+          headerLeft: () => <ManagementHeaderButton />,
           headerRight: () => (
             <View style={styles.headerBtns}>
               <HeaderIconButton
@@ -486,6 +488,7 @@ export default function DutyScreen() {
           dunkel={dunkel}
           actions={
             <>
+          <ManagementHeaderButton />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("emergency.call", lang)}

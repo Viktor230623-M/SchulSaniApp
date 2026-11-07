@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   FlatList,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -21,6 +22,7 @@ import { useReduceMotion } from "@/hooks/useReduceMotion";
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
+import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
@@ -73,6 +75,7 @@ export default function LOAScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [fromDate, setFromDate] = useState<Date>(new Date(today));
   const [toDate, setToDate] = useState<Date>(new Date(today));
@@ -110,8 +113,10 @@ export default function LOAScreen() {
     try {
       const data = await ApiService.getLOARequests();
       setLOARequests(data);
+      setLoadError(false);
     } catch (err) {
       console.error("Failed to load LOA requests:", err);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -195,6 +200,13 @@ export default function LOAScreen() {
         options={{
           headerRight: () => (
             <View style={styles.headerBtns}>
+              <HeaderIconButton
+                testID="absences-refresh"
+                onPress={() => { void onRefresh(); }}
+                loading={refreshing}
+                accessibilityLabel={t("common.refresh", lang)}
+                icon="refresh"
+              />
               {canCreate && (
                 <HeaderIconButton onPress={() => setShowCreate(true)} accessibilityLabel={t("loa.modalTitle", lang)} icon="add" tone="accent" />
               )}
@@ -217,8 +229,10 @@ export default function LOAScreen() {
           flexGrow: 1,
         }}
         contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={{ gap: 12, marginBottom: 4 }}>
+            {loadError && visible.length > 0 && <LoadErrorNotice onRetry={load} />}
             <TabScreenHeader
               title={t("loa.title", lang)}
               onBack={() => router.back()}
@@ -265,15 +279,17 @@ export default function LOAScreen() {
         }
         ListEmptyComponent={
           !loading ? (
-            <View style={styles.empty}>
-              <Ionicons name="calendar-outline" size={52} color={theme.textTertiary} />
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("loa.noRequests", lang)}</Text>
-            </View>
+            loadError ? <LoadErrorNotice onRetry={load} /> : (
+              <View style={styles.empty}>
+                <Ionicons name="calendar-outline" size={52} color={theme.textTertiary} />
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("loa.noRequests", lang)}</Text>
+              </View>
+            )
           ) : (
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={Platform.OS === "ios" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
         renderItem={({ item }) => (
           <View style={[styles.card, appleCardStyle(theme)]}>
             <View style={styles.cardRow}>

@@ -20,6 +20,7 @@ import {
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
+import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
 import { GlassLoader } from "@/components/GlassLoader";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
@@ -529,8 +530,16 @@ export default function MissionsScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen
         options={{
+          headerLeft: () => <ManagementHeaderButton />,
           headerRight: () => (
             <View style={styles.headerBtns}>
+              <HeaderIconButton
+                testID="missions-refresh"
+                onPress={() => { void onRefresh(); }}
+                loading={refreshing}
+                accessibilityLabel={t("common.refresh", lang)}
+                icon="refresh"
+              />
               {canOpenReports && (
               <HeaderIconButton
                 testID="missions-doc-btn"
@@ -610,6 +619,7 @@ export default function MissionsScreen() {
                     tone="accent"
                   />
                 )}
+                <ManagementHeaderButton />
                 </>
               }
             />
@@ -648,7 +658,7 @@ export default function MissionsScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={Platform.OS === "ios" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
         renderItem={({ item }) => (
           <MissionCard
             mission={item}
