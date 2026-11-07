@@ -1,13 +1,16 @@
 import { Router } from "express";
-import { and, desc, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db, userCryptoKeysTable, schoolDeksTable, schoolDekWrapsTable, usersTable } from "@workspace/db";
 import { requireAuth, requireAuthAllowUnconfirmedProfile, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import {
   isValidCryptoBlob, isValidKeyVersion, isValidSalt,
-  logCryptoGrant, schoolUserOrNull, upsertDekWrap, upsertUserCryptoKey,
+  logCryptoGrant, schoolUserOrNull, upsertDekWrap,
 } from "../lib/userCrypto";
 
 const router = Router();
+
+class DekVersionConflictError extends Error {}
 
 // GET /crypto/key — eigenes Schluesselmaterial (nur Chiffrat und oeffentliche Teile).
 // Bewusst ohne Namensbestaetigung: Der Erst-Login erzeugt das Paar, bevor der
@@ -20,8 +23,9 @@ router.get("/key", requireAuthAllowUnconfirmedProfile, async (req: AuthRequest, 
     .from(userCryptoKeysTable)
     .where(eq(userCryptoKeysTable.userId, req.user!.userId))
     .limit(1);
+  const [user] = await db.select({ configuredAt: usersTable.cryptoSecretConfiguredAt }).from(usersTable).where(eq(usersTable.id, req.user!.userId)).limit(1);
   if (!row) {
-    res.json({ hasKeypair: false });
+    res.json({ hasKeypair: false, cryptoSecretConfigured: false });
     return;
   }
   res.json({
@@ -30,6 +34,7 @@ router.get("/key", requireAuthAllowUnconfirmedProfile, async (req: AuthRequest, 
     encryptedPrivateKey: row.encryptedPrivateKey,
     saltEnc: row.saltEnc,
     keyVersion: row.keyVersion,
+    cryptoSecretConfigured: user?.configuredAt !== null && user?.configuredAt !== undefined,
   });
 });
 
@@ -43,11 +48,52 @@ router.put("/key", requireAuthAllowUnconfirmedProfile, async (req: AuthRequest, 
     res.status(400).json({ error: "Schluesselmaterial ist ungueltig." });
     return;
   }
-  await upsertUserCryptoKey(db, req.user!.userId, {
-    publicKey: body.publicKey,
-    encryptedPrivateKey: body.encryptedPrivateKey,
-    saltEnc: body.saltEnc,
+  const [inserted] = await db.transaction(async (tx) => {
+    const [created] = await tx.insert(userCryptoKeysTable).values({
+      userId: req.user!.userId,
+      publicKey: body.publicKey as string,
+      encryptedPrivateKey: body.encryptedPrivateKey as string,
+      saltEnc: body.saltEnc as string,
+    }).onConflictDoNothing().returning({ userId: userCryptoKeysTable.userId });
+    if (!created) return [undefined] as const;
+    await tx.update(usersTable).set({ cryptoSecretConfiguredAt: new Date(), updatedAt: new Date() }).where(eq(usersTable.id, req.user!.userId));
+    return [created] as const;
   });
+  if (!inserted) {
+    res.status(409).json({ error: "Für dieses Konto ist bereits Schlüsselmaterial eingerichtet." });
+    return;
+  }
+  res.json({ ok: true });
+});
+
+// Rewraps the same account private key under a newly selected encryption secret.
+// The public key and every school DEK wrap remain untouched. Version matching
+// prevents a stale device from overwriting a newer key rotation.
+router.put("/key/rewrap", requireAuthAllowUnconfirmedProfile, async (req: AuthRequest, res) => {
+  const body = req.body as { expectedKeyVersion?: unknown; encryptedPrivateKey?: unknown; saltEnc?: unknown };
+  if (!Number.isSafeInteger(body.expectedKeyVersion) || Number(body.expectedKeyVersion) < 1 ||
+      !isValidCryptoBlob(body.encryptedPrivateKey) || !isValidSalt(body.saltEnc)) {
+    res.status(400).json({ error: "Schlüsselmaterial ist ungültig." });
+    return;
+  }
+  const updated = await db.transaction(async (tx) => {
+    const [changed] = await tx.update(userCryptoKeysTable).set({
+      encryptedPrivateKey: body.encryptedPrivateKey as string,
+      saltEnc: body.saltEnc as string,
+      keyVersion: sql`${userCryptoKeysTable.keyVersion} + 1`,
+      updatedAt: new Date(),
+    }).where(and(
+      eq(userCryptoKeysTable.userId, req.user!.userId),
+      eq(userCryptoKeysTable.keyVersion, Number(body.expectedKeyVersion)),
+    )).returning({ userId: userCryptoKeysTable.userId });
+    if (!changed) return false;
+    await tx.update(usersTable).set({ cryptoSecretConfiguredAt: new Date(), updatedAt: new Date() }).where(eq(usersTable.id, req.user!.userId));
+    return true;
+  });
+  if (!updated) {
+    res.status(409).json({ error: "Schlüsselmaterial wurde auf einem anderen Gerät geändert. Lade es neu und versuche es erneut." });
+    return;
+  }
   res.json({ ok: true });
 });
 
@@ -102,24 +148,59 @@ router.post("/dek", requireAuth, requirePermission("reports.read_all", "reports.
     .where(eq(usersTable.id, req.user!.userId));
   const actorName = `${me?.firstName ?? ""} ${me?.lastName ?? ""}`.trim() || null;
 
-  await db.transaction(async (tx) => {
-    await tx.insert(schoolDeksTable).values({ schoolId, version: dekVersion }).onConflictDoNothing();
-    await upsertDekWrap(tx, {
-      schoolId,
-      userId: req.user!.userId,
-      dekVersion,
-      wrappedDek,
-      grantedBy: req.user!.userId,
+  try {
+    await db.transaction(async (tx) => {
+      const [latest] = await tx
+        .select({ version: schoolDeksTable.version })
+        .from(schoolDeksTable)
+        .where(eq(schoolDeksTable.schoolId, schoolId))
+        .orderBy(desc(schoolDeksTable.version))
+        .limit(1);
+      const expectedVersion = (latest?.version ?? 0) + 1;
+      if (dekVersion !== expectedVersion) throw new DekVersionConflictError();
+
+      // The unique school/version constraint arbitrates concurrent creators.
+      // Only the request that inserted the version may write its wrap.
+      const [createdVersion] = await tx
+        .insert(schoolDeksTable)
+        .values({ schoolId, version: dekVersion })
+        .onConflictDoNothing()
+        .returning({ version: schoolDeksTable.version });
+      if (!createdVersion) throw new DekVersionConflictError();
+
+      // Use insert rather than the grant upsert helper: even an orphaned wrap
+      // must never be replaced by a newly generated, unrelated key.
+      const [createdWrap] = await tx
+        .insert(schoolDekWrapsTable)
+        .values({
+          id: randomUUID(),
+          schoolId,
+          dekVersion,
+          userId: req.user!.userId,
+          wrappedDek,
+          grantedBy: req.user!.userId,
+        })
+        .onConflictDoNothing()
+        .returning({ id: schoolDekWrapsTable.id });
+      if (!createdWrap) throw new DekVersionConflictError();
+
+      await logCryptoGrant(tx, {
+        schoolId,
+        actorId: req.user!.userId,
+        actorName,
+        targetUserId: req.user!.userId,
+        action: dekVersion === 1 ? "init" : "grant",
+        dekVersion,
+      });
     });
-    await logCryptoGrant(tx, {
-      schoolId,
-      actorId: req.user!.userId,
-      actorName,
-      targetUserId: req.user!.userId,
-      action: dekVersion === 1 ? "init" : "grant",
-      dekVersion,
+  } catch (error) {
+    if (!(error instanceof DekVersionConflictError)) throw error;
+    res.status(409).json({
+      code: "DEK_VERSION_CONFLICT",
+      error: "Die Schluesselversion wurde zwischenzeitlich geaendert. Bitte lade den aktuellen Stand neu.",
     });
-  });
+    return;
+  }
   res.status(201).json({ dekVersion });
 });
 

@@ -6,6 +6,7 @@ import { eq, and, or, isNull, isNotNull, gt, sql } from "drizzle-orm";
 import {
   db,
   authTokensTable,
+  accountGroupAuditTable,
   userIdentitiesTable,
   usersTable,
   rolesTable,
@@ -65,12 +66,12 @@ import { loadAuthProviders } from "../auth/registry";
 import type { AuthProfile, AuthProvider, AuthResult, PasswordAuthProvider, RedirectAuthProvider } from "../auth/types";
 import { hashLoginProof, verifyLoginProof } from "../auth/providers/local";
 import { authFailureSummary } from "../auth/providers/oidc";
-import { upsertUserCryptoKey } from "../lib/userCrypto";
 import { issueAuthToken, hashAuthToken } from "../lib/authTokens";
 import { assertMailerConfig, authLink, createAuthMail, sendMail, verifyMailer } from "../services/mailer";
 import { validateProfileName } from "../lib/profileName";
 import { normaliseEmail } from "../lib/email";
 import { logIdentityChangeTx } from "../lib/identityChangeLog";
+import { canChooseAccount, hasMultipleSelectableAccounts, isSelectionCapabilityActive } from "../lib/accountSelectionRules";
 
 const router = Router();
 
@@ -136,6 +137,7 @@ const EMAIL_RESPONSE = "Wenn die Adresse genutzt werden kann, liegt gleich eine 
 const AUTH_RESPONSE_FLOOR_MS = 400;
 
 const SESSION_COOKIE = "sani-session";
+const ACCOUNT_SELECTION_COOKIE = "sani-account-selection";
 const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const LINK_SESSION_FRESHNESS_MS = 15 * 60 * 1000;
 
@@ -168,7 +170,7 @@ function currentAuthTime(): number {
   return Math.floor(Date.now() / 1000);
 }
 const NATIVE_HANDOFF_TTL_MS = 2 * 60 * 1000;
-const nativeHandoffs = new Map<string, { sessionToken: string; verifierHash: string; expiresAt: number }>();
+const nativeHandoffs = new Map<string, { sessionToken?: string; selection?: AccountSelectionChallenge; verifierHash: string; expiresAt: number }>();
 
 // Web-Handoff im Relay-Modus: Die OIDC-Callback-Antwort geht durch den Relay
 // an einen Browser, der auf der zentralen Domain steht. Ein dort gesetztes
@@ -262,6 +264,14 @@ function createNativeHandoff(sessionToken: string, challenge: string): string {
     verifierHash: challenge,
     expiresAt: now + NATIVE_HANDOFF_TTL_MS,
   });
+  return code;
+}
+
+function createNativeSelectionHandoff(selection: AccountSelectionChallenge, challenge: string): string {
+  const now = Date.now();
+  for (const [code, handoff] of nativeHandoffs) if (handoff.expiresAt <= now) nativeHandoffs.delete(code);
+  const code = randomUUID();
+  nativeHandoffs.set(code, { selection, verifierHash: challenge, expiresAt: now + NATIVE_HANDOFF_TTL_MS });
   return code;
 }
 
@@ -371,6 +381,108 @@ async function buildUserResponse(user: { id: string; firstName: string | null; l
     },
     permissions,
   };
+}
+
+type AccountChoice = { id: string; firstName: string | null; lastName: string | null; role: string };
+type AccountSelectionChallenge = { requiresAccountSelection: true; selectionToken: string; accounts: AccountChoice[] };
+
+async function createAccountSelectionChallenge(userId: string, schoolId: string): Promise<AccountSelectionChallenge | null> {
+  const [anchor] = await db.select({ groupId: usersTable.accountGroupId }).from(usersTable)
+    .where(and(eq(usersTable.id, userId), eq(usersTable.schoolId, schoolId))).limit(1);
+  if (!anchor?.groupId) return null;
+  const accounts = await db.select({
+    id: usersTable.id,
+    firstName: usersTable.firstName,
+    lastName: usersTable.lastName,
+    role: usersTable.role,
+  }).from(usersTable).where(and(
+    eq(usersTable.accountGroupId, anchor.groupId),
+    eq(usersTable.schoolId, schoolId),
+    eq(usersTable.isApproved, true),
+  )).orderBy(usersTable.createdAt);
+  if (!hasMultipleSelectableAccounts(accounts)) return null;
+  const selectionToken = randomBytes(32).toString("base64url");
+  await db.insert(authTokensTable).values({
+    id: randomUUID(),
+    userId,
+    kind: "account_selection",
+    tokenHash: hashAuthToken(selectionToken),
+    expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+  });
+  return { requiresAccountSelection: true, selectionToken, accounts };
+}
+
+async function finishAccountSelection(selectionToken: string, accountId: string, res: import("express").Response): Promise<void> {
+  if (!selectionToken || selectionToken.length > 200 || !accountId || accountId.length > 100) {
+    res.status(400).json({ error: "Kontowahl ist ungültig oder abgelaufen." });
+    return;
+  }
+  const selected = await db.transaction(async (tx) => {
+    const [challenge] = await tx.select({ id: authTokensTable.id, userId: authTokensTable.userId, usedAt: authTokensTable.usedAt, expiresAt: authTokensTable.expiresAt })
+      .from(authTokensTable).where(and(
+        eq(authTokensTable.tokenHash, hashAuthToken(selectionToken)),
+        eq(authTokensTable.kind, "account_selection"),
+        isNull(authTokensTable.usedAt),
+        gt(authTokensTable.expiresAt, new Date()),
+      )).for("update").limit(1);
+    if (!challenge || !isSelectionCapabilityActive(challenge, new Date())) return null;
+    const [anchor] = await tx.select({ id: usersTable.id, groupId: usersTable.accountGroupId, schoolId: usersTable.schoolId })
+      .from(usersTable).where(eq(usersTable.id, challenge.userId)).limit(1);
+    if (!anchor?.groupId || !anchor.schoolId) return null;
+    const [choice] = await tx.select({
+      id: usersTable.id,
+      groupId: usersTable.accountGroupId,
+      schoolId: usersTable.schoolId,
+      role: usersTable.role,
+      isApproved: usersTable.isApproved,
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+      email: usersTable.email,
+      username: usersTable.username,
+      profileConfirmedAt: usersTable.profileConfirmedAt,
+      mustChangePassword: usersTable.mustChangePassword,
+      passwordHash: usersTable.passwordHash,
+      passwordVersion: usersTable.passwordVersion,
+    }).from(usersTable).where(and(
+      eq(usersTable.id, accountId),
+      eq(usersTable.accountGroupId, anchor.groupId),
+      eq(usersTable.schoolId, anchor.schoolId),
+      eq(usersTable.isApproved, true),
+    )).limit(1);
+    if (!choice || !canChooseAccount(anchor, choice)) return null;
+    const [consumed] = await tx.update(authTokensTable).set({ usedAt: new Date() })
+      .where(and(eq(authTokensTable.id, challenge.id), isNull(authTokensTable.usedAt)))
+      .returning({ id: authTokensTable.id });
+    return consumed ? choice : null;
+  });
+  if (!selected) {
+    res.status(401).json({ error: "Kontowahl ist ungültig oder abgelaufen." });
+    return;
+  }
+  const { token: sessionToken, id: sid } = await createSession(selected.id);
+  res.cookie(SESSION_COOKIE, sessionToken, sessionCookieOptions());
+  const token = jwt.sign({
+    userId: selected.id,
+    role: selected.role,
+    passwordVersion: selected.passwordVersion,
+    authTime: currentAuthTime(),
+    sid,
+  }, JWT_SECRET!, { expiresIn: "2h" });
+  res.json({
+    token,
+    ...(await buildUserResponse({
+      id: selected.id,
+      firstName: selected.firstName,
+      lastName: selected.lastName,
+      email: selected.email,
+      username: selected.username,
+      role: selected.role,
+      schoolId: selected.schoolId,
+      profileConfirmedAt: selected.profileConfirmedAt,
+      mustChangePassword: selected.mustChangePassword,
+      hasPassword: !!selected.passwordHash,
+    })),
+  });
 }
 
 /**
@@ -496,6 +608,12 @@ router.post("/login", authLimiter, async (req, res) => {
       return;
     }
 
+    const selection = await createAccountSelectionChallenge(user.id, schoolId);
+    if (selection) {
+      res.json(selection);
+      return;
+    }
+
     const { token: sessionToken, id: sid } = await createSession(user.id);
     res.cookie(SESSION_COOKIE, sessionToken, sessionCookieOptions());
     const token = jwt.sign({
@@ -523,6 +641,89 @@ router.post("/login", authLimiter, async (req, res) => {
   } catch {
     res.status(401).json({ error: "Anmeldung fehlgeschlagen." });
   }
+});
+
+router.get("/account-selection/current", authLimiter, async (req, res) => {
+  const selectionToken = typeof req.cookies?.[ACCOUNT_SELECTION_COOKIE] === "string" ? req.cookies[ACCOUNT_SELECTION_COOKIE] : "";
+  if (!selectionToken) { res.status(401).json({ error: "Kontowahl ist abgelaufen." }); return; }
+  const [challenge] = await db.select({ userId: authTokensTable.userId }).from(authTokensTable).where(and(
+    eq(authTokensTable.tokenHash, hashAuthToken(selectionToken)),
+    eq(authTokensTable.kind, "account_selection"),
+    isNull(authTokensTable.usedAt),
+    gt(authTokensTable.expiresAt, new Date()),
+  )).limit(1);
+  if (!challenge) { res.status(401).json({ error: "Kontowahl ist abgelaufen." }); return; }
+  const [anchor] = await db.select({ groupId: usersTable.accountGroupId, schoolId: usersTable.schoolId }).from(usersTable).where(eq(usersTable.id, challenge.userId)).limit(1);
+  if (!anchor?.groupId || !anchor.schoolId) { res.status(401).json({ error: "Kontowahl ist abgelaufen." }); return; }
+  const accounts = await db.select({ id: usersTable.id, firstName: usersTable.firstName, lastName: usersTable.lastName, role: usersTable.role })
+    .from(usersTable).where(and(
+      eq(usersTable.accountGroupId, anchor.groupId),
+      eq(usersTable.schoolId, anchor.schoolId),
+      eq(usersTable.isApproved, true),
+    )).orderBy(usersTable.createdAt);
+  res.json({ requiresAccountSelection: accounts.length > 1, accounts });
+});
+
+router.post("/account-selection/complete", authLimiter, async (req, res) => {
+  const bodyToken = typeof req.body?.selectionToken === "string" ? req.body.selectionToken : "";
+  const cookieToken = typeof req.cookies?.[ACCOUNT_SELECTION_COOKIE] === "string" ? req.cookies[ACCOUNT_SELECTION_COOKIE] : "";
+  const selectionToken = bodyToken || cookieToken;
+  const accountId = typeof req.body?.accountId === "string" ? req.body.accountId : "";
+  await finishAccountSelection(selectionToken, accountId, res);
+  if (cookieToken) res.clearCookie(ACCOUNT_SELECTION_COOKIE, { path: "/api/auth/account-selection" });
+});
+
+router.get("/accounts/group/candidates", requireAuthAllowUnconfirmedProfile, async (req: AuthRequest, res) => {
+  const schoolId = schoolIdOf(req);
+  const actorId = req.user!.userId;
+  const [actor] = await db.select({ isOwner: usersTable.isOwner }).from(usersTable)
+    .where(and(eq(usersTable.id, actorId), eq(usersTable.schoolId, schoolId))).limit(1);
+  if (!actor?.isOwner) { res.status(403).json({ error: "Nur der Eigentümer darf Konten verknüpfen." }); return; }
+  const accounts = await db.select({
+    id: usersTable.id,
+    firstName: usersTable.firstName,
+    lastName: usersTable.lastName,
+    role: usersTable.role,
+  }).from(usersTable).where(and(
+    eq(usersTable.schoolId, schoolId),
+    eq(usersTable.isApproved, true),
+    sql`${usersTable.id} <> ${actorId}`,
+  )).orderBy(usersTable.createdAt);
+  res.json({ accounts });
+});
+
+// An owner explicitly approves that two school accounts belong to the same
+// person. No email or display name is used as proof and cross school links fail.
+router.post("/accounts/group/link", requireAuthAllowUnconfirmedProfile, async (req: AuthRequest, res) => {
+  const targetUserId = typeof req.body?.targetUserId === "string" ? req.body.targetUserId : "";
+  if (!targetUserId || targetUserId.length > 100) {
+    res.status(400).json({ error: "Konto ist ungültig." });
+    return;
+  }
+  const schoolId = schoolIdOf(req);
+  const actorId = req.user!.userId;
+  const result = await db.transaction(async (tx) => {
+    const [actor] = await tx.select({ id: usersTable.id, isOwner: usersTable.isOwner, schoolId: usersTable.schoolId, accountGroupId: usersTable.accountGroupId })
+      .from(usersTable).where(and(eq(usersTable.id, actorId), eq(usersTable.schoolId, schoolId))).for("update").limit(1);
+    if (!actor?.isOwner) return "not-owner" as const;
+    const [target] = await tx.select({ id: usersTable.id, schoolId: usersTable.schoolId, accountGroupId: usersTable.accountGroupId })
+      .from(usersTable).where(and(eq(usersTable.id, targetUserId), eq(usersTable.schoolId, schoolId))).for("update").limit(1);
+    if (!target) return "missing" as const;
+    if (actor.id === target.id) return "self" as const;
+    if (actor.accountGroupId && target.accountGroupId && actor.accountGroupId !== target.accountGroupId) return "already-linked" as const;
+    const groupId = actor.accountGroupId ?? target.accountGroupId ?? randomUUID();
+    if (!actor.accountGroupId) await tx.update(usersTable).set({ accountGroupId: groupId, updatedAt: new Date() }).where(eq(usersTable.id, actor.id));
+    if (!target.accountGroupId) await tx.update(usersTable).set({ accountGroupId: groupId, updatedAt: new Date() }).where(eq(usersTable.id, target.id));
+    await tx.insert(accountGroupAuditTable).values({
+      id: randomUUID(), schoolId, groupId, actorId, targetUserId, action: "owner_link",
+    });
+    return "linked" as const;
+  });
+  if (result === "not-owner") { res.status(403).json({ error: "Nur der Eigentümer darf Konten verknüpfen." }); return; }
+  if (result === "missing") { res.status(404).json({ error: "Konto wurde nicht gefunden." }); return; }
+  if (result === "self") { res.status(400).json({ error: "Wähle ein anderes Konto aus." }); return; }
+  if (result === "already-linked") { res.status(409).json({ error: "Diese Konten gehören bereits zu unterschiedlichen Personengruppen." }); return; }
+  res.json({ ok: true });
 });
 
 function localAccountUnavailable(res: import("express").Response): boolean {
@@ -823,20 +1024,11 @@ router.post("/local/password/reset", localAccountLimiter, async (req, res) => {
 });
 
 router.post("/password/change", passwordChangeLimiter, requireAuthForPasswordChange, async (req: AuthRequest, res) => {
-  const { currentProof, newProof, newLoginSalt, crypto } = req.body as {
+  const { currentProof, newProof, newLoginSalt } = req.body as {
     currentProof?: unknown; newProof?: unknown; newLoginSalt?: unknown;
-    crypto?: { encryptedPrivateKey?: unknown; saltEnc?: unknown } | null;
   };
   if (!validProof(currentProof) || !validProof(newProof) || !validLoginSalt(newLoginSalt) || currentProof === newProof) {
     res.status(400).json({ error: "Aktueller und neuer Proof sind ungueltig." });
-    return;
-  }
-  const cryptoValid =
-    !crypto ||
-    (typeof crypto.encryptedPrivateKey === "string" && crypto.encryptedPrivateKey.length > 0 && crypto.encryptedPrivateKey.length <= 8192 &&
-     typeof crypto.saltEnc === "string" && crypto.saltEnc.length >= 8 && crypto.saltEnc.length <= 8192);
-  if (!cryptoValid) {
-    res.status(400).json({ error: "Schluesselmaterial ist ungueltig." });
     return;
   }
   const [user] = await db.select({ passwordHash: usersTable.passwordHash, passwordVersion: usersTable.passwordVersion, role: usersTable.role, firstName: usersTable.firstName, lastName: usersTable.lastName, email: usersTable.email, username: usersTable.username, schoolId: usersTable.schoolId, profileConfirmedAt: usersTable.profileConfirmedAt }).from(usersTable).where(eq(usersTable.id, req.user!.userId)).limit(1);
@@ -846,22 +1038,6 @@ router.post("/password/change", passwordChangeLimiter, requireAuthForPasswordCha
   }
   const passwordHash = await hashLoginProof(newProof);
   const [updated] = await db.update(usersTable).set({ passwordHash, loginSalt: newLoginSalt, passwordVersion: sql`${usersTable.passwordVersion} + 1`, mustChangePassword: false, oneTimePasswordExpiresAt: null, updatedAt: new Date() }).where(eq(usersTable.id, req.user!.userId)).returning();
-  if (crypto) {
-    // Der oeffentliche Schluessel bleibt beim Passwortwechsel unveraendert;
-    // neu verschluesselt wird nur der private Teil (mit dem neuen KEK).
-    const [existing] = await db
-      .select({ publicKey: userCryptoKeysTable.publicKey })
-      .from(userCryptoKeysTable)
-      .where(eq(userCryptoKeysTable.userId, req.user!.userId))
-      .limit(1);
-    if (existing) {
-      await upsertUserCryptoKey(db, req.user!.userId, {
-        publicKey: existing.publicKey,
-        encryptedPrivateKey: crypto.encryptedPrivateKey as string,
-        saltEnc: crypto.saltEnc as string,
-      });
-    }
-  }
   await revokeAllSessionsForUser(req.user!.userId);
   const { token: sessionToken, id: sid } = await createSession(req.user!.userId);
   res.cookie(SESSION_COOKIE, sessionToken, sessionCookieOptions());
@@ -889,7 +1065,6 @@ router.post("/native-session", sessionLimiter, async (req, res) => {
     return;
   }
 
-  const sessionToken = handoff.sessionToken;
   const actualVerifierHash = createHash("sha256").update(verifier).digest();
   const expectedVerifierHash = Buffer.from(handoff.verifierHash, "hex");
   if (
@@ -900,6 +1075,16 @@ router.post("/native-session", sessionLimiter, async (req, res) => {
     return;
   }
   nativeHandoffs.delete(code);
+
+  if (handoff.selection) {
+    res.json({ accountSelection: handoff.selection });
+    return;
+  }
+  const sessionToken = handoff.sessionToken;
+  if (!sessionToken) {
+    res.status(401).json({ error: "Uebergabecode ist abgelaufen." });
+    return;
+  }
 
   const resolved = await resolveSession(sessionToken);
   if (!resolved) {
@@ -1837,6 +2022,26 @@ async function completeOidcCallback(req: import("express").Request, res: import(
       return;
     }
 
+    const selection = await createAccountSelectionChallenge(account.userId, schoolId);
+    if (selection) {
+      if (authResult.returnTo) {
+        const handoffCode = createNativeSelectionHandoff(selection, authResult.handoffChallenge!);
+        const landingUrl = new URL(authResult.returnTo);
+        landingUrl.searchParams.set("code", handoffCode);
+        res.redirect(landingUrl.toString());
+        return;
+      }
+      res.cookie(ACCOUNT_SELECTION_COOKIE, selection.selectionToken, {
+        httpOnly: true,
+        secure: process.env["NODE_ENV"] === "production" || process.env["COOKIE_SECURE"] === "true",
+        sameSite: "lax",
+        path: "/api/auth/account-selection",
+        maxAge: 5 * 60 * 1000,
+      });
+      res.redirect(new URL("/login?chooseAccount=1", config.allowedOrigins[0] ?? "http://localhost").toString());
+      return;
+    }
+
     const { token: sessionToken } = await createSession(account.userId);
     if (authResult.returnTo) {
       const handoffCode = createNativeHandoff(sessionToken, authResult.handoffChallenge!);
@@ -1969,6 +2174,12 @@ router.post("/apple/native/complete", authLimiter, async (req, res) => {
 
     if (!account.isApproved) {
       res.status(403).json({ error: "Dein Account wartet auf Freischaltung durch einen Administrator." });
+      return;
+    }
+
+    const selection = await createAccountSelectionChallenge(account.userId, schoolId);
+    if (selection) {
+      res.json(selection);
       return;
     }
 

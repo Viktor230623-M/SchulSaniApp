@@ -51,6 +51,7 @@ vi.mock("@workspace/db", async () => {
     role: text("role"),
     isApproved: text("is_approved"),
     schoolId: text("school_id"),
+    accountGroupId: text("account_group_id"),
     profileConfirmedAt: text("profile_confirmed_at"),
     firstName: text("first_name"),
     lastName: text("last_name"),

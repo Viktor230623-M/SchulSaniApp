@@ -16,7 +16,8 @@ export type NotificationType =
   | "news"
   | "loa_update"
   | "reminder"
-  | "high_priority_alert";
+  | "high_priority_alert"
+  | "chat";
 
 function uid(): string {
   return randomUUID();
