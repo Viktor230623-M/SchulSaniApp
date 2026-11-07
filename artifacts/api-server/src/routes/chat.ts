@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { Router } from "express";
+import type { RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { and, asc, count, desc, eq, inArray, isNotNull, lt, or } from "drizzle-orm";
 import {
@@ -56,6 +57,33 @@ const legacyEncryptSchema = z.object({
 
 const cursorSchema = z.object({ cursor: z.string().max(256).optional() }).strict();
 const keyVersionQuerySchema = z.object({ keyVersion: z.coerce.number().int().min(1).max(2_147_483_647).optional() }).strict();
+
+// Express 5 exposes req.query as a getter, so query validation must not assign
+// the parsed value back onto the request as the shared validator does.
+const validateCursorQuery: RequestHandler = (req, res, next) => {
+  const parsed = cursorSchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Validation failed",
+      details: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
+    });
+    return;
+  }
+  next();
+};
+
+const validateKeyVersionQuery: RequestHandler = (req, res, next) => {
+  const parsed = keyVersionQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Validation failed",
+      details: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
+    });
+    return;
+  }
+  res.locals.chatKeyVersion = parsed.data.keyVersion;
+  next();
+};
 
 type Cursor = { createdAt: Date; id: string };
 
@@ -246,7 +274,7 @@ router.post("/groups", requireAuth, requirePermission("roster.manage"), mutation
     res.status(201).json(await groupResponse(schoolId, groupId, actorId));
   });
 
-router.get("/groups/:groupId/key", requireAuth, validate({ query: keyVersionQuerySchema }), async (req: AuthRequest, res) => {
+router.get("/groups/:groupId/key", requireAuth, validateKeyVersionQuery, async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
   const groupId = req.params.groupId as string;
   const userId = req.user!.userId;
@@ -255,7 +283,7 @@ router.get("/groups/:groupId/key", requireAuth, validate({ query: keyVersionQuer
     res.status(404).json({ error: "Chat group not found" });
     return;
   }
-  const requestedVersion = (req.query as { keyVersion?: number }).keyVersion ?? group.keyVersion;
+  const requestedVersion = (res.locals.chatKeyVersion as number | undefined) ?? group.keyVersion;
   if (requestedVersion < 1 || requestedVersion > group.keyVersion) {
     res.status(409).json({ error: "Chat encryption setup is required", code: "CHAT_KEY_SETUP_REQUIRED" });
     return;
@@ -379,7 +407,7 @@ router.put("/groups/:groupId/members", requireAuth, requirePermission("roster.ma
     res.json(await groupResponse(schoolId, groupId, actorId));
   });
 
-router.get("/groups/:groupId/messages", requireAuth, validate({ query: cursorSchema }), async (req: AuthRequest, res) => {
+router.get("/groups/:groupId/messages", requireAuth, validateCursorQuery, async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
   const groupId = req.params.groupId as string;
   const userId = req.user!.userId;
@@ -522,7 +550,7 @@ router.post("/groups/:groupId/messages", requireAuth, messageLimiter, (req, res,
   res.status(result.duplicate ? 200 : 201).json(result.created);
 });
 
-router.get("/groups/:groupId/legacy", requireAuth, requirePermission("roster.manage"), validate({ query: cursorSchema }), async (req: AuthRequest, res) => {
+router.get("/groups/:groupId/legacy", requireAuth, requirePermission("roster.manage"), validateCursorQuery, async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
   const groupId = req.params.groupId as string;
   const userId = req.user!.userId;

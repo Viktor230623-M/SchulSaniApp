@@ -132,6 +132,18 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
     expect(response.status).toBe(403);
   });
 
+  it("returns the member's wrapped key for the requested chat key version", async () => {
+    const response = await api(users.member, `/groups/${groupId}/key?keyVersion=1`);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ keyVersion: 1, wrappedKey: "opaque-member-wrap" });
+  });
+
+  it("defaults chat key retrieval to the group's current key version", async () => {
+    const response = await api(users.member, `/groups/${groupId}/key`);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ keyVersion: 1, wrappedKey: "opaque-member-wrap" });
+  });
+
   it("does not expose a group from another school to a manager", async () => {
     const response = await api(users.manager, `/groups/${foreignGroupId}/legacy`);
     expect(response.status).toBe(404);
@@ -144,6 +156,15 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
       expect.objectContaining({ id: "chat-http-legacy-visible", content: "legacy visible plaintext" }),
       expect.objectContaining({ id: "chat-http-legacy-removed", content: "legacy removed plaintext" }),
     ]));
+  });
+
+  it("rejects unknown chat history query fields without mutating Express request state", async () => {
+    const legacy = await api(users.manager, `/groups/${groupId}/legacy?unexpected=value`);
+    const encrypted = await api(users.member, `/groups/${groupId}/messages?unexpected=value`);
+    expect(legacy.status).toBe(400);
+    expect(encrypted.status).toBe(400);
+    expect(legacy.body.error).toBe("Validation failed");
+    expect(encrypted.body.error).toBe("Validation failed");
   });
 
   it("serves only encrypted message fields on the regular read route", async () => {
