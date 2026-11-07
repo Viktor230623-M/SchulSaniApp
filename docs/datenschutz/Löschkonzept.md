@@ -1,6 +1,6 @@
 # Löschkonzept — SchulSaniApp (Art. 17, 5 Abs. 1 lit. e DSGVO)
 
-**Freigabestatus 20.10.2026:** Entwurf für den internen Testbetrieb. Laut Betreiber bestehen derzeit keine aktiven Schulen. Vor Aufnahme der ersten Schule sind die Vertragsunterlagen und die V2 Regeln zu Aufbewahrung und Kontolöschung freizugeben. Fristen für eingefrorene Chatdaten und Nachrichtenantworten sind noch nicht entschieden; Bestandsdaten bleiben erhalten. Siehe [Releaseentscheidungen](../ops/RELEASE_DECISIONS_2026_10_20.md).
+**Freigabestatus 20.10.2026, aktualisiert am 06.11.2026:** Entwurf für den internen Testbetrieb. Laut Betreiber bestehen derzeit keine aktiven Schulen. Vor Aufnahme der ersten Schule sind die Vertragsunterlagen und die V2 Regeln zu Aufbewahrung und Kontolöschung freizugeben. Unbegrenzte Aufbewahrung von Chatdaten ist als Produktrichtung vorgeschlagen. Eine externe datenschutzrechtliche Prüfung und Freigabe stehen aus; dies ist keine rechtliche Freigabe. Bestandsdaten bleiben bis dahin erhalten. Siehe [Releaseentscheidungen](../ops/RELEASE_DECISIONS_2026_10_20.md).
 
 **Stand:** 07.10.2026 (V2, Entscheidung D1) · **Prinzip:** Export → Löschung. Fristen sind im Code als
 automatisierter Job umgesetzt (kein manuelles Löschen, keine Textbausteine).

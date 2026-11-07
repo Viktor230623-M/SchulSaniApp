@@ -27,13 +27,14 @@ Tabs are derived from permissions on the client. The server enforces every actio
 | **Berichte** | "Offen" (my drafts, missions needing a report), completed, archive filter (Leitung) | `reports.write` or `reports.read_all` |
 | **Dienst** | Week roster, absences (request / review) | `loa.create`, `loa.moderate` or `roster.manage` |
 | **Neuigkeiten** | Posts, meetings, review queue (moderators); bell → push history | always |
-| **Verwaltung** | Mitglieder · Rollen · Schule (Export, Verschlüsselung, Berichte-Einstellungen, Datenschutzanfragen) · Statistik | any of `users.read_all`, `users.read_pending`, `roles.manage`, `settings.manage`, `privacy.manage`, `activity.view`, or export rights |
+| **Admin Aktion in der Kopfzeile** | Mitglieder · Rollen · Schule (Export, Verschlüsselung, Berichte-Einstellungen, Datenschutzanfragen) · Statistik | any of `users.read_all`, `users.read_pending`, `roles.manage`, `settings.manage`, `privacy.manage`, `activity.view`, or export rights |
 
 Personal **Einstellungen** (profile, sign-in methods, appearance, language, push, privacy request,
-delete account, legal) open from the avatar button in each tab header. They are not a tab.
+delete account, legal) open from the settings button in each tab header. They are not a tab.
 
-Resulting tab counts: **Lehrkraft 2** (Einsätze, Neuigkeiten) · **Sanitäter 4** · **Leitung 5**.
-Today every user sees five tabs, and administration is hidden in the settings screen.
+Resulting bottom tab counts: **Lehrkraft 2** · **Sanitäter 4** · **Leitung 4**. Administration is a
+permission gated header action, leaving room for a fifth tab without triggering iOS's More overflow.
+Chat is an active shared tab. The proposed indefinite retention policy remains subject to external data protection lawyer review; the in app notice states that this is not legal approval.
 
 Removed entry points: the Mitteilungen tab (now a bell in Neuigkeiten), the Abwesenheit tab (part of
 Dienst), the own activity log (Einsätze/Berichte cover it), and settings as the admin hub.

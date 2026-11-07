@@ -8,6 +8,10 @@ about production below is a requirement, not an observation.
 
 The owner confirms there are no active schools and authorizes continued release work for internal testing. Legal texts remain drafts requiring approval before onboarding the first school. Communication to existing schools is currently inapplicable; this does not establish that database rows are disposable. Retention periods for frozen chat and news data are undecided, so preserve those rows. See [the durable release decisions](../ops/RELEASE_DECISIONS_2026_10_20.md). Historical assessments below remain evidence of the earlier review; their deployment recommendation must be read with this update. Migration rehearsal, backup and restore gates remain required.
 
+## Owner update, 2026-11-06
+
+The owner set indefinite Chat retention as a product direction and requested external data protection lawyer review. This remains a proposal, not legal approval. Preserve existing Chat data. Chat is being restored as an active feature with a user facing notice that the proposed policy is under review. See [the durable release decisions](../ops/RELEASE_DECISIONS_2026_10_20.md).
+
 ## Executive Summary
 
 The V2 roadmap (S0–S9) and the owner decisions D1, D5 and the Sanitäter member visibility are implemented and tested.

@@ -10,7 +10,11 @@ The prior deployment blocker based on communication to active schools is superse
 
 ## Frozen chat and news data
 
-The owner has not chosen retention periods and said they do not know which periods to use. Preserve existing rows. Do not invent periods, enable cleanup or purge data. Chat remains unavailable in the V2 feature code. Retention for messages, groups, memberships, replies, blocks and moderation reports remains an onboarding blocker until an approved policy and matching implementation exist.
+On 2026-11-06 the owner set a product direction to retain Chat data indefinitely, with no scheduled expiry or automatic deletion. This supersedes the earlier note that no Chat retention period had been chosen. The proposed policy covers messages, groups, memberships, replies, blocks and moderation reports.
+
+An external data protection lawyer has been asked to review the indefinite retention proposal, user notices, deletion rights and backup behavior. This is a planned policy, not legal approval. Preserve existing rows and do not enable cleanup or purge data. Chat is restored as an active feature with a user facing notice that identifies the proposal and pending review. The notice is not a legal approval or a feature gate.
+
+Chat send and group creation requests do not yet have durable idempotency keys. A network timeout can leave the server result uncertain, so a user retry may create a duplicate message or group. Reliable retries across app restarts require stable message and group request identifiers, server side deduplication records, and a durable client record for the exact encrypted payload. The restored flow does not persist that payload or deduplicate requests; do not describe sends as exactly once.
 
 ## Deployment sequence
 
