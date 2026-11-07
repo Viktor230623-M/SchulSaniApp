@@ -39,6 +39,10 @@ const ALLOWED = new Map([
     "GHSA-hp3w-g68c-fv3c",
     { reviewBy: "2027-01-31", reason: "sprintf-js <=1.1.3 (DoS durch unbegrenzte Praezision) — nur babel-jest/istanbul ueber react-native (Test-Tooling), Formatstrings stammen nicht von Nutzern. Kein Fix released (1.1.3 ist die neueste Version)." },
   ],
+  [
+    "GHSA-gcqx-w48m-w2h4",
+    { reviewBy: "2026-12-07", reason: "deepmerge 4.3.1; upstream advisory https://github.com/advisories/GHSA-gcqx-w48m-w2h4 has no patched version. Reaches Expo config/build tooling only and is absent from the shipped app bundle; the relevant config inputs are repository controlled, not user supplied. Owner approved this scoped exception through 2026-12-07; recheck upstream before expiry." },
+  ],
 ]);
 
 function allowedEntry(key) {
