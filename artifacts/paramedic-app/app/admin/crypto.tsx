@@ -39,10 +39,13 @@ export default function CryptoScreen() {
   const [users, setUsers] = useState<User[]>([]);
   const [publicKeys, setPublicKeys] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [dekBusy, setDekBusy] = useState(false);
   const [grantBusy, setGrantBusy] = useState<string | null>(null);
 
   async function load() {
+    setLoading(true);
+    setLoadError(false);
     try {
       const [dek, keys, users] = await Promise.all([
         ApiService.getMyDekWraps(),
@@ -54,8 +57,8 @@ export default function CryptoScreen() {
       setPublicKeys(new Map(keys.map((k) => [k.userId, k.publicKey])));
       setUsers(users);
     } catch {
-      // Teilausfaelle einzelner Abrufe sind kein Abbruchgrund; der Screen bleibt
-      // bedienbar und zeigt an, was geladen werden konnte.
+      // Unknown key state must never be shown as an empty school.
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -67,6 +70,7 @@ export default function CryptoScreen() {
   }, [canManage]);
 
   async function handleCreateDek() {
+    if (dekBusy || loading || loadError) return;
     setDekBusy(true);
     try {
       const version = await ApiService.initDek();
@@ -82,7 +86,7 @@ export default function CryptoScreen() {
   }
 
   async function handleGrant(user: User, recover: boolean) {
-    if (grantBusy) return;
+    if (grantBusy || loading || loadError || latestVersion === null) return;
     setGrantBusy(user.id);
     try {
       await ApiService.grantDek(user.id, recover);
@@ -126,9 +130,16 @@ export default function CryptoScreen() {
           <Text style={[styles.cardHint, { color: theme.textTertiary }]}>{t("crypto.dekHint", lang)}</Text>
           {loading ? (
             <ActivityIndicator color={theme.tint} style={{ marginTop: 8 }} />
+          ) : loadError ? (
+            <View style={styles.loadError}>
+              <Text style={[styles.empty, { color: theme.danger }]}>{t("common.error", lang)}</Text>
+              <Pressable onPress={() => { void load(); }} accessibilityRole="button">
+                <Text style={[styles.secondaryBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
+              </Pressable>
+            </View>
           ) : latestVersion === null ? (
             <Pressable
-              disabled={dekBusy}
+              disabled={dekBusy || loading || loadError}
               onPress={handleCreateDek}
               style={[styles.primaryBtn, { backgroundColor: theme.tint }]}
             >
@@ -154,7 +165,7 @@ export default function CryptoScreen() {
                 </Text>
               </View>
               <Pressable
-                disabled={dekBusy}
+                disabled={dekBusy || loading || loadError}
                 onPress={handleCreateDek}
                 style={[styles.secondaryBtn, { borderColor: theme.tint }]}
               >
@@ -174,6 +185,13 @@ export default function CryptoScreen() {
           <Text style={[styles.cardHint, { color: theme.textTertiary }]}>{t("crypto.grantsHint", lang)}</Text>
           {loading ? (
             <ActivityIndicator color={theme.tint} style={{ marginTop: 8 }} />
+          ) : loadError ? (
+            <View style={styles.loadError}>
+              <Text style={[styles.empty, { color: theme.danger }]}>{t("common.error", lang)}</Text>
+              <Pressable onPress={() => { void load(); }} accessibilityRole="button">
+                <Text style={[styles.secondaryBtnText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
+              </Pressable>
+            </View>
           ) : usersWithKeys.length === 0 ? (
             <Text style={[styles.empty, { color: theme.textTertiary }]}>{t("crypto.noKeys", lang)}</Text>
           ) : (
@@ -245,6 +263,7 @@ const styles = StyleSheet.create({
   statusChip: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
   statusText: { fontSize: 12, fontWeight: "700" },
   statusMeta: { fontSize: 12 },
+  loadError: { alignItems: "flex-start", gap: 8 },
   primaryBtn: {
     flexDirection: "row",
     alignItems: "center",

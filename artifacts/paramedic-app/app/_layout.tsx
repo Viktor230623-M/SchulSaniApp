@@ -17,6 +17,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppGateScreen } from "@/components/AppGateScreen";
 import { GlassLoader } from "@/components/GlassLoader";
+import { SessionRestoreErrorScreen } from "@/components/SessionRestoreErrorScreen";
+import { WebThemeSync } from "@/components/WebThemeSync";
 import { useAppGate } from "@/hooks/useAppGate";
 import { recordCrash, uploadCrashLog } from "@/services/crashReporter";
 import { getTheme, istDunklesThema } from "@/constants/theme";
@@ -42,12 +44,14 @@ const queryClient = new QueryClient();
 
 function notificationTarget(type: string):
   | "/(tabs)/missions"
+  | "/(tabs)/chat"
   | "/(tabs)/news"
   | "/(tabs)/duty/absences"
   | "/(tabs)/news/notifications"
   | null {
   if (type.startsWith("mission_") || type === "high_priority_alert") return "/(tabs)/missions";
   if (type === "news") return "/(tabs)/news";
+  if (type === "chat") return "/(tabs)/chat";
   if (type === "loa_update") return "/(tabs)/duty/absences";
   return "/(tabs)/news/notifications";
 }
@@ -66,6 +70,8 @@ function RootLayoutNav() {
   const login = useAppStore((s) => s.login);
   const setToken = useAppStore((s) => s.setToken);
   const theme = getTheme(useAppStore((s) => s.theme));
+  const [sessionRestoreFailed, setSessionRestoreFailed] = useState(false);
+  const [sessionRestoreAttempt, setSessionRestoreAttempt] = useState(0);
   const systemScheme = useColorScheme();
   const applySystemScheme = useAppStore((s) => s.applySystemScheme);
   useEffect(() => { applySystemScheme(systemScheme); }, [systemScheme, applySystemScheme]);
@@ -83,26 +89,31 @@ function RootLayoutNav() {
   // Einmalig beim Start: Sitzung aus dem httpOnly-Cookie wiederherstellen.
   useEffect(() => {
     let cancelled = false;
+    setSessionRestoreFailed(false);
     (async () => {
-      const restored = await ApiService.restoreSession();
-      if (cancelled) return;
-      if (restored) {
-        setToken(restored.token);
-        login(restored.user);
-        // Anonyme Crash-Metadaten nach Login an den eigenen Server melden
-        // (kein Drittanbieter, keine Inhalte). Best-effort, nie blockierend.
-        void uploadCrashLog(
-          APP_ORIGIN,
-          restored.token,
-        ).catch(() => {});
-      } else {
-        setAuthStatus("anon");
+      try {
+        const restored = await ApiService.restoreSession();
+        if (cancelled) return;
+        if (restored) {
+          setToken(restored.token);
+          login(restored.user);
+          // Anonyme Crash-Metadaten nach Login an den eigenen Server melden
+          // (kein Drittanbieter, keine Inhalte). Best-effort, nie blockierend.
+          void uploadCrashLog(
+            APP_ORIGIN,
+            restored.token,
+          ).catch(() => {});
+        } else {
+          setAuthStatus("anon");
+        }
+      } catch {
+        if (!cancelled) setSessionRestoreFailed(true);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [login, setAuthStatus, setToken]);
+  }, [login, sessionRestoreAttempt, setAuthStatus, setToken]);
 
   useEffect(() => {
     if (authStatus === "authed") {
@@ -151,6 +162,10 @@ function RootLayoutNav() {
     return <AppGateScreen gate={gate} />;
   }
 
+  if (authStatus === "loading" && sessionRestoreFailed) {
+    return <SessionRestoreErrorScreen onRetry={() => setSessionRestoreAttempt((attempt) => attempt + 1)} />;
+  }
+
   // Solange die Sitzung geprueft wird, weder Anwendung noch Anmeldung zeigen —
   // ein angemeldeter Nutzer soll dabei nicht kurz den Login-Bildschirm sehen.
   // Der Splash-Screen ist zu diesem Zeitpunkt in aller Regel schon ausgeblendet
@@ -180,6 +195,7 @@ function RootLayoutNav() {
       <Stack.Protected guard={authStatus === "authed" && !needsPasswordChange && !cryptoLocked && !needsProfileConfirmation}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="report/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="admin/index" options={{ headerShown: true }} />
         <Stack.Screen name="admin/sani-activity" options={{ headerShown: false }} />
         <Stack.Screen name="admin/roles" options={{ headerShown: false }} />
         <Stack.Screen name="admin/exports" options={{ headerShown: false }} />
@@ -216,6 +232,7 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
+  const theme = getTheme(useAppStore((state) => state.theme));
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -250,6 +267,10 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
+              <WebThemeSync
+                backgroundColor={theme.background}
+                colorScheme={istDunklesThema(theme.background) ? "dark" : "light"}
+              />
               <RootLayoutNav />
             </KeyboardProvider>
           </GestureHandlerRootView>

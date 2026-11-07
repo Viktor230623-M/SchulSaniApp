@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
 import * as Linking from "expo-linking";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useState } from "react";
 import {
@@ -68,7 +68,7 @@ export default function LoginScreen() {
   const [redirectError, setRedirectError] = useState("");
   // Der OIDC-Rueckweg landet ohne Sitzung wieder hier, wenn die Adresse zu
   // einem anderen Konto gehoert -- der Grund reist als Parameter mit.
-  const { fehler, email: fehlerEmail } = useLocalSearchParams<{ fehler?: string; email?: string }>();
+  const { fehler, email: fehlerEmail, chooseAccount } = useLocalSearchParams<{ fehler?: string; email?: string; chooseAccount?: string }>();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -76,10 +76,14 @@ export default function LoginScreen() {
   const [konfliktEmailState, setKonfliktEmailState] = useState("");
 
   useEffect(() => {
+    if (Platform.OS === "web" && chooseAccount === "1") {
+      router.replace("/konto-auswaehlen" as Href);
+      return;
+    }
     if (fehler === "email-konflikt") setRedirectError(t("auth.emailKonflikt", lang));
     if (fehler === "freischaltung") router.replace("/freischaltung-warten?via=oidc");
     if (fehler === "fehlgeschlagen") setRedirectError(t("auth.loginFailed", lang));
-  }, [fehler, lang]);
+  }, [fehler, lang, chooseAccount]);
 
   // Die blockierte Adresse aus dem OIDC-Ruecksprung oder dem nativen
   // Apple-Login: Bestaetigungsmail fuer das bestehende, unbestaetigte Konto
@@ -200,6 +204,10 @@ export default function LoginScreen() {
         email: credential.email ?? undefined,
         schoolId: selectedSchoolId,
       });
+      if ("requiresAccountSelection" in restored) {
+        router.replace("/konto-auswaehlen" as Href);
+        return;
+      }
       setToken(restored.token);
       login(restored.user);
       // Apple/OIDC ist ohne Passwort: Die Verschluesselung muss separat
@@ -238,6 +246,10 @@ export default function LoginScreen() {
     setRedirecting(true);
     try {
       const restored = await ApiService.loginLocal(selectedProvider.key, username, password, selectedSchoolId);
+      if ("requiresAccountSelection" in restored) {
+        router.replace("/konto-auswaehlen" as Href);
+        return;
+      }
       setToken(restored.token);
       login(restored.user);
       router.replace(restored.user.mustChangePassword ? "/passwort-wechseln" : restored.user.profileConfirmedAt === null ? "/name-bestaetigen" : HOME_ROUTE);
@@ -304,6 +316,10 @@ export default function LoginScreen() {
       const restored = code && verifier ? await ApiService.exchangeNativeSession(code, verifier) : null;
       if (!restored) {
         setRedirectError(t("auth.redirectFailed", lang));
+        return;
+      }
+      if ("accountSelection" in restored) {
+        router.replace("/konto-auswaehlen" as Href);
         return;
       }
 

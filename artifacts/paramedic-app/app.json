@@ -19,6 +19,7 @@
         "aps-environment": "development"
       },
       "infoPlist": {
+        "NSFaceIDUsageDescription": "Use Face ID to unlock your encrypted app data on this device.",
         "UIBackgroundModes": [
           "remote-notification"
         ]
@@ -73,6 +74,13 @@
       "expo-font",
       "expo-web-browser",
       "expo-apple-authentication",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Use Face ID to unlock your encrypted app data on this device.",
+          "configureAndroidBackup": true
+        }
+      ],
       [
         "expo-notifications",
         {

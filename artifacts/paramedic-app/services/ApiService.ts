@@ -1,5 +1,10 @@
 import type {
   ActivityLog,
+  ChatGroupItem,
+  ChatHistoryPage,
+  ChatMemberCandidate,
+  ChatMessageItem,
+  LegacyChatMessage,
   ActivitySummary,
   DutyStatus,
   IncidentReport,
@@ -19,9 +24,15 @@ import type {
 } from "@/models";
 import * as keyManager from "./crypto/keyManager";
 import * as secureStore from "./crypto/secureStore";
+import { rewrapPrivateKey } from "./crypto/rewrapPrivateKey";
+import { createPasswordChangePayload } from "./crypto/passwordChangePayload";
+import { parseDekWrapResponse, type DekWrap } from "./crypto/dekResponse";
+import { parseCryptoKeyStatusResponse } from "./crypto/cryptoKeyResponse";
 import { clearIncidentDraftsForUser } from "./incidentDraftStore";
 import { fromBase64, toBase64 } from "./crypto/encoding";
+import { loadSodium } from "./crypto/sodium";
 import { APP_ORIGIN } from "@/constants/routes";
+import { parseSessionRestoreResponse } from "./sessionRestoreResponse";
 import {
   isV2Content,
   normalizeReportContent,
@@ -93,6 +104,19 @@ export interface PrivacyRequest {
 
 let authToken: string | null = null;
 
+export interface AccountSelectionChoice { id: string; firstName: string | null; lastName: string | null; role: string }
+export interface AccountSelectionChallenge { requiresAccountSelection: true; selectionToken?: string; accounts: AccountSelectionChoice[] }
+export interface AccountGroupCandidate { id: string; firstName: string | null; lastName: string | null; role: string }
+let pendingAccountSelection: AccountSelectionChallenge | null = null;
+
+export function setPendingAccountSelection(challenge: AccountSelectionChallenge | null): void {
+  pendingAccountSelection = challenge;
+}
+
+export function getPendingAccountSelection(): AccountSelectionChallenge | null {
+  return pendingAccountSelection;
+}
+
 export function setAuthToken(token: string | null) {
   authToken = token;
 }
@@ -111,6 +135,44 @@ export class UnlockRequiredError extends Error {
 // die Inhalte werden lokal ver-/entschluesselt (secretbox).
 
 let dekCache = new Map<number, Uint8Array>();
+let chatKeyCache = new Map<string, { keyVersion: number; key: Uint8Array }>();
+
+export function clearChatKeyCache(): void {
+  chatKeyCache = new Map();
+}
+
+async function getChatKey(groupId: string, keyVersion: number): Promise<Uint8Array> {
+  const cached = chatKeyCache.get(`${groupId}:${keyVersion}`);
+  if (cached) return cached.key;
+  const keypair = keyManager.getKeypair();
+  if (!keypair) throw new UnlockRequiredError();
+  const response = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/key?keyVersion=${keyVersion}`, { headers: headers() });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || typeof data.wrappedKey !== "string" || data.keyVersion !== keyVersion) {
+    throw new Error(data.error ?? "Chat-Schluessel ist nicht verfuegbar.");
+  }
+  const key = await keyManager.unwrapDek(data.wrappedKey, keypair);
+  if (key.byteLength !== 32) throw new Error("Chat-Schluessel ist ungueltig.");
+  chatKeyCache.set(`${groupId}:${keyVersion}`, { keyVersion, key });
+  return key;
+}
+
+async function newChatKey(): Promise<Uint8Array> {
+  const sodium = await loadSodium();
+  return sodium.randombytes_buf(32);
+}
+
+async function wrapChatKeyForMembers(key: Uint8Array, memberIds: string[]) {
+  const publicKeys = await ApiService.listSchoolPublicKeys();
+  const wraps: { userId: string; wrappedKey: string }[] = [];
+  for (const userId of memberIds) {
+    const recipient = publicKeys.find((entry) => entry.userId === userId);
+    if (!recipient) throw new Error("Ein Gruppenmitglied hat noch keinen Verschluesselungsschluessel.");
+    await keyManager.assertPublicKeyPinned(userId, recipient.publicKey);
+    wraps.push({ userId, wrappedKey: await keyManager.wrapFor(key, recipient.publicKey) });
+  }
+  return wraps;
+}
 
 export function clearDekCache(): void {
   dekCache = new Map();
@@ -119,6 +181,13 @@ export function clearDekCache(): void {
 async function setStoreCryptoLocked(locked: boolean): Promise<void> {
   const { useAppStore } = await import("@/store/useAppStore");
   useAppStore.getState().setCryptoLocked(locked);
+}
+
+async function currentUserId(): Promise<string> {
+  const { useAppStore } = await import("@/store/useAppStore");
+  const userId = useAppStore.getState().user?.id;
+  if (!userId) throw new Error("Anmeldung erforderlich.");
+  return userId;
 }
 
 /**
@@ -141,15 +210,9 @@ export async function syncCryptoLockState(): Promise<void> {
   }
 }
 
-interface DekWrap {
-  dekVersion: number;
-  wrappedDek: string;
-}
-
 async function myDekWraps(): Promise<DekWrap[]> {
   const resp = await apiFetch(`${API_BASE}/crypto/dek`, { headers: headers() });
-  const data = await resp.json().catch(() => ({}));
-  return Array.isArray(data.wraps) ? data.wraps : [];
+  return (await parseDekWrapResponse(resp)).wraps;
 }
 
 async function getDek(version?: number): Promise<{ dek: Uint8Array; dekVersion: number }> {
@@ -348,6 +411,7 @@ async function fetchAuthParamsForCurrentUser(): Promise<string | null> {
  * Server hinterlegt. Der KEK bleibt im Speicher dieser Sitzung.
  */
 export async function ensureCryptoUnlocked(secret: string): Promise<void> {
+  const userId = await currentUserId();
   // Nur ein Netzfehler darf die Keychain-Ablage einspringen lassen. Ein
   // HTTP-Fehler (401) hat schon das Logout ausgeloest und ist kein Fall fuer
   // den Offline-Pfad. Die Ablage ist ein Notpfad: Wurde das Schluesselpaar
@@ -360,7 +424,7 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
     resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
     data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
   } catch {
-    const cached = await secureStore.readKeyMaterial();
+    const cached = await secureStore.readKeyMaterial(userId);
     if (!cached) throw new Error("Schluesselmaterial ist offline nicht verfuegbar.");
     data = { hasKeypair: true, ...cached };
     fromKeychain = true;
@@ -390,7 +454,7 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
       saltEnc: data.saltEnc,
     });
     if (!fromKeychain) {
-      await secureStore.writeKeyMaterial({
+      await secureStore.writeKeyMaterial(userId, {
         publicKey: data.publicKey,
         encryptedPrivateKey: data.encryptedPrivateKey,
         saltEnc: data.saltEnc,
@@ -426,9 +490,82 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
     throw new Error(error.error ?? "Schluesselmaterial konnte nicht gespeichert werden.");
   }
   keyManager.setCryptoSession({ kek, keypair: kp, saltEnc });
-  await secureStore.writeKeyMaterial({ publicKey: toBase64(kp.publicKey), encryptedPrivateKey, saltEnc });
+  await secureStore.writeKeyMaterial(userId, { publicKey: toBase64(kp.publicKey), encryptedPrivateKey, saltEnc });
   clearDekCache();
   await setStoreCryptoLocked(false);
+}
+
+/** Rewraps this account's existing private key with its separately chosen encryption secret. */
+export async function changeCryptoSecret(currentSecret: string, newSecret: string): Promise<void> {
+  const userId = await currentUserId();
+  const response = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
+  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!response.ok || data.hasKeypair !== true || typeof data.publicKey !== "string" ||
+      typeof data.encryptedPrivateKey !== "string" || typeof data.saltEnc !== "string" ||
+      typeof data.keyVersion !== "number") {
+    throw new Error("Schlüsselmaterial ist unvollständig.");
+  }
+
+  const rewrapped = await rewrapPrivateKey(data.encryptedPrivateKey, data.saltEnc, currentSecret, newSecret, keyManager);
+  const { saltEnc, kek, privateKey, encryptedPrivateKey } = rewrapped;
+  const update = await apiFetch(`${API_BASE}/crypto/key/rewrap`, {
+    method: "PUT",
+    headers: headers(),
+    body: JSON.stringify({ expectedKeyVersion: data.keyVersion, encryptedPrivateKey, saltEnc }),
+  });
+  const updateData = await update.json().catch(() => ({}));
+  if (!update.ok) throw new Error(updateData.error ?? "Verschlüsselungsgeheimnis konnte nicht geändert werden.");
+
+  keyManager.setCryptoSession({ kek, keypair: { publicKey: fromBase64(data.publicKey), privateKey }, saltEnc });
+  await secureStore.clearBiometricUnlockKey(userId);
+  await secureStore.writeKeyMaterial(userId, { publicKey: data.publicKey, encryptedPrivateKey, saltEnc });
+  clearDekCache();
+  clearChatKeyCache();
+  await setStoreCryptoLocked(false);
+}
+
+/** Unlocks the current account with its device-bound, biometric protected KEK. */
+export async function ensureCryptoUnlockedWithBiometrics(prompt?: string): Promise<boolean> {
+  const { useAppStore } = await import("@/store/useAppStore");
+  const userId = useAppStore.getState().user?.id;
+  if (!userId) return false;
+  const encodedKek = await secureStore.readBiometricUnlockKey(userId, prompt);
+  if (!encodedKek) return false;
+
+  const resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
+  if (!resp.ok) throw new Error("Verschluesselung konnte nicht geladen werden.");
+  const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+  if (
+    data.hasKeypair !== true ||
+    typeof data.saltEnc !== "string" ||
+    typeof data.encryptedPrivateKey !== "string" ||
+    typeof data.publicKey !== "string"
+  ) {
+    throw new Error("Schluesselmaterial ist unvollstaendig.");
+  }
+
+  const kek = fromBase64(encodedKek);
+  let privateKey: Uint8Array;
+  try {
+    privateKey = await keyManager.decryptWithKey(data.encryptedPrivateKey, kek);
+  } catch {
+    // A password change or key rotation invalidates the old local biometric key.
+    await secureStore.clearBiometricUnlockKey(userId);
+    throw new Error("Biometrischer Schluessel ist veraltet. Bitte mit deinem Passwort entsperren.");
+  }
+
+  keyManager.setCryptoSession({
+    kek,
+    keypair: { publicKey: fromBase64(data.publicKey), privateKey },
+    saltEnc: data.saltEnc,
+  });
+  await secureStore.writeKeyMaterial(userId, {
+    publicKey: data.publicKey,
+    encryptedPrivateKey: data.encryptedPrivateKey,
+    saltEnc: data.saltEnc,
+  });
+  await setStoreCryptoLocked(false);
+  return true;
 }
 
 const ApiService = {
@@ -452,18 +589,17 @@ const ApiService = {
         cache: "no-store",
         signal: controller.signal,
       }, 10_000);
-      if (!resp.ok) return null;
-      const data = await resp.json();
-      if (!data.token) return null;
+      const data = await parseSessionRestoreResponse(resp);
+      if (!data) return null;
       setAuthToken(data.token);
-      const user: User = { ...data.user, permissions: data.permissions ?? [] };
+      const user: User = { ...data.user, permissions: data.permissions } as User;
       // Sitzung da, aber der Entschluesselungs-Key fehlt noch (Reload).
       await syncCryptoLockState();
       return { user, token: data.token };
     } catch {
-      // Netzwerkfehler oder Abbruch durch das Zeitlimit: als "nicht angemeldet"
-      // behandeln, nicht als Absturz.
-      return null;
+      // Netzwerkfehler, Serverfehler, ungültige Antworten und Zeitlimit sind
+      // vorübergehend: Der Root-Layout zeigt einen Retry statt des Login-Screens.
+      throw new Error("Sitzung konnte nicht wiederhergestellt werden.");
     } finally {
       clearTimeout(timeout);
     }
@@ -475,7 +611,7 @@ const ApiService = {
    * Server, Verschuesselungs-Key auf dem Geraet), danach wird das eigene
    * Schluesselpaar entsperrt bzw. beim ersten Login eingerichtet.
    */
-  async loginLocal(providerKey: string, username: string, password: string, schoolId?: string): Promise<{ user: User; token: string }> {
+  async loginLocal(providerKey: string, username: string, password: string, schoolId?: string): Promise<{ user: User; token: string } | AccountSelectionChallenge> {
     const params = await fetchAuthParams(providerKey, username, schoolId);
     const proof = await keyManager.deriveKey(password, params.saltLogin);
     const resp = await fetchWithTimeout(`${API_BASE}/auth/login`, {
@@ -486,9 +622,14 @@ const ApiService = {
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.error ?? "Anmeldung fehlgeschlagen");
+    if (data.requiresAccountSelection === true && Array.isArray(data.accounts) && typeof data.selectionToken === "string") {
+      const challenge = data as AccountSelectionChallenge;
+      pendingAccountSelection = challenge;
+      return challenge;
+    }
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
-    await ensureCryptoUnlocked(password);
+    await syncCryptoLockState();
     return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
@@ -550,24 +691,16 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const saltLogin = await keyManager.generateSalt();
     const newProof = await keyManager.deriveKey(newPassword, saltLogin);
 
-    let crypto: { encryptedPrivateKey: string; saltEnc: string } | undefined;
-    const kp = keyManager.getKeypair();
-    const saltEnc = keyManager.getSaltEnc();
-    if (kp && saltEnc) {
-      const newKek = await keyManager.deriveKey(newPassword, saltEnc);
-      crypto = { encryptedPrivateKey: await keyManager.encryptWithKey(kp.privateKey, newKek), saltEnc };
-    }
-
     const resp = await apiFetch(`${API_BASE}/auth/password/change`, {
       method: "POST",
       headers: headers(),
-      body: JSON.stringify({ currentProof: toBase64(currentProof), newProof: toBase64(newProof), newLoginSalt: saltLogin, crypto }),
+      body: JSON.stringify(createPasswordChangePayload(toBase64(currentProof), toBase64(newProof), saltLogin)),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.error ?? "Passwort konnte nicht geändert werden");
     if (typeof data.token !== "string") throw new Error("Neues Sitzungstoken fehlt");
     setAuthToken(data.token);
-    await ensureCryptoUnlocked(newPassword);
+    await syncCryptoLockState();
     return data.token;
   },
 
@@ -587,7 +720,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     fullName?: { givenName?: string; familyName?: string };
     email?: string;
     schoolId?: string;
-  }): Promise<{ user: User; token: string }> {
+  }): Promise<{ user: User; token: string } | AccountSelectionChallenge> {
     const resp = await fetchWithTimeout(`${API_BASE}/auth/apple/native/complete`, {
       method: "POST",
       headers: headers(),
@@ -607,6 +740,11 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
         throw new AuthError(data.error ?? "Anmeldung fehlgeschlagen", undefined, data.email);
       }
       throw new Error(data.error ?? "Anmeldung fehlgeschlagen");
+    }
+    if (data.requiresAccountSelection === true && Array.isArray(data.accounts) && typeof data.selectionToken === "string") {
+      const challenge = data as AccountSelectionChallenge;
+      pendingAccountSelection = challenge;
+      return challenge;
     }
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
@@ -633,7 +771,38 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
-  async exchangeNativeSession(code: string, verifier: string): Promise<{ user: User; token: string } | null> {
+  async completeAccountSelection(accountId: string): Promise<{ user: User; token: string }> {
+    const challenge = pendingAccountSelection;
+    if (!challenge) throw new Error("Kontowahl ist abgelaufen.");
+    keyManager.clearCryptoSession();
+    clearDekCache();
+    clearChatKeyCache();
+    const resp = await fetchWithTimeout(`${API_BASE}/auth/account-selection/complete`, {
+      method: "POST",
+      headers: headers(),
+      credentials: "include",
+      body: JSON.stringify({ ...(challenge.selectionToken ? { selectionToken: challenge.selectionToken } : {}), accountId }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || typeof data.token !== "string") throw new Error(data.error ?? "Kontowahl ist fehlgeschlagen.");
+    pendingAccountSelection = null;
+    setAuthToken(data.token);
+    await syncCryptoLockState();
+    return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
+  },
+
+  async loadWebAccountSelection(): Promise<AccountSelectionChallenge> {
+    const resp = await fetchWithTimeout(`${API_BASE}/auth/account-selection/current`, { credentials: "include", cache: "no-store" });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || data.requiresAccountSelection !== true || !Array.isArray(data.accounts)) {
+      throw new Error(data.error ?? "Kontowahl ist abgelaufen.");
+    }
+    const challenge = data as AccountSelectionChallenge;
+    pendingAccountSelection = challenge;
+    return challenge;
+  },
+
+  async exchangeNativeSession(code: string, verifier: string): Promise<{ user: User; token: string } | { accountSelection: AccountSelectionChallenge } | null> {
     const resp = await fetchWithTimeout(`${API_BASE}/auth/native-session`, {
       method: "POST",
       headers: { ...headers(), "Content-Type": "application/json" },
@@ -641,6 +810,11 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     });
     if (!resp.ok) return null;
     const data = await resp.json();
+    if (data?.accountSelection?.requiresAccountSelection === true && Array.isArray(data.accountSelection.accounts) && typeof data.accountSelection.selectionToken === "string") {
+      const challenge = data.accountSelection as AccountSelectionChallenge;
+      pendingAccountSelection = challenge;
+      return { accountSelection: challenge };
+    }
     if (typeof data.token !== "string") return null;
     setAuthToken(data.token);
     await syncCryptoLockState();
@@ -784,22 +958,23 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   async logout(): Promise<void> {
-    // Serverseitig widerrufen, damit ein kopiertes Cookie nach dem Abmelden
-    // wertlos ist. Fehler werden geschluckt: lokal abmelden muss immer gelingen.
+    // Geraete abmelden, solange das Bearer-Token noch gilt. Dynamische
+    // Imports, weil beide Dienste ihrerseits diesen ApiService importieren.
+    try {
+      const { unregisterPushNotifications } = await import("./PushNotificationService");
+      await unregisterPushNotifications();
+    } catch {
+      // absichtlich ignoriert
+    }
+    // Erst nach dem Entfernen der an dieses Konto gebundenen Push Tokens
+    // widerrufen wir die Serversitzung. Die Requests davor brauchen das
+    // bisherige Bearer Token.
     try {
       await fetchWithTimeout(`${API_BASE}/auth/logout`, {
         method: "POST",
         headers: headers(),
         credentials: "include",
       });
-    } catch {
-      // absichtlich ignoriert
-    }
-    // Geraete abmelden, solange das Bearer-Token noch gilt. Dynamische
-    // Imports, weil beide Dienste ihrerseits diesen ApiService importieren.
-    try {
-      const { unregisterPushNotifications } = await import("./PushNotificationService");
-      await unregisterPushNotifications();
     } catch {
       // absichtlich ignoriert
     }
@@ -817,15 +992,21 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       } catch {
         // A storage failure must not leave the account signed in.
       }
+      try {
+        await secureStore.clearBiometricUnlockKey(userId);
+      } catch {
+        // A biometric key cleanup failure must not prevent logout.
+      }
     }
     setAuthToken(null);
     // Verschluesseltes Schluesselmaterial gehoert nicht ueber Abmeldungen
     // hinweg auf dem Geraet -- die Sitzung ohne KEK kann es nicht nutzen.
-    await secureStore.clearKeyMaterial();
+    if (userId) await secureStore.clearKeyMaterial(userId);
     // KEK und entschluesselter privater Schluessel hoeren auf, sobald die
     // Sitzung endet: kein Material im Speicher ueber den Logout hinaus.
     keyManager.clearCryptoSession();
     clearDekCache();
+    clearChatKeyCache();
   },
 
   /** Loescht das eigene Konto (POST /auth/account/delete) und raeumt lokal auf. */
@@ -1224,6 +1405,211 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       throw new Error(data.error ?? "Benutzer konnten nicht geladen werden");
     }
     return resp.json();
+  },
+
+  async linkPersonAccount(targetUserId: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/auth/accounts/group/link`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ targetUserId }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Konten konnten nicht verknüpft werden.");
+  },
+
+  async getAccountGroupCandidates(): Promise<AccountGroupCandidate[]> {
+    const resp = await apiFetch(`${API_BASE}/auth/accounts/group/candidates`, { headers: headers() });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !Array.isArray(data.accounts)) throw new Error(data.error ?? "Konten konnten nicht geladen werden.");
+    return data.accounts as AccountGroupCandidate[];
+  },
+
+  async getChatCandidates(): Promise<ChatMemberCandidate[]> {
+    const resp = await apiFetch(`${API_BASE}/chat/candidates`, { headers: headers() });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Chat-Mitglieder konnten nicht geladen werden.");
+    if (!Array.isArray(data)) throw new Error("Chat-Mitglieder konnten nicht geladen werden.");
+    return data as ChatMemberCandidate[];
+  },
+
+  async getChatGroups(): Promise<ChatGroupItem[]> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups`, { headers: headers() });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !Array.isArray(data)) throw new Error(data.error ?? "Chatgruppen konnten nicht geladen werden.");
+    const { useAppStore } = await import("@/store/useAppStore");
+    const userId = useAppStore.getState().user?.id;
+    return Promise.all((data as Array<Record<string, unknown>>).map(async (row) => {
+      let preview: string | null = null;
+      if (typeof row.lastMessageEncrypted === "string" && typeof row.lastMessageKeyVersion === "number") {
+        try {
+          const key = await getChatKey(String(row.id), row.lastMessageKeyVersion);
+          const payload = await keyManager.decryptJson<{ text?: unknown }>(row.lastMessageEncrypted, key);
+          if (typeof payload.text === "string") preview = payload.text.replace(/[\r\n]+/g, " ").trim();
+        } catch {
+          // A locked or unavailable key must not prevent the group list loading.
+        }
+      }
+      const group = { ...row };
+      delete group.lastMessageEncrypted;
+      delete group.lastMessageKeyVersion;
+      delete group.lastMessageAuthorId;
+      return {
+        ...group,
+        lastMessagePreview: preview,
+        lastMessageAuthorName: typeof row.lastMessageAuthorName === "string" ? row.lastMessageAuthorName : null,
+        lastMessageIsMine: typeof row.lastMessageAuthorId === "string" && row.lastMessageAuthorId === userId,
+        lastMessageAt: typeof row.lastMessageAt === "string" ? row.lastMessageAt : null,
+      } as unknown as ChatGroupItem;
+    }));
+  },
+
+  async createChatGroup(title: string, memberIds: string[]): Promise<ChatGroupItem> {
+    const { useAppStore } = await import("@/store/useAppStore");
+    const userId = useAppStore.getState().user?.id;
+    if (!userId) throw new Error("Anmeldung erforderlich.");
+    const members = [...new Set([...memberIds, userId])];
+    const key = await newChatKey();
+    const wrappedKeys = await wrapChatKeyForMembers(key, members);
+    const resp = await apiFetch(`${API_BASE}/chat/groups`, {
+      method: "POST", headers: headers(),
+      body: JSON.stringify({ title: title.trim(), memberIds: members, wrappedKeys }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Chatgruppe konnte nicht erstellt werden.");
+    const group = data as ChatGroupItem;
+    chatKeyCache.set(`${group.id}:${group.keyVersion}`, { keyVersion: group.keyVersion, key });
+    return group;
+  },
+
+  async initializeChatGroupKey(groupId: string): Promise<void> {
+    const groups = await this.getChatGroups();
+    const group = groups.find((item) => item.id === groupId);
+    if (!group) throw new Error("Chatgruppe nicht gefunden.");
+    if (group.keyVersion > 0) return;
+    const userId = (await import("@/store/useAppStore")).useAppStore.getState().user?.id;
+    if (!userId) throw new Error("Anmeldung erforderlich.");
+    const key = await newChatKey();
+    const memberIds = group.members.map((member) => member.userId);
+    const wrappedKeys = await wrapChatKeyForMembers(key, memberIds);
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/key`, {
+      method: "POST", headers: headers(), body: JSON.stringify({ keyVersion: 1, wrappedKeys }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Chatverschluesselung konnte nicht eingerichtet werden.");
+    chatKeyCache.set(`${groupId}:1`, { keyVersion: 1, key });
+  },
+
+  async rotateChatGroupMembers(groupId: string, requestedMemberIds: string[]): Promise<ChatGroupItem> {
+    const groups = await this.getChatGroups();
+    let group = groups.find((item) => item.id === groupId);
+    if (!group) throw new Error("Chatgruppe nicht gefunden.");
+    if (group.keyVersion === 0) {
+      await this.initializeChatGroupKey(groupId);
+      group = (await this.getChatGroups()).find((item) => item.id === groupId);
+      if (!group) throw new Error("Chatgruppe nicht gefunden.");
+    }
+    const userId = (await import("@/store/useAppStore")).useAppStore.getState().user?.id;
+    if (!userId) throw new Error("Anmeldung erforderlich.");
+    const memberIds = [...new Set([...requestedMemberIds, userId])];
+    const key = await newChatKey();
+    const wrappedKeys = await wrapChatKeyForMembers(key, memberIds);
+    const keyVersion = group.keyVersion + 1;
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/members`, {
+      method: "PUT", headers: headers(), body: JSON.stringify({ memberIds, keyVersion, wrappedKeys }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Gruppenmitglieder konnten nicht sicher aktualisiert werden.");
+    chatKeyCache.set(`${groupId}:${keyVersion}`, { keyVersion, key });
+    return data as ChatGroupItem;
+  },
+
+  async getChatMessages(groupId: string, cursor: string | null = null): Promise<ChatHistoryPage> {
+    const { useAppStore } = await import("@/store/useAppStore");
+    const userId = useAppStore.getState().user?.id;
+    if (!userId) throw new Error("Anmeldung erforderlich.");
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    const response = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/messages${query}`, { headers: headers() });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(data.messages)) throw new Error(data.error ?? "Chatnachrichten konnten nicht geladen werden.");
+    const messages: ChatMessageItem[] = [];
+    for (const row of data.messages as Array<Record<string, unknown>>) {
+      if (typeof row.contentEncrypted !== "string" || typeof row.keyVersion !== "number") continue;
+      const key = await getChatKey(groupId, row.keyVersion);
+      const plaintext = await keyManager.decryptJson<{ text?: unknown }>(row.contentEncrypted, key);
+      if (typeof plaintext.text !== "string") throw new Error("Chatnachricht konnte nicht entschluesselt werden.");
+      messages.push({
+        id: String(row.id), groupId: String(row.groupId), authorId: String(row.authorId),
+        authorName: typeof row.authorName === "string" ? row.authorName : null,
+        content: plaintext.text, status: row.status === "removed" ? "removed" : "visible",
+        createdAt: String(row.createdAt), isMine: row.authorId === userId,
+      });
+    }
+    messages.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
+    return {
+      messages,
+      legacyPendingCount: Number(data.legacyPendingCount ?? 0),
+      nextCursor: typeof data.nextCursor === "string" ? data.nextCursor : null,
+    };
+  },
+
+  async sendChatMessage(groupId: string, content: string, clientMessageId: string): Promise<ChatMessageItem> {
+    const groups = await this.getChatGroups();
+    const group = groups.find((item) => item.id === groupId);
+    if (!group || group.keyVersion < 1) throw new Error("Chatverschluesselung ist noch nicht eingerichtet.");
+    const key = await getChatKey(groupId, group.keyVersion);
+    const contentEncrypted = await keyManager.encryptJson({ text: content }, key);
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/messages`, {
+      method: "POST", headers: headers(), body: JSON.stringify({ clientMessageId, contentEncrypted, keyVersion: group.keyVersion }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error ?? "Nachricht konnte nicht gesendet werden.");
+    const { useAppStore } = await import("@/store/useAppStore");
+    const userId = useAppStore.getState().user?.id;
+    return {
+      id: String(data.id), groupId: String(data.groupId), authorId: String(data.authorId),
+      authorName: typeof data.authorName === "string" ? data.authorName : null,
+      content, status: "visible", createdAt: String(data.createdAt), isMine: data.authorId === userId,
+    };
+  },
+
+  async setChatGroupMuted(groupId: string, muted: boolean): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/mute`, {
+      method: "POST", headers: headers(), body: JSON.stringify({ muted }),
+    });
+    if (!resp.ok) throw new Error("Chatgruppe konnte nicht aktualisiert werden.");
+  },
+
+  async deleteChatMessage(messageId: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/chat/messages/${encodeURIComponent(messageId)}`, {
+      method: "DELETE", headers: headers(),
+    });
+    if (!resp.ok) throw new Error("Chatnachricht konnte nicht geloescht werden.");
+  },
+
+  async migrateLegacyChatHistory(groupId: string): Promise<number> {
+    await this.initializeChatGroupKey(groupId);
+    const groups = await this.getChatGroups();
+    const group = groups.find((item) => item.id === groupId);
+    if (!group || group.keyVersion < 1) throw new Error("Chatverschluesselung ist nicht bereit.");
+    const key = await getChatKey(groupId, group.keyVersion);
+    let cursor: string | null = null;
+    let migrated = 0;
+    do {
+      const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+      const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/legacy${query}`, { headers: headers() });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !Array.isArray(data.messages)) throw new Error(data.error ?? "Aeltere Nachrichten konnten nicht geladen werden.");
+      for (const row of data.messages as LegacyChatMessage[]) {
+        const contentEncrypted = await keyManager.encryptJson({ text: row.content }, key);
+        const put = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/messages/${encodeURIComponent(row.id)}/encrypt-legacy`, {
+          method: "PUT", headers: headers(), body: JSON.stringify({ contentEncrypted, keyVersion: group.keyVersion }),
+        });
+        if (!put.ok) throw new Error("Eine aeltere Nachricht konnte nicht sicher uebernommen werden.");
+        migrated += 1;
+      }
+      cursor = typeof data.nextCursor === "string" ? data.nextCursor : null;
+    } while (cursor);
+    return migrated;
   },
 
   async getRoles(): Promise<RoleInfo[]> {
@@ -1647,20 +2033,28 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     encryptedPrivateKey?: string;
     saltEnc?: string;
     keyVersion?: number;
+    cryptoSecretConfigured?: boolean;
   }> {
     const resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
-    return resp.json().catch(() => ({ hasKeypair: false }));
+    return parseCryptoKeyStatusResponse(resp);
   },
 
   async listSchoolPublicKeys(): Promise<{ userId: string; publicKey: string }[]> {
     const resp = await apiFetch(`${API_BASE}/crypto/keys`, { headers: headers() });
-    const data = await resp.json().catch(() => ({}));
-    return Array.isArray(data.keys) ? data.keys : [];
+    if (!resp.ok) throw new Error("Could not load school encryption keys.");
+    const data = await resp.json().catch(() => null);
+    if (!data || typeof data !== "object" || !Array.isArray(data.keys)
+      || !data.keys.every((key: unknown) => key && typeof key === "object"
+        && typeof (key as Record<string, unknown>).userId === "string"
+        && typeof (key as Record<string, unknown>).publicKey === "string")) {
+      throw new Error("The school encryption key response was incomplete.");
+    }
+    return data.keys;
   },
 
   async getMyDekWraps(): Promise<{ latestVersion: number | null; wraps: DekWrap[] }> {
     const resp = await apiFetch(`${API_BASE}/crypto/dek`, { headers: headers() });
-    return resp.json().catch(() => ({ latestVersion: null, wraps: [] }));
+    return parseDekWrapResponse(resp);
   },
 
   /** Schulweiten Datenschluessel erzeugen (erster Verwalter) oder rotieren. */
@@ -1670,8 +2064,8 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const sodium = (await import("./crypto/sodium")).loadSodium;
     const s = await sodium();
     const dek = s.randombytes_buf(32);
-    const dekVersion = (await this.getMyDekWraps()).latestVersion ?? 0;
-    const next = dekVersion + 1;
+    const { latestVersion } = await this.getMyDekWraps();
+    const next = latestVersion === null ? 1 : latestVersion + 1;
     const wrappedDek = await keyManager.wrapFor(dek, toBase64(kp.publicKey));
     const resp = await apiFetch(`${API_BASE}/crypto/dek`, {
       method: "POST",

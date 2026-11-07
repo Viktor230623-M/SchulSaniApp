@@ -1,7 +1,7 @@
 import { ScrollViewStyleReset } from "expo-router/html";
 import type { PropsWithChildren } from "react";
 
-import { APP_NAME, THEME_COLOR } from "@/constants/appConfig";
+import { APP_NAME } from "@/constants/appConfig";
 
 /**
  * Kompatibilitaets-Script fuer aeltere Browser (typisch: aeltere iPads in
@@ -136,6 +136,21 @@ export default function Root({ children }: PropsWithChildren) {
           name="viewport"
           content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover"
         />
+        <meta name="color-scheme" content="light dark" />
+        <style>{`
+          html, body, #root {
+            min-height: 100%;
+            background-color: #111113;
+          }
+          html { color-scheme: dark; }
+          body { margin: 0; }
+          @media (prefers-color-scheme: light) {
+            html, body, #root {
+              background-color: #F7F7F9;
+            }
+            html { color-scheme: light; }
+          }
+        `}</style>
 
         <title>{APP_NAME}</title>
         <meta name="description" content="Einsatzverwaltung für Schulsanitätsdienste — Einsätze, Berichte und Dienstplan, Ende-zu-Ende verschlüsselt." />
@@ -151,11 +166,12 @@ export default function Root({ children }: PropsWithChildren) {
         <meta property="og:image" content="/icons/icon-512.png" />
 
         <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content={THEME_COLOR} />
+        <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#F7F7F9" media="(prefers-color-scheme: light)" />
 
         {/* iOS wertet das Manifest nur teilweise aus und braucht diese Angaben. */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta id="app-status-bar-style" name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content={APP_NAME} />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
 

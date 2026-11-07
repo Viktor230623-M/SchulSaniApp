@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as LocalAuthentication from "expo-local-authentication";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,11 +15,15 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { useTopPad } from "@/hooks/useTopPad";
 import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
-import ApiService, { ensureCryptoUnlocked } from "@/services/ApiService";
+import ApiService, { changeCryptoSecret, ensureCryptoUnlocked, ensureCryptoUnlockedWithBiometrics } from "@/services/ApiService";
+import * as secureStore from "@/services/crypto/secureStore";
+import * as keyManager from "@/services/crypto/keyManager";
+import { toBase64 } from "@/services/crypto/encoding";
 import { useAppStore } from "@/store/useAppStore";
 import { HOME_ROUTE } from "@/constants/routes";
 
@@ -36,34 +41,98 @@ export default function EntsperrenScreen() {
   const theme = getTheme(useAppStore((s) => s.theme));
   const topPad = useTopPad();
   const selectedSchool = useAppStore((s) => s.selectedSchool);
+  const userId = useAppStore((s) => s.user?.id);
   const displayName = selectedSchool?.name || APP_NAME;
 
-  const [hasKeypair, setHasKeypair] = useState<boolean | null>(null);
+  const [keyStatus, setKeyStatus] = useState<"loading" | "present" | "legacy" | "absent" | "error">("loading");
+  const [keyLookupRetry, setKeyLookupRetry] = useState(0);
   const [secret, setSecret] = useState("");
+  const [newSecret, setNewSecret] = useState("");
+  const [confirmSecret, setConfirmSecret] = useState("");
+  const [changeMode, setChangeMode] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [biometricsAvailable, setBiometricsAvailable] = useState(false);
+  const [useBiometrics, setUseBiometrics] = useState(false);
+  const [checkingBiometrics, setCheckingBiometrics] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    setKeyStatus("loading");
     ApiService.getMyCryptoKey()
       .then((data) => {
-        if (!cancelled) setHasKeypair(data.hasKeypair);
+        if (!cancelled) setKeyStatus(data.hasKeypair ? data.cryptoSecretConfigured ? "present" : "legacy" : "absent");
       })
       .catch(() => {
-        if (!cancelled) setHasKeypair(false);
+        if (!cancelled) setKeyStatus("error");
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [keyLookupRetry]);
+
+  useEffect(() => {
+    if (!userId || Platform.OS === "web" || keyStatus !== "present") return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [enabled, hasHardware, enrolled] = await Promise.all([
+          secureStore.isBiometricUnlockEnabled(userId),
+          LocalAuthentication.hasHardwareAsync(),
+          LocalAuthentication.isEnrolledAsync(),
+        ]);
+        if (cancelled) return;
+        setBiometricsAvailable(hasHardware && enrolled);
+        setUseBiometrics(enabled && hasHardware && enrolled);
+        if (enabled && hasHardware && enrolled) {
+          setCheckingBiometrics(true);
+          try {
+            const unlocked = await ensureCryptoUnlockedWithBiometrics(t("crypto.biometricPrompt", lang));
+            if (unlocked && !cancelled) router.replace(HOME_ROUTE);
+          } catch {
+            // A canceled biometric prompt leaves password unlock available.
+          } finally {
+            if (!cancelled) setCheckingBiometrics(false);
+          }
+        }
+      } catch {
+        if (!cancelled) setBiometricsAvailable(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [userId, keyStatus, lang]);
 
   async function handleUnlock() {
-    if (!secret.trim()) return;
+    if ((keyStatus === "present" || keyStatus === "legacy") && !secret.trim()) return;
+    if (keyStatus === "legacy" || keyStatus === "absent" || changeMode) {
+      if (newSecret.trim().length < 8) {
+        setError(t("crypto.secretTooShort", lang));
+        return;
+      }
+      if (newSecret !== confirmSecret) {
+        setError(t("crypto.secretMismatch", lang));
+        return;
+      }
+    }
     setBusy(true);
     setError("");
     try {
-      await ensureCryptoUnlocked(secret);
+      if (keyStatus === "legacy" || changeMode) await changeCryptoSecret(secret, newSecret);
+      else if (keyStatus === "absent") await ensureCryptoUnlocked(newSecret);
+      else await ensureCryptoUnlocked(secret);
+      if (userId && biometricsAvailable) {
+        try {
+          if (useBiometrics) {
+            const kek = keyManager.getKek();
+            if (kek) await secureStore.writeBiometricUnlockKey(userId, toBase64(kek), t("crypto.biometricPrompt", lang));
+          } else {
+            await secureStore.clearBiometricUnlockKey(userId);
+          }
+        } catch {
+          // The password unlock still succeeds if this device cannot save a biometric key.
+        }
+      }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace(HOME_ROUTE);
     } catch (err) {
@@ -77,15 +146,25 @@ export default function EntsperrenScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ScrollView
+      <KeyboardAwareScrollViewCompat
         contentContainerStyle={[styles.scroll, { paddingTop: topPad + 40, paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        bottomOffset={24}
       >
         <View style={styles.header}>
           <MedicalCross size={56} color={theme.tint} animate />
           <Text style={[styles.title, { color: theme.text }]}>{displayName}</Text>
         </View>
+
+        {checkingBiometrics && (
+          <View style={styles.biometricCheck} accessibilityLiveRegion="polite">
+            <ActivityIndicator color={theme.tint} size="small" />
+            <Text style={[styles.biometricText, { color: theme.textSecondary }]}>
+              {t("crypto.biometricPrompt", lang)}
+            </Text>
+          </View>
+        )}
 
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View style={styles.iconRow}>
@@ -94,37 +173,130 @@ export default function EntsperrenScreen() {
             </View>
             <View style={styles.copy}>
               <Text style={[styles.cardTitle, { color: theme.text }]}>
-                {hasKeypair === false ? t("crypto.setupTitle", lang) : t("crypto.lockedTitle", lang)}
+                {keyStatus === "absent"
+                  ? t("crypto.setupTitle", lang)
+                  : keyStatus === "legacy"
+                    ? t("crypto.migrateTitle", lang)
+                  : keyStatus === "present"
+                    ? t("crypto.lockedTitle", lang)
+                    : keyStatus === "loading"
+                      ? t("crypto.keyStatusLoading", lang)
+                      : t("common.error", lang)}
               </Text>
               <Text style={[styles.cardBody, { color: theme.textSecondary }]}>
-                {hasKeypair === false ? t("crypto.setupDesc", lang) : t("crypto.lockedDesc", lang)}
+                {keyStatus === "absent"
+                  ? t("crypto.setupDesc", lang)
+                  : keyStatus === "legacy"
+                    ? t("crypto.migrateDesc", lang)
+                  : keyStatus === "present"
+                    ? t("crypto.lockedDesc", lang)
+                    : keyStatus === "loading"
+                      ? t("crypto.keyStatusLoading", lang)
+                      : t("crypto.keyStatusError", lang)}
               </Text>
             </View>
           </View>
 
-          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-            {hasKeypair === false ? t("crypto.unlockCode", lang) : t("crypto.secret", lang)}
-          </Text>
-          <View style={[styles.secretRow, { borderColor: theme.inputBorder, backgroundColor: theme.inputBackground }]}>
-            <TextInput
-              value={secret}
-              onChangeText={setSecret}
-              placeholder={hasKeypair === false ? t("crypto.unlockCodePlaceholder", lang) : t("crypto.secretPlaceholder", lang)}
-              placeholderTextColor={theme.textTertiary}
-              secureTextEntry={!showSecret}
-              autoCapitalize="none"
-              autoCorrect={false}
-              onSubmitEditing={handleUnlock}
-              style={[styles.secretInput, { color: theme.text }]}
-            />
+          {keyStatus === "loading" ? (
+            <ActivityIndicator color={theme.tint} style={{ marginTop: 8 }} />
+          ) : keyStatus === "error" ? (
             <Pressable
-              onPress={() => setShowSecret((v) => !v)}
-              hitSlop={8}
-              style={styles.secretToggle}
+              onPress={() => setKeyLookupRetry((attempt) => attempt + 1)}
+              style={styles.lookupRetry}
+              accessibilityRole="button"
+              accessibilityLabel={t("common.retry", lang)}
             >
-              <Ionicons name={showSecret ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
+              <Ionicons name="refresh-outline" size={18} color={theme.tint} />
+              <Text style={[styles.lookupRetryText, { color: theme.tint }]}>{t("common.retry", lang)}</Text>
             </Pressable>
-          </View>
+          ) : (
+          <>
+          {biometricsAvailable && keyStatus === "present" && (
+            <Pressable
+              onPress={() => setUseBiometrics((current) => !current)}
+              style={styles.biometricOption}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: useBiometrics }}
+              accessibilityLabel={t("crypto.enableBiometric", lang)}
+            >
+              <Ionicons
+                name={useBiometrics ? "checkbox" : "square-outline"}
+                size={20}
+                color={useBiometrics ? theme.tint : theme.textTertiary}
+              />
+              <Text style={[styles.biometricText, { color: theme.textSecondary }]}>
+                {t("crypto.enableBiometric", lang)}
+              </Text>
+            </Pressable>
+          )}
+
+          {keyStatus !== "absent" && (
+            <>
+              <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+                {keyStatus === "legacy" ? t("crypto.currentSecret", lang) : t("crypto.secret", lang)}
+              </Text>
+              <View style={[styles.secretRow, { borderColor: theme.inputBorder, backgroundColor: theme.inputBackground }]}>
+                <TextInput
+                  value={secret}
+                  onChangeText={setSecret}
+                  placeholder={keyStatus === "legacy" ? t("crypto.currentSecretPlaceholder", lang) : t("crypto.secretPlaceholder", lang)}
+                  placeholderTextColor={theme.textTertiary}
+                  secureTextEntry={!showSecret}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  onSubmitEditing={handleUnlock}
+                  style={[styles.secretInput, { color: theme.text }]}
+                />
+                <Pressable
+                  onPress={() => setShowSecret((v) => !v)}
+                  hitSlop={8}
+                  style={styles.secretToggle}
+                >
+                  <Ionicons name={showSecret ? "eye-off-outline" : "eye-outline"} size={20} color={theme.textTertiary} />
+                </Pressable>
+              </View>
+            </>
+          )}
+
+          {(keyStatus === "absent" || keyStatus === "legacy" || changeMode) && (
+            <>
+              <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{t("crypto.newSecret", lang)}</Text>
+              <TextInput
+                value={newSecret}
+                onChangeText={setNewSecret}
+                placeholder={t("crypto.newSecretPlaceholder", lang)}
+                placeholderTextColor={theme.textTertiary}
+                secureTextEntry={!showSecret}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={[styles.secretInput, styles.confirmInput, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.inputBackground }]}
+              />
+              <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{t("crypto.confirmSecret", lang)}</Text>
+              <TextInput
+                value={confirmSecret}
+                onChangeText={setConfirmSecret}
+                placeholder={t("crypto.confirmSecretPlaceholder", lang)}
+                placeholderTextColor={theme.textTertiary}
+                secureTextEntry={!showSecret}
+                autoCapitalize="none"
+                autoCorrect={false}
+                onSubmitEditing={handleUnlock}
+                style={[styles.secretInput, styles.confirmInput, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.inputBackground }]}
+              />
+              <Text style={[styles.warningText, { color: theme.textSecondary }]}>{t("crypto.secretRecoveryWarning", lang)}</Text>
+            </>
+          )}
+
+          {keyStatus === "present" && !changeMode && (
+            <Pressable onPress={() => setChangeMode(true)} accessibilityRole="button" style={styles.changeSecretButton}>
+              <Text style={[styles.changeSecretText, { color: theme.tint }]}>{t("crypto.changeSecret", lang)}</Text>
+            </Pressable>
+          )}
+          {keyStatus === "present" && changeMode && (
+            <Pressable onPress={() => { setChangeMode(false); setSecret(""); setNewSecret(""); setConfirmSecret(""); setError(""); }} accessibilityRole="button" style={styles.changeSecretButton}>
+              <Text style={[styles.changeSecretText, { color: theme.textSecondary }]}>{t("common.cancel", lang)}</Text>
+            </Pressable>
+          )}
 
           {!!error && (
             <View style={[styles.errorBox, { backgroundColor: withAlpha(theme.danger, 0.1) }]}>
@@ -134,11 +306,11 @@ export default function EntsperrenScreen() {
           )}
 
           <Pressable
-            disabled={busy || !secret.trim()}
+            disabled={busy || ((keyStatus === "present" || keyStatus === "legacy") && !secret.trim()) || ((keyStatus === "legacy" || keyStatus === "absent" || changeMode) && (!newSecret.trim() || !confirmSecret.trim()))}
             onPress={handleUnlock}
             style={({ pressed }) => [
               styles.unlockBtn,
-              { backgroundColor: theme.tint, opacity: busy || !secret.trim() ? 0.7 : pressed ? 0.9 : 1 },
+              { backgroundColor: theme.tint, opacity: busy ? 0.7 : pressed ? 0.9 : 1 },
             ]}
           >
             {busy ? (
@@ -147,13 +319,15 @@ export default function EntsperrenScreen() {
               <>
                 <Ionicons name="key-outline" size={18} color="#fff" />
                 <Text style={styles.unlockBtnText}>
-                  {hasKeypair === false ? t("crypto.setupButton", lang) : t("crypto.unlockButton", lang)}
+                  {keyStatus === "absent" ? t("crypto.setupButton", lang) : keyStatus === "legacy" ? t("crypto.migrateButton", lang) : changeMode ? t("crypto.migrateButton", lang) : t("crypto.unlockButton", lang)}
                 </Text>
               </>
             )}
           </Pressable>
+          </>
+          )}
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollViewCompat>
     </View>
   );
 }
@@ -182,6 +356,11 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
   cardBody: { fontSize: 13, lineHeight: 19, fontFamily: "Inter_400Regular" },
   fieldLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold", marginTop: 4 },
+  biometricOption: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 },
+  biometricCheck: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, marginBottom: 20 },
+  biometricText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  lookupRetry: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  lookupRetryText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   secretRow: {
     minHeight: 50,
     borderWidth: 1,
@@ -191,6 +370,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   secretInput: { flex: 1, fontSize: 16, fontFamily: "Inter_400Regular" },
+  confirmInput: { minHeight: 50, borderWidth: 1, borderRadius: 13, paddingHorizontal: 14 },
+  warningText: { fontSize: 12, lineHeight: 18, fontFamily: "Inter_400Regular" },
+  changeSecretButton: { minHeight: 44, justifyContent: "center", alignItems: "center" },
+  changeSecretText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   secretToggle: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   errorBox: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 10 },
   errorText: { flex: 1, fontSize: 13, lineHeight: 18, fontFamily: "Inter_400Regular" },

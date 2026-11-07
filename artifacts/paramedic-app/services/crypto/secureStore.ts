@@ -1,5 +1,8 @@
 import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
+import { keyMaterialStorageKey } from "./keyMaterialStorageKey";
 
 /**
  * Ablage fuer das verschluesselte Schluesselmaterial (oeffentlicher Schluessel,
@@ -16,7 +19,48 @@ import * as SecureStore from "expo-secure-store";
  * der Server (PUT /crypto/key). Sie ist nie die einzige Kopie.
  */
 
-const KEY = "crypto_key_material_v1";
+const BIOMETRIC_KEY_PREFIX = "crypto_biometric_kek_v1_";
+
+async function biometricKeyName(userId: string): Promise<string> {
+  const digest = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, userId);
+  return `${BIOMETRIC_KEY_PREFIX}${digest.slice(0, 32)}`;
+}
+
+async function biometricPreferenceName(userId: string): Promise<string> {
+  return `${BIOMETRIC_KEY_PREFIX}enabled_${(await biometricKeyName(userId)).slice(BIOMETRIC_KEY_PREFIX.length)}`;
+}
+
+export async function writeBiometricUnlockKey(userId: string, keyBase64: string, prompt?: string): Promise<void> {
+  if (Platform.OS === "web") throw new Error("Biometric unlock is available on native devices only.");
+  await SecureStore.setItemAsync(await biometricKeyName(userId), keyBase64, {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+    requireAuthentication: true,
+    authenticationPrompt: prompt ?? "Unlock encryption with Face ID or Touch ID",
+  });
+  await AsyncStorage.setItem(await biometricPreferenceName(userId), "1");
+}
+
+export async function readBiometricUnlockKey(userId: string, prompt?: string): Promise<string | null> {
+  if (Platform.OS === "web") return null;
+  if ((await AsyncStorage.getItem(await biometricPreferenceName(userId))) !== "1") return null;
+  return SecureStore.getItemAsync(await biometricKeyName(userId), {
+    requireAuthentication: true,
+    authenticationPrompt: prompt ?? "Unlock encryption with Face ID or Touch ID",
+  });
+}
+
+export async function clearBiometricUnlockKey(userId: string): Promise<void> {
+  if (Platform.OS === "web") return;
+  await Promise.all([
+    SecureStore.deleteItemAsync(await biometricKeyName(userId)),
+    AsyncStorage.removeItem(await biometricPreferenceName(userId)),
+  ]);
+}
+
+export async function isBiometricUnlockEnabled(userId: string): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  return (await AsyncStorage.getItem(await biometricPreferenceName(userId))) === "1";
+}
 
 export interface CachedKeyMaterial {
   publicKey: string;
@@ -24,10 +68,14 @@ export interface CachedKeyMaterial {
   saltEnc: string;
 }
 
-export async function writeKeyMaterial(data: CachedKeyMaterial): Promise<void> {
+export async function keyMaterialStorageName(userId: string): Promise<string> {
+  return keyMaterialStorageKey(userId, (value) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, value));
+}
+
+export async function writeKeyMaterial(userId: string, data: CachedKeyMaterial): Promise<void> {
   if (Platform.OS === "web") return;
   try {
-    await SecureStore.setItemAsync(KEY, JSON.stringify(data), {
+    await SecureStore.setItemAsync(await keyMaterialStorageName(userId), JSON.stringify(data), {
       keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
   } catch {
@@ -36,10 +84,10 @@ export async function writeKeyMaterial(data: CachedKeyMaterial): Promise<void> {
   }
 }
 
-export async function readKeyMaterial(): Promise<CachedKeyMaterial | null> {
+export async function readKeyMaterial(userId: string): Promise<CachedKeyMaterial | null> {
   if (Platform.OS === "web") return null;
   try {
-    const raw = await SecureStore.getItemAsync(KEY);
+    const raw = await SecureStore.getItemAsync(await keyMaterialStorageName(userId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedKeyMaterial>;
     if (
@@ -55,10 +103,10 @@ export async function readKeyMaterial(): Promise<CachedKeyMaterial | null> {
   }
 }
 
-export async function clearKeyMaterial(): Promise<void> {
+export async function clearKeyMaterial(userId: string): Promise<void> {
   if (Platform.OS === "web") return;
   try {
-    await SecureStore.deleteItemAsync(KEY);
+    await SecureStore.deleteItemAsync(await keyMaterialStorageName(userId));
   } catch {
     // Absichtlich still: Abmeldung muss immer gelingen.
   }
