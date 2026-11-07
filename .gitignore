@@ -133,3 +133,9 @@ scripts/fill_avv_pdf.py
 scripts/make_avv_docx.py
 scripts/md_to_docx.py
 scripts/md_to_pdf.py
+
+# Local Graphify code index and generated reports
+/graphify-out/
+
+# Local Apple build output
+/artifacts/paramedic-app/build/

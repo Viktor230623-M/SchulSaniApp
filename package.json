@@ -8,7 +8,8 @@
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
     "release": "node scripts/release.mjs",
-    "verify": "sh scripts/verify.sh"
+    "verify": "sh scripts/verify.sh",
+    "graph:update": "GRAPHIFY_BACKEND=none graphify . --code-only --no-cluster --no-viz --update"
   },
   "private": true,
   "devDependencies": {

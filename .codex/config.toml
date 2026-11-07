@@ -1,0 +1,12 @@
+[features]
+multi_agent = true
+prevent_idle_sleep = true
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 2
+
+[mcp_servers.openaiDeveloperDocs]
+url = "https://developers.openai.com/mcp"
+enabled = true
+startup_readiness = "catalog"
