@@ -589,11 +589,6 @@ export default function MissionsScreen() {
               theme={theme}
               lang={lang}
               dunkel={dunkel}
-              subtitle={
-                <View style={[styles.countBadge, { backgroundColor: theme.tint }]}>
-                  <Text style={styles.countText}>{missions.length}</Text>
-                </View>
-              }
               actions={
                 <>
                 {canOpenReports && (
@@ -623,11 +618,6 @@ export default function MissionsScreen() {
                 </>
               }
             />
-            {Platform.OS !== "web" && (
-              <View style={[styles.countBadge, styles.countBadgeNative, { backgroundColor: theme.tint }]}>
-                <Text style={styles.countText}>{missions.length}</Text>
-              </View>
-            )}
           </View>
         }
         ListEmptyComponent={
@@ -688,10 +678,7 @@ export default function MissionsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  headerBtns: { flexDirection: "row", alignItems: "center" },
-  countBadge: { alignSelf: "flex-start", borderRadius: 12, minWidth: 24, height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  countBadgeNative: { marginBottom: 8 },
-  countText: { color: "#fff", fontSize: 12, fontFamily: "Inter_700Bold" },
+  headerBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
   card: { padding: 16, gap: 8 },
   decisionBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", padding: 16 },
   decisionSheet: { borderRadius: 20, padding: 20, gap: 12, width: "100%", maxWidth: 420, alignSelf: "center" },

@@ -5,7 +5,7 @@ import { db, userCryptoKeysTable, schoolDeksTable, schoolDekWrapsTable, usersTab
 import { requireAuth, requireAuthAllowUnconfirmedProfile, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import {
   isValidCryptoBlob, isValidKeyVersion, isValidSalt,
-  logCryptoGrant, schoolUserOrNull, upsertDekWrap,
+  insertDekWrapIfAbsent, logCryptoGrant, schoolUserOrNull, upsertDekWrap, upsertUserCryptoKey,
 } from "../lib/userCrypto";
 
 const router = Router();
@@ -213,6 +213,10 @@ router.post("/dek/grant", requireAuth, requirePermission("reports.read_all", "re
   const wrappedDek = body.wrappedDek;
   const dekVersion = body.dekVersion;
   const recover = body.recover === true;
+  if (recover && req.user?.isOwner !== true) {
+    res.status(403).json({ error: "Nur der Schuleigentuemer darf einen Umschlag ersetzen." });
+    return;
+  }
   if (
     typeof targetUserId !== "string" || targetUserId.length === 0 || targetUserId.length > 100 ||
     !isValidCryptoBlob(wrappedDek) || !isValidKeyVersion(dekVersion)
@@ -232,14 +236,19 @@ router.post("/dek/grant", requireAuth, requirePermission("reports.read_all", "re
     .where(eq(usersTable.id, req.user!.userId));
   const actorName = `${me?.firstName ?? ""} ${me?.lastName ?? ""}`.trim() || null;
 
-  await db.transaction(async (tx) => {
-    await upsertDekWrap(tx, {
+  const inserted = await db.transaction(async (tx) => {
+    const input = {
       schoolId,
       userId: target.id,
       dekVersion,
       wrappedDek,
       grantedBy: req.user!.userId,
-    });
+    };
+    if (recover) {
+      await upsertDekWrap(tx, input);
+    } else if (!await insertDekWrapIfAbsent(tx, input)) {
+      return false;
+    }
     await logCryptoGrant(tx, {
       schoolId,
       actorId: req.user!.userId,
@@ -248,7 +257,12 @@ router.post("/dek/grant", requireAuth, requirePermission("reports.read_all", "re
       action: recover ? "recover" : "grant",
       dekVersion,
     });
+    return true;
   });
+  if (!inserted) {
+    res.status(409).json({ error: "Fuer diese Person ist bereits ein Umschlag vorhanden." });
+    return;
+  }
   res.status(201).json({ dekVersion });
 });
 

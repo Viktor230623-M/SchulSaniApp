@@ -16,7 +16,7 @@ import { useTopPad } from "@/hooks/useTopPad";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
 import type { User } from "@/models";
-import { notify } from "@/lib/dialog";
+import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
 
@@ -33,6 +33,8 @@ export default function CryptoScreen() {
   const topPad = useTopPad();
   const lang = useAppStore((s) => s.language);
 
+  const currentUser = useAppStore((s) => s.user);
+  const isOwner = currentUser?.isOwner === true;
   const canManage = has("reports.read_all") && has("reports.see_patient_info");
   const [latestVersion, setLatestVersion] = useState<number | null>(null);
   const [wrapCount, setWrapCount] = useState(0);
@@ -87,6 +89,17 @@ export default function CryptoScreen() {
 
   async function handleGrant(user: User, recover: boolean) {
     if (grantBusy || loading || loadError || latestVersion === null) return;
+    if (recover && !isOwner) return;
+    if (recover) {
+      const confirmed = await confirmAction({
+        title: t("crypto.recoverConfirmTitle", lang),
+        message: t("crypto.recoverConfirmBody", lang),
+        confirmLabel: t("common.confirm", lang),
+        cancelLabel: t("common.cancel", lang),
+        destructive: true,
+      });
+      if (!confirmed) return;
+    }
     setGrantBusy(user.id);
     try {
       await ApiService.grantDek(user.id, recover);
@@ -219,13 +232,17 @@ export default function CryptoScreen() {
                         <Text style={styles.miniBtnText}>{t("crypto.grantButton", lang)}</Text>
                       )}
                     </Pressable>
-                    <Pressable
-                      disabled={busy || latestVersion === null}
-                      onPress={() => handleGrant(u, true)}
-                      style={[styles.miniBtn, styles.miniBtnOutline, { borderColor: theme.cardBorder, opacity: latestVersion === null ? 0.5 : 1 }]}
-                    >
-                      <Text style={[styles.miniBtnOutlineText, { color: theme.textSecondary }]}>{t("crypto.recoverButton", lang)}</Text>
-                    </Pressable>
+                    {isOwner && (
+                      <Pressable
+                        disabled={busy || latestVersion === null}
+                        onPress={() => handleGrant(u, true)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("crypto.recoverButton", lang)}
+                        style={[styles.miniBtn, styles.miniBtnOutline, { borderColor: theme.cardBorder, opacity: latestVersion === null ? 0.5 : 1 }]}
+                      >
+                        <Text style={[styles.miniBtnOutlineText, { color: theme.textSecondary }]}>{t("crypto.recoverButton", lang)}</Text>
+                      </Pressable>
+                    )}
                   </View>
                 </View>
               );

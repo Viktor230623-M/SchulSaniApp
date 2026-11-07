@@ -820,7 +820,7 @@ const styles = StyleSheet.create({
   absenceRowText: { flex: 1, fontSize: 16, fontFamily: "Inter_600SemiBold" },
   container: { flex: 1 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  headerBtns: { flexDirection: "row", alignItems: "center" },
+  headerBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
   emergencyBtn: {
     minHeight: 44,
     maxWidth: "100%",
@@ -843,7 +843,7 @@ const styles = StyleSheet.create({
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
     alignSelf: "stretch", paddingVertical: 14, borderRadius: 14,
   },
-  emergencyCallBtnText: { color: "#fff", fontSize: 15, fontFamily: "Inter_700Bold" },
+  emergencyCallBtnText: { color: "#111827", fontSize: 15, fontFamily: "Inter_700Bold" },
   emergencyCancelBtn: { alignSelf: "stretch", paddingVertical: 12, borderRadius: 14, borderWidth: 1, alignItems: "center" },
   emergencyCancelText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   toggleFrame: { width: "100%", maxWidth: 320 },

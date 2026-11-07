@@ -59,6 +59,21 @@ export interface DekWrapInput {
   grantedBy?: string | null;
 }
 
+/** Inserts a recipient wrap only when that recipient has no wrap for the version. */
+export async function insertDekWrapIfAbsent(tx: Tx | typeof db, input: DekWrapInput): Promise<boolean> {
+  const inserted = await tx.insert(schoolDekWrapsTable).values({
+    id: randomUUID(),
+    schoolId: input.schoolId,
+    dekVersion: input.dekVersion,
+    userId: input.userId,
+    wrappedDek: input.wrappedDek,
+    grantedBy: input.grantedBy ?? null,
+  }).onConflictDoNothing({
+    target: [schoolDekWrapsTable.schoolId, schoolDekWrapsTable.userId, schoolDekWrapsTable.dekVersion],
+  }).returning({ id: schoolDekWrapsTable.id });
+  return inserted.length > 0;
+}
+
 /** Legt den DEK-Umschlag fuer einen Empfaenger ab; ein vorhandener wird ersetzt. */
 export async function upsertDekWrap(tx: Tx | typeof db, input: DekWrapInput): Promise<void> {
   await tx.insert(schoolDekWrapsTable).values({

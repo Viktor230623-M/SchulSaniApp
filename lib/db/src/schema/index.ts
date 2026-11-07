@@ -539,6 +539,8 @@ export const deviceTokensTable = pgTable("device_tokens", {
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (t) => [
   index("device_tokens_user_id_idx").on(t.userId),
+  // Hashing keeps the unique index bounded for serialized web subscriptions;
+  // identical token strings always share the same indexed key.
   uniqueIndex("device_tokens_school_token_key").on(t.schoolId, sql`md5(${t.token})`),
 ]);
 

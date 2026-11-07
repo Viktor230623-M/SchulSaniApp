@@ -34,6 +34,7 @@ const CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN;
 const FOOTER = 40;
 const GREY = rgb(0.4, 0.4, 0.4);
 const TEXT = rgb(0.15, 0.15, 0.15);
+const ACCENT = rgb(0.08, 0.58, 0.31);
 
 const FOOTER_TEXT: Record<Lang, { generated: string; confidential: string; page: string }> = {
   de: { generated: "Erstellt", confidential: "Vertraulich – nur für den Schulbetrieb", page: "Seite" },
@@ -116,20 +117,63 @@ class Writer {
 
   section(title: string): void {
     this.ensure(40);
-    this.y += 8;
-    this.text(title, { size: 12, bold: true });
+    this.y += 10;
+    const top = PAGE_HEIGHT - this.y;
+    this.page.drawRectangle({
+      x: MARGIN,
+      y: top - 20,
+      width: CONTENT_WIDTH,
+      height: 20,
+      color: rgb(0.95, 0.97, 0.95),
+    });
+    this.page.drawRectangle({ x: MARGIN, y: top - 20, width: 3, height: 20, color: ACCENT });
+    this.page.drawText(this.safe(title, this.bold), {
+      x: MARGIN + 10,
+      y: top - 14,
+      size: 10,
+      font: this.bold,
+      color: TEXT,
+    });
+    this.y += 24;
     this.page.drawLine({
       start: { x: MARGIN, y: PAGE_HEIGHT - this.y },
       end: { x: PAGE_WIDTH - MARGIN, y: PAGE_HEIGHT - this.y },
-      thickness: 0.5,
-      color: rgb(0.8, 0.8, 0.8),
+      thickness: 0.35,
+      color: rgb(0.87, 0.89, 0.87),
     });
-    this.y += 6;
+    this.y += 5;
   }
 
   row(label: string, value: string | number | undefined | null): void {
     if (value === undefined || value === null || value === "") return;
-    this.text(`${label}: ${value}`, { gap: 1 });
+    const labelFont = this.bold;
+    const valueFont = this.regular;
+    const size = 9.5;
+    const lineHeight = size * 1.4;
+    const labelText = this.safe(`${label}:`, labelFont);
+    const valueText = this.safe(String(value), valueFont);
+    const labelWidth = labelFont.widthOfTextAtSize(labelText, size) + 6;
+    const available = CONTENT_WIDTH - labelWidth;
+    const lines = this.wrap(valueText, valueFont, size, available);
+    this.ensure(lines.length * lineHeight);
+    lines.forEach((line, index) => {
+      this.page.drawText(index === 0 ? labelText : "", {
+        x: MARGIN,
+        y: PAGE_HEIGHT - this.y - size,
+        size,
+        font: labelFont,
+        color: TEXT,
+      });
+      this.page.drawText(line, {
+        x: MARGIN + (index === 0 ? labelWidth : 0),
+        y: PAGE_HEIGHT - this.y - size,
+        size,
+        font: valueFont,
+        color: TEXT,
+      });
+      this.y += lineHeight;
+    });
+    this.y += 2;
   }
 
   footer(lang: Lang): void {
@@ -165,10 +209,10 @@ function renderOne(w: Writer, report: DecryptedReport, lang: Lang): void {
   const c: ReportContentV2 = report.content ?? emptyReportContent();
 
   w.newPage();
-  w.text(lang === "de" ? "Einsatzbericht" : "Incident report", { size: 18, bold: true, gap: 4 });
+  w.text(lang === "de" ? "Einsatzbericht" : "Incident report", { size: 22, bold: true, color: ACCENT, gap: 5 });
   const status = report.status === "submitted" ? tr("completed") : t("report.draft", lang);
-  w.text(`${report.id.slice(0, 8).toUpperCase()} · ${status}${report.missionTitle ? ` · ${report.missionTitle}` : c.title ? ` · ${c.title}` : ""}`, { color: GREY, gap: 4 });
-  w.text(t("report.disclaimer", lang), { size: 8, color: GREY, gap: 4 });
+  w.text(`${report.id.slice(0, 8).toUpperCase()}  ·  ${status}${report.missionTitle ? `  ·  ${report.missionTitle}` : c.title ? `  ·  ${c.title}` : ""}`, { size: 10, bold: true, color: TEXT, gap: 5 });
+  w.text(t("report.disclaimer", lang), { size: 8.5, color: GREY, gap: 3 });
 
   w.section(tr("sections.patient"));
   w.row(`${tr("firstName")} / ${tr("lastName")}`, [c.patient.firstName, c.patient.lastName].filter(Boolean).join(" ") || undefined);

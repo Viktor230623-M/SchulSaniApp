@@ -54,7 +54,7 @@ catalog:
   tailwindcss: ^4.1.14
   tsx: ^4.21.0
   vite: ^7.3.0
-  zod: ^3.25.76
+  zod: ^4.6.6
 
 autoInstallPeers: false
 
@@ -102,13 +102,13 @@ overrides:
   "yaml@>=2 <2.8.3": "^2.8.3"
   "uuid@<11.1.1": "^11.1.1"
   "tar@<7.5.21": "^7.5.21"
-  "undici@<6.28.1": "^6.28.1"
+  "undici@<6.29.1": "^6.29.1"
   "source-map-js@>=1 <1.2.2": "^1.2.2"
   "js-yaml@<4": "^3.15.2"
   "js-yaml@>=4 <4.3.2": "^4.3.2"
   "nanoid@<3.3.18": "^3.3.18"
   "@babel/core@<7.29.6": "^7.29.6"
-  "body-parser@>=2 <2.3.0": "^2.3.0"
+  "body-parser@>=2 <2.4.0": "^2.4.0"
 
 # Nur Meldungen ohne Laufzeitpfad im Backend. image-size sitzt allein in der
 # Expo-Build-Kette (Asset-Vermessung beim Export); der Fix verlangt den Sprung

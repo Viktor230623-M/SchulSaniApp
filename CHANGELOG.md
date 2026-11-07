@@ -4,6 +4,7 @@
 
 ### Changed
 
+* iOS tab screens use one themed header row for titles and actions; News filters match Reports, and duplicate mission counts are removed.
 * Compact navigation headers and persistent tabs keep actions visible while scrolling.
 * Lighter green action buttons use dark labels, with centered content and wrapping duty labels.
 * Selection and status animations respect live Reduce Motion changes.
@@ -12,12 +13,15 @@
 ### Fixed
 
 * Native header actions use the navigation library centering fix compatible with Expo Router 6.
+* Header icons no longer render a second glass surface inside the native iOS action group.
+* Encryption success notifications use translated titles, and key recovery explains and confirms replacement of a saved fingerprint.
+* Incident report PDFs use clearer section hierarchy, stronger label and value contrast, and improved wrapping for long clinical notes.
 * Account deletion covers frozen chat records and retained references. Role templates are created in one transaction.
 
 ### Release requirements
 
 * Reconcile the divergent production migration history after a successful host restore drill. Preserve legacy chat and news rows.
-* Approve legal drafts and retention decisions before onboarding a school. The server deployment and internal TestFlight upload are pending.
+* Approve legal drafts and retention decisions before onboarding a school. Server deployment remains pending. Build 11 is distributed to the IT internal TestFlight group.
 
 ## 2.1.0 — 2026-08-01
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, ne, and, inArray, sql } from "drizzle-orm";
 import { db, notificationsTable, deviceTokensTable, usersTable, dutyTable, type Notification, type NewNotification, type DeviceToken } from "@workspace/db";
 import { assertStorableWebSubscription, sendWebPush } from "../lib/webPush";
 import { sendFcm } from "../lib/push/fcm";
@@ -18,6 +18,9 @@ export type NotificationType =
   | "reminder"
   | "high_priority_alert"
   | "chat";
+
+/** Maximum active device registrations per user and school. */
+export const MAX_DEVICE_TOKENS_PER_USER = 10;
 
 function uid(): string {
   return randomUUID();
@@ -227,6 +230,20 @@ async function sendPushNotification(notification: Notification): Promise<void> {
 
 
 
+export class DeviceTokenLimitError extends Error {
+  constructor() {
+    super("Device registration limit reached");
+    this.name = "DeviceTokenLimitError";
+  }
+}
+
+export class DeviceTokenOwnershipError extends Error {
+  constructor() {
+    super("Device token already belongs to another user");
+    this.name = "DeviceTokenOwnershipError";
+  }
+}
+
 export async function saveDeviceToken(userId: string, schoolId: string, token: string, platform: "ios" | "android" | "web", deviceId?: string): Promise<void> {
   if (typeof token !== "string" || token.length === 0 || token.length > 4096) {
     throw new Error("Invalid token");
@@ -239,19 +256,52 @@ export async function saveDeviceToken(userId: string, schoolId: string, token: s
   if (platform === "web") {
     assertStorableWebSubscription(token);
   }
-  const existing = await db
-    .select()
-    .from(deviceTokensTable)
-    .where(and(eq(deviceTokensTable.token, token), eq(deviceTokensTable.userId, userId), eq(deviceTokensTable.schoolId, schoolId)))
-    .limit(1);
+  await db.transaction(async (tx) => {
+    // Lock user and token scopes in the same order to make the cap and token
+    // ownership checks safe when registrations arrive concurrently.
+    const lockKeys = [
+      `device-user:${schoolId}:${userId}`,
+      `device-token:${schoolId}:${token}`,
+    ].sort();
+    for (const lockKey of lockKeys) {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+    }
 
-  if (existing.length > 0) {
-    await db
-      .update(deviceTokensTable)
-      .set({ updatedAt: new Date() })
-      .where(eq(deviceTokensTable.id, existing[0].id));
-  } else {
-    await db.insert(deviceTokensTable).values({
+    const otherOwner = await tx
+      .select({ id: deviceTokensTable.id })
+      .from(deviceTokensTable)
+      .where(and(
+        eq(deviceTokensTable.token, token),
+        eq(deviceTokensTable.schoolId, schoolId),
+        ne(deviceTokensTable.userId, userId),
+      ))
+      .limit(1);
+    if (otherOwner.length > 0) throw new DeviceTokenOwnershipError();
+
+    const existing = await tx
+      .select({ id: deviceTokensTable.id })
+      .from(deviceTokensTable)
+      .where(and(eq(deviceTokensTable.token, token), eq(deviceTokensTable.userId, userId), eq(deviceTokensTable.schoolId, schoolId)))
+      .limit(1);
+
+    const existingToken = existing[0];
+    if (existingToken) {
+      await tx
+        .update(deviceTokensTable)
+        .set({ updatedAt: new Date(), platform, deviceId: deviceId ?? null })
+        .where(and(eq(deviceTokensTable.id, existingToken.id), eq(deviceTokensTable.userId, userId), eq(deviceTokensTable.schoolId, schoolId)));
+      return;
+    }
+
+    const [registrationCount] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(deviceTokensTable)
+      .where(and(eq(deviceTokensTable.userId, userId), eq(deviceTokensTable.schoolId, schoolId)));
+    if ((registrationCount?.count ?? 0) >= MAX_DEVICE_TOKENS_PER_USER) {
+      throw new DeviceTokenLimitError();
+    }
+
+    await tx.insert(deviceTokensTable).values({
       id: uid(),
       schoolId,
       userId,
@@ -261,15 +311,16 @@ export async function saveDeviceToken(userId: string, schoolId: string, token: s
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-  }
+  });
 }
 
-export async function removeDeviceToken(token: string, schoolId: string, userId: string): Promise<void> {
+export async function removeDeviceToken(token: string, schoolId: string, userId: string): Promise<boolean> {
   // Nur das eigene Geraet darf abgemeldet werden: ohne userId-Scope koennte
   // ein angemeldeter Nutzer ein fremdes Token loeschen, wenn er es kennt.
-  await db.delete(deviceTokensTable).where(and(
+  const deleted = await db.delete(deviceTokensTable).where(and(
     eq(deviceTokensTable.token, token),
     eq(deviceTokensTable.schoolId, schoolId),
     eq(deviceTokensTable.userId, userId),
-  ));
+  )).returning({ id: deviceTokensTable.id });
+  return deleted.length > 0;
 }
