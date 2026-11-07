@@ -76,7 +76,8 @@ overrides:
   "@esbuild-kit/esm-loader": "npm:tsx@^4.21.0"
   esbuild: "0.27.3"
   # Patched versions for vulnerable transitive deps of express (GHSA advisories: qs DoS, path-to-regexp ReDoS)
-  "qs@>=6.11.1 <6.16.0": "^6.16.0"
+  "qs@>=6.11.1 <6.16.1": "6.16.1"
+  "decode-uri-component@<0.5.1": "0.5.1"
   "path-to-regexp@>=8.0.0 <8.4.0": "^8.4.0"
   # GHSA-jqcg-44mw-7w3h (IPv4-mapped-IPv6 trust bypass) und GHSA-vc2v-76pw-4v95
   # (Speicherleck bei abgebrochener Antwort). Patch-Spruenge innerhalb der Major.
@@ -85,7 +86,11 @@ overrides:
   # Patched versions for vulnerable transitive deps of the expo toolchain (all within-major bumps)
   "shell-quote@<1.11.0": "^1.11.0"
   "fast-uri@>=3 <3.1.2": "^3.1.2"
-  "node-forge@<1.4.0": "^1.4.0"
+  "node-forge@<1.4.1": "1.4.1"
+  # Expo 54 pins glob 13 and minimatch 9/10; newer upstream security fixes are
+  # currently released only as glob 14 and minimatch 11. Validate toolchain builds.
+  "glob@>=9 <14.0.2": "14.0.2"
+  "minimatch@>=7 <11.0.1": "11.0.1"
   "picomatch@>=2 <2.3.2": "^2.3.2"
   "picomatch@>=3 <3.0.2": "^3.0.2"
   "picomatch@>=4 <4.0.4": "^4.0.4"

@@ -39,10 +39,6 @@ const ALLOWED = new Map([
     "GHSA-hp3w-g68c-fv3c",
     { reviewBy: "2027-01-31", reason: "sprintf-js <=1.1.3 (DoS durch unbegrenzte Praezision) — nur babel-jest/istanbul ueber react-native (Test-Tooling), Formatstrings stammen nicht von Nutzern. Kein Fix released (1.1.3 ist die neueste Version)." },
   ],
-  [
-    "GHSA-vcc3-ghjq-m6fr",
-    { reviewBy: "2026-12-31", reason: "decode-uri-component <=0.4.2 (exponentielle Dekodierung) — im App-Bundle ueber @react-navigation/core > query-string@7 (Deep-Link-Parsing). Der Fix (0.5.0) ist ESM-only, query-string@7 laedt das Paket per require(); ein Override wuerde die Navigation zur Laufzeit brechen. Wirkung: ein praeparierter Link kann nur den Tab des Opfers selbst ausbremsen (kein Server-, kein Datenrisiko). Aufloesen, sobald @react-navigation/core (heute 7.x mit query-string@7) eine Version ohne decode-uri-component <0.4.3 zieht -- beim Expo-SDK-Upgrade pruefen." },
-  ],
 ]);
 
 function allowedEntry(key) {
