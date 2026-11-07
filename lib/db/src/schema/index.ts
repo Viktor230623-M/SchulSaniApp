@@ -12,7 +12,7 @@ export const missionPriorityEnum = pgEnum("mission_priority", ["high", "medium",
 export const missionStatusEnum = pgEnum("mission_status", ["pending", "accepted", "rejected", "completed", "archived"]);
 export const newsCategoryEnum = pgEnum("news_category", ["announcement", "training", "update", "alert"]);
 export const newsStatusEnum = pgEnum("news_status", ["pending", "approved", "rejected"]);
-export const authTokenKindEnum = pgEnum("auth_token_kind", ["email_verify", "password_reset"]);
+export const authTokenKindEnum = pgEnum("auth_token_kind", ["email_verify", "password_reset", "account_selection"]);
 export const privacyRequestTypeEnum = pgEnum("privacy_request_type", [
   "access", "rectification", "erasure", "restriction", "portability", "objection",
 ]);
@@ -74,6 +74,8 @@ export const usersTable = pgTable("users", {
   // jedes Recht; nur sie aendern Eigentuemer-Konten (lib/roleAssignment).
   isOwner: boolean("is_owner").default(false).notNull(),
   schoolId: text("school_id"),
+  accountGroupId: text("account_group_id"),
+  cryptoSecretConfiguredAt: timestamp("crypto_secret_configured_at"),
   // Der Server sieht nie das Passwort: Der Client leitet daraus lokal zwei
   // unabhaengige Argon2id-Keys ab. password_hash speichert nur noch den Hash
   // des Login-Proofs (SHA-256), login_salt den dazugehoerigen Ableitungs-Salt.
@@ -111,6 +113,16 @@ export const usersTable = pgTable("users", {
   // mehrfach moeglich -- ein Benutzername ist optional.
   uniqueIndex("users_school_username_lower_unique").on(t.schoolId, sql`lower(${t.username})`),
 ]);
+
+export const accountGroupAuditTable = pgTable("account_group_audit", {
+  id: text("id").primaryKey(),
+  schoolId: text("school_id").notNull(),
+  groupId: text("group_id").notNull(),
+  actorId: text("actor_id").notNull(),
+  targetUserId: text("target_user_id").notNull(),
+  action: text("action").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [index("account_group_audit_created_idx").on(t.createdAt)]);
 
 // Zweite und weitere Anmeldewege eines Kontos. Die primaere Identitaet bleibt
 // vorerst zusaetzlich auf users erhalten, damit die Umstellung in kleinen,
@@ -345,6 +357,7 @@ export const chatGroupsTable = pgTable("chat_groups", {
   schoolId: text("school_id").notNull(),
   title: text("title").notNull(),
   createdBy: text("created_by").notNull(),
+  keyVersion: integer("key_version").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -369,13 +382,28 @@ export const chatMessagesTable = pgTable("chat_messages", {
   groupId: text("group_id").notNull(),
   authorId: text("author_id").notNull(),
   authorName: text("author_name"),
-  content: text("content").notNull(),
+  content: text("content"),
+  encryptedContent: text("encrypted_content"),
+  keyVersion: integer("key_version").notNull().default(0),
   status: chatMessageStatusEnum("status").notNull().default("visible"),
   removedById: text("removed_by_id"),
   removedAt: timestamp("removed_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [
   index("chat_messages_group_created_idx").on(t.groupId, t.createdAt),
+  index("chat_messages_group_version_created_idx").on(t.groupId, t.keyVersion, t.createdAt),
+]);
+
+export const chatGroupKeyWrapsTable = pgTable("chat_group_key_wraps", {
+  schoolId: text("school_id").notNull(),
+  groupId: text("group_id").notNull().references(() => chatGroupsTable.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  keyVersion: integer("key_version").notNull(),
+  wrappedKey: text("wrapped_key").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.groupId, t.userId, t.keyVersion] }),
+  index("chat_group_key_wraps_school_user_idx").on(t.schoolId, t.userId),
 ]);
 
 // Antworten auf News-Beitraege. Entfernte Antworten bleiben mit status
@@ -509,7 +537,10 @@ export const deviceTokensTable = pgTable("device_tokens", {
   deviceId: text("device_id"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-}, (t) => [index("device_tokens_user_id_idx").on(t.userId)]);
+}, (t) => [
+  index("device_tokens_user_id_idx").on(t.userId),
+  uniqueIndex("device_tokens_school_token_key").on(t.schoolId, sql`md5(${t.token})`),
+]);
 
 // Wer hat wann welche Rolle oder welche Rollenberechtigung geaendert.
 // Erforderlich fuer den Rechenschaftsnachweis nach Art. 5 Abs. 2 DSGVO: eine

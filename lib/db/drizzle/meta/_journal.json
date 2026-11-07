@@ -239,6 +239,27 @@
       "when": 1792647142691,
       "tag": "0033_third_saracen",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1792797337348,
+      "tag": "0034_ambitious_sabra",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1793563200000,
+      "tag": "0035_secure_chat_e2ee",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1794025278821,
+      "tag": "0036_account_groups_crypto_secret",
+      "breakpoints": true
     }
   ]
 }
