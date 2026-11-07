@@ -1,6 +1,8 @@
 # V2 Migration Reconciliation for Production
 
-Status: **design, rehearsed locally, not applied.** Written 2026-10-15 against `origin/main` b18f4a5. Nothing in this document was run on `netcup`. Observed production state comes from [NETCUP_PRODUCTION_DISCOVERY.md](NETCUP_PRODUCTION_DISCOVERY.md) (read only discovery of 2026-10-07, kept untracked in the main checkout).
+> **Historical procedure:** This runbook describes the pre-reconciliation production state observed in October 2026. A read-only check on 2026-11-07 found production already reconciled through migration 0035: 39 history rows, V2 objects present, and the exact current 0035 file hash recorded. Do not run this document's 30-row preflight or `apply.sh` against the current production database. Use [the current production baseline and 0036 release runbook](PRODUCTION_BASELINE_2026-11-07.md) for the observed state and the pending migration procedure.
+
+Status as of 2026-10-15: **design, rehearsed locally, not applied.** Nothing in this historical procedure was run on `netcup` before the later state recorded in [the current baseline runbook](PRODUCTION_BASELINE_2026-11-07.md). Observed production state at the time came from [NETCUP_PRODUCTION_DISCOVERY.md](NETCUP_PRODUCTION_DISCOVERY.md) (read only discovery of 2026-10-07, kept untracked in the main checkout).
 
 All SQL and scripts live in [`ops/migrations/v2-reconcile/`](../../ops/migrations/v2-reconcile/). The files are the source of truth; this document explains order, intent and checks.
 
