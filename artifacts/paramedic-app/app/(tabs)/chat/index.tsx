@@ -525,6 +525,7 @@ export default function ChatScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalBackdrop}>
       <View style={[styles.modalBackdropContent, { backgroundColor: theme.overlay }]}>
         <View accessibilityViewIsModal style={[styles.modal, { backgroundColor: theme.background }]}>
+          <View style={[styles.sheetHandle, { backgroundColor: theme.textTertiary }]} />
           <ScrollView style={styles.modalBody} contentContainerStyle={styles.modalBodyContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View accessible accessibilityRole="header" accessibilityLabel={membersOpen ? tr("members") : tr("createTitle")}>
             <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{membersOpen ? tr("members") : tr("createTitle")}</Text>
@@ -550,9 +551,9 @@ export default function ChatScreen() {
             renderItem={({ item }) => {
               const checked = selectedIds.includes(item.id);
               const disabled = !item.hasEncryptionKey;
-              return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} accessibilityLabel={`${item.name}${disabled ? `, ${tr("noKey")}` : ""}`} disabled={disabled} onPress={() => toggleMember(item.id)} style={[styles.candidateRow, { backgroundColor: disabled ? theme.backgroundTertiary : theme.card, borderBottomColor: theme.cardBorder }]}>
+              return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} accessibilityLabel={`${item.name}${disabled ? `, ${tr("noKey")}` : ""}`} disabled={disabled} onPress={() => toggleMember(item.id)} style={({ pressed }) => [styles.candidateRow, { backgroundColor: disabled ? theme.backgroundTertiary : theme.card, borderBottomColor: theme.cardBorder, opacity: pressed && !disabled ? 0.72 : 1 }]}>
                 <Text style={[styles.body, { color: disabled ? theme.textTertiary : theme.text }]}>{item.name}</Text>
-                <Text style={[styles.actionText, { color: disabled ? theme.textTertiary : checked ? theme.action : theme.textTertiary }]}>{checked ? "✓" : "○"}</Text>
+                <View style={styles.memberCheckTarget}><Ionicons name={checked ? "checkmark-circle" : "ellipse-outline"} size={24} color={disabled ? theme.textTertiary : checked ? theme.action : theme.textTertiary} /></View>
               </Pressable>;
             }}
           /> : null}
@@ -618,15 +619,17 @@ const styles = StyleSheet.create({
   sendButton: { width: 46, height: 46, justifyContent: "center", alignItems: "center", borderRadius: 23 },
   modalBackdrop: { flex: 1, justifyContent: "flex-end" },
   modalBackdropContent: { flex: 1, justifyContent: "flex-end" },
-  modal: { width: "100%", maxWidth: 680, maxHeight: "85%", alignSelf: "center", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 20 },
+  modal: { width: "100%", maxWidth: 680, height: "82%", maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8 },
+  sheetHandle: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, opacity: 0.5, marginBottom: 14 },
   modalBody: { flexShrink: 1 },
   modalBodyContent: { paddingBottom: 4 },
   modalTitle: { fontSize: 22, fontWeight: "700", marginBottom: 12 },
   inputLabel: { fontSize: 14, fontWeight: "600", marginBottom: 6 },
-  candidateList: { maxHeight: 380, marginTop: 8 },
+  candidateList: { flex: 1, maxHeight: 420, marginTop: 8 },
   emptyCandidatesState: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8, paddingHorizontal: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12 },
   emptyCandidates: { flex: 1, paddingVertical: 10, fontSize: 15, lineHeight: 22 },
-  candidateRow: { minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 8 },
+  candidateRow: { minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 6, paddingHorizontal: 4 },
+  memberCheckTarget: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   modalActions: { flexShrink: 0, flexDirection: "row", justifyContent: "flex-end", gap: 12, marginTop: 12 },
   modalButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 12, paddingHorizontal: 14 },
 });

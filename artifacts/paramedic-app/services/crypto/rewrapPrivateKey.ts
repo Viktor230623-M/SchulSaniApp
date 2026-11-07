@@ -1,3 +1,5 @@
+import { CryptoAuthenticationError } from "./cryptoErrors";
+
 export interface PrivateKeyCryptoOps {
   deriveKey(secret: string, salt: string): Promise<Uint8Array>;
   decryptWithKey(encrypted: string, key: Uint8Array): Promise<Uint8Array>;
@@ -24,7 +26,8 @@ export async function rewrapPrivateKey(
   let privateKey: Uint8Array;
   try {
     privateKey = await crypto.decryptWithKey(encryptedPrivateKey, oldKek);
-  } catch {
+  } catch (cause) {
+    if (!(cause instanceof CryptoAuthenticationError)) throw cause;
     throw new WrongEncryptionSecretError();
   }
   const saltEnc = await crypto.generateSalt();

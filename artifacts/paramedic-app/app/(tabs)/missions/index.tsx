@@ -533,13 +533,6 @@ export default function MissionsScreen() {
           headerLeft: () => <ManagementHeaderButton />,
           headerRight: () => (
             <View style={styles.headerBtns}>
-              <HeaderIconButton
-                testID="missions-refresh"
-                onPress={() => { void onRefresh(); }}
-                loading={refreshing}
-                accessibilityLabel={t("common.refresh", lang)}
-                icon="refresh"
-              />
               {canOpenReports && (
               <HeaderIconButton
                 testID="missions-doc-btn"
@@ -648,7 +641,7 @@ export default function MissionsScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={Platform.OS === "ios" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} colors={[theme.tint]} />}
         renderItem={({ item }) => (
           <MissionCard
             mission={item}

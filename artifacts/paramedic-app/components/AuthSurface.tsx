@@ -2,10 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MedicalCross } from "@/components/MedicalCross";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { useTopPad } from "@/hooks/useTopPad";
 import { getTheme, withAlpha } from "@/constants/theme";
@@ -35,8 +33,8 @@ export function AuthShell({ theme, title, body, children }: AuthShellProps) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.container}>
-        <ScrollView
+      <KeyboardAwareScrollViewCompat
+          style={styles.container}
           contentContainerStyle={[styles.scroll, { paddingTop: topPad + 28, paddingBottom: insets.bottom + 32 }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -48,8 +46,7 @@ export function AuthShell({ theme, title, body, children }: AuthShellProps) {
             <Text style={[styles.body, { color: theme.textSecondary }]}>{body}</Text>
           </View>
           <View style={[styles.card, appleCardStyle(theme)]}>{children}</View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollViewCompat>
     </View>
   );
 }

@@ -26,6 +26,7 @@ import * as keyManager from "@/services/crypto/keyManager";
 import { toBase64 } from "@/services/crypto/encoding";
 import { useAppStore } from "@/store/useAppStore";
 import { HOME_ROUTE } from "@/constants/routes";
+import { WrongEncryptionSecretError } from "@/services/crypto/rewrapPrivateKey";
 
 /**
  * Entsperrt die Ende-zu-Ende-Verschluesselung dieser Sitzung. Gezeigt wird der
@@ -136,7 +137,7 @@ export default function EntsperrenScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace(HOME_ROUTE);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("crypto.unlockFailed", lang));
+      setError(err instanceof WrongEncryptionSecretError ? t("crypto.wrongSecret", lang) : t("crypto.unlockFailed", lang));
     } finally {
       setBusy(false);
     }

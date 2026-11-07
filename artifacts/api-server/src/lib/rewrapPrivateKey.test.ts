@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { CryptoAuthenticationError } from "../../../paramedic-app/services/crypto/cryptoErrors";
 import { rewrapPrivateKey, WrongEncryptionSecretError } from "../../../paramedic-app/services/crypto/rewrapPrivateKey";
 
 function fakeCrypto() {
@@ -7,7 +8,7 @@ function fakeCrypto() {
     deriveKey: vi.fn(async (secret: string, salt: string) => Buffer.from(`${secret}:${salt}`)),
     decryptWithKey: vi.fn(async (encrypted: string, key: Uint8Array) => {
       const prefix = `${Buffer.from(key).toString()}:`;
-      if (!encrypted.startsWith(prefix)) throw new Error("decrypt failed");
+      if (!encrypted.startsWith(prefix)) throw new CryptoAuthenticationError();
       return Buffer.from(encrypted.slice(prefix.length));
     }),
     generateSalt: vi.fn(async () => "new-account-salt"),
@@ -36,6 +37,15 @@ describe("rewrapPrivateKey", () => {
     await expect(rewrapPrivateKey("old-secret:old-salt:private", "old-salt", "wrong", "new", crypto))
       .rejects.toBeInstanceOf(WrongEncryptionSecretError);
     expect(encrypt).not.toHaveBeenCalled();
+  });
+
+  it("propagates non-authentication failures without relabeling them as a wrong secret", async () => {
+    const { crypto } = fakeCrypto();
+    const failure = new Error("crypto backend unavailable");
+    crypto.decryptWithKey.mockRejectedValueOnce(failure);
+
+    await expect(rewrapPrivateKey("ciphertext", "old-salt", "old", "new", crypto))
+      .rejects.toBe(failure);
   });
 
 });
