@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Crypto from "expo-crypto";
 import { Ionicons } from "@expo/vector-icons";
-import { router, Stack } from "expo-router";
+import { router, Stack, type Href } from "expo-router";
 import {
   ActivityIndicator,
   FlatList,
@@ -14,6 +14,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -38,6 +39,7 @@ export default function ChatScreen() {
   const theme = getTheme(useAppStore((state) => state.theme));
   const dark = istDunklesThema(theme.background);
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const listPadding = useListPadding();
   const user = useAppStore((state) => state.user);
   const canManage = has("roster.manage");
@@ -57,6 +59,7 @@ export default function ChatScreen() {
   const [sendFailed, setSendFailed] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [chatActionsOpen, setChatActionsOpen] = useState(false);
   const [groupTitle, setGroupTitle] = useState("");
   const [groupTitleFocused, setGroupTitleFocused] = useState(false);
   const [candidates, setCandidates] = useState<ChatMemberCandidate[]>([]);
@@ -68,7 +71,7 @@ export default function ChatScreen() {
   const sendAttemptIdRef = useRef<string | null>(null);
 
   const activeGroup = useMemo(() => groups.find((group) => group.id === activeGroupId) ?? null, [groups, activeGroupId]);
-  const nativeHeaderOptions = useNativeTabHeaderOptions(activeGroup?.title ?? tr("title"));
+  const nativeHeaderOptions = useNativeTabHeaderOptions(activeGroup?.title ?? tr("title"), true);
   const visibleGroups = useMemo(() => {
     const query = groupQuery.trim().toLocaleLowerCase(lang);
     const ordered = [...groups].sort((a, b) => {
@@ -485,6 +488,18 @@ export default function ChatScreen() {
 
   const eligibleCandidates = candidates.filter((candidate) => candidate.id !== user?.id && (membersOpen ? activeGroup?.members.some((member) => member.userId === candidate.id) || candidate.hasEncryptionKey : true));
 
+  const openChatActions = () => {
+    setChatActionsOpen(true);
+  };
+
+  const chatActions = [
+    ...(activeGroup && canManage ? [{ label: t("tabs.manage", lang), onPress: () => router.push("/admin" as Href) }] : []),
+    ...(activeGroup ? [{ label: activeGroup.isMuted ? tr("unmute") : tr("mute"), onPress: () => void toggleMute() }] : []),
+    { label: t("tabs.settings", lang), onPress: () => router.push("/settings") },
+  ];
+  const actionSheetBottomPadding = Math.max(16, insets.bottom);
+  const actionSheetHeight = Math.min(windowHeight * 0.7, 120 + actionSheetBottomPadding + chatActions.length * 52);
+
   return <View style={[styles.container, { backgroundColor: theme.background }]}>
     <Stack.Screen
       options={{
@@ -498,65 +513,87 @@ export default function ChatScreen() {
         ) : <ManagementHeaderButton />,
         headerRight: () => (
           <View style={styles.nativeHeaderActions}>
-            {activeGroup ? <ManagementHeaderButton /> : canManage ? (
-              <HeaderIconButton
+            {activeGroup ? <HeaderIconButton
+              icon="ellipsis-horizontal"
+              onPress={openChatActions}
+              accessibilityLabel={t("tabs.more", lang)}
+            /> : <>
+              {canManage ? <HeaderIconButton
                 icon="add"
                 tone="accent"
                 onPress={() => void openCreate()}
                 accessibilityLabel={tr("create")}
+              /> : null}
+              <HeaderIconButton
+                icon="ellipsis-horizontal"
+                onPress={openChatActions}
+                accessibilityLabel={t("tabs.more", lang)}
               />
-            ) : null}
-            {activeGroup ? <HeaderIconButton
-              icon={activeGroup.isMuted ? "notifications-outline" : "notifications-off-outline"}
-              onPress={() => void toggleMute()}
-              accessibilityLabel={activeGroup.isMuted ? tr("unmute") : tr("mute")}
-            /> : null}
-            <HeaderIconButton
-              icon="settings-outline"
-              onPress={() => router.push("/settings")}
-              accessibilityLabel={t("tabs.settings", lang)}
-            />
+            </>}
           </View>
         ),
       }}
     />
     {pageContent}
+    <Modal visible={chatActionsOpen} transparent animationType="fade" onRequestClose={() => setChatActionsOpen(false)}>
+      <View style={[styles.modalBackdropContent, { backgroundColor: theme.overlay }]}>
+        <View accessibilityViewIsModal style={[styles.actionSheet, { height: actionSheetHeight, paddingBottom: actionSheetBottomPadding, backgroundColor: theme.background }]}>
+          <View accessibilityRole="header" style={styles.actionSheetHeader}>
+            <Text style={[styles.modalTitle, styles.actionSheetTitle, { color: theme.text }]}>{t("tabs.more", lang)}</Text>
+          </View>
+          <ScrollView style={styles.actionSheetList} contentContainerStyle={styles.actionSheetListContent} showsVerticalScrollIndicator={false}>
+            {chatActions.map((action) => <Pressable key={action.label} accessibilityRole="button" onPress={() => { setChatActionsOpen(false); action.onPress(); }} style={({ pressed }) => [styles.actionSheetItem, { borderBottomColor: theme.cardBorder, backgroundColor: pressed ? theme.backgroundTertiary : theme.background }]}>
+              <Text style={[styles.actionText, { color: theme.text }]}>{action.label}</Text>
+            </Pressable>)}
+          </ScrollView>
+          <Pressable accessibilityRole="button" onPress={() => setChatActionsOpen(false)} style={[styles.modalButton, styles.actionSheetClose, { backgroundColor: theme.card }]}>
+            <Text style={[styles.actionText, { color: theme.textSecondary }]}>{tr("cancel")}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
     <Modal visible={createOpen || membersOpen} transparent animationType="slide" onRequestClose={() => { if (busy) return; setCreateOpen(false); setMembersOpen(false); }}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalBackdrop}>
       <View style={[styles.modalBackdropContent, { backgroundColor: theme.overlay }]}>
         <View accessibilityViewIsModal style={[styles.modal, { backgroundColor: theme.background }]}>
           <View style={[styles.sheetHandle, { backgroundColor: theme.textTertiary }]} />
-          <ScrollView style={styles.modalBody} contentContainerStyle={styles.modalBodyContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <View accessible accessibilityRole="header" accessibilityLabel={membersOpen ? tr("members") : tr("createTitle")}>
-            <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{membersOpen ? tr("members") : tr("createTitle")}</Text>
-          </View>
-          {membersOpen ? <Text accessibilityRole="text" style={[styles.notice, { backgroundColor: theme.card, color: theme.textSecondary, borderColor: theme.cardBorder }]}>{tr("membersHistoryNotice")}</Text> : null}
-          {createOpen ? <>
-            <Text style={[styles.inputLabel, { color: theme.text }]}>{tr("groupName")}</Text>
-            <TextInput value={groupTitle} onChangeText={(value) => setGroupTitle(value.replace(/\t/g, ""))} onFocus={() => setGroupTitleFocused(true)} onBlur={() => setGroupTitleFocused(false)} maxLength={80} accessibilityLabel={tr("groupName")} placeholder={tr("groupName")} placeholderTextColor={theme.textTertiary} style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: groupTitleFocused ? theme.action : theme.inputBorder, borderWidth: groupTitleFocused ? 2 : 1, color: theme.text }]} />
-          </> : null}
-          {eligibleCandidates.length === 0 ? <View style={[styles.emptyCandidatesState, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Ionicons name="people-outline" size={20} color={theme.textSecondary} />
-              </View>
-              <Text accessibilityRole="text" style={[styles.emptyCandidates, { color: theme.textSecondary }]}>{tr("noCandidates")}</Text>
-            </View> : null}
-          {error ? <Text accessibilityRole="alert" style={[styles.error, { color: theme.danger }]}>{error}</Text> : null}
-          </ScrollView>
-          {eligibleCandidates.length > 0 ? <FlatList
+          <FlatList
             data={eligibleCandidates}
             keyExtractor={(item) => item.id}
             style={styles.candidateList}
+            contentContainerStyle={styles.candidateListContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
+            ListHeaderComponent={<View>
+              <View accessible accessibilityRole="header" accessibilityLabel={membersOpen ? tr("members") : tr("createTitle")}>
+                <Text accessible={false} style={[styles.modalTitle, { color: theme.text }]}>{membersOpen ? tr("members") : tr("createTitle")}</Text>
+              </View>
+              {membersOpen ? <Text accessibilityRole="text" style={[styles.notice, { backgroundColor: theme.card, color: theme.textSecondary, borderColor: theme.cardBorder }]}>{tr("membersHistoryNotice")}</Text> : null}
+              {createOpen ? <>
+                <Text style={[styles.inputLabel, { color: theme.text }]}>{tr("groupName")}</Text>
+                <TextInput value={groupTitle} onChangeText={(value) => setGroupTitle(value.replace(/\t/g, ""))} onFocus={() => setGroupTitleFocused(true)} onBlur={() => setGroupTitleFocused(false)} maxLength={80} accessibilityLabel={tr("groupName")} placeholder={tr("groupName")} placeholderTextColor={theme.textTertiary} style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: groupTitleFocused ? theme.action : theme.inputBorder, borderWidth: groupTitleFocused ? 2 : 1, color: theme.text }]} />
+              </> : null}
+              {eligibleCandidates.length === 0 ? <View style={[styles.emptyCandidatesState, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Ionicons name="people-outline" size={20} color={theme.textSecondary} />
+                </View>
+                <Text accessibilityRole="text" style={[styles.emptyCandidates, { color: theme.textSecondary }]}>{tr("noCandidates")}</Text>
+              </View> : null}
+              {error ? <Text accessibilityRole="alert" style={[styles.error, { color: theme.danger }]}>{error}</Text> : null}
+            </View>}
             renderItem={({ item }) => {
               const checked = selectedIds.includes(item.id);
               const disabled = !item.hasEncryptionKey;
-              return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} accessibilityLabel={`${item.name}${disabled ? `, ${tr("noKey")}` : ""}`} disabled={disabled} onPress={() => toggleMember(item.id)} style={({ pressed }) => [styles.candidateRow, { backgroundColor: disabled ? theme.backgroundTertiary : theme.card, borderBottomColor: theme.cardBorder, opacity: pressed && !disabled ? 0.72 : 1 }]}>
-                <Text style={[styles.body, { color: disabled ? theme.textTertiary : theme.text }]}>{item.name}</Text>
-                <View style={styles.memberCheckTarget}><Ionicons name={checked ? "checkmark-circle" : "ellipse-outline"} size={24} color={disabled ? theme.textTertiary : checked ? theme.action : theme.textTertiary} /></View>
+              return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} accessibilityLabel={`${item.name}${disabled ? `, ${tr("noKey")}` : ""}`} accessibilityHint={disabled ? tr("noKey") : undefined} disabled={disabled} onPress={() => toggleMember(item.id)} style={({ pressed }) => [styles.candidateRow, { backgroundColor: disabled ? theme.backgroundTertiary : theme.card, borderBottomColor: theme.cardBorder, opacity: pressed && !disabled ? 0.72 : 1 }]}>
+                <View style={styles.candidateName}>
+                  <Text style={[styles.body, { color: disabled ? theme.textTertiary : theme.text }]}>{item.name}</Text>
+                  {disabled ? <Text style={[styles.candidateUnavailable, { color: theme.textTertiary }]}>{tr("noKey")}</Text> : null}
+                </View>
+                <View style={styles.memberCheckTarget}><Ionicons name={disabled ? "lock-closed" : checked ? "checkmark-circle" : "ellipse-outline"} size={24} color={disabled ? theme.textTertiary : checked ? theme.action : theme.textTertiary} /></View>
               </Pressable>;
             }}
-          /> : null}
+          />
           <View style={[styles.modalActions, { paddingBottom: Math.max(12, insets.bottom) }]}>
             <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => { setCreateOpen(false); setMembersOpen(false); }} style={[styles.modalButton, busy ? { opacity: 0.5 } : null]}>
               <Text style={[styles.actionText, { color: theme.textSecondary }]}>{tr("cancel")}</Text>
@@ -619,17 +656,25 @@ const styles = StyleSheet.create({
   sendButton: { width: 46, height: 46, justifyContent: "center", alignItems: "center", borderRadius: 23 },
   modalBackdrop: { flex: 1, justifyContent: "flex-end" },
   modalBackdropContent: { flex: 1, justifyContent: "flex-end" },
-  modal: { width: "100%", maxWidth: 680, height: "82%", maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8 },
+  modal: { flex: 1, minHeight: 0, width: "100%", maxWidth: 680, maxHeight: "92%", alignSelf: "center", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8 },
   sheetHandle: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, opacity: 0.5, marginBottom: 14 },
-  modalBody: { flexShrink: 1 },
-  modalBodyContent: { paddingBottom: 4 },
   modalTitle: { fontSize: 22, fontWeight: "700", marginBottom: 12 },
   inputLabel: { fontSize: 14, fontWeight: "600", marginBottom: 6 },
-  candidateList: { flex: 1, maxHeight: 420, marginTop: 8 },
+  candidateList: { flex: 1, minHeight: 0, marginTop: 8 },
+  candidateListContent: { flexGrow: 1, paddingBottom: 8 },
   emptyCandidatesState: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8, paddingHorizontal: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12 },
   emptyCandidates: { flex: 1, paddingVertical: 10, fontSize: 15, lineHeight: 22 },
   candidateRow: { minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 6, paddingHorizontal: 4 },
+  candidateName: { flex: 1, minWidth: 0, paddingRight: 8 },
+  candidateUnavailable: { fontSize: 12, lineHeight: 16 },
   memberCheckTarget: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   modalActions: { flexShrink: 0, flexDirection: "row", justifyContent: "flex-end", gap: 12, marginTop: 12 },
   modalButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 12, paddingHorizontal: 14 },
+  actionSheet: { width: "100%", maxWidth: 520, maxHeight: "70%", alignSelf: "center", padding: 16, borderRadius: 22 },
+  actionSheetHeader: { minHeight: 48, justifyContent: "center" },
+  actionSheetTitle: { marginBottom: 0 },
+  actionSheetList: { flex: 1, minHeight: 0 },
+  actionSheetListContent: { paddingBottom: 4 },
+  actionSheetItem: { minHeight: 52, justifyContent: "center", borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8 },
+  actionSheetClose: { marginTop: 12 },
 });
