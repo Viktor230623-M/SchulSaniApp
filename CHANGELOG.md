@@ -12,7 +12,7 @@
 
 ### Fixed
 
-* Chat headers keep actions reachable on narrow screens; the group sheet adapts to short screens and keyboards, and member rows clarify which accounts can be selected.
+* Chat headers keep actions reachable on narrow screens; the group sheet adapts to short screens and keyboards; the composer clears the floating web tab bar; member rows clarify selectable accounts; empty chats avoid duplicate create actions.
 * Native header actions use the navigation library centering fix compatible with Expo Router 6.
 * Header icons no longer render a second glass surface inside the native iOS action group.
 * Encryption success notifications use translated titles, and key recovery explains and confirms replacement of a saved fingerprint.

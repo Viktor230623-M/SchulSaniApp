@@ -379,7 +379,7 @@ export default function ChatScreen() {
         />
       )}
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={insets.top + 52}>
-        <View style={[styles.composer, { backgroundColor: theme.background, borderTopColor: theme.cardBorder, paddingBottom: Math.max(insets.bottom, 8) }]}>
+        <View style={[styles.composer, { backgroundColor: theme.background, borderTopColor: theme.cardBorder, paddingBottom: listPadding.paddingBottom }]}>
           <TextInput
             value={draft}
             onChangeText={(value) => { setDraft(value); setSendFailed(false); sendAttemptIdRef.current = null; }}
@@ -518,7 +518,7 @@ export default function ChatScreen() {
               onPress={openChatActions}
               accessibilityLabel={t("tabs.more", lang)}
             /> : <>
-              {canManage ? <HeaderIconButton
+              {canManage && groups.length > 0 ? <HeaderIconButton
                 icon="add"
                 tone="accent"
                 onPress={() => void openCreate()}
