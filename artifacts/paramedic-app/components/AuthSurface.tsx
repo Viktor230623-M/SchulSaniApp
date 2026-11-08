@@ -40,9 +40,11 @@ export function AuthShell({ theme, title, body, children }: AuthShellProps) {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <MedicalCross size={56} color={theme.tint} />
-            <Text style={[styles.brand, { color: theme.text }]}>{APP_NAME}</Text>
-            <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
+            <View style={styles.brandRow}>
+              <MedicalCross size={40} color={theme.tint} />
+              <Text style={[styles.brand, { color: theme.text }]}>{APP_NAME}</Text>
+            </View>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
             <Text style={[styles.body, { color: theme.textSecondary }]}>{body}</Text>
           </View>
           <View style={[styles.card, appleCardStyle(theme)]}>{children}</View>
@@ -143,11 +145,12 @@ export function AuthLink({ label, onPress, theme }: { label: string; onPress: ()
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { flexGrow: 1, paddingHorizontal: 24, alignItems: "center" },
-  header: { width: "100%", maxWidth: 400, alignItems: "center", marginBottom: 24, gap: 8 },
-  brand: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginTop: 2 },
-  title: { fontSize: 24, lineHeight: 30, fontFamily: "Inter_700Bold", textAlign: "center", marginTop: 12 },
-  body: { maxWidth: 350, fontSize: 14, lineHeight: 21, fontFamily: "Inter_400Regular", textAlign: "center" },
-  card: { width: "100%", maxWidth: 400, padding: 22, gap: 16 },
+  header: { width: "100%", maxWidth: 400, alignItems: "flex-start", marginBottom: 20, gap: 8 },
+  brandRow: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 8 },
+  brand: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  title: { fontSize: 24, lineHeight: 30, fontFamily: "Inter_600SemiBold", textAlign: "left" },
+  body: { width: "100%", maxWidth: 360, fontSize: 14, lineHeight: 21, fontFamily: "Inter_400Regular", textAlign: "left" },
+  card: { width: "100%", maxWidth: 400, padding: 20, gap: 16 },
   field: { gap: 7 },
   label: { fontSize: 13, lineHeight: 18, fontFamily: "Inter_600SemiBold" },
   inputWrap: { minHeight: 50, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 13, borderWidth: 1, paddingHorizontal: 13 },

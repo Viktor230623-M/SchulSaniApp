@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
+import { appleCardStyle } from "@/components/AppleSurface";
 import { useTopPad } from "@/hooks/useTopPad";
 import { t } from "@/constants/i18n";
 import { getTheme, withAlpha } from "@/constants/theme";
@@ -61,12 +62,12 @@ export default function KontoLoeschenScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <MedicalCross size={64} color={theme.danger} animate />
-            <Text style={[styles.heading, { color: theme.text }]}>{t("settings.deleteAccountPasswordHeading", lang)}</Text>
+            <MedicalCross size={48} color={theme.danger} animate />
+            <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{t("settings.deleteAccountPasswordHeading", lang)}</Text>
             <Text style={[styles.body, { color: theme.textSecondary }]}>{t("settings.deleteAccountPasswordBody", lang)}</Text>
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={[styles.card, appleCardStyle(theme)]}>
             <View style={styles.inputGroup}>
               <Text style={[styles.label, { color: theme.textSecondary }]}>{t("auth.currentPassword", lang)}</Text>
               <TextInput
@@ -117,10 +118,10 @@ export default function KontoLoeschenScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: 24, alignItems: "center" },
-  header: { alignItems: "center", gap: 8, marginBottom: 32 },
-  heading: { fontSize: 22, fontFamily: "Inter_700Bold", marginTop: 12, textAlign: "center" },
-  body: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", maxWidth: 320 },
-  card: { width: "100%", maxWidth: 400, borderRadius: 20, padding: 24, borderWidth: 1, gap: 16, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 16, elevation: 4 },
+  header: { width: "100%", maxWidth: 400, alignItems: "flex-start", gap: 8, marginBottom: 24 },
+  heading: { fontSize: 23, lineHeight: 29, fontFamily: "Inter_600SemiBold", marginTop: 6, textAlign: "left" },
+  body: { fontSize: 14, lineHeight: 21, fontFamily: "Inter_400Regular", textAlign: "left", maxWidth: 360 },
+  card: { width: "100%", maxWidth: 400, padding: 20, gap: 16 },
   inputGroup: { width: "100%", gap: 6 },
   label: { fontSize: 13, fontFamily: "Inter_500Medium" },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, fontFamily: "Inter_400Regular" },

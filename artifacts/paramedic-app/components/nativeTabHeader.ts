@@ -22,8 +22,10 @@ export function useNativeTabHeaderOptions(title: string, compact = false) {
     headerTintColor: theme.text,
     headerTitleStyle: {
       color: theme.text,
-      ...(Platform.OS === "ios" && { fontFamily: "Inter_700Bold", fontSize: compact ? 19 : 24 }),
+      ...(Platform.OS === "ios" && { fontFamily: "Inter_600SemiBold", fontSize: compact ? 18 : 21 }),
     },
-    headerRightContainerStyle: { paddingRight: compact ? 4 : 8 },
+    headerLeftContainerStyle: { paddingLeft: 4, flexShrink: 0 },
+    headerTitleContainerStyle: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+    headerRightContainerStyle: { paddingRight: 4, flexShrink: 0 },
   };
 }

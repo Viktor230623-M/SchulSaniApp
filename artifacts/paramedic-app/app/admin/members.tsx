@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DEFAULT_MEMBER_ROLE } from "@workspace/domain";
 import { LoadErrorNotice } from "@/components/LoadErrorNotice";
+import { RouteHeader } from "@/components/RouteHeader";
+import { appleCardStyle } from "@/components/AppleSurface";
 import { Choice } from "@/components/report/parts";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
@@ -117,17 +119,12 @@ export default function MembersScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView contentContainerStyle={{ paddingTop: topPad + 16, paddingBottom: insets.bottom + 80, paddingHorizontal: 16, gap: 12 }}
         keyboardShouldPersistTaps="handled">
-        <View style={styles.headerRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("common.back", lang)} onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={28} color={theme.text} />
-          </Pressable>
-          <Text style={[styles.headerTitle, { color: theme.text }]} accessibilityRole="header">{tr("title")}</Text>
-        </View>
+        <RouteHeader title={tr("title")} onBack={() => router.back()} theme={theme} />
 
         {loading ? <ActivityIndicator color={theme.tint} /> : loadError ? <LoadErrorNotice onRetry={load} /> : (
           <>
             {canSeePending && (
-              <View style={[styles.card, { backgroundColor: theme.card, borderColor: pending.length > 0 ? "#F59E0B" : theme.cardBorder }]}>
+              <View style={[styles.card, appleCardStyle(theme), { borderColor: pending.length > 0 ? "#F59E0B" : theme.cardBorder }]}>
                 <Text style={[styles.cardTitle, { color: theme.text }]}>{tr("pending")} ({pending.length})</Text>
                 {pending.length === 0 && <Text style={{ color: theme.textTertiary }}>{t("settings.allAccountsApproved", lang)}</Text>}
                 {pending.map((u) => (
@@ -163,7 +160,7 @@ export default function MembersScreen() {
             )}
 
             {canSeeAll && (
-              <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+              <View style={[styles.card, appleCardStyle(theme)]}>
                 <Text style={[styles.cardTitle, { color: theme.text }]}>{tr("all")} ({members.length})</Text>
                 <TextInput value={query} onChangeText={setQuery} placeholder={tr("search")} placeholderTextColor={theme.textTertiary}
                   accessibilityLabel={tr("search")} style={[styles.input, { color: theme.text, borderColor: theme.cardBorder, backgroundColor: theme.background }]} />
@@ -251,10 +248,7 @@ export default function MembersScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  backBtn: { minWidth: 44, minHeight: 44, justifyContent: "center", marginLeft: -8 },
-  headerTitle: { fontSize: 22, fontFamily: "Inter_700Bold" },
-  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  card: { padding: 14, gap: 10 },
   cardTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   row: { borderTopWidth: 1, paddingTop: 10, gap: 6 },
   memberHead: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: 8 },

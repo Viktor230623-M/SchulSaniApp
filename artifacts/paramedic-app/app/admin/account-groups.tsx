@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TabScreenHeader } from "@/components/TabScreenHeader";
+import { appleCardStyle } from "@/components/AppleSurface";
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
@@ -71,7 +72,7 @@ export default function AccountGroupsScreen() {
             disabled={Boolean(busyUserId)}
             accessibilityRole="button"
             accessibilityLabel={`${t("manage.linkAccountAccessibility", lang)}: ${user.firstName} ${user.lastName}, ${user.role}`}
-            style={({ pressed }) => [styles.userRow, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: busyUserId && busyUserId !== user.id ? 0.5 : pressed ? 0.82 : 1 }]}
+            style={({ pressed }) => [styles.userRow, appleCardStyle(theme), { opacity: busyUserId && busyUserId !== user.id ? 0.5 : pressed ? 0.82 : 1 }]}
           >
             <View style={[styles.icon, { backgroundColor: theme.tintLight }]}><Ionicons name="person-outline" size={20} color={theme.tint} /></View>
             <View style={styles.copy}>
@@ -90,7 +91,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   explainer: { fontSize: 14, lineHeight: 21, fontFamily: "Inter_400Regular", marginBottom: 8 },
   notice: { fontSize: 14, lineHeight: 20, fontFamily: "Inter_500Medium" },
-  userRow: { minHeight: 68, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 12 },
+  userRow: { minHeight: 68, paddingHorizontal: 14, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 12 },
   icon: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   copy: { flex: 1, gap: 3 },
   name: { fontSize: 15, fontFamily: "Inter_600SemiBold" },

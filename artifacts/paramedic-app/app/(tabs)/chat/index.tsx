@@ -9,6 +9,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,6 +20,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeaderIconButton } from "@/components/HeaderIconButton";
+import { RefreshActivity } from "@/components/RefreshActivity";
+import { InlineRefreshButton } from "@/components/InlineRefreshButton";
 import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { useNativeTabHeaderOptions } from "@/components/nativeTabHeader";
@@ -52,6 +55,7 @@ export default function ChatScreen() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [legacyCount, setLegacyCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,8 +87,8 @@ export default function ChatScreen() {
     return ordered.filter((group) => group.title.toLocaleLowerCase(lang).includes(query));
   }, [groupQuery, groups, lang]);
 
-  const loadGroups = useCallback(async () => {
-    setLoading(true);
+  const loadGroups = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     setLoadFailed(false);
     setError(null);
     try {
@@ -93,16 +97,16 @@ export default function ChatScreen() {
       setLoadFailed(true);
       setError(tr("error"));
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [lang]);
 
   useEffect(() => { void loadGroups(); }, [loadGroups]);
 
-  const loadMessages = useCallback(async (groupId: string) => {
+  const loadMessages = useCallback(async (groupId: string, quiet = false) => {
     if (activeGroupIdRef.current !== groupId) return;
     const request = messageRequestGuard.current.begin();
-    setLoading(true);
+    if (!quiet) setLoading(true);
     setLoadFailed(false);
     setError(null);
     try {
@@ -115,12 +119,12 @@ export default function ChatScreen() {
     } catch (cause) {
       if (!messageRequestGuard.current.isCurrent(request)) return;
       setLoadFailed(true);
-      setMessages([]);
+      if (!quiet) setMessages([]);
       setMessageCursor(null);
       setLegacyCount(0);
       setError(cause instanceof UnlockRequiredError ? tr("locked") : tr("error"));
     } finally {
-      if (messageRequestGuard.current.isCurrent(request)) setLoading(false);
+      if (messageRequestGuard.current.isCurrent(request) && !quiet) setLoading(false);
     }
   }, [lang]);
 
@@ -148,6 +152,16 @@ export default function ChatScreen() {
   }, [activeGroupId, loadMessages]);
 
   const retryLoad = () => activeGroupId ? void loadMessages(activeGroupId) : void loadGroups();
+  const refreshCurrentView = async () => {
+    if (pullRefreshing) return;
+    setPullRefreshing(true);
+    try {
+      if (activeGroupId) await loadMessages(activeGroupId, true);
+      else await loadGroups(true);
+    } finally {
+      setPullRefreshing(false);
+    }
+  };
 
   function openGroup(groupId: string) {
     messageRequestGuard.current.invalidate();
@@ -326,6 +340,7 @@ export default function ChatScreen() {
           </Pressable>
         </View>}
       />
+      {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void refreshCurrentView(); }} refreshing={pullRefreshing} label={t("common.refresh", lang)} theme={theme} />}
       <Text accessibilityRole="text" style={[styles.notice, { backgroundColor: theme.card, color: theme.textSecondary, borderColor: theme.cardBorder }]}>{tr("encryptedNotice")}</Text>
       {activeGroup.keyVersion === 0 && canManage ? (
           <Pressable accessibilityRole="button" onPress={() => void setupEncryption()} style={[styles.primaryButton, { backgroundColor: theme.actionFill }]}>
@@ -370,6 +385,7 @@ export default function ChatScreen() {
           }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={pullRefreshing} onRefresh={() => { void refreshCurrentView(); }} tintColor="transparent" colors={["transparent"]} progressBackgroundColor="transparent" />}
           ListEmptyComponent={!loading && !loadFailed ? <Text style={[styles.emptyMessages, { color: theme.textSecondary }]}>{activeGroup.keyVersion === 0 ? tr("locked") : tr("noMessages")}</Text> : null}
           renderItem={({ item }) => <View style={[styles.messageBubble, { alignSelf: item.isMine ? "flex-end" : "flex-start", backgroundColor: item.isMine ? "#166534" : theme.card, borderColor: theme.cardBorder }]}>
             {!item.isMine ? <Text style={[styles.author, { color: theme.textSecondary }]}>{item.authorName ?? ""}</Text> : null}
@@ -412,6 +428,7 @@ export default function ChatScreen() {
           <Text style={[styles.primaryText, { color: theme.onAction }]}>{tr("create")}</Text>
           </Pressable> : undefined}
         />
+        {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void refreshCurrentView(); }} refreshing={pullRefreshing} label={t("common.refresh", lang)} theme={theme} />}
         <Text accessibilityRole="text" style={[styles.notice, { backgroundColor: theme.card, color: theme.textSecondary, borderColor: theme.cardBorder }]}>{tr("retentionNotice")}</Text>
         {groups.length > 0 ? <View style={[styles.searchWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
           <Ionicons accessible={false} name="search" size={18} color={theme.textTertiary} />
@@ -435,6 +452,7 @@ export default function ChatScreen() {
         {loading ? <ActivityIndicator accessibilityLabel={tr("loading")} color={theme.action} /> : null}
       </>}
       showsVerticalScrollIndicator={false}
+      refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={pullRefreshing} onRefresh={() => { void refreshCurrentView(); }} tintColor="transparent" colors={["transparent"]} progressBackgroundColor="transparent" />}
       ListEmptyComponent={!loading && !loadFailed && groupQuery.trim() ? (
         <View style={styles.searchEmpty}>
           <Text style={[styles.empty, { color: theme.textSecondary }]}>{tr("noSearchResults")}</Text>
@@ -534,6 +552,7 @@ export default function ChatScreen() {
         ),
       }}
     />
+    <RefreshActivity visible={pullRefreshing} color={theme.action} backgroundColor={theme.background} dark={dark} />
     {pageContent}
     <Modal visible={chatActionsOpen} transparent animationType="fade" onRequestClose={() => setChatActionsOpen(false)}>
       <View style={[styles.modalBackdropContent, { backgroundColor: theme.overlay }]}>
@@ -619,7 +638,7 @@ const styles = StyleSheet.create({
   actionText: { fontSize: 16, fontWeight: "600" },
   primaryButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 12, paddingHorizontal: 14 },
   primaryText: { fontSize: 16, fontWeight: "700" },
-  groupList: { gap: 0, alignItems: "center" },
+  groupList: { width: "100%", gap: 0, alignItems: "stretch" },
   groupCard: { width: "100%", maxWidth: 840, borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 4, paddingVertical: 12, minHeight: 76, flexDirection: "row", alignItems: "center", gap: 12 },
   groupAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   groupRowText: { flex: 1, minWidth: 0, gap: 4 },
@@ -635,7 +654,7 @@ const styles = StyleSheet.create({
   emptyCreateButton: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, paddingHorizontal: 16, marginTop: 8 },
   emptyTitle: { fontSize: 18, lineHeight: 24, fontWeight: "700" },
   empty: { fontSize: 16, lineHeight: 24 },
-  notice: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 12, fontSize: 14, lineHeight: 20, marginBottom: 8 },
+  notice: { width: "100%", maxWidth: 840, alignSelf: "center", flexShrink: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 12, fontSize: 14, lineHeight: 20, marginBottom: 8 },
   legacyBox: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 12, gap: 8, marginBottom: 8 },
   body: { fontSize: 16, lineHeight: 23 },
   secondaryButton: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", borderWidth: 1, borderRadius: 10, paddingHorizontal: 12 },

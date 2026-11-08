@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,6 +15,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
+import { RouteHeader } from "@/components/RouteHeader";
+import { RefreshActivity } from "@/components/RefreshActivity";
+import { InlineRefreshButton } from "@/components/InlineRefreshButton";
+import { appleCardStyle } from "@/components/AppleSurface";
 import { useRoles } from "@/hooks/useRoles";
 import { GlassLoader } from "@/components/GlassLoader";
 import { t } from "@/constants/i18n";
@@ -131,6 +136,10 @@ export default function SaniActivityScreen() {
   };
 
   const topPad = useTopPad();
+  const handleBack = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
+  };
 
   if (!canView) {
     return (
@@ -142,26 +151,12 @@ export default function SaniActivityScreen() {
             paddingHorizontal: 16,
           }}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={loadUsers} tintColor={theme.tint} />
+            <RefreshControl refreshing={refreshing} onRefresh={loadUsers} tintColor="transparent" colors={["transparent"]} progressBackgroundColor="transparent" />
           }
         >
-          <View style={[styles.headerRow, { borderBottomColor: theme.cardBorder }]}>
-            <Pressable
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.back();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={t("common.back", lang)}
-              style={styles.backButton}
-            >
-              <Ionicons name="chevron-back" size={28} color={theme.text} />
-            </Pressable>
-            <Text style={[styles.headerTitle, { color: theme.text }]}>
-              {t("settings.saniActivity", lang)}
-            </Text>
-          </View>
-          <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <RouteHeader title={t("settings.saniActivity", lang)} onBack={handleBack} theme={theme} />
+          {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void loadUsers(); }} refreshing={refreshing} label={t("common.refresh", lang)} theme={theme} />}
+          <View style={[styles.emptyCard, appleCardStyle(theme)]}>
             <Ionicons name="lock-closed-outline" size={52} color={theme.danger} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("common.accessDenied", lang)}</Text>
             <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
@@ -169,6 +164,7 @@ export default function SaniActivityScreen() {
             </Text>
           </View>
         </ScrollView>
+        <RefreshActivity visible={refreshing} color={theme.action} backgroundColor={theme.background} dark={istDunklesThema(theme.background)} />
       </View>
     );
   }
@@ -194,28 +190,14 @@ export default function SaniActivityScreen() {
         }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={loadUsers} tintColor={theme.tint} />
+          <RefreshControl refreshing={refreshing} onRefresh={loadUsers} tintColor="transparent" colors={["transparent"]} progressBackgroundColor="transparent" />
         }
       >
-        <View style={[styles.headerRow, { borderBottomColor: theme.cardBorder }]}>
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.back();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={t("common.back", lang)}
-            style={styles.backButton}
-          >
-            <Ionicons name="chevron-back" size={28} color={theme.text} />
-          </Pressable>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>
-            {t("settings.saniActivity", lang)}
-          </Text>
-        </View>
+        <RouteHeader title={t("settings.saniActivity", lang)} onBack={handleBack} theme={theme} />
+        {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void loadUsers(); }} refreshing={refreshing} label={t("common.refresh", lang)} theme={theme} />}
 
         {users.length === 0 ? (
-          <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={[styles.emptyCard, appleCardStyle(theme)]}>
             <Ionicons name="people-outline" size={52} color={theme.textTertiary} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
               {t("adminActivity.noUsers", lang)}
@@ -234,7 +216,8 @@ export default function SaniActivityScreen() {
                 key={activityUser.userId}
                 style={[
                   styles.card,
-                  { backgroundColor: theme.card, borderColor: isExpanded ? theme.tint : theme.cardBorder },
+                  appleCardStyle(theme),
+                  { borderColor: isExpanded ? theme.tint : theme.cardBorder },
                   isExpanded && styles.cardExpanded,
                 ]}
               >
@@ -327,24 +310,14 @@ export default function SaniActivityScreen() {
           })
         )}
       </ScrollView>
+      <RefreshActivity visible={refreshing} color={theme.action} backgroundColor={theme.background} dark={istDunklesThema(theme.background)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    gap: 4,
-  },
-  backButton: { padding: 4, marginLeft: -4 },
-  headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold", flex: 1 },
   emptyCard: {
-    borderRadius: 16,
-    borderWidth: 1,
     padding: 40,
     alignItems: "center",
     gap: 12,
@@ -352,8 +325,6 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
   emptySubtitle: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center" },
   card: {
-    borderRadius: 16,
-    borderWidth: 1,
     overflow: "hidden",
   },
   cardExpanded: {

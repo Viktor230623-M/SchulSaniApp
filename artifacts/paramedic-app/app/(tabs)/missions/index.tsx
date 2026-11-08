@@ -22,6 +22,8 @@ import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
 import { GlassLoader } from "@/components/GlassLoader";
+import { RefreshActivity } from "@/components/RefreshActivity";
+import { InlineRefreshButton } from "@/components/InlineRefreshButton";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
@@ -611,6 +613,7 @@ export default function MissionsScreen() {
                 </>
               }
             />
+            {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void onRefresh(); }} refreshing={refreshing} label={t("common.refresh", lang)} theme={theme} />}
           </View>
         }
         ListEmptyComponent={
@@ -641,7 +644,7 @@ export default function MissionsScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} colors={[theme.tint]} />}
+        refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="transparent" colors={["transparent"]} progressBackgroundColor="transparent" />}
         renderItem={({ item }) => (
           <MissionCard
             mission={item}
@@ -656,6 +659,7 @@ export default function MissionsScreen() {
         )}
         showsVerticalScrollIndicator={false}
       />
+      <RefreshActivity visible={refreshing} color={theme.action} backgroundColor={theme.background} dark={dunkel} />
 
       <CreateMissionModal
         visible={createOpen}

@@ -13,6 +13,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
+import { appleCardStyle } from "@/components/AppleSurface";
+import { RouteHeader } from "@/components/RouteHeader";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
 import type { User } from "@/models";
@@ -127,18 +129,15 @@ export default function CryptoScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + topPad }]}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t("common.back", lang)} hitSlop={8} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={26} color={theme.text} />
-        </Pressable>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>{t("crypto.title", lang)}</Text>
+      <View style={{ paddingTop: insets.top + topPad, paddingHorizontal: 16 }}>
+        <RouteHeader title={t("crypto.title", lang)} onBack={() => router.back()} theme={theme} />
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}>
         <Text style={[styles.desc, { color: theme.textSecondary }]}>{t("crypto.desc", lang)}</Text>
 
         {/* Datenschluessel */}
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View style={[styles.card, appleCardStyle(theme)]}>
           <Text style={[styles.cardTitle, { color: theme.text }]}>{t("crypto.dekTitle", lang)}</Text>
           <Text style={[styles.cardHint, { color: theme.textTertiary }]}>{t("crypto.dekHint", lang)}</Text>
           {loading ? (
@@ -193,7 +192,7 @@ export default function CryptoScreen() {
         </View>
 
         {/* Zugriff freigeben */}
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View style={[styles.card, appleCardStyle(theme)]}>
           <Text style={[styles.cardTitle, { color: theme.text }]}>{t("crypto.grantsTitle", lang)}</Text>
           <Text style={[styles.cardHint, { color: theme.textTertiary }]}>{t("crypto.grantsHint", lang)}</Text>
           {loading ? (
@@ -257,19 +256,9 @@ export default function CryptoScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 8,
-    paddingBottom: 10,
-  },
-  backBtn: { padding: 6 },
-  headerTitle: { fontSize: 20, fontWeight: "700", marginLeft: 8 },
   content: { paddingHorizontal: 16, paddingTop: 8 },
   desc: { fontSize: 14, lineHeight: 20, marginBottom: 16 },
   card: {
-    borderRadius: 16,
-    borderWidth: 1,
     padding: 16,
     marginBottom: 12,
     gap: 10,

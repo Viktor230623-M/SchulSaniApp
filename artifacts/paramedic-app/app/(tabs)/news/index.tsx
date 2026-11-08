@@ -26,6 +26,8 @@ import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
 import { GlassSurface } from "@/components/GlassSurface";
 import { GLASS } from "@/constants/glass";
 import { GlassLoader } from "@/components/GlassLoader";
+import { RefreshActivity } from "@/components/RefreshActivity";
+import { InlineRefreshButton } from "@/components/InlineRefreshButton";
 import { DatePickerField } from "@/components/DatePickerField";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
@@ -563,23 +565,6 @@ export default function NewsScreen() {
           headerRight: () => (
             <View style={styles.headerBtns}>
               <HeaderIconButton
-                testID="news-refresh"
-                onPress={() => { void onRefresh(); }}
-                loading={refreshing}
-                accessibilityLabel={t("common.refresh", lang)}
-                icon="refresh"
-              />
-              {unread > 0 && (
-                <HeaderIconButton
-                  onPress={handleMarkAllRead}
-                  disabled={markingAll}
-                  accessibilityLabel={t("news.markAllRead", lang)}
-                  icon="checkmark-done"
-                  tone="accent"
-                  loading={markingAll}
-                />
-              )}
-              <HeaderIconButton
                 testID="news-add"
                 onPress={() => setShowCreate(true)}
                 accessibilityLabel={t("news.newArticle", lang)}
@@ -635,21 +620,6 @@ export default function NewsScreen() {
                     onPress={() => router.push("/(tabs)/news/notifications")}
                     accessibilityLabel={t("tabs.notifications", lang)}
                   />
-                  {unread > 0 && (
-                    <Pressable
-                      onPress={handleMarkAllRead}
-                      disabled={markingAll}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("news.markAllRead", lang)}
-                      accessibilityState={{ disabled: markingAll, busy: markingAll }}
-                      style={({ pressed }) => [styles.markAllBtn, { backgroundColor: theme.card, borderColor: theme.action, opacity: markingAll ? 0.6 : pressed ? 0.85 : 1 }]}
-                    >
-                      {markingAll
-                        ? <ActivityIndicator size="small" color={theme.action} />
-                        : <Text style={[styles.markAllText, { color: theme.action }]}>{t("news.markAllRead", lang)}</Text>
-                      }
-                    </Pressable>
-                  )}
                   <HeaderIconButton
                     icon="add"
                     tone="accent"
@@ -696,6 +666,22 @@ export default function NewsScreen() {
                 );
               })}
             </ScrollView>
+            {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void onRefresh(); }} refreshing={refreshing} label={t("common.refresh", lang)} theme={theme} />}
+            {unread > 0 && (
+              <Pressable
+                onPress={handleMarkAllRead}
+                disabled={markingAll}
+                accessibilityRole="button"
+                accessibilityLabel={t("news.markAllRead", lang)}
+                accessibilityState={{ disabled: markingAll, busy: markingAll }}
+                style={({ pressed }) => [styles.markAllBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: markingAll ? 0.6 : pressed ? 0.85 : 1 }]}
+              >
+                {markingAll
+                  ? <ActivityIndicator size="small" color={theme.action} />
+                  : <Text style={[styles.markAllText, { color: theme.action }]}>{t("news.markAllRead", lang)}</Text>
+                }
+              </Pressable>
+            )}
           </View>
         }
         ListEmptyComponent={
@@ -710,7 +696,7 @@ export default function NewsScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={Platform.OS === "ios" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="transparent" colors={["transparent"]} progressBackgroundColor="transparent" />}
         renderItem={({ item }) => (
           <NewsCard
             item={item}
@@ -731,6 +717,7 @@ export default function NewsScreen() {
         )}
         showsVerticalScrollIndicator={false}
       />
+      <RefreshActivity visible={refreshing} color={theme.action} backgroundColor={theme.background} dark={dunkel} />
 
       {/* Create Modal */}
       <Modal visible={showCreate} animationType="slide" presentationStyle="formSheet">

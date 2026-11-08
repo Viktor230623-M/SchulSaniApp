@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { VITAL_KEYS, isVitalKey, type VitalKey } from "@workspace/domain";
 import { LoadErrorNotice } from "@/components/LoadErrorNotice";
+import { RouteHeader } from "@/components/RouteHeader";
+import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
 import { useTopPad } from "@/hooks/useTopPad";
@@ -76,14 +78,9 @@ export default function ReportSettingsScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView contentContainerStyle={{ paddingTop: topPad + 16, paddingBottom: insets.bottom + 80, paddingHorizontal: 16, gap: 12 }}>
-        <View style={styles.headerRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("common.back", lang)} onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={28} color={theme.text} />
-          </Pressable>
-          <Text style={[styles.headerTitle, { color: theme.text }]} accessibilityRole="header">{tr("reportSettings")}</Text>
-        </View>
+        <RouteHeader title={tr("reportSettings")} onBack={() => router.back()} theme={theme} />
 
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View style={[styles.card, appleCardStyle(theme)]}>
           <Text style={[styles.cardTitle, { color: theme.text }]}>{tr("vitalsTitle")}</Text>
           <Text style={[styles.hint, { color: theme.textSecondary }]}>{tr("vitalsHint")}</Text>
           {vitals === null ? <ActivityIndicator color={theme.tint} /> : vitals === "error" ? <LoadErrorNotice onRetry={loadVitals} /> : VITAL_KEYS.map((k) => {
@@ -100,7 +97,7 @@ export default function ReportSettingsScreen() {
         </View>
 
         {canReadAll && (
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={[styles.card, appleCardStyle(theme)]}>
             <Text style={[styles.cardTitle, { color: theme.text }]}>{tr("openDocs")}</Text>
             <Text style={[styles.hint, { color: theme.textSecondary }]}>{tr("openDocsHint")}</Text>
             {open === null ? <ActivityIndicator color={theme.tint} /> : open === "error" ? <LoadErrorNotice onRetry={loadOpen} /> : open.length === 0 ? (
@@ -128,10 +125,7 @@ export default function ReportSettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  backBtn: { minWidth: 44, minHeight: 44, justifyContent: "center", marginLeft: -8 },
-  headerTitle: { fontSize: 22, fontFamily: "Inter_700Bold" },
-  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 8 },
+  card: { padding: 14, gap: 8 },
   cardTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   hint: { fontSize: 13, lineHeight: 18 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },

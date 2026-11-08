@@ -18,6 +18,8 @@ import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { GlassLoader } from "@/components/GlassLoader";
+import { RefreshActivity } from "@/components/RefreshActivity";
+import { InlineRefreshButton } from "@/components/InlineRefreshButton";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
@@ -152,23 +154,6 @@ export default function NotificationsScreen() {
           headerRight: () => (
             <View style={styles.headerBtns}>
               <HeaderIconButton
-                testID="notifications-refresh"
-                onPress={() => { void onRefresh(); }}
-                loading={refreshing}
-                accessibilityLabel={t("common.refresh", lang)}
-                icon="refresh"
-              />
-              {unread > 0 && (
-                <HeaderIconButton
-                  onPress={handleMarkAllRead}
-                  disabled={markingAll}
-                  accessibilityLabel={t("notifications.markAllRead", lang)}
-                  icon="checkmark-done"
-                  tone="accent"
-                  loading={markingAll}
-                />
-              )}
-              <HeaderIconButton
                 testID="header-settings"
                 onPress={() => router.push("/settings")}
                 accessibilityLabel={t("tabs.settings", lang)}
@@ -209,12 +194,13 @@ export default function NotificationsScreen() {
                 ) : null
               }
             />
+            {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void onRefresh(); }} refreshing={refreshing} label={t("common.refresh", lang)} theme={theme} />}
             {Platform.OS !== "web" && unread > 0 && (
               <Text style={[styles.unreadHint, { color: theme.tint, marginBottom: 10 }]}>
                 {unread} {t("notifications.unread", lang)}
               </Text>
             )}
-            {Platform.OS === "web" && unread > 0 && (
+            {unread > 0 && (
               <View style={styles.markAllRow}>
                 <Pressable
                   onPress={handleMarkAllRead}
@@ -222,7 +208,7 @@ export default function NotificationsScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={t("notifications.markAllRead", lang)}
                   accessibilityState={{ disabled: markingAll, busy: markingAll }}
-                  style={({ pressed }) => [styles.markAllBtn, { backgroundColor: theme.card, borderColor: theme.action, opacity: markingAll ? 0.6 : pressed ? 0.85 : 1 }]}
+                  style={({ pressed }) => [styles.markAllBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: markingAll ? 0.6 : pressed ? 0.85 : 1 }]}
                 >
                   {markingAll
                     ? <ActivityIndicator size="small" color={theme.action} />
@@ -245,10 +231,11 @@ export default function NotificationsScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={Platform.OS === "ios" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="transparent" colors={["transparent"]} progressBackgroundColor="transparent" />}
         renderItem={({ item }) => <NotifCard item={item} theme={theme} lang={lang} />}
         showsVerticalScrollIndicator={false}
       />
+      <RefreshActivity visible={refreshing} color={theme.action} backgroundColor={theme.background} dark={dunkel} />
     </View>
     </ErrorBoundary>
   );

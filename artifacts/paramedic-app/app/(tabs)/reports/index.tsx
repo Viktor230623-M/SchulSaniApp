@@ -18,6 +18,8 @@ import { FilterButton } from "@/components/FilterButton";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
 import { GlassLoader } from "@/components/GlassLoader";
+import { RefreshActivity } from "@/components/RefreshActivity";
+import { InlineRefreshButton } from "@/components/InlineRefreshButton";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { IncidentReport } from "@/models";
@@ -83,13 +85,6 @@ export default function ReportsIndexScreen() {
           headerLeft: () => <ManagementHeaderButton />,
           headerRight: () => (
             <View style={styles.headerBtns}>
-              <HeaderIconButton
-                testID="reports-refresh"
-                onPress={() => { void onRefresh(); }}
-                loading={refreshing}
-                accessibilityLabel={t("common.refresh", lang)}
-                icon="refresh"
-              />
               {canWrite && (
                 <HeaderIconButton testID="report-new" onPress={newReport} accessibilityLabel={t("report.walkin", lang)} icon="add" tone="accent" />
               )}
@@ -147,6 +142,7 @@ export default function ReportsIndexScreen() {
                 />
               ))}
             </View>
+            {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void onRefresh(); }} refreshing={refreshing} label={t("common.refresh", lang)} theme={theme} />}
             {isLeadership && (
               <View style={styles.filterRow}>
                 {[
@@ -196,7 +192,7 @@ export default function ReportsIndexScreen() {
             </View>
           )
         }
-        refreshControl={Platform.OS === "ios" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="transparent" colors={["transparent"]} progressBackgroundColor="transparent" />}
         renderItem={({ item }) => {
           const c = item.content;
           const disposition = c?.outcome.disposition ?? (item.outcome as string | undefined);
@@ -268,6 +264,7 @@ export default function ReportsIndexScreen() {
         }}
         showsVerticalScrollIndicator={false}
       />
+      <RefreshActivity visible={refreshing} color={theme.action} backgroundColor={theme.background} dark={dunkel} />
     </View>
   );
 }
