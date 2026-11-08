@@ -24,6 +24,8 @@ import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { GlassLoader } from "@/components/GlassLoader";
+import { RefreshActivity } from "@/components/RefreshActivity";
+import { InlineRefreshButton } from "@/components/InlineRefreshButton";
 import { appleCardStyle } from "@/components/AppleSurface";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
@@ -200,13 +202,6 @@ export default function LOAScreen() {
         options={{
           headerRight: () => (
             <View style={styles.headerBtns}>
-              <HeaderIconButton
-                testID="absences-refresh"
-                onPress={() => { void onRefresh(); }}
-                loading={refreshing}
-                accessibilityLabel={t("common.refresh", lang)}
-                icon="refresh"
-              />
               {canCreate && (
                 <HeaderIconButton onPress={() => setShowCreate(true)} accessibilityLabel={t("loa.modalTitle", lang)} icon="add" tone="accent" />
               )}
@@ -250,6 +245,7 @@ export default function LOAScreen() {
                 ) : null
               }
             />
+            {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void onRefresh(); }} refreshing={refreshing} label={t("common.refresh", lang)} theme={theme} />}
             {canModerate && (
               <View
                 style={[styles.segmentRow, { backgroundColor: theme.backgroundTertiary }]}
@@ -299,7 +295,7 @@ export default function LOAScreen() {
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
           )
         }
-        refreshControl={Platform.OS === "ios" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />}
+        refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="transparent" colors={["transparent"]} progressBackgroundColor="transparent" />}
         renderItem={({ item }) => (
           <View style={[styles.card, appleCardStyle(theme)]}>
             <View style={styles.cardRow}>
@@ -343,6 +339,7 @@ export default function LOAScreen() {
           </View>
         )}
       />
+      <RefreshActivity visible={refreshing} color={theme.action} backgroundColor={theme.background} dark={dunkel} />
 
       {/* Create Modal */}
       <Modal visible={showCreate} animationType="slide" presentationStyle="formSheet">

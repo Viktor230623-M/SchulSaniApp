@@ -59,8 +59,8 @@ export function ScreenHeader({ title, subtitle, actions, onBack, theme, lang }: 
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 },
+  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 16 },
   titleBlock: { flexShrink: 1, flexGrow: 1, minWidth: 0 },
-  title: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  actions: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", maxWidth: "100%", flexShrink: 1 },
+  title: { fontSize: 28, lineHeight: 34, fontFamily: "Inter_600SemiBold" },
+  actions: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 4, flexWrap: "wrap", maxWidth: "62%", flexShrink: 1 },
 });

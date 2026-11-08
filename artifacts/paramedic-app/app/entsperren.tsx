@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
+import { appleCardStyle } from "@/components/AppleSurface";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { useTopPad } from "@/hooks/useTopPad";
 import { APP_NAME } from "@/constants/appConfig";
@@ -154,7 +155,7 @@ export default function EntsperrenScreen() {
         bottomOffset={24}
       >
         <View style={styles.header}>
-          <MedicalCross size={56} color={theme.tint} animate />
+          <MedicalCross size={48} color={theme.tint} animate />
           <Text style={[styles.title, { color: theme.text }]}>{displayName}</Text>
         </View>
 
@@ -167,7 +168,7 @@ export default function EntsperrenScreen() {
           </View>
         )}
 
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View style={[styles.card, appleCardStyle(theme)]}>
           <View style={styles.iconRow}>
             <View style={[styles.iconBox, { backgroundColor: theme.tintLight }]}>
               <Ionicons name="lock-closed-outline" size={22} color={theme.tint} />
@@ -336,20 +337,13 @@ export default function EntsperrenScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: 24, alignItems: "center" },
-  header: { alignItems: "center", gap: 12, marginBottom: 32 },
-  title: { fontSize: 24, fontFamily: "Inter_700Bold" },
+  header: { width: "100%", maxWidth: 400, alignItems: "flex-start", gap: 10, marginBottom: 24 },
+  title: { fontSize: 23, fontFamily: "Inter_600SemiBold" },
   card: {
     width: "100%",
     maxWidth: 400,
-    borderRadius: 20,
-    padding: 24,
-    borderWidth: 1,
+    padding: 20,
     gap: 14,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 4,
   },
   iconRow: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   iconBox: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },

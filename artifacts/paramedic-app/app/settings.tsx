@@ -29,6 +29,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
 import { appleCardStyle } from "@/components/AppleSurface";
+import { RouteHeader } from "@/components/RouteHeader";
 import { useRoles } from "@/hooks/useRoles";
 import { t } from "@/constants/i18n";
 import { getTheme, type ThemeColors, istDunklesThema, withAlpha } from "@/constants/theme";
@@ -247,19 +248,7 @@ export default function SettingsScreen() {
       }}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.headerRow}>
-        <Pressable
-          testID="settings-back"
-          onPress={handleBack}
-          accessibilityRole="button"
-          accessibilityLabel={t("common.back", lang)}
-          hitSlop={8}
-          style={styles.backBtn}
-        >
-          <Ionicons name="chevron-back" size={26} color={theme.tint} />
-        </Pressable>
-        <Text style={[styles.heading, { color: theme.text }]}>{t("settings.title", lang)}</Text>
-      </View>
+      <RouteHeader title={t("settings.title", lang)} onBack={handleBack} theme={theme} />
 
       <View style={[styles.profileCard, appleCardStyle(theme)]}>
         <View style={[styles.avatarPlaceholder, { backgroundColor: theme.tintLight }]} accessibilityElementsHidden>
@@ -588,17 +577,6 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  // Der Pfeil sitzt optisch am linken Rand: das 44er-Tap-Ziel wird nach links
-  // ausgeglichen, damit das Icon mit der Ueberschrift buendig ist.
-  backBtn: {
-    width: 44,
-    height: 44,
-    marginLeft: -10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  heading: { flexShrink: 1, fontSize: 28, fontFamily: "Inter_700Bold" },
   privacySection: { padding: 16, gap: 10 },
   privacyRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
   privacyText: { flex: 1, fontSize: 15, fontFamily: "Inter_500Medium" },

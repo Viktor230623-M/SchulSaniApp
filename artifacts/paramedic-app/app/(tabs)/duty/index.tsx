@@ -8,6 +8,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,6 +20,8 @@ import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
+import { RefreshActivity } from "@/components/RefreshActivity";
+import { InlineRefreshButton } from "@/components/InlineRefreshButton";
 import { useRoles } from "@/hooks/useRoles";
 import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -287,6 +290,7 @@ export default function DutyScreen() {
   const [weekStart, setWeekStart] = useState<Date>(() => mondayOf(new Date()));
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [rosterLoading, setRosterLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [modal, setModal] = useState<{ shift: Shift | null } | null>(null);
   const [candidates, setCandidates] = useState<RosterCandidate[]>([]);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -294,6 +298,24 @@ export default function DutyScreen() {
   const userId = user?.id;
 
   const isOnDuty = dutyStatus === "on_duty";
+
+  async function refreshDutyData() {
+    if (refreshing) return;
+    setRefreshing(true);
+    const weekEnd = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7);
+    const [statusResult, usersResult, shiftsResult] = await Promise.allSettled([
+      ApiService.getDutyStatus(),
+      ApiService.getOnDutyUsers(),
+      ApiService.getShifts(weekStart.toISOString(), weekEnd.toISOString()),
+    ]);
+    if (statusResult.status === "fulfilled") setDutyStatus(statusResult.value.status);
+    if (usersResult.status === "fulfilled") setOnDutyUsers(usersResult.value);
+    if (shiftsResult.status === "fulfilled") setShifts(shiftsResult.value);
+    if ([statusResult, usersResult, shiftsResult].some((result) => result.status === "rejected")) {
+      notify(t("common.error", lang), t("duty.updateFailed", lang));
+    }
+    setRefreshing(false);
+  }
 
   const canManage = (user?.permissions ?? []).includes("roster.manage");
   const canSeeAbsences = ["loa.create", "loa.moderate"].some((p) => (user?.permissions ?? []).includes(p));
@@ -480,6 +502,7 @@ export default function DutyScreen() {
         }}
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
+        refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={() => { void refreshDutyData(); }} tintColor="transparent" colors={["transparent"]} progressBackgroundColor="transparent" />}
       >
         <TabScreenHeader
           title={t("duty.title", lang)}
@@ -556,6 +579,8 @@ export default function DutyScreen() {
             size={20}
             color={isOnDuty ? theme.action : theme.textSecondary}
           />
+
+        {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void refreshDutyData(); }} refreshing={refreshing} label={t("common.refresh", lang)} theme={theme} />}
           <Text style={[styles.statusText, { color: isOnDuty ? theme.action : theme.text }]}>
             {isOnDuty ? t("duty.statusAvailable", lang) : t("duty.statusUnavailable", lang)}
           </Text>
@@ -768,6 +793,7 @@ export default function DutyScreen() {
           ))}
         </View>
       </ScrollView>
+      <RefreshActivity visible={refreshing} color={theme.action} backgroundColor={theme.background} dark={dunkel} />
 
       {modal && (
         <ShiftModal

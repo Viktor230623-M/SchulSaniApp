@@ -5,6 +5,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, V
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { t } from "@/constants/i18n";
+import { appleCardStyle } from "@/components/AppleSurface";
 import { getTheme } from "@/constants/theme";
 import { HOME_ROUTE } from "@/constants/routes";
 import ApiService, { getPendingAccountSelection, setPendingAccountSelection } from "@/services/ApiService";
@@ -72,7 +73,7 @@ export default function AccountSelectionScreen() {
                 disabled={Boolean(busyId)}
                 accessibilityRole="button"
                 accessibilityLabel={`${account.firstName ?? ""} ${account.lastName ?? ""}, ${account.role}`.trim()}
-                style={({ pressed }) => [styles.account, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: busyId && busyId !== account.id ? 0.55 : pressed ? 0.82 : 1 }]}
+                style={({ pressed }) => [styles.account, appleCardStyle(theme), { opacity: busyId && busyId !== account.id ? 0.55 : pressed ? 0.82 : 1 }]}
               >
                 <View style={[styles.avatar, { backgroundColor: theme.tintLight }]}>
                   <Ionicons name="person-outline" size={22} color={theme.tint} />
@@ -105,7 +106,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 25, lineHeight: 31, fontFamily: "Inter_700Bold", textAlign: "center" },
   subtitle: { marginTop: 8, marginBottom: 26, fontSize: 15, lineHeight: 22, fontFamily: "Inter_400Regular", textAlign: "center", maxWidth: 360 },
   list: { width: "100%", maxWidth: 420, gap: 12 },
-  account: { minHeight: 76, borderWidth: 1, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 14 },
+  account: { minHeight: 76, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 14 },
   avatar: { width: 46, height: 46, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   accountCopy: { flex: 1, gap: 3 },
   name: { fontSize: 16, fontFamily: "Inter_600SemiBold" },

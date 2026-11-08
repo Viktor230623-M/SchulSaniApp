@@ -8,6 +8,8 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, V
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTopPad } from "@/hooks/useTopPad";
+import { appleCardStyle } from "@/components/AppleSurface";
+import { RouteHeader } from "@/components/RouteHeader";
 import { getTheme } from "@/constants/theme";
 import { t } from "@/constants/i18n";
 import { notify } from "@/lib/dialog";
@@ -145,18 +147,15 @@ export default function ExportsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + topPad }]}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t("common.back", lang)} hitSlop={8} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={26} color={theme.text} />
-        </Pressable>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>{t("settings.dataExport", lang)}</Text>
+      <View style={{ paddingTop: insets.top + topPad, paddingHorizontal: 16 }}>
+        <RouteHeader title={t("settings.dataExport", lang)} onBack={() => router.back()} theme={theme} />
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}>
         <Text style={[styles.desc, { color: theme.textSecondary }]}>{t("settings.dataExportDesc", lang)}</Text>
 
         {/* Intervall */}
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View style={[styles.card, appleCardStyle(theme)]}>
           <Text style={[styles.cardTitle, { color: theme.text }]}>{t("settings.exportInterval", lang)}</Text>
           <Text style={[styles.cardHint, { color: theme.textTertiary }]}>{t("settings.exportIntervalHint", lang)}</Text>
           <View style={styles.segmentRow}>
@@ -210,7 +209,7 @@ export default function ExportsScreen() {
           exports.map((exp) => {
             const ready = exp.status === "ready";
             return (
-              <View key={exp.id} style={[styles.card, styles.rowCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+              <View key={exp.id} style={[styles.card, styles.rowCard, appleCardStyle(theme)]}>
                 <View style={styles.rowInfo}>
                   <Text style={[styles.rowTitle, { color: theme.text }]}>
                     {t("settings.exportCount", lang).replace("{count}", String(exp.reportCount))}
@@ -256,19 +255,9 @@ export default function ExportsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 8,
-    paddingBottom: 10,
-  },
-  backBtn: { padding: 6 },
-  headerTitle: { fontSize: 20, fontWeight: "700", marginLeft: 8 },
   content: { paddingHorizontal: 16, paddingTop: 8 },
   desc: { fontSize: 14, lineHeight: 20, marginBottom: 16 },
   card: {
-    borderRadius: 16,
-    borderWidth: 1,
     padding: 16,
     marginBottom: 12,
   },

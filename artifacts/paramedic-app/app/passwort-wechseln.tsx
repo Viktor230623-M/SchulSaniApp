@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
+import { appleCardStyle } from "@/components/AppleSurface";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { PasswordRequirements } from "@/components/PasswordRequirements";
 import { checkPassword, passwordRuleMessageKey } from "@/constants/passwordPolicy";
@@ -79,12 +80,12 @@ export default function PasswortWechselnScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <MedicalCross size={64} color={theme.tint} animate />
-            <Text style={[styles.heading, { color: theme.text }]}>{t("auth.changePasswordHeading", lang)}</Text>
+            <MedicalCross size={48} color={theme.tint} animate />
+            <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{t("auth.changePasswordHeading", lang)}</Text>
             <Text style={[styles.body, { color: theme.textSecondary }]}>{t("auth.changePasswordBody", lang)}</Text>
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={[styles.card, appleCardStyle(theme)]}>
             <PasswordField label={t("auth.currentPassword", lang)} value={currentPassword} onChangeText={setCurrentPassword} hidden={!showPasswords} theme={theme} />
             <PasswordField label={t("auth.newPassword", lang)} value={newPassword} onChangeText={setNewPassword} hidden={!showPasswords} theme={theme} />
             <PasswordRequirements password={newPassword} context={{ email: user?.email, firstName: user?.firstName, lastName: user?.lastName }} theme={theme} lang={lang} />
@@ -143,10 +144,10 @@ function PasswordField({ label, value, onChangeText, hidden, theme, onSubmitEdit
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: 24, alignItems: "center" },
-  header: { alignItems: "center", gap: 8, marginBottom: 32 },
-  heading: { fontSize: 22, fontFamily: "Inter_700Bold", marginTop: 12, textAlign: "center" },
-  body: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", maxWidth: 320 },
-  card: { width: "100%", maxWidth: 400, borderRadius: 20, padding: 24, borderWidth: 1, gap: 16, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 16, elevation: 4 },
+  header: { width: "100%", maxWidth: 400, alignItems: "flex-start", gap: 8, marginBottom: 24 },
+  heading: { fontSize: 23, lineHeight: 29, fontFamily: "Inter_600SemiBold", marginTop: 6 },
+  body: { fontSize: 14, lineHeight: 21, fontFamily: "Inter_400Regular", textAlign: "left", maxWidth: 360 },
+  card: { width: "100%", maxWidth: 400, padding: 20, gap: 16 },
   inputGroup: { width: "100%", gap: 6 },
   label: { fontSize: 13, fontFamily: "Inter_500Medium" },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, fontFamily: "Inter_400Regular" },

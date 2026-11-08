@@ -15,6 +15,8 @@ import {
   type AreaKey,
 } from "@workspace/domain";
 import { LoadErrorNotice } from "@/components/LoadErrorNotice";
+import { RouteHeader } from "@/components/RouteHeader";
+import { appleCardStyle } from "@/components/AppleSurface";
 import { Choice } from "@/components/report/parts";
 import { t } from "@/constants/i18n";
 import { getTheme } from "@/constants/theme";
@@ -141,12 +143,7 @@ export default function RolesScreen() {
         contentContainerStyle={{ paddingTop: topPad + 16, paddingBottom: insets.bottom + 80, paddingHorizontal: 16, gap: 12 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.headerRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("common.back", lang)} onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={28} color={theme.text} />
-          </Pressable>
-          <Text style={[styles.headerTitle, { color: theme.text }]} accessibilityRole="header">{tr("title")}</Text>
-        </View>
+        <RouteHeader title={tr("title")} onBack={() => router.back()} theme={theme} />
 
         {!canManage ? (
           <Text style={{ color: theme.textTertiary }}>{t("crypto.noAccess", lang)}</Text>
@@ -161,7 +158,7 @@ export default function RolesScreen() {
               const open = expanded === role.id;
               const p = perms[role.id];
               return (
-                <View key={role.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: role.isActive ? 1 : 0.75 }]}>
+                <View key={role.id} style={[styles.card, appleCardStyle(theme), { opacity: role.isActive ? 1 : 0.75 }]}>
                   <Pressable onPress={() => toggle(role)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.roleRow}>
                     <View style={[styles.swatch, { backgroundColor: role.color ?? "#9CA3AF" }]} />
                     <View style={{ flex: 1, gap: 4 }}>
@@ -316,7 +313,7 @@ export default function RolesScreen() {
             })}
 
             {creating ? (
-              <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder, gap: 10 }]}>
+              <View style={[styles.card, appleCardStyle(theme), { gap: 10 }]}>
                 <Text style={[styles.roleName, { color: theme.text }]}>{tr("newRole")}</Text>
                 <TextInput
                   value={creating.name}
@@ -383,11 +380,8 @@ export default function RolesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  backBtn: { minWidth: 44, minHeight: 44, justifyContent: "center", marginLeft: -8 },
-  headerTitle: { fontSize: 22, fontFamily: "Inter_700Bold" },
   hint: { fontSize: 13, lineHeight: 18 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 12 },
+  card: { padding: 14, gap: 12 },
   roleRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   swatch: { width: 12, height: 12, borderRadius: 6 },
   roleName: { fontSize: 16, fontFamily: "Inter_600SemiBold" },

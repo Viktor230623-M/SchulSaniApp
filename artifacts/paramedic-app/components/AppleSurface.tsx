@@ -7,11 +7,6 @@ export function appleCardStyle(theme: ThemeColors): ViewStyle {
     backgroundColor: theme.card,
     borderColor: theme.cardBorder,
     borderWidth: 1,
-    borderRadius: 20,
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    elevation: 2,
+    borderRadius: 16,
   };
 }

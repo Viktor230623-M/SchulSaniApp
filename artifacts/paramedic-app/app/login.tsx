@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MedicalCross } from "@/components/MedicalCross";
+import { appleCardStyle } from "@/components/AppleSurface";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { useTopPad } from "@/hooks/useTopPad";
 import { APP_NAME } from "@/constants/appConfig";
@@ -351,7 +352,7 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <MedicalCross size={64} color={theme.tint} animate />
+          <MedicalCross size={56} color={theme.tint} animate />
           <Text style={[styles.appName, { color: theme.text }]}>{displayName}</Text>
           <Text style={[styles.appSubtitle, { color: theme.textSecondary }]}>
             {t("auth.adminSystem", lang)}
@@ -378,7 +379,7 @@ export default function LoginScreen() {
         )}
 
         {showSchoolPicker && (
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={[styles.card, appleCardStyle(theme)]}>
             <Text style={[styles.title, { color: theme.text }]}>{t("auth.chooseSchool", lang)}</Text>
             <Text style={[styles.body, { color: theme.textSecondary }]}>{t("auth.chooseSchoolBody", lang)}</Text>
             {schools!.map((school) => (
@@ -417,7 +418,7 @@ export default function LoginScreen() {
         )}
 
         {showProviderList && (
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={[styles.card, appleCardStyle(theme)]}>
             <Text style={[styles.title, { color: theme.text }]}>{t("auth.chooseProvider", lang)}</Text>
             {providers.map((provider) => {
               const visual = providerVisual(provider);
@@ -443,7 +444,7 @@ export default function LoginScreen() {
         )}
 
         {selectedProvider && (
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={[styles.card, appleCardStyle(theme)]}>
             {providers && providers.length > 1 && (
               <Pressable
                 accessibilityRole="button"
@@ -608,21 +609,14 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: 24, alignItems: "center" },
-  header: { alignItems: "center", gap: 8, marginBottom: 32 },
-  appName: { fontSize: 26, fontFamily: "Inter_700Bold", marginTop: 12 },
+  header: { width: "100%", maxWidth: 400, alignItems: "flex-start", gap: 8, marginBottom: 24 },
+  appName: { fontSize: 24, fontFamily: "Inter_600SemiBold", marginTop: 8 },
   appSubtitle: { fontSize: 13, fontFamily: "Inter_400Regular" },
   card: {
     width: "100%",
     maxWidth: 400,
-    borderRadius: 20,
-    padding: 24,
-    borderWidth: 1,
+    padding: 20,
     gap: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 4,
     marginBottom: 16,
   },
   noticeCard: {
