@@ -69,6 +69,22 @@ function load(relativePath, modules, globals = {}) {
 }
 
 const element = (type, props, ...children) => ({ type, props: { ...props, children } });
+function findElement(tree, predicate) {
+  if (Array.isArray(tree)) {
+    for (const child of tree) {
+      const found = findElement(child, predicate);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (!tree || typeof tree !== 'object') return undefined;
+  if (predicate(tree)) return tree;
+  for (const value of Object.values(tree.props ?? {})) {
+    const found = findElement(value, predicate);
+    if (found) return found;
+  }
+  return undefined;
+}
 const native = { StyleSheet: { create: value => value, absoluteFill: {} }, View: 'View', Pressable: 'Pressable', useWindowDimensions: () => ({ width: 400 }), Platform: { OS: 'web' } };
 function animation(harness) {
   const writes = [];
@@ -300,6 +316,8 @@ test('absence segment follows the latest tab and live motion preference', async 
     '@/components/TabScreenHeader': { TabScreenHeader: 'Header' },
     '@/components/HeaderIconButton': { HeaderIconButton: 'Button' },
     '@/components/GlassLoader': { GlassLoader: 'Loader' },
+    '@/components/RefreshActivity': { RefreshActivity: 'RefreshActivity' },
+    '@/components/InlineRefreshButton': { InlineRefreshButton: 'InlineRefreshButton' },
     '@/components/LoadErrorNotice': { LoadErrorNotice: 'LoadErrorNotice' },
     '@/components/AppleSurface': { appleCardStyle: () => ({}) },
     '@/components/DatePickerField': { DatePickerField: 'DatePicker' },
@@ -310,10 +328,12 @@ test('absence segment follows the latest tab and live motion preference', async 
     '@/utils/localize': { localized() {} },
   });
   const screen = harness.mount(Absences);
-  const segment = screen.props.children[1].props.ListHeaderComponent.props.children[2];
+  const segment = findElement(screen, item => typeof item.props?.onLayout === 'function');
+  assert.ok(segment, 'moderation segment is rendered');
   segment.props.onLayout({ nativeEvent: { layout: { width: 206 } } });
   const updated = harness.update();
-  const controls = updated.props.children[1].props.ListHeaderComponent.props.children[2];
+  const controls = findElement(updated, item => typeof item.props?.onLayout === 'function');
+  assert.ok(controls, 'moderation segment remains rendered after layout');
   const [pill, mine, all] = controls.props.children;
   assert.equal(animated.writes.length, 0);
   assert.equal(mine.props.children[0].props.style[1].color, themeModule.getTheme('light').onAction);
@@ -321,7 +341,9 @@ test('absence segment follows the latest tab and live motion preference', async 
   harness.update();
   all.props.onPress();
   const selectedScreen = harness.update();
-  const selectedAll = selectedScreen.props.children[1].props.ListHeaderComponent.props.children[2].props.children[2];
+  const selectedSegment = findElement(selectedScreen, item => typeof item.props?.onLayout === 'function');
+  assert.ok(selectedSegment, 'moderation segment remains rendered after tab selection');
+  const selectedAll = selectedSegment.props.children[2];
   assert.equal(selectedAll.props.children[0].props.style[1].color, themeModule.getTheme('light').onAction);
   assert.equal(animated.writes.at(-1).target, 1);
   assert.equal(animated.writes.at(-1).result.running, true);
