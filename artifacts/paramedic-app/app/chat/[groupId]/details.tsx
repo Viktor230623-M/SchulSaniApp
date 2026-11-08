@@ -6,7 +6,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, V
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { ChatError, ChatIcon, ChatPageHeader, ChatPrimaryAction, ChatSectionTitle, ChatSurface, useChatEnvironment } from "@/components/chat/ChatPrimitives";
 import { useChatGroup } from "@/components/chat/useChatGroup";
-import { useTabListPadding } from "@/hooks/useScreenInsets";
+import { useStackPagePadding } from "@/hooks/useScreenInsets";
 import { confirmAction } from "@/lib/dialog";
 import ApiService, { UnlockRequiredError } from "@/services/ApiService";
 import { useNativeTabHeaderOptions } from "@/components/nativeTabHeader";
@@ -15,7 +15,7 @@ export default function ChatGroupDetailsScreen() {
   const params = useLocalSearchParams<{ groupId: string }>();
   const groupId = String(params.groupId ?? "");
   const { lang, theme, dark, canManage, tr } = useChatEnvironment();
-  const padding = useTabListPadding();
+  const padding = useStackPagePadding();
   const { group, loading, failed, reload } = useChatGroup(groupId);
   const [pendingAction, setPendingAction] = useState<"mute" | "encryption" | "migration" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -50,8 +50,8 @@ export default function ChatGroupDetailsScreen() {
     return () => { active = false; };
   }, [group?.keyVersion, groupId, historyRetry]));
 
-  const backToThread = () => router.canGoBack() ? router.back() : router.replace(`/(tabs)/chat/${encodeURIComponent(groupId)}` as Href);
-  const openMembers = () => router.push(`/(tabs)/chat/${encodeURIComponent(groupId)}/members` as Href);
+  const backToThread = () => router.canGoBack() ? router.back() : router.replace(`/chat/${encodeURIComponent(groupId)}` as Href);
+  const openMembers = () => router.push(`/chat/${encodeURIComponent(groupId)}/members` as Href);
   const headerOptions = Platform.OS === "web" ? { headerShown: false } : {
     ...nativeHeaderBase,
     headerBackVisible: false,

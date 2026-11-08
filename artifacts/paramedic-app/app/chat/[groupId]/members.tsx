@@ -5,7 +5,7 @@ import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, Vie
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { ChatCandidateRow, ChatError, ChatPageHeader, ChatPrimaryAction, ChatSurface, useChatEnvironment } from "@/components/chat/ChatPrimitives";
 import { useChatGroup } from "@/components/chat/useChatGroup";
-import { useTabListPadding } from "@/hooks/useScreenInsets";
+import { useStackPagePadding } from "@/hooks/useScreenInsets";
 import type { ChatMemberCandidate } from "@/models";
 import ApiService from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
@@ -16,7 +16,7 @@ export default function ChatGroupMembersScreen() {
   const groupId = String(params.groupId ?? "");
   const { lang, theme, dark, canManage, tr } = useChatEnvironment();
   const userId = useAppStore((state) => state.user?.id);
-  const padding = useTabListPadding();
+  const padding = useStackPagePadding();
   const { group, loading: groupLoading, failed: groupFailed, reload: reloadGroup } = useChatGroup(groupId);
   const [candidates, setCandidates] = useState<ChatMemberCandidate[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -26,7 +26,7 @@ export default function ChatGroupMembersScreen() {
   const nativeHeaderBase = useNativeTabHeaderOptions(tr("members"), true);
 
   useEffect(() => {
-    if (!canManage) router.replace(`/(tabs)/chat/${encodeURIComponent(groupId)}` as Href);
+    if (!canManage) router.replace(`/chat/${encodeURIComponent(groupId)}` as Href);
   }, [canManage, groupId]);
 
   const loadCandidates = useCallback(async () => {
@@ -58,7 +58,7 @@ export default function ChatGroupMembersScreen() {
       : [...current, candidateId]);
   };
 
-  const backToDetails = () => router.canGoBack() ? router.back() : router.replace(`/(tabs)/chat/${encodeURIComponent(groupId)}/details` as Href);
+  const backToDetails = () => router.canGoBack() ? router.back() : router.replace(`/chat/${encodeURIComponent(groupId)}/details` as Href);
   const nativeHeaderOptions = Platform.OS === "web" ? { headerShown: false } : {
     ...nativeHeaderBase,
     headerBackVisible: false,

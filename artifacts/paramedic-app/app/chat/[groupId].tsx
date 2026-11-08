@@ -3,9 +3,11 @@ import * as Crypto from "expo-crypto";
 import { router, Stack, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AppState,
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -13,6 +15,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -20,18 +23,24 @@ import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { ChatError, ChatIconAction, ChatPageHeader, ChatSurface, useChatEnvironment } from "@/components/chat/ChatPrimitives";
 import { createChatSendGuard } from "@/components/chat/chatSendGuard.mjs";
 import { useChatGroup } from "@/components/chat/useChatGroup";
-import { useTabListPadding } from "@/hooks/useScreenInsets";
-import type { ChatMessageItem } from "@/models";
+import { useStackPagePadding } from "@/hooks/useScreenInsets";
+import type { ChatMessageItem, ChatReadReceipt } from "@/models";
 import { confirmAction } from "@/lib/dialog";
 import ApiService, { UnlockRequiredError } from "@/services/ApiService";
 import { createChatRequestGuard } from "@/services/chatRequestGuard.mjs";
+import { describeChatHistoryError } from "@/services/chatHistoryErrors.mjs";
 import { useNativeTabHeaderOptions } from "@/components/nativeTabHeader";
 
 export default function ChatThreadScreen() {
   const params = useLocalSearchParams<{ groupId: string }>();
   const groupId = String(params.groupId ?? "");
   const { lang, theme, dark, canManage, tr } = useChatEnvironment();
-  const padding = useTabListPadding();
+  const { width, height } = useWindowDimensions();
+  const compactWidth = width < 720;
+  const compactHeight = height < 650;
+  const pageMaxWidth = compactWidth ? undefined : Math.min(1200, width - 48);
+  const bubbleMaxWidth = compactWidth ? "88%" : Math.min(720, width * 0.72);
+  const padding = useStackPagePadding();
   const insets = useSafeAreaInsets();
   const { group, loading: groupLoading, failed: groupFailed, reload: reloadGroup } = useChatGroup(groupId);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
@@ -41,10 +50,15 @@ export default function ChatThreadScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [historyFailed, setHistoryFailed] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [unreadableCount, setUnreadableCount] = useState(0);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [readReceipts, setReadReceipts] = useState<Record<string, ChatReadReceipt["readers"]>>({});
+  const [receiptMessage, setReceiptMessage] = useState<ChatMessageItem | null>(null);
+  const acknowledgedIds = useRef(new Set<string>());
+  const visibleIncomingIds = useRef(new Set<string>());
   const historyGuard = useRef(createChatRequestGuard());
   const sendGuard = useRef(createChatSendGuard());
   const activeGroupIdRef = useRef(groupId);
@@ -66,6 +80,9 @@ export default function ChatThreadScreen() {
     setSendError(null);
     setSendFailed(false);
     setSending(false);
+    acknowledgedIds.current.clear();
+    visibleIncomingIds.current.clear();
+    setReadReceipts({});
   }, [groupId]);
 
   const loadMessages = useCallback(async (targetGroupId: string, quiet = false) => {
@@ -73,16 +90,18 @@ export default function ChatThreadScreen() {
     if (!quiet) setHistoryLoading(true);
     setHistoryFailed(false);
     setHistoryError(null);
+    setUnreadableCount(0);
     try {
       const history = await ApiService.getChatMessages(targetGroupId);
       if (!historyGuard.current.isCurrent(request) || activeGroupIdRef.current !== targetGroupId) return;
       scrollToEndRef.current = true;
       setMessages(history.messages);
       setCursor(history.nextCursor);
+      setUnreadableCount(history.unreadableCount);
     } catch (cause) {
       if (!historyGuard.current.isCurrent(request) || activeGroupIdRef.current !== targetGroupId) return;
       setHistoryFailed(true);
-      setHistoryError(cause instanceof UnlockRequiredError ? tr("locked") : tr("error"));
+      setHistoryError(cause instanceof UnlockRequiredError ? tr("locked") : describeChatHistoryError(cause, tr));
       if (!quiet) setMessages([]);
     } finally {
       if (historyGuard.current.isCurrent(request) && activeGroupIdRef.current === targetGroupId) {
@@ -96,6 +115,42 @@ export default function ChatThreadScreen() {
     void loadMessages(groupId);
     return () => { historyGuard.current.invalidate(); };
   }, [groupId, loadMessages]));
+
+  const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: Array<{ item: ChatMessageItem; isViewable: boolean }> }) => {
+    visibleIncomingIds.current = new Set(viewableItems.flatMap(({ item, isViewable }) => isViewable && !item.isMine && item.status === "visible" ? [item.id] : []));
+    const visibleIds = viewableItems.flatMap(({ item, isViewable }) => {
+      if (!isViewable || item.isMine || item.status !== "visible" || acknowledgedIds.current.has(item.id)) return [];
+      acknowledgedIds.current.add(item.id);
+      return [item.id];
+    });
+    if (visibleIds.length) void ApiService.markChatRead(activeGroupIdRef.current, visibleIds).catch(() => {
+      visibleIds.forEach((id) => acknowledgedIds.current.delete(id));
+    });
+  }).current;
+  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 60, minimumViewTime: 500 }).current;
+
+  useFocusEffect(useCallback(() => {
+    let disposed = false;
+    const refreshReceipts = async () => {
+      if (AppState.currentState !== "active") return;
+      const retryIds = [...visibleIncomingIds.current].filter((id) => !acknowledgedIds.current.has(id));
+      if (retryIds.length) {
+        retryIds.forEach((id) => acknowledgedIds.current.add(id));
+        try { await ApiService.markChatRead(groupId, retryIds); }
+        catch { retryIds.forEach((id) => acknowledgedIds.current.delete(id)); }
+      }
+      const outgoing = messages.filter((message) => message.isMine && message.status === "visible").map((message) => message.id);
+      for (let index = 0; index < outgoing.length; index += 50) {
+        try {
+          const batch = await ApiService.getChatReadReceipts(groupId, outgoing.slice(index, index + 50));
+          if (!disposed && activeGroupIdRef.current === groupId) setReadReceipts((current) => ({ ...current, ...Object.fromEntries(batch.map((item) => [item.messageId, item.readers])) }));
+        } catch { /* Receipt metadata is optional; the conversation remains usable. */ }
+      }
+    };
+    void refreshReceipts();
+    const timer = setInterval(() => { void refreshReceipts(); }, 15_000);
+    return () => { disposed = true; clearInterval(timer); };
+  }, [groupId, messages]));
 
   const refresh = async () => {
     if (refreshing) return;
@@ -115,6 +170,7 @@ export default function ChatThreadScreen() {
       if (!historyGuard.current.isCurrent(request) || activeGroupIdRef.current !== targetGroupId) return;
       setMessages((current) => [...history.messages, ...current]);
       setCursor(history.nextCursor);
+      setUnreadableCount((current) => current + history.unreadableCount);
     } catch (cause) {
       if (historyGuard.current.isCurrent(request) && activeGroupIdRef.current === targetGroupId) setHistoryError(cause instanceof UnlockRequiredError ? tr("locked") : tr("error"));
     } finally {
@@ -151,7 +207,7 @@ export default function ChatThreadScreen() {
   };
 
   const backToIndex = () => router.canGoBack() ? router.back() : router.replace("/(tabs)/chat");
-  const openDetails = () => router.push(`/(tabs)/chat/${encodeURIComponent(groupId)}/details` as Href);
+  const openDetails = () => router.push(`/chat/${encodeURIComponent(groupId)}/details` as Href);
   const detailsAction = <ChatIconAction icon="information-circle-outline" label={tr("groupDetails")} onPress={openDetails} theme={theme} />;
   const nativeHeaderOptions = Platform.OS === "web" ? { headerShown: false } : {
     ...nativeHeaderBase,
@@ -176,7 +232,7 @@ export default function ChatThreadScreen() {
   if (!groupLoading && !group) {
     return <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen options={nativeMissingHeaderOptions} />
-      <View style={[styles.page, padding]}>
+      <View style={[styles.page, padding, { maxWidth: pageMaxWidth, gap: compactHeight ? 6 : 10 }]}>
         <ChatPageHeader title={tr("title")} onBack={backToIndex} theme={theme} lang={lang} dark={dark} />
         <ChatError message={groupFailed ? tr("error") : tr("groupNotFound")} theme={theme} onRetry={groupFailed ? () => void reloadGroup() : undefined} retryLabel={tr("retryLoad")} />
       </View>
@@ -186,7 +242,7 @@ export default function ChatThreadScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen options={{ ...nativeHeaderOptions, title: group?.title ?? tr("title") }} />
-      <View style={[styles.page, padding]}>
+      <View style={[styles.page, padding, { maxWidth: pageMaxWidth, gap: compactHeight ? 6 : 10 }]}>
         <ChatPageHeader
           title={group?.title ?? tr("title")}
           subtitle={group ? <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{tr(group.memberCount === 1 ? "memberCountOne" : "memberCountOther").replace("{count}", String(group.memberCount))}</Text> : undefined}
@@ -196,11 +252,11 @@ export default function ChatThreadScreen() {
           lang={lang}
           dark={dark}
         />
-        {historyError || groupFailed ? <ChatError message={historyError ?? tr("error")} theme={theme} onRetry={() => void refresh()} retryLabel={tr("retryLoad")} /> : null}
+        {historyError || unreadableCount > 0 || groupFailed ? <ChatError message={historyError ?? (unreadableCount > 0 ? tr(unreadableCount === 1 ? "historyIntegrityWarningOne" : "historyIntegrityWarningOther").replace("{count}", String(unreadableCount)) : tr("error"))} theme={theme} onRetry={() => void refresh()} retryLabel={tr("retryLoad")} /> : null}
         {groupLoading || !group ? <View style={styles.loading}><ActivityIndicator accessibilityLabel={tr("loading")} color={theme.action} /></View> : (
           <KeyboardAvoidingView style={styles.keyboardArea} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={insets.top + 52}>
-            <ChatSurface theme={theme} padded={false} style={styles.chatPanel}>
-              <View style={[styles.securityLine, { borderBottomColor: theme.cardBorder }]}>
+            <ChatSurface theme={theme} padded={false} style={[styles.chatPanel, { borderRadius: compactWidth ? 24 : 30 }]}>
+              <View style={[styles.securityLine, { borderBottomColor: theme.cardBorder, minHeight: compactHeight ? 46 : 54 }]}>
                 <View style={[styles.securityIcon, { backgroundColor: group.keyVersion > 0 ? theme.tintLight : theme.backgroundTertiary }]}><Ionicons name={group.keyVersion > 0 ? "lock-closed" : "lock-open-outline"} size={14} color={group.keyVersion > 0 ? theme.action : theme.textSecondary} /></View>
                 <Text style={[styles.securityText, { color: theme.textSecondary }]}>{group.keyVersion > 0 ? tr("encryptedState") : tr("notEncryptedState")}</Text>
               </View>
@@ -214,7 +270,7 @@ export default function ChatThreadScreen() {
                   data={messagesForList}
                   keyExtractor={(item) => item.id}
                   style={styles.messageList}
-                  contentContainerStyle={styles.messageContent}
+                  contentContainerStyle={[styles.messageContent, { paddingHorizontal: compactWidth ? 12 : 24, paddingTop: compactHeight ? 10 : 18, paddingBottom: compactHeight ? 12 : 24 }]}
                   maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
                   onContentSizeChange={() => {
                     if (scrollToEndRef.current) {
@@ -224,11 +280,13 @@ export default function ChatThreadScreen() {
                   }}
                   showsVerticalScrollIndicator={false}
                   keyboardShouldPersistTaps="handled"
+                  onViewableItemsChanged={onViewableItemsChanged}
+                  viewabilityConfig={viewabilityConfig}
                   refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} tintColor={theme.action} />}
                   ListHeaderComponent={cursor ? <Pressable accessibilityRole="button" accessibilityState={{ disabled: loadingOlder }} disabled={loadingOlder} onPress={() => void loadOlder()} style={styles.loadOlder}>
                     {loadingOlder ? <ActivityIndicator size="small" color={theme.action} /> : <Text style={[styles.loadOlderText, { color: theme.action }]}>{tr("loadOlder")}</Text>}
                   </Pressable> : null}
-                  ListEmptyComponent={!historyFailed ? <View style={styles.emptyMessages}>
+                  ListEmptyComponent={!historyFailed && unreadableCount === 0 ? <View style={styles.emptyMessages}>
                     <Text style={[styles.emptyTitle, { color: theme.text }]}>{tr("noMessages")}</Text>
                     <Text style={[styles.emptyHint, { color: theme.textSecondary }]}>{tr(group.keyVersion > 0 ? "firstMessageHint" : "firstMessageHintUnencrypted")}</Text>
                   </View> : null}
@@ -240,13 +298,19 @@ export default function ChatThreadScreen() {
                       {needsDay ? <View style={[styles.dayPill, { backgroundColor: theme.backgroundSecondary }]}>
                         <Text style={[styles.dayText, { color: theme.textSecondary }]}>{chatDayLabel(item.createdAt, locale, tr)}</Text>
                       </View> : null}
-                      <View style={[styles.messageBubble, item.isMine ? styles.outgoingBubble : styles.incomingBubble, {
+                      <View style={[styles.messageBubble, { maxWidth: bubbleMaxWidth }, item.isMine ? styles.outgoingBubble : styles.incomingBubble, {
                         backgroundColor: item.isMine ? theme.actionFill : theme.backgroundSecondary,
                         borderColor: item.isMine ? theme.actionFill : theme.cardBorder,
                       }]}>
                         {!item.isMine ? <Text style={[styles.author, { color: theme.action }]}>{item.authorName ?? ""}</Text> : null}
                         <Text accessibilityLabel={item.isMine ? `${tr("you")}: ${item.content}` : item.content} style={[styles.messageText, { color: item.isMine ? theme.onAction : theme.text }]}>{item.content}</Text>
-                        <Text style={[styles.timestamp, { color: item.isMine ? "rgba(5,46,22,0.7)" : theme.textTertiary }]}>{new Date(item.createdAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</Text>
+                        <View style={styles.messageMeta}>
+                          {item.isMine && (readReceipts[item.id]?.length ?? 0) > 0 ? <Pressable accessibilityRole="button" accessibilityLabel={tr("receiptDetails")} onPress={() => setReceiptMessage(item)} style={styles.receiptAction}>
+                            <Text style={[styles.receiptLabel, { color: theme.onAction }]}>{readReceipts[item.id]!.length >= Math.max(1, (group.members?.length ?? group.memberCount) - 1) ? "✓✓" : `${tr("seenBy")} ${readReceipts[item.id]!.length}`}</Text>
+                          </Pressable> : null}
+                          {item.isMine && (readReceipts[item.id]?.length ?? 0) === 0 ? <Text accessibilityLabel={tr("sent")} style={[styles.receiptLabel, { color: "rgba(5,46,22,0.7)" }]}>✓</Text> : null}
+                          <Text style={[styles.timestamp, { color: item.isMine ? "rgba(5,46,22,0.7)" : theme.textTertiary }]}>{new Date(item.createdAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</Text>
+                        </View>
                       </View>
                     </View>;
                   }}
@@ -258,7 +322,7 @@ export default function ChatThreadScreen() {
                   <Text style={[styles.retryText, { color: theme.action }]}>{tr("retrySend")}</Text>
                 </Pressable> : null}
               </View> : null}
-              <View style={[styles.composerRegion, { backgroundColor: theme.background }]}>
+              <View style={[styles.composerRegion, { backgroundColor: theme.background, paddingHorizontal: compactWidth ? 10 : 20, paddingTop: compactHeight ? 6 : 10, paddingBottom: compactHeight ? 6 : 12 }]}>
                 <View style={[styles.composer, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
                   <TextInput
                     value={draft}
@@ -295,6 +359,18 @@ export default function ChatThreadScreen() {
           </KeyboardAvoidingView>
         )}
       </View>
+      <Modal visible={receiptMessage !== null} transparent animationType="fade" onRequestClose={() => setReceiptMessage(null)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setReceiptMessage(null)}>
+          <Pressable accessibilityRole="summary" onPress={(event) => event.stopPropagation()} style={[styles.receiptSheet, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+            <Text accessibilityRole="header" style={[styles.receiptTitle, { color: theme.text }]}>{tr("receiptDetails")}</Text>
+            {(receiptMessage ? readReceipts[receiptMessage.id] ?? [] : []).map((reader) => <View key={reader.userId} style={styles.readerRow}>
+              <Text style={[styles.readerName, { color: theme.text }]}>{reader.name}</Text>
+              <Text style={[styles.readerTime, { color: theme.textSecondary }]}>{new Date(reader.readAt).toLocaleString(locale, { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" })}</Text>
+            </View>)}
+            <Pressable accessibilityRole="button" onPress={() => setReceiptMessage(null)} style={styles.dismissReceipt}><Text style={{ color: theme.action, fontWeight: "700" }}>{tr("close")}</Text></Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -311,19 +387,19 @@ function chatDayLabel(value: string, locale: string, tr: (key: string) => string
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  page: { flex: 1, width: "100%", maxWidth: 980, alignSelf: "center", gap: 10 },
+  page: { flex: 1, width: "100%", alignSelf: "center", gap: 10 },
   nativeActions: { flexDirection: "row", alignItems: "center", gap: 4 },
   subtitle: { fontSize: 14, lineHeight: 20 },
   loading: { minHeight: 84, flex: 1, alignItems: "center", justifyContent: "center" },
   keyboardArea: { flex: 1, minHeight: 0 },
-  chatPanel: { flex: 1, minHeight: 280, borderRadius: 28 },
+  chatPanel: { flex: 1, minHeight: 0, borderRadius: 28 },
   securityLine: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth },
   securityIcon: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   securityText: { flex: 1, minWidth: 0, fontSize: 13, lineHeight: 18, fontWeight: "600" },
   encryptionHelp: { flexDirection: "row", alignItems: "flex-start", gap: 9, marginHorizontal: 14, marginTop: 12, padding: 12, borderRadius: 16 },
   encryptionHelpText: { flex: 1, fontSize: 14, lineHeight: 20 },
   messageList: { flex: 1, minHeight: 0 },
-  messageContent: { flexGrow: 1, justifyContent: "flex-end", paddingHorizontal: 16, paddingTop: 18, paddingBottom: 88, gap: 10 },
+  messageContent: { flexGrow: 1, justifyContent: "flex-end", paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24, gap: 10 },
   loadOlder: { minHeight: 44, alignSelf: "center", justifyContent: "center", alignItems: "center", paddingHorizontal: 16, marginBottom: 8 },
   loadOlderText: { fontSize: 14, fontWeight: "600" },
   emptyMessages: { minHeight: 180, justifyContent: "center", alignItems: "center", gap: 6, paddingHorizontal: 24 },
@@ -332,12 +408,22 @@ const styles = StyleSheet.create({
   messageItem: { alignItems: "stretch", gap: 8 },
   dayPill: { alignSelf: "center", minHeight: 30, justifyContent: "center", paddingHorizontal: 13, borderRadius: 15, marginVertical: 4 },
   dayText: { fontSize: 12, lineHeight: 16, fontWeight: "600" },
-  messageBubble: { maxWidth: "82%", minWidth: 88, borderRadius: 23, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
+  messageBubble: { minWidth: 88, borderRadius: 23, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
   incomingBubble: { alignSelf: "flex-start", borderBottomLeftRadius: 8 },
   outgoingBubble: { alignSelf: "flex-end", borderBottomRightRadius: 8 },
   author: { fontSize: 12, lineHeight: 17, fontWeight: "700" },
   messageText: { fontSize: 16, lineHeight: 23 },
   timestamp: { alignSelf: "flex-end", fontSize: 11, lineHeight: 15, fontVariant: ["tabular-nums"] },
+  messageMeta: { flexDirection: "row", alignItems: "center", alignSelf: "flex-end", gap: 6 },
+  receiptLabel: { fontSize: 11, lineHeight: 15, fontWeight: "700" },
+  receiptAction: { minHeight: 24, justifyContent: "center" },
+  modalBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.42)", padding: 12 },
+  receiptSheet: { width: "100%", maxWidth: 540, alignSelf: "center", borderWidth: StyleSheet.hairlineWidth, borderRadius: 28, padding: 20, gap: 14, marginBottom: 12 },
+  receiptTitle: { fontSize: 19, fontWeight: "700" },
+  readerRow: { minHeight: 38, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  readerName: { flex: 1, fontSize: 15, fontWeight: "600" },
+  readerTime: { fontSize: 13, fontVariant: ["tabular-nums"] },
+  dismissReceipt: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   sendErrorRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 6 },
   sendErrorText: { flex: 1, fontSize: 13, lineHeight: 18 },
   retrySend: { minHeight: 40, justifyContent: "center", paddingHorizontal: 6 },

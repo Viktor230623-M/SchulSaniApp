@@ -3,6 +3,7 @@ import React, { useCallback } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { TabScreenHeader } from "@/components/TabScreenHeader";
+import { canSeeManagement } from "@workspace/domain";
 import type { ThemeColors } from "@/constants/theme";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import { t } from "@/constants/i18n";
@@ -14,9 +15,11 @@ export function useChatEnvironment() {
   const lang: AppLanguage = language === "de" ? "de" : "en";
   const theme = getTheme(useAppStore((state) => state.theme));
   const dark = istDunklesThema(theme.background);
+  const permissions = useAppStore((state) => state.user?.permissions ?? []);
   const canManage = has("roster.manage");
+  const canSeeAdmin = canSeeManagement(permissions);
   const tr = useCallback((key: string) => t(`chat.${key}`, lang), [lang]);
-  return { lang, theme, dark, canManage, tr };
+  return { lang, theme, dark, canManage, canSeeAdmin, tr };
 }
 
 export function ChatPageHeader({

@@ -356,11 +356,16 @@ export const chatGroupsTable = pgTable("chat_groups", {
   id: text("id").primaryKey(),
   schoolId: text("school_id").notNull(),
   title: text("title").notNull(),
+  conversationType: text("conversation_type").notNull().default("group"),
+  directPairKey: text("direct_pair_key"),
   createdBy: text("created_by").notNull(),
   keyVersion: integer("key_version").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (t) => [
+  uniqueIndex("chat_groups_direct_pair_key_idx").on(t.directPairKey).where(sql`${t.directPairKey} is not null`),
+  check("chat_groups_conversation_type_check", sql`(${t.conversationType} = 'group' and ${t.directPairKey} is null) or (${t.conversationType} = 'direct' and ${t.directPairKey} is not null)`),
+]);
 
 export const chatGroupMembersTable = pgTable("chat_group_members", {
   id: text("id").primaryKey(),
@@ -392,6 +397,16 @@ export const chatMessagesTable = pgTable("chat_messages", {
 }, (t) => [
   index("chat_messages_group_created_idx").on(t.groupId, t.createdAt),
   index("chat_messages_group_version_created_idx").on(t.groupId, t.keyVersion, t.createdAt),
+]);
+
+export const chatMessageReadsTable = pgTable("chat_message_reads", {
+  id: text("id").primaryKey(),
+  messageId: text("message_id").notNull().references(() => chatMessagesTable.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  readAt: timestamp("read_at").defaultNow().notNull(),
+}, (t) => [
+  unique("chat_message_reads_message_user_key").on(t.messageId, t.userId),
+  index("chat_message_reads_user_idx").on(t.userId),
 ]);
 
 export const chatGroupKeyWrapsTable = pgTable("chat_group_key_wraps", {

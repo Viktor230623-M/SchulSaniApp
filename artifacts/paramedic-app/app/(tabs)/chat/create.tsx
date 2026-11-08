@@ -66,7 +66,7 @@ export default function ChatCreateScreen() {
     setError(null);
     try {
       const group = await ApiService.createChatGroup(cleanTitle, selectedIds);
-      router.replace(`/(tabs)/chat/${encodeURIComponent(group.id)}` as Href);
+      router.replace(`/chat/${encodeURIComponent(group.id)}` as Href);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : tr("error"));
     } finally {

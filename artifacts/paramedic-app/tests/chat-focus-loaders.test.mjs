@@ -5,14 +5,14 @@ import test from 'node:test';
 
 const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 const primitives = read('../components/chat/ChatPrimitives.tsx');
-const details = read('../app/(tabs)/chat/[groupId]/details.tsx');
+const details = read('../app/chat/[groupId]/details.tsx');
 const i18n = read('../constants/i18n.ts');
 const focusedRoutes = [
   '../app/(tabs)/chat/index.tsx',
   '../app/(tabs)/chat/create.tsx',
-  '../app/(tabs)/chat/[groupId].tsx',
-  '../app/(tabs)/chat/[groupId]/details.tsx',
-  '../app/(tabs)/chat/[groupId]/members.tsx',
+  '../app/chat/[groupId].tsx',
+  '../app/chat/[groupId]/details.tsx',
+  '../app/chat/[groupId]/members.tsx',
   '../components/chat/useChatGroup.ts',
 ].map(read);
 
