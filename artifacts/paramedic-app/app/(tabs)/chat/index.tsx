@@ -178,8 +178,8 @@ function ConversationRow({ group, onPress, theme, lang, tr }: {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  list: { flexGrow: 1, gap: 10, alignItems: "center" },
-  headerContent: { width: "100%", maxWidth: 920, gap: 14, marginBottom: 2 },
+  list: { flexGrow: 1, gap: 10, alignItems: "stretch" },
+  headerContent: { width: "100%", maxWidth: 920, alignSelf: "center", gap: 14, marginBottom: 2 },
   nativeHeaderActions: { flexDirection: "row", alignItems: "center", gap: 4 },
   subtitle: { fontSize: 14, lineHeight: 20 },
   retentionNotice: { width: "100%", maxWidth: 920, alignSelf: "stretch", borderRadius: 22, padding: 14 },
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   emptyState: { width: "100%", maxWidth: 600, alignSelf: "center", marginTop: 20, padding: 24, borderRadius: 28, gap: 14 },
   emptyTitle: { fontSize: 20, lineHeight: 26, fontWeight: "700" },
   emptyText: { fontSize: 16, lineHeight: 24 },
-  conversationCard: { width: "100%", maxWidth: 920, minHeight: 88, borderWidth: StyleSheet.hairlineWidth, borderRadius: 24, padding: 14, flexDirection: "row", alignItems: "center", gap: 14 },
+  conversationCard: { width: "100%", maxWidth: 920, alignSelf: "center", minHeight: 88, borderWidth: StyleSheet.hairlineWidth, borderRadius: 24, padding: 14, flexDirection: "row", alignItems: "center", gap: 14 },
   conversationCopy: { flex: 1, minWidth: 0, gap: 5 },
   conversationTitleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   conversationTitle: { flex: 1, minWidth: 0, fontSize: 17, lineHeight: 23, fontWeight: "700" },
