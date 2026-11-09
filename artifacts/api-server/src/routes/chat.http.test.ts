@@ -158,13 +158,22 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
     ]));
   });
 
-  it("rejects unknown chat history query fields without mutating Express request state", async () => {
+  it("ignores unrelated query fields for chat reads while retaining strict legacy validation", async () => {
     const legacy = await api(users.manager, `/groups/${groupId}/legacy?unexpected=value`);
     const encrypted = await api(users.member, `/groups/${groupId}/messages?unexpected=value`);
+    const key = await api(users.member, `/groups/${groupId}/key?keyVersion=1&unexpected=value`);
     expect(legacy.status).toBe(400);
-    expect(encrypted.status).toBe(400);
+    expect(encrypted.status).toBe(200);
+    expect(key.status).toBe(200);
     expect(legacy.body.error).toBe("Validation failed");
-    expect(encrypted.body.error).toBe("Validation failed");
+    expect(encrypted.body.messages).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "chat-http-ciphertext", contentEncrypted: expect.any(String), keyVersion: 1 }),
+    ]));
+    expect(key.body).toEqual({ keyVersion: 1, wrappedKey: "opaque-member-wrap" });
+    const invalidCursor = await api(users.member, `/groups/${groupId}/messages?cursor=${"x".repeat(257)}&unexpected=value`);
+    const invalidKeyVersion = await api(users.member, `/groups/${groupId}/key?keyVersion=invalid&unexpected=value`);
+    expect(invalidCursor.status).toBe(400);
+    expect(invalidKeyVersion.status).toBe(400);
   });
 
   it("serves only encrypted message fields on the regular read route", async () => {
