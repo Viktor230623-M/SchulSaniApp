@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { describeChatSendFailure, describeChatSendValidationError } from '../services/chatValidationErrors.mjs';
+import { describeChatRequestFailure, describeChatSendFailure, describeChatSendValidationError } from '../services/chatValidationErrors.mjs';
 
 test('shows safe path and message for encrypted payload validation', () => {
   assert.equal(
@@ -45,5 +45,20 @@ test('never returns raw server error copy when validation details are missing', 
   assert.equal(
     describeChatSendFailure({ code: 'CHAT_KEY_VERSION_CONFLICT', error: secret }),
     'Der Chat-Schlüssel wurde aktualisiert. Lade den Chat neu und versuche es erneut.',
+  );
+});
+
+test('general chat requests expose only allowlisted validation field names', () => {
+  assert.equal(
+    describeChatRequestFailure({ error: 'Validation failed', details: [{ path: 'cursor', message: 'too long' }] }, 'Chat request failed.'),
+    'cursor: Chat history cursor is invalid.',
+  );
+  assert.equal(
+    describeChatRequestFailure({ error: 'Validation failed', details: [{ path: 'secretField', message: 'private value' }] }, 'Chat request failed.'),
+    'Chat request failed.',
+  );
+  assert.equal(
+    describeChatRequestFailure({ error: 'Validation failed' }, 'Chat request failed.'),
+    'Chat request failed.',
   );
 });

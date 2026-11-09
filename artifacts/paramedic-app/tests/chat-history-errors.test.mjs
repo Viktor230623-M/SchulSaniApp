@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { describeChatHistoryError, isUnreadableChatMessageError } from '../services/chatHistoryErrors.mjs';
+import { ChatHistoryApiError, describeChatHistoryError, isUnreadableChatMessageError } from '../services/chatHistoryErrors.mjs';
 
 const tr = (key) => key;
 
@@ -20,6 +20,11 @@ test('a group key verification failure explains that the local key cannot open i
 
 test('unknown network and server errors keep the generic retry guidance', () => {
   assert.equal(describeChatHistoryError(new Error('network down'), tr), 'error');
+});
+
+test('safe validation details explain history request failures without exposing raw server text', () => {
+  const error = new ChatHistoryApiError(undefined, 'cursor: Chat history cursor is invalid.');
+  assert.equal(describeChatHistoryError(error, tr), 'cursor: Chat history cursor is invalid.');
 });
 
 test('only message integrity and malformed payload failures are isolated per row', () => {

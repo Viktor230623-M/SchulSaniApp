@@ -4,6 +4,7 @@ const SAFE_FIELD_MESSAGES = new Map([
     : 'Encrypted message is invalid.'],
   ['keyVersion', () => 'Chat key version is invalid.'],
   ['clientMessageId', () => 'Message retry identifier is invalid.'],
+  ['cursor', () => 'Chat history cursor is invalid.'],
 ]);
 
 /**
@@ -28,6 +29,11 @@ export function describeChatSendValidationError(response) {
   return safeDetails.length ? safeDetails.join(' · ') : null;
 }
 
+/** Formats safe validation context for chat requests beyond message sends. */
+export function describeChatRequestFailure(response, fallback) {
+  return describeChatSendValidationError(response) ?? fallback;
+}
+
 const SAFE_CHAT_ERROR_CODES = new Map([
   ['CHAT_KEY_SETUP_REQUIRED', 'Die Chatverschlüsselung muss zuerst eingerichtet werden.'],
   ['CHAT_KEY_UNAVAILABLE', 'Der Chat-Schlüssel ist für dieses Konto nicht verfügbar.'],
@@ -38,7 +44,7 @@ const SAFE_CHAT_ERROR_CODES = new Map([
 
 /** Uses only fixed copy and known codes; raw server error strings can contain request data. */
 export function describeChatSendFailure(response) {
-  const details = describeChatSendValidationError(response);
+  const details = describeChatRequestFailure(response, null);
   if (details) return details;
   if (!response || typeof response !== 'object') return 'Nachricht konnte nicht gesendet werden.';
   return SAFE_CHAT_ERROR_CODES.get(response.code) ?? 'Nachricht konnte nicht gesendet werden.';

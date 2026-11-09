@@ -1,8 +1,9 @@
 export class ChatHistoryApiError extends Error {
-  constructor(code) {
+  constructor(code, validationMessage) {
     super(code ?? 'CHAT_HISTORY_REQUEST_FAILED');
     this.name = 'ChatHistoryApiError';
     this.code = code;
+    this.validationMessage = validationMessage;
   }
 }
 
@@ -12,6 +13,7 @@ export function describeChatHistoryError(error, translate) {
   if (error?.name === 'CryptoAuthenticationError' || error?.name === 'CryptoDataError') {
     return translate('historyKeyVerificationFailed');
   }
+  if (typeof error?.validationMessage === 'string') return error.validationMessage;
   return translate('error');
 }
 

@@ -26,7 +26,7 @@ import type {
 } from "@/models";
 import * as keyManager from "./crypto/keyManager";
 import { ChatHistoryApiError, isUnreadableChatMessageError } from "./chatHistoryErrors.mjs";
-import { describeChatSendFailure } from "./chatValidationErrors.mjs";
+import { describeChatRequestFailure, describeChatSendFailure } from "./chatValidationErrors.mjs";
 import { buildChatSendPayload } from "./chatSendRequest.mjs";
 import * as secureStore from "./crypto/secureStore";
 import { rewrapPrivateKey, WrongEncryptionSecretError } from "./crypto/rewrapPrivateKey";
@@ -1445,7 +1445,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   async getChatGroups(): Promise<ChatGroupItem[]> {
     const resp = await apiFetch(`${API_BASE}/chat/groups`, { headers: headers() });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || !Array.isArray(data)) throw new Error(data.error ?? "Chatgruppen konnten nicht geladen werden.");
+    if (!resp.ok || !Array.isArray(data)) throw new Error(describeChatRequestFailure(data, "Chatgruppen konnten nicht geladen werden."));
     const { useAppStore } = await import("@/store/useAppStore");
     const userId = useAppStore.getState().user?.id;
     return Promise.all((data as Array<Record<string, unknown>>).map(async (row) => {
@@ -1584,7 +1584,8 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const response = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/messages${query}`, { headers: headers() });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !Array.isArray(data.messages)) {
-      throw new ChatHistoryApiError(typeof data.code === "string" ? data.code : undefined);
+      const validationMessage = describeChatRequestFailure(data, null);
+      throw new ChatHistoryApiError(typeof data.code === "string" ? data.code : undefined, validationMessage ?? undefined);
     }
     const messages: ChatMessageItem[] = [];
     let unreadableCount = 0;
