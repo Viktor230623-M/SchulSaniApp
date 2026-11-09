@@ -20,6 +20,7 @@ function createTestApp() {
     contentEncrypted: z.string().min(72),
     keyVersion: z.number().int().min(1),
   }).strict() }), (_req, res) => res.json({ ok: true }));
+  chat.get("/groups/:groupId/messages", validate({ query: z.object({ cursor: z.string().optional() }).strict() }), (_req, res) => res.json({ ok: true }));
   app.use("/api/chat", chat);
   return app;
 }
@@ -64,5 +65,19 @@ describe("chat validation diagnostics", () => {
     const response = await request(app).post("/api/users/profile").send({ displayName: 4 });
     expect(response.status).toBe(400);
     expect(mocks.log).not.toHaveBeenCalled();
+  });
+
+  it("records safe unexpected query names without recording their values", async () => {
+    const queryValue = "private-query-value-sentinel";
+    const response = await request(createTestApp())
+      .get(`/api/chat/groups/group-id-secret/messages?unexpectedFlag=${queryValue}&private%20query=malformed-key`);
+
+    expect(response.status).toBe(400);
+    const logged = JSON.stringify(mocks.log.mock.calls);
+    expect(logged).toContain("unexpectedFlag");
+    expect(logged).not.toContain(queryValue);
+    expect(logged).not.toContain("private query");
+    expect(logged).not.toContain("malformed-key");
+    expect(logged).not.toContain("group-id-secret");
   });
 });
