@@ -6,6 +6,7 @@ const CHAT_VALIDATION_FIELDS = new Set([
   "clientMessageId", "contentEncrypted", "cursor", "keyVersion", "memberIds", "messageIds",
   "muted", "title", "userId", "wrappedKey", "wrappedKeys",
 ]);
+const SAFE_QUERY_KEY = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
 
 export function logChatValidationFailure(req: Request, res: Response, error: z.ZodError): void {
   if (!req.baseUrl.startsWith("/api/chat")) return;
@@ -18,6 +19,11 @@ export function logChatValidationFailure(req: Request, res: Response, error: z.Z
       : ["unknown"];
   }))].slice(0, 8);
   const issueCodes = [...new Set(error.issues.map((issue) => issue.code))].slice(0, 8);
+  const unknownQueryKeys = req.method === "GET"
+    ? [...new Set(error.issues.flatMap((issue) => issue.code === "unrecognized_keys" && "keys" in issue
+      ? issue.keys.filter((key) => SAFE_QUERY_KEY.test(key))
+      : []))].slice(0, 8)
+    : [];
   const route = typeof req.route?.path === "string" ? req.route.path : "<unmatched>";
 
   log("warn", "chat request validation failed", {
@@ -28,6 +34,7 @@ export function logChatValidationFailure(req: Request, res: Response, error: z.Z
     issueCount: error.issues.length,
     fields,
     issueCodes,
+    unknownQueryKeys,
   });
 }
 
