@@ -15,7 +15,7 @@ import {
 } from "@workspace/db";
 import { z } from "@workspace/api-zod";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
-import { validate } from "../middlewares/validate";
+import { logChatValidationFailure, validate } from "../middlewares/validate";
 import { createNotificationForMultipleUsers } from "../services/notifications";
 
 const router = Router();
@@ -72,6 +72,7 @@ const keyVersionQuerySchema = z.object({ keyVersion: z.coerce.number().int().min
 const validateCursorQuery: RequestHandler = (req, res, next) => {
   const parsed = cursorSchema.safeParse(req.query);
   if (!parsed.success) {
+    logChatValidationFailure(req, res, parsed.error);
     res.status(400).json({
       error: "Validation failed",
       details: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
@@ -84,6 +85,7 @@ const validateCursorQuery: RequestHandler = (req, res, next) => {
 const validateKeyVersionQuery: RequestHandler = (req, res, next) => {
   const parsed = keyVersionQuerySchema.safeParse(req.query);
   if (!parsed.success) {
+    logChatValidationFailure(req, res, parsed.error);
     res.status(400).json({
       error: "Validation failed",
       details: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
@@ -404,6 +406,7 @@ router.get("/groups/:groupId/read-receipts", requireAuth, async (req: AuthReques
   const userId = req.user!.userId;
   const parsed = receiptQuerySchema.safeParse(req.query);
   if (!parsed.success) {
+    logChatValidationFailure(req, res, parsed.error);
     res.status(400).json({ error: "Validation failed", details: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })) });
     return;
   }
