@@ -1,5 +1,35 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { z } from "@workspace/api-zod";
+import { log } from "../lib/logger";
+
+const CHAT_VALIDATION_FIELDS = new Set([
+  "clientMessageId", "contentEncrypted", "cursor", "keyVersion", "memberIds", "messageIds",
+  "muted", "title", "userId", "wrappedKey", "wrappedKeys",
+]);
+
+export function logChatValidationFailure(req: Request, res: Response, error: z.ZodError): void {
+  if (!req.baseUrl.startsWith("/api/chat")) return;
+
+  const fields = [...new Set(error.issues.flatMap((issue) => {
+    if (issue.path.length === 0) return [];
+    const normalized = issue.path.map((segment) => typeof segment === "number" ? "[*]" : String(segment));
+    return normalized.every((segment) => segment === "[*]" || CHAT_VALIDATION_FIELDS.has(segment))
+      ? [normalized.join(".")]
+      : ["unknown"];
+  }))].slice(0, 8);
+  const issueCodes = [...new Set(error.issues.map((issue) => issue.code))].slice(0, 8);
+  const route = typeof req.route?.path === "string" ? req.route.path : "<unmatched>";
+
+  log("warn", "chat request validation failed", {
+    requestId: res.locals.requestId,
+    method: req.method,
+    route,
+    status: 400,
+    issueCount: error.issues.length,
+    fields,
+    issueCodes,
+  });
+}
 
 export interface ValidationSchemas {
   body?: z.ZodTypeAny;
@@ -22,6 +52,7 @@ export function validate(schemas: ValidationSchemas): RequestHandler {
       next();
     } catch (err) {
       if (err instanceof z.ZodError) {
+        logChatValidationFailure(req, res, err);
         res.status(400).json({
           error: "Validation failed",
           details: err.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
