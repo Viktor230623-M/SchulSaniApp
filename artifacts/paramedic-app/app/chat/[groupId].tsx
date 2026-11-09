@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { ChatError, ChatIconAction, ChatPageHeader, ChatSurface, useChatEnvironment } from "@/components/chat/ChatPrimitives";
 import { createChatSendGuard } from "@/components/chat/chatSendGuard.mjs";
+import { getChatReceiptStatus } from "@/components/chat/chatReceiptPresentation.mjs";
 import { useChatGroup } from "@/components/chat/useChatGroup";
 import { useStackPagePadding } from "@/hooks/useScreenInsets";
 import type { ChatMessageItem, ChatReadReceipt } from "@/models";
@@ -56,6 +57,7 @@ export default function ChatThreadScreen() {
   const [sendFailed, setSendFailed] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [readReceipts, setReadReceipts] = useState<Record<string, ChatReadReceipt["readers"]>>({});
+  const [receiptLoadedIds, setReceiptLoadedIds] = useState<Record<string, true>>({});
   const [receiptMessage, setReceiptMessage] = useState<ChatMessageItem | null>(null);
   const acknowledgedIds = useRef(new Set<string>());
   const visibleIncomingIds = useRef(new Set<string>());
@@ -83,6 +85,8 @@ export default function ChatThreadScreen() {
     acknowledgedIds.current.clear();
     visibleIncomingIds.current.clear();
     setReadReceipts({});
+    setReceiptLoadedIds({});
+    setReceiptMessage(null);
   }, [groupId]);
 
   const loadMessages = useCallback(async (targetGroupId: string, quiet = false) => {
@@ -143,7 +147,10 @@ export default function ChatThreadScreen() {
       for (let index = 0; index < outgoing.length; index += 50) {
         try {
           const batch = await ApiService.getChatReadReceipts(groupId, outgoing.slice(index, index + 50));
-          if (!disposed && activeGroupIdRef.current === groupId) setReadReceipts((current) => ({ ...current, ...Object.fromEntries(batch.map((item) => [item.messageId, item.readers])) }));
+          if (!disposed && activeGroupIdRef.current === groupId) {
+            setReadReceipts((current) => ({ ...current, ...Object.fromEntries(batch.map((item) => [item.messageId, item.readers])) }));
+            setReceiptLoadedIds((current) => ({ ...current, ...Object.fromEntries(batch.map((item) => [item.messageId, true as const])) }));
+          }
         } catch { /* Receipt metadata is optional; the conversation remains usable. */ }
       }
     };
@@ -228,6 +235,8 @@ export default function ChatThreadScreen() {
 
   const messagesForList = useMemo(() => messages, [messages]);
   const locale = lang === "de" ? "de-DE" : "en-GB";
+  const activeReceiptReaders = receiptMessage ? readReceipts[receiptMessage.id] ?? [] : [];
+  const receiptSentAt = receiptMessage ? new Date(receiptMessage.createdAt) : null;
 
   if (!groupLoading && !group) {
     return <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -294,6 +303,13 @@ export default function ChatThreadScreen() {
                     const previous = messagesForList[index - 1];
                     const dayKey = new Date(item.createdAt).toDateString();
                     const needsDay = !previous || new Date(previous.createdAt).toDateString() !== dayKey;
+                    const receiptStatus = item.isMine
+                      ? getChatReceiptStatus(
+                          readReceipts[item.id]?.length ?? 0,
+                          Math.max(1, (group.members?.length ?? group.memberCount) - 1),
+                          tr,
+                        )
+                      : null;
                     return <View style={styles.messageItem}>
                       {needsDay ? <View style={[styles.dayPill, { backgroundColor: theme.backgroundSecondary }]}>
                         <Text style={[styles.dayText, { color: theme.textSecondary }]}>{chatDayLabel(item.createdAt, locale, tr)}</Text>
@@ -305,10 +321,16 @@ export default function ChatThreadScreen() {
                         {!item.isMine ? <Text style={[styles.author, { color: theme.action }]}>{item.authorName ?? ""}</Text> : null}
                         <Text accessibilityLabel={item.isMine ? `${tr("you")}: ${item.content}` : item.content} style={[styles.messageText, { color: item.isMine ? theme.onAction : theme.text }]}>{item.content}</Text>
                         <View style={styles.messageMeta}>
-                          {item.isMine && (readReceipts[item.id]?.length ?? 0) > 0 ? <Pressable accessibilityRole="button" accessibilityLabel={tr("receiptDetails")} onPress={() => setReceiptMessage(item)} style={styles.receiptAction}>
-                            <Text style={[styles.receiptLabel, { color: theme.onAction }]}>{readReceipts[item.id]!.length >= Math.max(1, (group.members?.length ?? group.memberCount) - 1) ? "✓✓" : `${tr("seenBy")} ${readReceipts[item.id]!.length}`}</Text>
-                          </Pressable> : null}
-                          {item.isMine && (readReceipts[item.id]?.length ?? 0) === 0 ? <Text accessibilityLabel={tr("sent")} style={[styles.receiptLabel, { color: "rgba(5,46,22,0.7)" }]}>✓</Text> : null}
+                          {receiptStatus ? <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={receiptStatus.accessibilityLabel}
+                              accessibilityHint={tr("receiptStatusHint")}
+                              accessibilityState={{ selected: receiptMessage?.id === item.id }}
+                              onPress={() => setReceiptMessage(item)}
+                              style={styles.receiptAction}
+                            >
+                              <Text style={[styles.receiptLabel, { color: receiptStatus.fullyRead ? "#55c9f7" : theme.onAction }]}>{receiptStatus.label ?? receiptStatus.glyph}</Text>
+                            </Pressable> : null}
                           <Text style={[styles.timestamp, { color: item.isMine ? "rgba(5,46,22,0.7)" : theme.textTertiary }]}>{new Date(item.createdAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</Text>
                         </View>
                       </View>
@@ -363,10 +385,19 @@ export default function ChatThreadScreen() {
         <Pressable style={styles.modalBackdrop} onPress={() => setReceiptMessage(null)}>
           <Pressable accessibilityRole="summary" onPress={(event) => event.stopPropagation()} style={[styles.receiptSheet, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
             <Text accessibilityRole="header" style={[styles.receiptTitle, { color: theme.text }]}>{tr("receiptDetails")}</Text>
-            {(receiptMessage ? readReceipts[receiptMessage.id] ?? [] : []).map((reader) => <View key={reader.userId} style={styles.readerRow}>
+            {receiptSentAt ? <View style={[styles.sentReceiptRow, { borderBottomColor: theme.cardBorder }]}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={[styles.receiptSectionTitle, { color: theme.text }]}>{tr("sent")}</Text>
+                <Text style={[styles.readerTime, { color: theme.textSecondary }]}>{receiptSentAt.toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</Text>
+              </View>
+              <Text style={[styles.receiptLabel, { color: theme.action }]}>✓</Text>
+            </View> : null}
+            <Text style={[styles.receiptSectionTitle, { color: theme.text }]}>{tr("receiptReadBy")}</Text>
+            {activeReceiptReaders.map((reader) => <View key={reader.userId} style={styles.readerRow}>
               <Text style={[styles.readerName, { color: theme.text }]}>{reader.name}</Text>
-              <Text style={[styles.readerTime, { color: theme.textSecondary }]}>{new Date(reader.readAt).toLocaleString(locale, { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" })}</Text>
+              <Text style={[styles.readerTime, { color: theme.textSecondary }]}>{new Date(reader.readAt).toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</Text>
             </View>)}
+            {activeReceiptReaders.length === 0 ? <Text style={[styles.receiptEmpty, { color: theme.textSecondary }]}>{receiptMessage && receiptLoadedIds[receiptMessage.id] ? tr("receiptNoReads") : tr("receiptChecking")}</Text> : null}
             <Pressable accessibilityRole="button" onPress={() => setReceiptMessage(null)} style={styles.dismissReceipt}><Text style={{ color: theme.action, fontWeight: "700" }}>{tr("close")}</Text></Pressable>
           </Pressable>
         </Pressable>
@@ -416,7 +447,10 @@ const styles = StyleSheet.create({
   timestamp: { alignSelf: "flex-end", fontSize: 11, lineHeight: 15, fontVariant: ["tabular-nums"] },
   messageMeta: { flexDirection: "row", alignItems: "center", alignSelf: "flex-end", gap: 6 },
   receiptLabel: { fontSize: 11, lineHeight: 15, fontWeight: "700" },
-  receiptAction: { minHeight: 24, justifyContent: "center" },
+  receiptAction: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  sentReceiptRow: { minHeight: 58, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  receiptSectionTitle: { fontSize: 14, lineHeight: 19, fontWeight: "700" },
+  receiptEmpty: { minHeight: 38, fontSize: 14, lineHeight: 20, paddingVertical: 8 },
   modalBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.42)", padding: 12 },
   receiptSheet: { width: "100%", maxWidth: 540, alignSelf: "center", borderWidth: StyleSheet.hairlineWidth, borderRadius: 28, padding: 20, gap: 14, marginBottom: 12 },
   receiptTitle: { fontSize: 19, fontWeight: "700" },
