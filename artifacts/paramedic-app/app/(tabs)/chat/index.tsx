@@ -67,7 +67,7 @@ export default function ChatIndexScreen() {
     });
   }, [filter, groups, lang, query]);
 
-  const openCreate = () => router.push("/(tabs)/chat/create");
+  const openCreate = () => router.push("/chat/create-group");
   const openPrivate = () => router.push("/(tabs)/chat/new");
   const nativeHeader = Platform.OS === "web" ? { headerShown: false } : {
     ...nativeHeaderBase,
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
   headerContent: { width: "100%", alignSelf: "center", gap: 14, marginBottom: 2 },
   nativeHeaderActions: { flexDirection: "row", alignItems: "center", gap: 4 },
   subtitle: { fontSize: 14, lineHeight: 20 },
-  retentionNotice: { width: "100%", maxWidth: 920, alignSelf: "stretch", borderRadius: 22, padding: 14 },
+  retentionNotice: { width: "100%", maxWidth: 920, alignSelf: "stretch", borderRadius: 20, padding: 12 },
   noticeRow: { width: "100%", alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 10 },
   noticeIcon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   noticeText: { flex: 1, flexShrink: 1, minWidth: 0, fontSize: 13, lineHeight: 19 },

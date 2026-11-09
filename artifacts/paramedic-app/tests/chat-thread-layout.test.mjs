@@ -17,3 +17,17 @@ test('thread keeps composer in layout without reserving tab bar space', () => {
     'the composer remains a sibling below the scrollable list inside the chat surface');
   assert.match(thread, /listRef\.current\?\.scrollToEnd\(\{ animated: false \}\)/);
 });
+
+test('the outgoing bubble opens message info without enlarging the metadata row', () => {
+  assert.match(thread, /accessibilityRole="button"[\s\S]*?accessibilityHint=\{tr\("receiptStatusHint"\)\}[\s\S]*?onPress=\{\(\) => setReceiptMessage\(item\)\}[\s\S]*?style=\{bubbleStyle\}/);
+  assert.doesNotMatch(thread, /receiptAction:\s*\{[^}]*minHeight:\s*44/);
+  assert.match(thread, /<Text style=\{\[styles\.timestamp,[\s\S]*?\{timestamp\}<\/Text>\s*\{receiptStatus \? <Text/);
+});
+
+test('solo group members can be added even after messages exist', () => {
+  const prompt = thread.indexOf('styles.soloBanner');
+  const list = thread.indexOf('<FlatList\n');
+  assert.ok(prompt >= 0 && prompt < list, 'the prompt is outside the list empty state');
+  assert.match(thread, /group\.conversationType !== "direct" && group\.memberCount === 1/);
+  assert.match(thread, /styles\.soloBannerAction[\s\S]*?tr\("selectMembers"\)/);
+});

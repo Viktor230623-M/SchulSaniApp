@@ -9,7 +9,7 @@ const details = read('../app/chat/[groupId]/details.tsx');
 const i18n = read('../constants/i18n.ts');
 const focusedRoutes = [
   '../app/(tabs)/chat/index.tsx',
-  '../app/(tabs)/chat/create.tsx',
+  '../app/chat/create-group.tsx',
   '../app/chat/[groupId].tsx',
   '../app/chat/[groupId]/details.tsx',
   '../app/chat/[groupId]/members.tsx',

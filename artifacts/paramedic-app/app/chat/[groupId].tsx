@@ -11,6 +11,7 @@ import {
   Platform,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -40,7 +41,7 @@ export default function ChatThreadScreen() {
   const compactWidth = width < 720;
   const compactHeight = height < 650;
   const pageMaxWidth = compactWidth ? undefined : Math.min(1200, width - 48);
-  const bubbleMaxWidth = compactWidth ? "88%" : Math.min(720, width * 0.72);
+  const bubbleMaxWidth: number | "88%" = compactWidth ? "88%" : Math.min(720, width * 0.72);
   const padding = useStackPagePadding();
   const insets = useSafeAreaInsets();
   const { group, loading: groupLoading, failed: groupFailed, reload: reloadGroup } = useChatGroup(groupId);
@@ -265,10 +266,16 @@ export default function ChatThreadScreen() {
         {groupLoading || !group ? <View style={styles.loading}><ActivityIndicator accessibilityLabel={tr("loading")} color={theme.action} /></View> : (
           <KeyboardAvoidingView style={styles.keyboardArea} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={insets.top + 52}>
             <ChatSurface theme={theme} padded={false} style={[styles.chatPanel, { borderRadius: compactWidth ? 24 : 30 }]}>
-              <View style={[styles.securityLine, { borderBottomColor: theme.cardBorder, minHeight: compactHeight ? 46 : 54 }]}>
+              <View style={[styles.securityLine, { borderBottomColor: theme.cardBorder, minHeight: compactHeight ? 40 : 44 }]}>
                 <View style={[styles.securityIcon, { backgroundColor: group.keyVersion > 0 ? theme.tintLight : theme.backgroundTertiary }]}><Ionicons name={group.keyVersion > 0 ? "lock-closed" : "lock-open-outline"} size={14} color={group.keyVersion > 0 ? theme.action : theme.textSecondary} /></View>
                 <Text style={[styles.securityText, { color: theme.textSecondary }]}>{group.keyVersion > 0 ? tr("encryptedState") : tr("notEncryptedState")}</Text>
               </View>
+              {canManage && group.conversationType !== "direct" && group.memberCount === 1 ? <View style={[styles.soloBanner, { backgroundColor: theme.tintLight }]}>
+                <Text style={[styles.soloBannerText, { color: theme.text }]}>{tr("soloGroupTitle")}</Text>
+                <Pressable accessibilityRole="button" onPress={() => router.push(`/chat/${encodeURIComponent(groupId)}/members` as Href)} style={styles.soloBannerAction}>
+                  <Text style={[styles.soloBannerActionText, { color: theme.action }]}>{tr("selectMembers")}</Text>
+                </Pressable>
+              </View> : null}
               {group.keyVersion === 0 && !canManage ? <View style={[styles.encryptionHelp, { backgroundColor: theme.backgroundSecondary }]}>
                 <Ionicons accessible={false} name="information-circle-outline" size={18} color={theme.textSecondary} />
                 <Text style={[styles.encryptionHelpText, { color: theme.textSecondary }]}>{tr("encryptionNeedsManager")}</Text>
@@ -278,7 +285,7 @@ export default function ChatThreadScreen() {
                   ref={listRef}
                   data={messagesForList}
                   keyExtractor={(item) => item.id}
-                  style={styles.messageList}
+                  style={[styles.messageList, { backgroundColor: theme.backgroundSecondary }]}
                   contentContainerStyle={[styles.messageContent, { paddingHorizontal: compactWidth ? 12 : 24, paddingTop: compactHeight ? 10 : 18, paddingBottom: compactHeight ? 12 : 24 }]}
                   maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
                   onContentSizeChange={() => {
@@ -310,30 +317,30 @@ export default function ChatThreadScreen() {
                           tr,
                         )
                       : null;
+                    const timestamp = new Date(item.createdAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+                    const bubbleStyle = [styles.messageBubble, { maxWidth: bubbleMaxWidth }, item.isMine ? styles.outgoingBubble : styles.incomingBubble, {
+                      backgroundColor: item.isMine ? theme.actionFill : theme.card,
+                      borderColor: item.isMine ? theme.actionFill : theme.cardBorder,
+                    }];
+                    const bubbleContent = <>
+                      {!item.isMine ? <Text style={[styles.author, { color: theme.action }]}>{item.authorName ?? ""}</Text> : null}
+                      <Text accessibilityLabel={item.isMine ? `${tr("you")}: ${item.content}` : item.content} style={[styles.messageText, { color: item.isMine ? theme.onAction : theme.text }]}>{item.content}</Text>
+                      <View style={styles.messageMeta}>
+                        <Text style={[styles.timestamp, { color: item.isMine ? theme.onAction : theme.textTertiary }]}>{timestamp}</Text>
+                        {receiptStatus ? <Text style={[styles.receiptLabel, { color: receiptStatus.fullyRead ? "#075178" : theme.onAction }]}>{receiptStatus.label ?? receiptStatus.glyph}</Text> : null}
+                      </View>
+                    </>;
                     return <View style={styles.messageItem}>
                       {needsDay ? <View style={[styles.dayPill, { backgroundColor: theme.backgroundSecondary }]}>
                         <Text style={[styles.dayText, { color: theme.textSecondary }]}>{chatDayLabel(item.createdAt, locale, tr)}</Text>
                       </View> : null}
-                      <View style={[styles.messageBubble, { maxWidth: bubbleMaxWidth }, item.isMine ? styles.outgoingBubble : styles.incomingBubble, {
-                        backgroundColor: item.isMine ? theme.actionFill : theme.backgroundSecondary,
-                        borderColor: item.isMine ? theme.actionFill : theme.cardBorder,
-                      }]}>
-                        {!item.isMine ? <Text style={[styles.author, { color: theme.action }]}>{item.authorName ?? ""}</Text> : null}
-                        <Text accessibilityLabel={item.isMine ? `${tr("you")}: ${item.content}` : item.content} style={[styles.messageText, { color: item.isMine ? theme.onAction : theme.text }]}>{item.content}</Text>
-                        <View style={styles.messageMeta}>
-                          {receiptStatus ? <Pressable
-                              accessibilityRole="button"
-                              accessibilityLabel={receiptStatus.accessibilityLabel}
-                              accessibilityHint={tr("receiptStatusHint")}
-                              accessibilityState={{ selected: receiptMessage?.id === item.id }}
-                              onPress={() => setReceiptMessage(item)}
-                              style={styles.receiptAction}
-                            >
-                              <Text style={[styles.receiptLabel, { color: receiptStatus.fullyRead ? "#55c9f7" : theme.onAction }]}>{receiptStatus.label ?? receiptStatus.glyph}</Text>
-                            </Pressable> : null}
-                          <Text style={[styles.timestamp, { color: item.isMine ? "rgba(5,46,22,0.7)" : theme.textTertiary }]}>{new Date(item.createdAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</Text>
-                        </View>
-                      </View>
+                      {receiptStatus ? <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${tr("you")}: ${item.content}, ${timestamp}, ${receiptStatus.accessibilityLabel}`}
+                        accessibilityHint={tr("receiptStatusHint")}
+                        onPress={() => setReceiptMessage(item)}
+                        style={bubbleStyle}
+                      >{bubbleContent}</Pressable> : <View style={bubbleStyle}>{bubbleContent}</View>}
                     </View>;
                   }}
                 />
@@ -383,7 +390,7 @@ export default function ChatThreadScreen() {
       </View>
       <Modal visible={receiptMessage !== null} transparent animationType="fade" onRequestClose={() => setReceiptMessage(null)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setReceiptMessage(null)}>
-          <Pressable accessibilityRole="summary" onPress={(event) => event.stopPropagation()} style={[styles.receiptSheet, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <Pressable accessible={false} accessibilityViewIsModal onPress={(event) => event.stopPropagation()} style={[styles.receiptSheet, { backgroundColor: theme.card, borderColor: theme.cardBorder, maxHeight: Math.max(160, height - insets.top - insets.bottom - 24) }]}>
             <Text accessibilityRole="header" style={[styles.receiptTitle, { color: theme.text }]}>{tr("receiptDetails")}</Text>
             {receiptSentAt ? <View style={[styles.sentReceiptRow, { borderBottomColor: theme.cardBorder }]}>
               <View style={{ flex: 1, gap: 3 }}>
@@ -393,10 +400,12 @@ export default function ChatThreadScreen() {
               <Text style={[styles.receiptLabel, { color: theme.action }]}>✓</Text>
             </View> : null}
             <Text style={[styles.receiptSectionTitle, { color: theme.text }]}>{tr("receiptReadBy")}</Text>
-            {activeReceiptReaders.map((reader) => <View key={reader.userId} style={styles.readerRow}>
-              <Text style={[styles.readerName, { color: theme.text }]}>{reader.name}</Text>
-              <Text style={[styles.readerTime, { color: theme.textSecondary }]}>{new Date(reader.readAt).toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</Text>
-            </View>)}
+            {activeReceiptReaders.length > 0 ? <ScrollView style={styles.readerList} contentContainerStyle={styles.readerListContent}>
+              {activeReceiptReaders.map((reader) => <View key={reader.userId} style={styles.readerRow}>
+                <Text style={[styles.readerName, { color: theme.text }]}>{reader.name}</Text>
+                <Text style={[styles.readerTime, styles.readerTimeRight, { color: theme.textSecondary }]}>{new Date(reader.readAt).toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</Text>
+              </View>)}
+            </ScrollView> : null}
             {activeReceiptReaders.length === 0 ? <Text style={[styles.receiptEmpty, { color: theme.textSecondary }]}>{receiptMessage && receiptLoadedIds[receiptMessage.id] ? tr("receiptNoReads") : tr("receiptChecking")}</Text> : null}
             <Pressable accessibilityRole="button" onPress={() => setReceiptMessage(null)} style={styles.dismissReceipt}><Text style={{ color: theme.action, fontWeight: "700" }}>{tr("close")}</Text></Pressable>
           </Pressable>
@@ -424,16 +433,20 @@ const styles = StyleSheet.create({
   loading: { minHeight: 84, flex: 1, alignItems: "center", justifyContent: "center" },
   keyboardArea: { flex: 1, minHeight: 0 },
   chatPanel: { flex: 1, minHeight: 0, borderRadius: 28 },
-  securityLine: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  securityIcon: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  securityText: { flex: 1, minWidth: 0, fontSize: 13, lineHeight: 18, fontWeight: "600" },
+  securityLine: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth },
+  securityIcon: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  securityText: { flex: 1, minWidth: 0, fontSize: 12, lineHeight: 17, fontWeight: "600" },
+  soloBanner: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 2 },
+  soloBannerText: { flex: 1, minWidth: 120, fontSize: 13, lineHeight: 18, fontWeight: "600" },
+  soloBannerAction: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
+  soloBannerActionText: { fontSize: 13, lineHeight: 18, fontWeight: "700" },
   encryptionHelp: { flexDirection: "row", alignItems: "flex-start", gap: 9, marginHorizontal: 14, marginTop: 12, padding: 12, borderRadius: 16 },
   encryptionHelpText: { flex: 1, fontSize: 14, lineHeight: 20 },
   messageList: { flex: 1, minHeight: 0 },
   messageContent: { flexGrow: 1, justifyContent: "flex-end", paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24, gap: 10 },
   loadOlder: { minHeight: 44, alignSelf: "center", justifyContent: "center", alignItems: "center", paddingHorizontal: 16, marginBottom: 8 },
   loadOlderText: { fontSize: 14, fontWeight: "600" },
-  emptyMessages: { minHeight: 180, justifyContent: "center", alignItems: "center", gap: 6, paddingHorizontal: 24 },
+  emptyMessages: { minHeight: 180, justifyContent: "center", alignItems: "center", gap: 10, paddingHorizontal: 24 },
   emptyTitle: { fontSize: 17, lineHeight: 24, fontWeight: "700", textAlign: "center" },
   emptyHint: { fontSize: 14, lineHeight: 21, textAlign: "center" },
   messageItem: { alignItems: "stretch", gap: 8 },
@@ -447,16 +460,18 @@ const styles = StyleSheet.create({
   timestamp: { alignSelf: "flex-end", fontSize: 11, lineHeight: 15, fontVariant: ["tabular-nums"] },
   messageMeta: { flexDirection: "row", alignItems: "center", alignSelf: "flex-end", gap: 6 },
   receiptLabel: { fontSize: 11, lineHeight: 15, fontWeight: "700" },
-  receiptAction: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   sentReceiptRow: { minHeight: 58, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   receiptSectionTitle: { fontSize: 14, lineHeight: 19, fontWeight: "700" },
   receiptEmpty: { minHeight: 38, fontSize: 14, lineHeight: 20, paddingVertical: 8 },
   modalBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.42)", padding: 12 },
   receiptSheet: { width: "100%", maxWidth: 540, alignSelf: "center", borderWidth: StyleSheet.hairlineWidth, borderRadius: 28, padding: 20, gap: 14, marginBottom: 12 },
   receiptTitle: { fontSize: 19, fontWeight: "700" },
+  readerList: { flexShrink: 1 },
+  readerListContent: { gap: 8 },
   readerRow: { minHeight: 38, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   readerName: { flex: 1, fontSize: 15, fontWeight: "600" },
   readerTime: { fontSize: 13, fontVariant: ["tabular-nums"] },
+  readerTimeRight: { flexShrink: 1, textAlign: "right" },
   dismissReceipt: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   sendErrorRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 6 },
   sendErrorText: { flex: 1, fontSize: 13, lineHeight: 18 },

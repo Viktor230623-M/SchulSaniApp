@@ -111,7 +111,7 @@ export default function ChatGroupMembersScreen() {
               <Text style={[styles.noticeText, { color: theme.textSecondary }]}>{tr("noCandidates")}</Text>
             </ChatSurface> : null}
           </View>}
-          renderItem={({ item }) => <ChatCandidateRow candidate={item} selected={selectedIds.includes(item.id)} retained={retainedIds.has(item.id)} onPress={() => toggleCandidate(item.id)} theme={theme} tr={tr} />}
+          renderItem={({ item }) => <View style={styles.rowContainer}><ChatCandidateRow candidate={item} selected={selectedIds.includes(item.id)} retained={retainedIds.has(item.id)} onPress={() => toggleCandidate(item.id)} theme={theme} tr={tr} /></View>}
           ItemSeparatorComponent={() => <View style={styles.rowGap} />}
           ListFooterComponent={<View style={styles.footer}>
             <Pressable accessibilityRole="button" onPress={backToDetails} style={[styles.cancelButton, { backgroundColor: theme.backgroundSecondary }]}>
@@ -129,8 +129,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   loading: { flex: 1, alignItems: "center", justifyContent: "center" },
   loadingInline: { minHeight: 68, alignItems: "center", justifyContent: "center" },
-  list: { flexGrow: 1, alignItems: "center", gap: 8 },
-  content: { width: "100%", maxWidth: 760, gap: 14, marginBottom: 4 },
+  list: { flexGrow: 1, alignItems: "stretch", gap: 8 },
+  content: { width: "100%", maxWidth: 760, alignSelf: "center", gap: 14, marginBottom: 4 },
   subtitle: { fontSize: 14, lineHeight: 20 },
   notice: { padding: 16, borderRadius: 22 },
   noticeText: { fontSize: 14, lineHeight: 21 },
@@ -138,8 +138,9 @@ const styles = StyleSheet.create({
   sectionTitle: { flex: 1, fontSize: 16, lineHeight: 22, fontWeight: "700" },
   count: { fontSize: 14, lineHeight: 20, fontVariant: ["tabular-nums"] },
   empty: { padding: 16, borderRadius: 22 },
+  rowContainer: { width: "100%", maxWidth: 760, alignSelf: "center" },
   rowGap: { height: 8 },
-  footer: { width: "100%", maxWidth: 760, flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 10, paddingVertical: 12 },
+  footer: { width: "100%", maxWidth: 760, alignSelf: "center", flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 10, paddingVertical: 12 },
   cancelButton: { minHeight: 48, justifyContent: "center", alignItems: "center", borderRadius: 24, paddingHorizontal: 18 },
   cancelText: { fontSize: 15, fontWeight: "600" },
 });
