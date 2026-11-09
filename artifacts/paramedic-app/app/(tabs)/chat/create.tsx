@@ -127,7 +127,7 @@ export default function ChatCreateScreen() {
           <Pressable accessibilityRole="button" onPress={goBack} style={[styles.cancelButton, { backgroundColor: theme.backgroundSecondary }]}>
             <Text style={[styles.cancelText, { color: theme.textSecondary }]}>{tr("cancel")}</Text>
           </Pressable>
-          <ChatPrimaryAction label={tr("create")} icon="arrow-forward" onPress={() => void create()} theme={theme} disabled={!title.trim() || loading} loading={saving} />
+          <ChatPrimaryAction label={tr("create")} icon="arrow-forward" onPress={() => void create()} theme={theme} outlined disabled={!title.trim() || loading} loading={saving} />
         </View>}
       />
     </KeyboardAvoidingView>

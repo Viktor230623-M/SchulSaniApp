@@ -99,7 +99,7 @@ export default function ChatIndexScreen() {
               dark={dark}
               actions={<ChatPrimaryAction label={tr("newConversation")} icon="add" onPress={openPrivate} theme={theme} />}
             />
-            {canManage ? <ChatPrimaryAction label={tr("create")} icon="people" onPress={openCreate} theme={theme} /> : null}
+            {canManage ? <ChatPrimaryAction label={tr("create")} icon="people" onPress={openCreate} theme={theme} outlined /> : null}
             <ChatSurface style={styles.retentionNotice} theme={theme}>
               <View style={styles.noticeRow}>
                 <View style={[styles.noticeIcon, { backgroundColor: theme.tintLight }]}>
@@ -135,7 +135,7 @@ export default function ChatIndexScreen() {
               <ChatIcon icon="chatbubbles-outline" theme={theme} size={26} />
               <Text accessibilityRole="header" style={[styles.emptyTitle, { color: theme.text }]}>{tr("emptyTitle")}</Text>
               <Text style={[styles.emptyText, { color: theme.textSecondary }]}>{tr(canManage ? "emptyManager" : "empty")}</Text>
-              {canManage ? <ChatPrimaryAction label={tr("create")} icon="add" onPress={openCreate} theme={theme} /> : null}
+              {canManage ? <ChatPrimaryAction label={tr("create")} icon="add" onPress={openCreate} theme={theme} outlined /> : null}
             </ChatSurface> : null}
           </View>
         }

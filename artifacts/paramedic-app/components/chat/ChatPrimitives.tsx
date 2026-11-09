@@ -91,13 +91,14 @@ export function ChatIconAction({ icon, label, onPress, theme, disabled = false, 
   );
 }
 
-export function ChatPrimaryAction({ label, onPress, theme, disabled = false, loading = false, icon }: {
+export function ChatPrimaryAction({ label, onPress, theme, disabled = false, loading = false, icon, outlined = false }: {
   label: string;
   onPress: () => void;
   theme: ThemeColors;
   disabled?: boolean;
   loading?: boolean;
   icon?: React.ComponentProps<typeof Ionicons>["name"];
+  outlined?: boolean;
 }) {
   const unavailable = disabled || loading;
   return (
@@ -107,7 +108,7 @@ export function ChatPrimaryAction({ label, onPress, theme, disabled = false, loa
       accessibilityState={{ disabled: unavailable, busy: loading }}
       disabled={unavailable}
       onPress={onPress}
-      style={({ pressed }) => [styles.primaryAction, { backgroundColor: unavailable ? theme.backgroundTertiary : theme.actionFill }, pressed ? styles.pressed : null]}
+      style={({ pressed }) => [styles.primaryAction, { backgroundColor: unavailable ? theme.backgroundTertiary : theme.actionFill, borderWidth: outlined ? 1.5 : 0, borderColor: outlined ? theme.text : undefined }, pressed ? styles.pressed : null]}
     >
       {loading ? <ActivityIndicator size="small" color={theme.onAction} /> : icon ? <Ionicons accessible={false} name={icon} size={18} color={theme.onAction} /> : null}
       <Text style={[styles.primaryActionText, { color: unavailable ? theme.textSecondary : theme.onAction }]}>{label}</Text>
