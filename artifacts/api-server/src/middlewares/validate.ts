@@ -6,7 +6,13 @@ const CHAT_VALIDATION_FIELDS = new Set([
   "clientMessageId", "contentEncrypted", "cursor", "keyVersion", "memberIds", "messageIds",
   "muted", "title", "userId", "wrappedKey", "wrappedKeys",
 ]);
-const SAFE_QUERY_KEY = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
+const SAFE_QUERY_KEY = /^[A-Za-z][A-Za-z0-9_$.-]{0,31}(?:\[\])?$/;
+const TOKEN_SHAPED_QUERY_KEY = /^(?:[A-Za-z0-9_-]+\.){2}[A-Za-z0-9_-]+$|^(?:sk|pk|rk|ghp|gho|github_pat|xox|eyJ)[_-]/i;
+const SENSITIVE_QUERY_KEY = /(token|secret|password|credential|authorization|api[_-]?key)/i;
+
+function isSafeChatQueryKey(key: string): boolean {
+  return SAFE_QUERY_KEY.test(key) && !TOKEN_SHAPED_QUERY_KEY.test(key) && !SENSITIVE_QUERY_KEY.test(key);
+}
 
 export function logChatValidationFailure(req: Request, res: Response, error: z.ZodError): void {
   if (!req.baseUrl.startsWith("/api/chat")) return;
@@ -21,7 +27,7 @@ export function logChatValidationFailure(req: Request, res: Response, error: z.Z
   const issueCodes = [...new Set(error.issues.map((issue) => issue.code))].slice(0, 8);
   const unknownQueryKeys = req.method === "GET"
     ? [...new Set(error.issues.flatMap((issue) => issue.code === "unrecognized_keys" && "keys" in issue
-      ? issue.keys.filter((key) => SAFE_QUERY_KEY.test(key))
+      ? issue.keys.filter(isSafeChatQueryKey)
       : []))].slice(0, 8)
     : [];
   const route = typeof req.route?.path === "string" ? req.route.path : "<unmatched>";
