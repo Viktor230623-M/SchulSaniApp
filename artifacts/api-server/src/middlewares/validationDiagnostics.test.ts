@@ -69,15 +69,25 @@ describe("chat validation diagnostics", () => {
 
   it("records safe unexpected query names without recording their values", async () => {
     const queryValue = "private-query-value-sentinel";
+    const longQueryKey = "a".repeat(48);
     const response = await request(createTestApp())
-      .get(`/api/chat/groups/group-id-secret/messages?unexpectedFlag=${queryValue}&private%20query=malformed-key`);
+      .get(`/api/chat/groups/group-id-secret/messages?unexpectedFlag=${queryValue}&extra.flag=punc-value&private%20query=malformed-key&quote%27key=quoted-key&aa.bb.cc=jwt-shaped&secretToken=secret-key&${longQueryKey}=long-key`);
 
     expect(response.status).toBe(400);
     const logged = JSON.stringify(mocks.log.mock.calls);
     expect(logged).toContain("unexpectedFlag");
+    expect(logged).toContain("extra.flag");
     expect(logged).not.toContain(queryValue);
     expect(logged).not.toContain("private query");
     expect(logged).not.toContain("malformed-key");
+    expect(logged).not.toContain("quote'key");
+    expect(logged).not.toContain("quoted-key");
+    expect(logged).not.toContain("aa.bb.cc");
+    expect(logged).not.toContain("jwt-shaped");
+    expect(logged).not.toContain("secretToken");
+    expect(logged).not.toContain("secret-key");
+    expect(logged).not.toContain(longQueryKey);
+    expect(logged).not.toContain("long-key");
     expect(logged).not.toContain("group-id-secret");
   });
 });
