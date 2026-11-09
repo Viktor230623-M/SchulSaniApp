@@ -64,13 +64,28 @@ const legacyEncryptSchema = z.object({
   keyVersion: z.number().int().min(1).max(2_147_483_647),
 }).strict();
 
-const cursorSchema = z.object({ cursor: z.string().max(256).optional() }).strict();
-const keyVersionQuerySchema = z.object({ keyVersion: z.coerce.number().int().min(1).max(2_147_483_647).optional() }).strict();
+// Read routes consume only documented query values and ignore unrelated parameters.
+const cursorSchema = z.object({ cursor: z.string().max(256).optional() });
+const legacyCursorSchema = cursorSchema.strict();
+const keyVersionQuerySchema = z.object({ keyVersion: z.coerce.number().int().min(1).max(2_147_483_647).optional() });
 
 // Express 5 exposes req.query as a getter, so query validation must not assign
 // the parsed value back onto the request as the shared validator does.
 const validateCursorQuery: RequestHandler = (req, res, next) => {
   const parsed = cursorSchema.safeParse(req.query);
+  if (!parsed.success) {
+    logChatValidationFailure(req, res, parsed.error);
+    res.status(400).json({
+      error: "Validation failed",
+      details: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
+    });
+    return;
+  }
+  next();
+};
+
+const validateLegacyCursorQuery: RequestHandler = (req, res, next) => {
+  const parsed = legacyCursorSchema.safeParse(req.query);
   if (!parsed.success) {
     logChatValidationFailure(req, res, parsed.error);
     res.status(400).json({
@@ -770,7 +785,7 @@ router.post("/groups/:groupId/messages", requireAuth, messageLimiter, (req, res,
   res.status(result.duplicate ? 200 : 201).json(result.created);
 });
 
-router.get("/groups/:groupId/legacy", requireAuth, requirePermission("roster.manage"), validateCursorQuery, async (req: AuthRequest, res) => {
+router.get("/groups/:groupId/legacy", requireAuth, requirePermission("roster.manage"), validateLegacyCursorQuery, async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
   const groupId = req.params.groupId as string;
   const userId = req.user!.userId;
