@@ -26,6 +26,8 @@ import type {
 } from "@/models";
 import * as keyManager from "./crypto/keyManager";
 import { ChatHistoryApiError, isUnreadableChatMessageError } from "./chatHistoryErrors.mjs";
+import { describeChatSendFailure } from "./chatValidationErrors.mjs";
+import { buildChatSendPayload } from "./chatSendRequest.mjs";
 import * as secureStore from "./crypto/secureStore";
 import { rewrapPrivateKey, WrongEncryptionSecretError } from "./crypto/rewrapPrivateKey";
 import { createPasswordChangePayload } from "./crypto/passwordChangePayload";
@@ -1641,10 +1643,12 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const key = await getChatKey(groupId, group.keyVersion);
     const contentEncrypted = await keyManager.encryptJson({ text: content }, key);
     const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/messages`, {
-      method: "POST", headers: headers(), body: JSON.stringify({ clientMessageId, contentEncrypted, keyVersion: group.keyVersion }),
+      method: "POST", headers: headers(), body: JSON.stringify(buildChatSendPayload({ clientMessageId, contentEncrypted, keyVersion: group.keyVersion })),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Nachricht konnte nicht gesendet werden.");
+    if (!resp.ok) {
+      throw new Error(describeChatSendFailure(data));
+    }
     const { useAppStore } = await import("@/store/useAppStore");
     const userId = useAppStore.getState().user?.id;
     return {

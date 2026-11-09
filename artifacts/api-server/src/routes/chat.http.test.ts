@@ -187,6 +187,31 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
     expect(response.body.legacyPendingCount).toBe(2);
   });
 
+  it("accepts a standard base64 encrypted message body and persists ciphertext only", async () => {
+    const clientMessageId = randomUUID();
+    const contentEncrypted = Buffer.alloc(54, 7).toString("base64");
+    expect(contentEncrypted).toHaveLength(72);
+    const response = await request(app).post(`/api/chat/groups/${groupId}/messages`)
+      .set("Authorization", token(users.member))
+      .send({ clientMessageId, contentEncrypted, keyVersion: 1 });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual(expect.objectContaining({
+      id: clientMessageId,
+      groupId,
+      authorId: users.member,
+      contentEncrypted,
+      keyVersion: 1,
+    }));
+    expect(response.body).not.toHaveProperty("content");
+    const [stored] = await db.select().from(dbMod.chatMessagesTable).where(sql`id = ${clientMessageId}`);
+    expect(stored).toEqual(expect.objectContaining({
+      encryptedContent: contentEncrypted,
+      content: null,
+      keyVersion: 1,
+    }));
+  });
+
   it("creates one private encrypted conversation per unordered eligible pair", async () => {
     const wrappedKeys = [users.member, users.staff].map((userId) => ({ userId, wrappedKey: "A".repeat(108) }));
     const first = await request(app).post("/api/chat/direct")
