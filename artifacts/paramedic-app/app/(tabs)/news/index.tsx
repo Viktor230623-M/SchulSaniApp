@@ -38,6 +38,7 @@ import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
 import { localized } from "@/utils/localize";
+import { canSeeManagement } from "@workspace/domain";
 
 type Filter = "all" | NewsStatus;
 
@@ -556,12 +557,14 @@ export default function NewsScreen() {
 
   const listPadding = useListPadding();
   const contentPadding = useTabListPadding();
+  const permissions = useAppStore((s) => s.user?.permissions ?? []);
+  const canSeeAdmin = canSeeManagement(permissions);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen
         options={{
-          headerLeft: () => <ManagementHeaderButton />,
+          ...(canSeeAdmin ? { headerLeft: () => <ManagementHeaderButton /> } : {}),
           headerRight: () => (
             <View style={styles.headerBtns}>
               <HeaderIconButton
@@ -613,7 +616,7 @@ export default function NewsScreen() {
               }
               actions={
                 <>
-                  <ManagementHeaderButton />
+                  {canSeeAdmin && <ManagementHeaderButton />}
                   <HeaderIconButton
                     icon="notifications-outline"
                     testID="news-notifications-web"

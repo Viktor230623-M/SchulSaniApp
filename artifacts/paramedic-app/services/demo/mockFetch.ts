@@ -1,4 +1,5 @@
 import type { DutyStatus, IncidentReport, LOARequest, Mission, NewsItem, Shift } from "@/models";
+import { useAppStore } from "@/store/useAppStore";
 
 import { toBase64 } from "../crypto/encoding";
 import { encryptJson, setCryptoSession } from "../crypto/keyManager";
@@ -50,6 +51,57 @@ type DemoChatMessage = {
 let laufendeNummer = 100;
 const naechsteId = (prefix: string) => `${prefix}-${++laufendeNummer}`;
 const jetzt = () => new Date().toISOString();
+
+const DEMO_TEXTE_EN: Record<string, string> = {
+  "Kreislaufprobleme": "Feeling faint",
+  "Schülerin fühlt sich schwindelig, Blutdruck niedrig": "Student feels dizzy and has low blood pressure",
+  "Flur, 2. Obergeschoss": "Second floor hallway",
+  "Kopfverletzung beim Sport": "Head injury during sports",
+  "Sturz beim Völkerball, Verdacht auf leichte Gehirnerschütterung": "Fall during dodgeball, possible mild concussion",
+  "Sporthalle": "Gym",
+  "Bauchschmerzen im Unterricht": "Stomach ache during class",
+  "Schüler klagt über starke Bauchschmerzen seit der zweiten Stunde": "Student reports severe stomach pain since second period",
+  "Klassenraum 2B": "Classroom 2B",
+  "Nasenbluten": "Nosebleed",
+  "Nach Zusammenstoß in der Pause, Blutung steht bereits": "After a collision during break, bleeding has stopped",
+  "Schulhof": "School yard",
+  "Insektenstich mit Schwellung": "Insect sting with swelling",
+  "Wespenstich am Unterarm, keine bekannte Allergie": "Wasp sting on forearm, no known allergy",
+  "Pausenhof, Bank an der Turnhalle": "Bench by the gym",
+  "Sanitätsdienst": "First aid service",
+  "Sanitätsraum": "First aid room",
+  "Sporttag, Aufsicht Laufbahn": "Sports day, track supervision",
+  "Sportplatz": "Sports field",
+  "Marie": "Mia",
+  "Fischer": "Fisher",
+  "Elias": "Eli",
+  "Hoffmann": "Hoffman",
+  "Sturz beim Völkerball auf den Hinterkopf. Kurz benommen, ansprechbar, keine Erinnerungslücke.": "Fell backwards during dodgeball. Briefly dazed, responsive, no memory loss.",
+  "Hinterkopf": "Back of head",
+  "Kühlung, Ruhelagerung, Beobachtung": "Cooling, rest, observation",
+  "Zusammenstoß beim Fangenspielen, Blutung nach wenigen Minuten gestillt.": "Collision during tag. Bleeding stopped after a few minutes.",
+  "Kopf nach vorn, Nasenflügel komprimiert, Kühlung im Nacken": "Head tilted forward, nostrils compressed, cooling at the neck",
+  "Auffrischung Herz-Lungen-Wiederbelebung": "CPR refresher",
+  "Nächsten Donnerstag, 14 Uhr, Sanitätsraum": "Next Thursday, 2 pm, first aid room",
+  "Wir gehen die Reanimation und den Umgang mit dem AED noch einmal durch. Dauer etwa 90 Minuten, Teilnahme zählt als Dienststunde.": "We will review CPR and how to use the AED. About 90 minutes. Attendance counts as a duty hour.",
+  "Neue Sanitätstaschen sind da": "New first aid bags have arrived",
+  "Zwei Taschen komplett neu bestückt": "Two bags have been fully restocked",
+  "Die alten Taschen sind ausgemustert. Wer eine Tasche mitnimmt, trägt sie bitte wie gewohnt in die Liste ein.": "The old bags have been retired. Please sign out a bag as usual when taking one.",
+  "Neuer Einsatz": "New incident",
+  "Kreislaufprobleme, Flur 2. Obergeschoss": "Feeling faint, second floor hallway",
+};
+
+function lokalisiereDemoDaten<T>(wert: T): T {
+  if (useAppStore.getState().language !== "en") return wert;
+  if (typeof wert === "string") return (DEMO_TEXTE_EN[wert] ?? wert) as T;
+  if (Array.isArray(wert)) return wert.map((eintrag) => lokalisiereDemoDaten(eintrag)) as T;
+  if (wert && typeof wert === "object") {
+    return Object.fromEntries(
+      Object.entries(wert).map(([schluessel, inhalt]) => [schluessel, lokalisiereDemoDaten(inhalt)]),
+    ) as T;
+  }
+  return wert;
+}
 
 // Demo-Kryptografie: Damit auch neue Protokolle erstellt und eingereicht werden
 // koennen, bekommt die Vorschau eine echte Sitzung (Schluesselpaar + DEK). Der
@@ -491,6 +543,18 @@ export function installiereVorschau(): void {
 
     if (pfad.startsWith("chat/") || pfad.startsWith("crypto/")) await demoBereit;
     const ergebnis = antwort(pfad, methode, koerper, suchparameter, requesterId);
-    return ergebnis instanceof Response ? ergebnis : json(ergebnis);
+    if (ergebnis instanceof Response) {
+      try {
+        const body = await ergebnis.clone().json();
+        return new Response(JSON.stringify(lokalisiereDemoDaten(body)), {
+          status: ergebnis.status,
+          statusText: ergebnis.statusText,
+          headers: ergebnis.headers,
+        });
+      } catch {
+        return ergebnis;
+      }
+    }
+    return json(lokalisiereDemoDaten(ergebnis));
   };
 }

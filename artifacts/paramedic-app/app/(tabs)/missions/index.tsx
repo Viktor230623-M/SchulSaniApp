@@ -33,6 +33,7 @@ import { useTabAllowed } from "@/hooks/useTabAllowed";
 import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
 import { localized } from "@/utils/localize";
+import { canSeeManagement } from "@workspace/domain";
 
 function PriorityBadge({ priority, lang }: { priority: MissionPriority; lang: AppLanguage }) {
   const cfg = {
@@ -527,12 +528,14 @@ export default function MissionsScreen() {
   }
 
   const contentPadding = useTabListPadding();
+  const permissions = useAppStore((s) => s.user?.permissions ?? []);
+  const canSeeAdmin = canSeeManagement(permissions);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen
         options={{
-          headerLeft: () => <ManagementHeaderButton />,
+          ...(canSeeAdmin ? { headerLeft: () => <ManagementHeaderButton /> } : {}),
           headerRight: () => (
             <View style={styles.headerBtns}>
               {canOpenReports && (
@@ -609,7 +612,7 @@ export default function MissionsScreen() {
                     tone="accent"
                   />
                 )}
-                <ManagementHeaderButton />
+                {canSeeAdmin && <ManagementHeaderButton />}
                 </>
               }
             />

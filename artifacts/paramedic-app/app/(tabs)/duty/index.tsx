@@ -32,6 +32,7 @@ import type { AppLanguage, RosterCandidate, Shift, User } from "@/models";
 import { confirmAction, notify } from "@/lib/dialog";
 import ApiService from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
+import { canSeeManagement } from "@workspace/domain";
 
 /** Montag der Woche, zu der das Datum gehoert (als lokaler Tagesanfang). */
 function mondayOf(d: Date): Date {
@@ -318,6 +319,7 @@ export default function DutyScreen() {
   }
 
   const canManage = (user?.permissions ?? []).includes("roster.manage");
+  const canSeeAdmin = canSeeManagement(user?.permissions ?? []);
   const canSeeAbsences = ["loa.create", "loa.moderate"].some((p) => (user?.permissions ?? []).includes(p));
 
   useEffect(() => {
@@ -470,7 +472,7 @@ export default function DutyScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen
         options={{
-          headerLeft: () => <ManagementHeaderButton />,
+          ...(canSeeAdmin ? { headerLeft: () => <ManagementHeaderButton /> } : {}),
           headerRight: () => (
             <View style={styles.headerBtns}>
               <HeaderIconButton
@@ -511,7 +513,7 @@ export default function DutyScreen() {
           dunkel={dunkel}
           actions={
             <>
-          <ManagementHeaderButton />
+          {canSeeAdmin && <ManagementHeaderButton />}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("emergency.call", lang)}

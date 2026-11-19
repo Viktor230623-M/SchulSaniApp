@@ -25,6 +25,7 @@ import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { IncidentReport } from "@/models";
 import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
+import { canSeeManagement } from "@workspace/domain";
 
 export default function ReportsIndexScreen() {
   const lang = useAppStore((s) => s.language);
@@ -42,6 +43,8 @@ export default function ReportsIndexScreen() {
 
   const contentPadding = useTabListPadding();
   const canWrite = has("reports.write");
+  const permissions = useAppStore((s) => s.user?.permissions ?? []);
+  const canSeeAdmin = canSeeManagement(permissions);
 
   function newReport() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -82,7 +85,7 @@ export default function ReportsIndexScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen
         options={{
-          headerLeft: () => <ManagementHeaderButton />,
+          ...(canSeeAdmin ? { headerLeft: () => <ManagementHeaderButton /> } : {}),
           headerRight: () => (
             <View style={styles.headerBtns}>
               {canWrite && (
@@ -122,7 +125,7 @@ export default function ReportsIndexScreen() {
                       <Text style={[styles.newBtnText, { color: theme.onAction }]}>{t("report.walkin", lang)}</Text>
                     </Pressable>
                   )}
-                  <ManagementHeaderButton />
+                  {canSeeAdmin && <ManagementHeaderButton />}
                 </>
               }
             />
