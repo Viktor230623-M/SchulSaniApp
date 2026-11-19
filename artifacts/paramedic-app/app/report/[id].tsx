@@ -371,9 +371,9 @@ export default function ReportScreen() {
             onPress={() => router.back()}
             accessibilityRole="button"
             accessibilityLabel={t("common.back", lang)}
-            style={styles.backBtn}
+            style={({ pressed }) => [styles.backBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: pressed ? 0.75 : 1 }]}
           >
-            <Ionicons name="chevron-back" size={28} color={theme.text} />
+            <Ionicons name="chevron-back" size={22} color={theme.text} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1} accessibilityRole="header">
             {title ?? tr("noTitle")}
@@ -604,7 +604,7 @@ export default function ReportScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  backBtn: { minWidth: 44, minHeight: 44, justifyContent: "center", marginLeft: -8 },
+  backBtn: { padding: 10, minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, borderWidth: StyleSheet.hairlineWidth },
   headerTitle: { fontSize: 20, fontFamily: "Inter_700Bold", flex: 1 },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   badgeText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },

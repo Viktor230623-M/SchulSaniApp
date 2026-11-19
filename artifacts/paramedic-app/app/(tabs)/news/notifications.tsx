@@ -177,7 +177,10 @@ export default function NotificationsScreen() {
             {loadError && (
               <View style={[styles.card, { backgroundColor: theme.danger + "20", borderColor: theme.danger }]}>
                 <Text style={{ color: theme.danger }}>{loadError}</Text>
-                <Pressable onPress={load}><Text style={{ color: theme.danger, textDecorationLine: "underline" }}>{t("common.retry", lang)}</Text></Pressable>
+                <Pressable accessibilityRole="button" onPress={load}
+                  style={({ pressed }) => [styles.markAllBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder, opacity: pressed ? 0.85 : 1 }]}>
+                  <Text style={[styles.markAllText, { color: theme.danger }]}>{t("common.retry", lang)}</Text>
+                </Pressable>
               </View>
             )}
             <TabScreenHeader
@@ -247,8 +250,8 @@ const styles = StyleSheet.create({
   markAllRow: { flexDirection: "row", justifyContent: "flex-end", marginTop: 10, marginBottom: 10 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
-  markAllBtn: { minHeight: 44, maxWidth: "100%", flexShrink: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
-  markAllText: { fontSize: 13, fontFamily: "Inter_500Medium", flexShrink: 1, textAlign: "center" },
+  markAllBtn: { minHeight: 44, maxWidth: "100%", flexShrink: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 18, paddingVertical: 12, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth },
+  markAllText: { fontSize: 14, fontFamily: "Inter_600SemiBold", flexShrink: 1, textAlign: "center" },
   hpSection: { borderRadius: 14, padding: 14, marginBottom: 14, gap: 10, borderWidth: 1 },
   hpHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
   hpTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
