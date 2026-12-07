@@ -9,15 +9,16 @@ Finding IDs here use an `A` prefix deliberately: the earlier `docs/SECURITY_UI_R
 
 The reviewed code is a hardened target. The API enforces tenant scope on every route inspected, derives role and ownership from the database on each request instead of trusting the token, binds sessions to server-side rows that can be revoked, runs OIDC with server-side state/nonce/PKCE, signs and verifies its webhooks, and defends the one client-controlled outbound URL (Web Push) against SSRF including DNS rebinding. I did not find a remotely exploitable authentication bypass, tenant-isolation break, injection, or deserialization flaw in the reviewed surface.
 
-Fifteen items are recorded below. Four are medium, seven are low, four are informational. The five that need attention soonest:
+Eighteen items are recorded below. Five are medium, nine are low, four are informational. The six that need attention soonest:
 
 - the setup assistant, which runs privileged and serves its one-time token over plain HTTP on all interfaces (A1);
 - a forged `X-Forwarded-For` bypassing every per-IP limit, conditional on the API being reachable without its reverse proxy (A2);
 - an unverified Android deep link that carries a one-time credential redeemable for a freshly created account (A10);
 - a report submission that closes any linked mission and bypasses the assignment check `/missions/:id/complete` enforces (A14);
+- password-reset and verification link tokens written to the default nginx access log, giving anyone who can read that log a live account credential (A16);
 - a release gate that is currently red for 13 unexcepted dependency advisories (A3).
 
-A separate pass over cross-tenant object access — every route that loads an object from a client-supplied identifier, read as an approved account in school A holding an identifier from school B — found no reachable break. The per-path guards are under *Cross-tenant object access* below. It produced no finding of its own. A further pass over input handling and the data layer — SQL construction, uploads and downloads, filesystem paths, shell, outbound requests, rendering and redirects — also produced no finding; its per-sink evidence is under *Input handling and data-layer safety* below. A further pass over authentication, session lifecycle and the browser trust boundary recorded one finding (A15); everything else it read is under *Authentication and session lifecycle* below.
+A separate pass over cross-tenant object access — every route that loads an object from a client-supplied identifier, read as an approved account in school A holding an identifier from school B — found no reachable break. The per-path guards are under *Cross-tenant object access* below. It produced no finding of its own. A further pass over input handling and the data layer — SQL construction, uploads and downloads, filesystem paths, shell, outbound requests, rendering and redirects — also produced no finding; its per-sink evidence is under *Input handling and data-layer safety* below. A further pass over authentication, session lifecycle and the browser trust boundary recorded one finding (A15); everything else it read is under *Authentication and session lifecycle* below. A further pass over server-side logging, telemetry, error responses and privileged-action audit coverage recorded three findings (A16–A18); everything else it read is under *Logging, telemetry and audit coverage* below.
 
 One further observation that is not a vulnerability but matters for the report: the working tree already contains, uncommitted, three hardening changes that directly reduce A2 and related exposure — `artifacts/api-server/src/index.ts` now binds `127.0.0.1`, `helmet` is configured explicitly, and the relay validates its proxy peer before trusting `X-Forwarded-For`. They are not part of any commit yet, so a fresh checkout or a `git clean` loses them. That work should land before the next deployment.
 
@@ -28,6 +29,7 @@ One further observation that is not a vulnerability but matters for the report: 
 - Function-level authorization: every mutating route and every data-reading route on an administrative object, read as the default `sanitaeter` role, as a teacher, and as a custom role holding one permission at a time, to check whether each handler enforces the role or ownership its UI implies and whether one allowed call can reach a higher privilege.
 - Input handling and the data layer: every SQL construction, body parser and limit, filesystem path, shell invocation, outbound request, redirect and renderer, traced from the request value to the sink; the setup assistant and the OIDC relay were read as separate servers.
 - Authentication and the browser boundary: password proof and storage, registration/verification/reset tokens, session creation, cookie attributes, expiry and revocation, JWT signing and verification, OIDC and Apple state/nonce/PKCE, logout, CORS and CSRF on every state-changing method, rate limiting, and every place identity is read from request data.
+- Logging, telemetry and audit coverage: every direct logger and `console` call site, the request and error middleware, health/readiness exposure, the API and client dependency lists for third-party telemetry, the error responses, every privileged action's audit write, and the database retention rules plus the shipped file-log configuration.
 - Static review of the Expo client's secret storage, key handling, error surface and web shell.
 - Static review of the native client: `app.json`/`app.config.ts` and the generated entitlements, URL-scheme and deep-link handling, the Expo Router guard, `services/crypto/*` and every SecureStore/Keychain read and write, the unlock and biometric paths, token and draft storage, notification payload handling, PDF export, and the on-device crash log.
 - Static review of the installer (`ops/install`), the nginx templates, the relay, and the CI workflows.
@@ -56,6 +58,9 @@ Not performed, and therefore not claimed: live exploitation, authenticated penet
 | A13 | Low | No app-switcher or screen-capture protection around decrypted content | Open |
 | A14 | Medium | Report submission completes any linked mission, bypassing the assignment check on `/missions/:id/complete` | Open |
 | A15 | Low | Web OIDC callback and handoff redeem a state/code without binding it to the initiating browser | Open |
+| A16 | Medium | Password-reset and verification link tokens are written to the default nginx access log | Open |
+| A17 | Low | Bulk export bundle returns every report without an attributable read record | Open |
+| A18 | Low | Raw Drizzle errors bypass the redacting logger on request and job paths | Open |
 
 A3 is a low-risk finding listed early because it blocks the release pipeline today; the reasoning is in the finding itself.
 
@@ -685,6 +690,116 @@ No migration and no client change: the web client already follows the callback r
 
 ---
 
+### A16 — MEDIUM — Password-reset and verification link tokens are written to the default nginx access log
+
+**Status:** Open.
+
+**Evidence**
+
+- `artifacts/api-server/src/services/mailer.ts:54-56` — every mailed link is built as `${APP_BASE_URL}/${path}?token=<token>`. The reset path is `/passwort-zuruecksetzen`, the verification path is `/email-bestaetigen`; both are ordinary SPA routes.
+- `artifacts/api-server/src/routes/auth.ts:997-998` — a password-reset token is created with a one-hour lifetime and placed in that link. Verification links use the same construction at `:816` and `:956`, with a 24-hour lifetime. The tokens are 32 random bytes (`lib/authTokens.ts:8-21`), so the only thing that makes them safe is secrecy.
+- The reset token is not consumed by opening the link: `POST /api/auth/local/password/reset` is the only consumer, and it reads the token from the body (`routes/auth.ts:1006-1018`). The `GET` that follows the email therefore leaves a live reset token in every server/proxy log that records the request line for the full hour.
+- `ops/install/nginx.conf.template:22-28` — the shipped server block only includes `locations.conf`; it sets no `access_log`. `ops/install/nginx-locations.conf:57-59` serves `/passwort-zuruecksetzen` and `/email-bestaetigen` through the `try_files ... /index.html` fallback, and `:61-72` proxies `/api/`. I read both files in full (28 and 77 lines); neither contains `access_log off` or a custom log format.
+- `ops/install/install.sh:444` installs the Debian/Ubuntu nginx package, whose default `http` block enables the combined access log. The combined format records `$request`, which includes the query string. Nothing in the shipped configuration overrides that default.
+- The application's own request logger is not the leak: it logs only the route template and omits the query (`app.ts:42-58`). That is why the earlier logging check, which looked at the application logger, did not see this path.
+
+**Impact**
+
+An unauthenticated caller can submit `POST /api/auth/local/password/forgot` with a local account's address; the resulting mail points the recipient at `GET /passwort-zuruecksetzen?token=<token>`, and that request writes the token into `/var/log/nginx/access.log` (and into any log shipper, backup or support bundle that copies that file). Anyone who can read that log can submit the token to `POST /api/auth/local/password/reset` with a password proof of their choosing, set the account's password and revoke its sessions (`routes/auth.ts:1006-1026`). The window is the remaining lifetime of the reset token, at most one hour; the token is single-use, but it is not bound to the browser or IP that opened the link.
+
+The same construction puts the 24-hour email-verification token in the log at `routes/auth.ts:816` and `:956`; that token verifies an address but does not by itself approve the account. The same nginx configuration also records the OIDC callback's `code` and `state` in `/api/auth/:provider/callback` (`routes/auth.ts:1910-1918`). That variant is weaker because the authorization code is bound to a server-side PKCE verifier and a one-time state, but it is still a credential-bearing URL in a log and should be covered by the same fix.
+
+**Why Medium and not High:** the attacker needs read access to the reverse proxy's log, which is already a privileged position, and the token is single-use and time-limited to one hour. It is not Low because the outcome is a complete takeover of a local account — password change and session revocation — without the password, and because the default installation writes the token without any operator action. It does not expose patient data directly. The rating assumes the packaged Debian/Ubuntu nginx default; a hardened image with `access_log off` removes this exposure and would make the issue deployment-specific.
+
+**Verification**
+
+Confirmed by source and configuration inspection only. I did not start nginx, request a reset link or read a real access log; the deployed log destination, any external log shipping and the effective `access_log` setting of the installed package were not available to this review. The finding assumes the packaged Debian/Ubuntu default; an existing `access_log off` in the host's `http` block would suppress it.
+
+**Remediation**
+
+1. Put the token in the URL fragment (`/passwort-zuruecksetzen#token=...`, `/email-bestaetigen#token=...`) and read it with the client's linking API. Fragments are not sent to the server, so neither nginx nor the API can log them. If the client cannot read a fragment on every target, use a short-lived one-time code that the page exchanges in a `POST` body.
+2. Independently, stop logging query strings on auth pages and auth callbacks: add `access_log off;` to exact `location` blocks for the two token pages and for `/api/auth/`, or define a `log_format` that records `$uri` instead of `$request` and use it for the server. The first option is smaller but loses auth access logs; the second keeps method/status/path without the secret.
+3. Purge existing nginx access logs and their rotated/backed-up copies, and invalidate outstanding reset and verification tokens. Rotating the logs without invalidating the tokens leaves the one-hour window open.
+4. Send `Referrer-Policy: no-referrer` on both token pages so the URL cannot travel in a `Referer` header to an asset or an API call. The current `location /` sets no referrer policy (`ops/install/nginx-locations.conf:57-59`).
+
+No migration and no change to the token format are required.
+
+---
+
+### A17 — LOW — Bulk export bundle returns every report without an attributable read record
+
+**Status:** Open.
+
+**Evidence**
+
+- `artifacts/api-server/src/routes/exports.ts:79` — the export routes require both `reports.read_all` and `reports.see_patient_info`.
+- `artifacts/api-server/src/routes/exports.ts:192-237` — `GET /api/exports/:id/bundle` loads every submitted report in the export and returns the encrypted rows, including their addenda. The handler has no `logReportAccess` call and writes no other audit row.
+- `artifacts/api-server/src/lib/reportAccessLog.ts:4` — the access-log union is `"list" | "detail" | "pdf"`; there is no `export` action. A grep over `artifacts/api-server/src` finds production `logReportAccess` calls only in `routes/incidentReports.ts:161-167` (list) and `:205-211` (detail).
+- `artifacts/api-server/src/routes/exports.ts:279-281` — the later `POST /:id/confirm` records `downloadedAt` and `downloadedBy` on the export row. That is the only actor field, and it is written after the bundle has already been returned; a reader who fetches the bundle and never confirms leaves no actor at all.
+- `artifacts/api-server/src/routes/incidentReports.ts:161-167` and `:205-211` show the contrast: an ordinary list read writes school, user, action `list` and a result count but no report id; a single-report read writes school, user and the report id.
+
+**Impact**
+
+A user holding `reports.read_all` and `reports.see_patient_info` can call `GET /api/exports/<id>/bundle` as many times as the export remains `ready`, decrypt the bundle locally if it holds the school key, and save the PDF without ever calling `/confirm`. The database then contains no record that this account read the bulk export: not in `report_access_log`, and not in `school_exports` until confirmation. An insider can therefore exfiltrate the entire submitted report set while the audit trail continues to show only ordinary list/detail reads — or none, if the export is fetched directly by id.
+
+This is not an authorization bypass: the role is already allowed to read every report individually, and those individual reads are logged. It is a non-repudiation gap on the bulk operation that returns all of them at once, and it is exactly the operation an investigation would want attributed.
+
+**Why Low and not Info:** the actor is already trusted with the data and the bundle is encrypted in transit, but the missing record defeats the purpose of the access log for a bulk read of every report in the product. It is not Medium because no privilege is gained and no tenant boundary is crossed.
+
+**Verification**
+
+Confirmed by source inspection only. I did not create an export, fetch a bundle or inspect a production audit table.
+
+**Remediation**
+
+1. Extend `ReportAccessAction` with `"export"` and call `logReportAccess({ schoolId, userId, reportId: null, action: "export", patientVisible: false, count: reports.length })` in the bundle handler before `res.json`, matching the existing list/detail convention that the server-returned payload is still encrypted. For an audit record that cannot be dropped, `await` the insert and return `500` if it fails, rather than using the fire-and-forget helper.
+2. Alternatively, add `firstReadAt` and `firstReadBy` to `school_exports` and write them in the same transaction that validates the export, before the rows are serialized. Keep the existing `downloadedBy` on confirmation as the handover record.
+3. Add an HTTP test that fetches the bundle as an authorized user and asserts the access-log row, and one that confirms the export still records the confirming user.
+
+No migration is needed for the first option; the second needs one nullable pair of columns.
+
+---
+
+### A18 — LOW — Raw Drizzle errors bypass the redacting logger on request and job paths
+
+**Status:** Open.
+
+**Evidence**
+
+- `artifacts/api-server/src/lib/logger.ts:16-26` — the shared `logError` helper deliberately reduces an error to its class name. `artifacts/api-server/src/middlewares/auth.ts:146-150` states why: `DrizzleQueryError` attaches the SQL query and its bound parameters to the error.
+- `artifacts/api-server/src/routes/activity.ts:39-51` — the `/activity/users` list handler wraps its Drizzle query in `try/catch` and calls `console.error("Failed to get activity users:", err)`. The same raw-object call appears at `:69` (`/activity/my`) and `:94` (`/activity/user/:userId`).
+- The last of those queries binds `userId` from the path and `schoolId` from the session (`routes/activity.ts:75-93`). On a database error, the logged `DrizzleQueryError` therefore carries those identifiers and the SQL text, not just an error class.
+- `artifacts/api-server/src/lib/reportAccessLog.ts:21-33` — the access-log insert includes `userId`, `userName` and `reportId`; its `.catch((err) => console.error("[access-log] Eintrag fehlgeschlagen:", err))` has the same problem after a report read.
+- `artifacts/api-server/src/routes/missions.ts:13-35` — `logMissionAction` inserts `missionTitle`, `userName`, `userId`, `schoolId` and the action into `mission_activity_log`. The accept, dismiss and complete handlers call it fire-and-forget with `.catch(console.error)` at `:149`, `:161` and `:279`; a Drizzle failure therefore prints the insert values and SQL after the mission mutation has already succeeded.
+- `artifacts/api-server/src/routes/missions.ts:117` and `artifacts/api-server/src/routes/news.ts:140` pass notification-service promises to `.catch(console.error)`. `notifyOnDutyUsers` and `notifySanitaeters` select recipients and insert notification rows (`services/notifications.ts:102-151`), so a Drizzle failure there also prints the bound notification title, body and recipient ids. By contrast, the `notifyUser` call sites at `routes/loa.ts:94,120`, `routes/news.ts:201,228`, `routes/missions.ts:147,276` and `routes/incidentReports.ts:463` catch inside the service and call `logError` (`services/notifications.ts:162-170`), so they are not raw sinks.
+- `artifacts/api-server/src/jobs/scheduler.ts:22,38,51` — the retention, archive and export jobs also log the raw error object. Those paths have no request body, but they confirm the rule is applied inconsistently rather than deliberately scoped to safe fields.
+
+**Impact**
+
+For the request-path cases the actor is the authenticated caller; for the three scheduler jobs in the evidence above there is no request actor, only the job invocation.
+
+An authenticated `GET /api/activity/user/<userId>` from an account holding `activity.view` (`routes/activity.ts:75`) normally returns that member's activity. If the query fails — a transient database error, a schema mismatch during a deploy, or a lock timeout — the catch writes the Drizzle error object to the PM2 error file. That object includes the SQL and its bound `userId` and `schoolId`, so a log reader learns the identifier of the member whose activity was requested and the tenant, in addition to the SQL structure. The same applies to the access-log insert after any report read (`lib/reportAccessLog.ts:33`) and to the retention/export jobs.
+
+The fire-and-forget mission-activity writer widens this beyond identifiers. `POST /api/missions/:id/accept` (also `/dismiss` and `/complete`) calls `logMissionAction` after the mission write; if its insert fails, the raw Drizzle object contains `missionTitle`, `userName`, `userId` and `schoolId` (`routes/missions.ts:32-34`). The actor is the responding member, and a mission title can itself carry operational or patient context. The notification-service sinks at `routes/missions.ts:117` and `routes/news.ts:140` can similarly expose a notification title, body and recipient ids before their promise rejection is printed.
+
+No request body, password proof, session token, join code, reset token or report ciphertext is passed to these calls. The exposure is identifiers, SQL text, mission titles, notification text and user names — not credentials, and not the encrypted report payload — but the mission and notification text mean it is not safe to describe the exposure as non-clinical. The log files have no application-level rotation (see below), so the values remain until an operator removes them.
+
+**Why Low and not Info:** the affected request routes are authenticated and the scheduler sinks run in-process without a request; the exposure is operational identifiers and free text rather than report ciphertext or credentials. But the failure is exactly when an operator is most likely to collect logs for support, and the code already has a helper written to avoid this leak. It is not Medium because it requires a database failure and log access, and it does not let the reader authenticate or decrypt anything.
+
+**Verification**
+
+Confirmed by source inspection only. I did not induce a database failure or inspect a production PM2 log.
+
+**Remediation**
+
+1. Replace each raw `console.error(..., err)` on a request path with `logError("activity lookup failed", err, { requestId: res.locals.requestId })` (or an equivalent class-only call). `logError` is in `lib/logger.ts` and records only the error class.
+2. Convert the fire-and-forget calls as well: `logMissionAction(...).catch((err) => logError("mission activity log failed", err))` at `routes/missions.ts:149`, `:161` and `:279`; the `reportAccessLog` catch at `lib/reportAccessLog.ts:33`; and the notification promises at `routes/missions.ts:117` and `routes/news.ts:140` (or route them through a service that logs only the class). Do not pass the insert values or the raw error.
+3. Keep `console` for startup/configuration messages that contain no error object, and add a lint rule or grep gate that flags raw DB-error sinks: `console.error(..., err)` and `.catch(console.error)` on Drizzle promises such as `logMissionAction`, `notifyOnDutyUsers` and `notifySanitaeters`. Allow `.catch(console.error)` on promises that already sanitize internally, such as `notifyUser`; a blanket ban would produce false positives at `routes/loa.ts`, `routes/news.ts:201,228` and `routes/incidentReports.ts:463`.
+
+No migration or client change is required.
+
+---
+
 ## Controls verified as sound
 
 Recorded so the findings above are read against a realistic baseline, and so a later reviewer does not re-litigate them.
@@ -713,7 +828,7 @@ The route-by-route evidence for that paragraph — which query each identifier-t
 
 **Input handling and output hygiene.** Request-body limits (detailed under *Input handling and data-layer safety* below), Zod schemas with `.strict()` on the chat surface, explicit type guards on every raw `req.body` field I traced, parameterised SQL throughout (no string-built queries; the only `sql` interpolation is through Drizzle placeholders), no `eval`, `new Function` or `child_process` in the API, no file-path handling from user input in the API, and no dynamic HTML rendering beyond the static inline script. The per-sink evidence — which layer neutralises which input, and where the trace stops — is under *Input handling and data-layer safety* below.
 
-**Logging.** `lib/logger.ts` logs a structured line and deliberately records only the error *class*, not the error text, because Drizzle attaches SQL and parameters to `DrizzleQueryError`. Route templates rather than full URLs are logged. The auth layer strips query strings from request logs.
+**Logging.** The application logger's class-only error contract is sound (`lib/logger.ts:7-26`), but the full source-derived inventory — request logging, validation, health, third-party telemetry, error responses, privileged audit coverage and retention — is under *Logging, telemetry, error responses and audit coverage*; A16–A18 are the exceptions recorded there.
 
 **Secrets.** No `.env` file is tracked; only `.env.example` templates are. A spot check for common credential shapes (`AWS`, `Stripe`, `Google API`, PEM private keys) across tracked source found nothing, and the repository ships `scripts/check_secrets.mjs`.
 
@@ -808,6 +923,24 @@ This pass read every route that issues, verifies, refreshes or revokes a credent
 
 ---
 
+## Logging, telemetry, error responses and audit coverage (checked; A16–A18 are the exceptions)
+
+This pass read the logger and every direct `log`, `logError` and `console` call site in `artifacts/api-server/src`; the request and final-error middleware; the health route and mount list; both package manifests; the crash-report endpoint; every audit writer and its call sites; the retention job and its rules; and the shipped nginx, PM2, installer and setup-assistant logging configuration. Three findings came out of it: A16 (reset and verification tokens in the nginx access log), A17 (a bulk export read with no actor record) and A18 (raw Drizzle errors on request and job paths). The rest is recorded here so a later pass need not repeat it.
+
+- **The application logger records a request, not a person.** `lib/logger.ts:1-26` defines a JSON-lines writer with no redaction layer and a separate `logError` that keeps only the error class. The request middleware (`app.ts:42-58`) assigns a random `requestId`, returns it as `X-Request-Id`, and writes a line only when the response status is 5xx. That line contains `requestId`, method, `safeRouteTemplate(req)` (`app.ts:12-15`), status and elapsed milliseconds. It contains no actor id, no school id, no client IP, no query string, no `Authorization` or cookie value, no header map, and no body. A successful request is not logged at all. Attribution therefore lives in the table audit rows below, not in the request log.
+- **What can reach the application log.** The `log` call sites are `app.ts:51` (500), `middlewares/validate.ts:35` (chat validation only), and `jobs/healthMonitor.ts:31,34,52`. The validation call logs the request id, method, route template, status, issue count, a set of schema-known field names, issue codes and, for a GET, only unknown query *keys* that pass `isSafeChatQueryKey`; that predicate rejects token-shaped and sensitive names (`validate.ts:12-31`). It never logs the rejected values. `logError` call sites pass the error to `:16-26`, which records the class only; the auth session path follows the same rule explicitly (`middlewares/auth.ts:146-151`), as does the OIDC failure summary (`auth/providers/oidc.ts:159-176`). The one exception in the structured logger is the health monitor's raw `error.message` at `jobs/healthMonitor.ts:34`; that path has no request and the query has no user parameters. The Apple webhook's rejection path is separately bounded: it logs the JWT error message, token length, JWS shape and content type, but not the token or the request body (`routes/appleNotifications.ts:226-231`); that is checked-safe and is not part of A18's Drizzle class. Push delivery is bounded in the same way: `lib/push/apns.ts:123,129`, `lib/push/fcm.ts:132,137` and `lib/webPush.ts:313,333` print provider status, a truncated response body or the error message/reason, and pass no notification payload to those calls. The Resend webhook's file-log helper is also checked-safe: when `appendFileSync` fails it prints the filesystem error object, which can contain the log path and errno but not the webhook body or signature secret, because the helper receives only the redacted event fields (`routes/webhooks.ts:30-36`, route at `:66-79`).
+- **The credential and content categories, one by one.** Query strings do not reach the application logger; the request line deliberately omits them, and the validation path logs key names only. `Authorization` and cookie headers are never read for logging: the only header read for logging-adjacent behaviour is `X-Forwarded-For`, which affects the limiter (A2), not a log field. Request bodies are never logged; the validation path records field names and issue codes, not values. Join-code handoffs are read from the body (`routes/auth.ts:2269-2303`) and never passed to a logger; the setup assistant logs that the one-time token was used, not the token (`ops/install/assistant/server.js:1143`), and `install.sh:624` says the token is not logged. Reset and verification tokens do leave the application through the mail link, which is A16's proxy-log leak, not an application log line. Report plaintext never reaches the server on new writes, and no log call receives `contentEncrypted`; report reads are recorded as identifiers in `report_access_log`, not as content.
+- **Third-party telemetry is absent.** The API dependency list (`artifacts/api-server/package.json:12-31`) contains no Sentry, OpenTelemetry, Datadog, Bugsnag, New Relic, Rollbar, Honeybadger, LogRocket or PostHog package, and the web client dependency list (`artifacts/paramedic-app/package.json:27-79`) contains none either. A source search for those SDK names and initialisers returns no production call site. The only error-reporting path is first-party: `POST /api/crash` accepts a four-key whitelist, redacts name/message/stack with `redactCrashText`, stores no device identifier or location, and deletes the rows after 90 days (`routes/crashReports.ts:18-100`, `lib/crashLog.ts:14-28`, `retentionRules.ts:84`). The server's health monitor sends mail through the configured SMTP server (`jobs/healthMonitor.ts:1-55`); it does not call a monitoring SaaS.
+- **Error responses are generic in every environment.** `app.ts:100-117` is the final handler and has no `NODE_ENV` branch. A missing school context returns `403 {"error":"Schulkontext fehlt"}`; the JSON parser's own `Invalid JSON` sentinel returns `400`; every other error is logged through `logError` and answered with `500 {"error":"Internal server error"}`. No stack, SQL/driver text, file path, route parameter or request id is returned in the body; the only request correlation is the `X-Request-Id` response header set before routing (`app.ts:46`). The health route's failure response is likewise only `{"status":"error"}` with `503` (`routes/health.ts:12-15`). This is the same in development and production because the branch does not exist.
+- **Health and readiness disclosure is minimal.** `routes/index.ts:26` mounts the health router before the auth routers, so `GET /api/healthz` is unauthenticated by design. `routes/health.ts:7-16` runs one `select id from users limit 1` and returns `{status:"ok"}` or `503 {status:"error"}`; it discloses no version, commit, dependency list, queue depth, pool state, schema or row count. There is no `/metrics` or `/readyz` route in the mount list (`routes/index.ts:26-46`). The process binds `127.0.0.1` (`index.ts:37-41`), nginx is the only ingress (`nginx-locations.conf:61-72`), and the general limiter covers the endpoint (`app.ts:72-78`).
+- **Role, ownership and account deletion are attributable.** `logRoleChangeTx` writes school, actor id, optional actor name, target, action and the before/after role, permission set or ownership value as applicable in a savepoint in the same transaction (`lib/roleChangeLog.ts:25-44`). It is called for approval (`routes/users.ts:121-124`), role assignment (`:169-172`), owner grant/revoke (`:326-329`), admin deletion (`:284-287`) and self-deletion (`routes/auth.ts:1329-1337`). Profile corrections write actor, target, field and before/after (`routes/users.ts:247-251`; writer at `lib/profileChangeLog.ts:18-29`). Identity unlink writes user, provider and action (`routes/auth.ts:1582-1596`; writer at `lib/identityChangeLog.ts:17-26`). Account deletion is therefore recorded even though the user row and sessions are deleted; the role-log row keeps the actor name and target id.
+- **The role log is fail-open by explicit implementation choice.** The insert runs in its own savepoint and its catch writes only a fixed message (`lib/roleChangeLog.ts:17-44`); the comment says a failed audit entry must not hide the role change. A database failure can therefore commit a role change without its audit row. The identity and profile writers do the opposite — their inserts are in the caller's transaction and a failure aborts the change (`lib/identityChangeLog.ts:13-25`, `lib/profileChangeLog.ts:13-28`). This asymmetry is an implementation choice, not a recorded risk acceptance and not a new A-number, but it should be a named risk-register item if role history is relied on for accountability.
+- **Report submission, archive and access.** `POST /:id/submit` writes `status`, `submittedAt`, `documentationRequired` and its timestamp on the report row (`routes/incidentReports.ts:418-430`); the author is already `authorId`, so the row is the submission record. The administrative post-submission action is archive/unarchive, which writes `archivedBy` (`:475-484`, routes at `:496-497`); the protected-draft discard writes actor, report, mission and reason to `report_discard_log` (`:527-529`). The list read writes school, user, action `list` and a result count (`:161-167`); the detail read writes school, user, action `detail` and the report id (`:205-211`). There is no separate review mutation to audit, and no A-number is raised for the row-level submission/archival record.
+- **Export and PDF.** `POST /:id/confirm` records `downloadedAt` and `downloadedBy` in the same transaction that deletes the exported reports (`routes/exports.ts:279-290`). PDF generation happens on the client from whatever data the client already holds; the server has no PDF endpoint. The bulk bundle read before confirmation is A17, because that is the one bulk read with no actor record.
+- **Join-code approval and setup completion are the two unattributed actions.** The administrator's approval path logs a role change and sets `approvedBy` (`routes/users.ts:117-124`). The self-service join-code path instead sets `isApproved: true` with no `approvedBy` and no audit row (`routes/auth.ts:2299-2303`); the joining account is the actor and `users.updatedAt` records when, so this is not treated as an A-number, but a school that needs a code-use trail does not have one. Setup completion writes `state.complete`/`completedAt` and one assistant log line (`ops/install/assistant/server.js:1103-1106`); it is a one-time installer action outside tenant data, so no database audit is expected.
+- **Session revocation has operational traces, not an audit event.** Logout revokes the cookie session and the bearer token's `sid` and clears the cookie (`routes/auth.ts:1175-1191`); password change revokes every session (`:1049-1055`); reset revokes every session and marks the reset token used (`:1015-1026`). None writes an audit table. The remaining traces are short-lived by design: sessions are deleted 30 days after revocation (`retentionRules.ts:80-81`, `retention.ts:176-182`) and auth tokens seven days after expiry (`retention.ts:120-126`). This is not an A-number because these are self-service actions on the caller's own sessions; A16 covers the reset-token path that would make an attacker's reset relevant. A tenant that needs a login/revocation history should add an auth-event table rather than infer it from these rows.
+- **Database retention exists; file retention does not.** `runRetention` deletes `report_access_log`, `role_change_log`, `profile_change_log`, `identity_change_log` and `report_discard_log` at twelve months, auth tokens seven days after expiry, sessions thirty days after revocation, and crash reports after ninety days (`jobs/retention.ts:90-126`, `:176-190`; cutoffs at `lib/retentionRules.ts:75-84`). It never touches the filesystem. PM2 writes the API's stdout/stderr to fixed files (`ops/install/ecosystem.config.js:31-32`); the Resend webhook appends to `logs/resend-webhooks.log` with no size cap (`routes/webhooks.ts:7-8,30-33`); the installer writes `/var/log/schulsani-install.log` and only chmods it (`ops/install/install.sh:7,199-209`); the assistant appends to its configured log file (`ops/install/assistant/server.js:24,47-54`). No application-level rotation or deletion exists for those files. Nginx's own access log is the A16 case. The general file-log gap is recorded here rather than as a fourth finding because, apart from the identifiers and mission titles in A18, no report ciphertext, request body or credential was traced into them. A mission title can carry operational or patient context, so an operator must still treat these files as personal-data-bearing and set a retention period.
+
 ## Recommended order of work
 
 1. **Land the uncommitted hardening** (`index.ts` loopback bind, explicit `helmet`, relay proxy validation). It is finished work that removes real exposure and is one `git clean` away from being lost.
@@ -819,6 +952,7 @@ This pass read every route that issues, verifies, refreshes or revokes a credent
 7. **A4** and **A5** — copy the existing header block into `location /` in `ops/install/nginx-locations.conf`, then the CSP in report-only, and stop persisting stack traces.
 8. **A11**, **A12** and **A13** — delete the PDF after sharing, apply the existing password policy to the unlock secret with a persisted attempt counter, and cover the screen on `AppState` changes.
 9. **A6** and **A7** — add the tenant join when the export path is next touched, and record the decision on meeting sign-ups.
+10. **A16, A17 and A18** — move reset/verification tokens out of the query string and stop logging query strings on auth paths, write an export-read record before returning the bundle, and route the remaining `console.error` calls through `logError`. All three are contained changes and none touches the encryption format.
 
 ## Scope and limitations
 
@@ -834,7 +968,8 @@ The native client was examined as source, not as a running app: the Expo manifes
 - live APNs/FCM delivery and what a notification actually presents on a lock screen;
 - the client-side XSS surface of the web build in a browser;
 - load, timing and race behaviour under concurrency beyond what the existing tests assert;
-- the production state of the legacy plaintext mission fields recorded in the October audit.
+- the production state of the legacy plaintext mission fields recorded in the October audit;
+- the deployed nginx `access_log` destination and rotation policy, the host's log shipping/backup arrangements, and whether an operator reads those logs; A16 is a source/configuration finding and was not reproduced against a running proxy or an actual log file.
 
 ## References
 
