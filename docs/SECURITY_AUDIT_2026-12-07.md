@@ -189,7 +189,7 @@ Where the product sends security headers at all, the CSP is `frame-ancestors 'no
 - `ops/install/nginx-locations.conf:57` — the block that actually serves the app shell on a self-hosted instance is `location / { try_files $uri $uri/ /index.html; }`, with no `add_header` of any kind. `ops/install/nginx.conf.template` sets none at server level and `install.sh` does not add any. So a self-hosted shell goes out with no CSP, no `X-Frame-Options`, no HSTS, no `nosniff` and no `Referrer-Policy`, while the three legal pages next to it have all of them and the API gets helmet's set.
 - `artifacts/api-server/src/app.ts:31` — `helmet({ contentSecurityPolicy: { directives: { "frame-ancestors": ["'none'"] } }, ... })`, which is correct for a JSON API but does not protect the HTML surfaces.
 
-The app shell at `artifacts/paramedic-app/app/+html.tsx` executes one inline script (the ES5 compatibility and crash-capture script, injected through `dangerouslySetInnerHTML`) and serves an Expo web bundle. There is no `script-src`, `object-src`, `base-uri` or `form-action` restriction on the app shell or on the public pages.
+The app shell at `artifacts/paramedic-app/app/+html.tsx` serves an Expo web export that carries two inline scripts: the ES5 compatibility and crash-capture script, injected through `dangerouslySetInnerHTML` (6297 characters in the current `dist/index.html`), and a 40-character `globalThis.__EXPO_ROUTER_HYDRATE__=true;` module script that Expo Router injects at export time. The same document has three `<style>` blocks, and React Native Web adds more at runtime. There is no `script-src`, `object-src`, `base-uri` or `form-action` restriction on the app shell or on the public pages.
 
 This is specific to those surfaces. The installer wizard, by contrast, already ships a complete nonce-based policy (`ops/install/assistant/server.js`, `sendHtml`), which is the pattern the rest of the product should follow.
 
@@ -207,11 +207,11 @@ Source and nginx configuration inspection. No browser test was run, and I did no
 
 Add the missing header block to `location /` in `ops/install/nginx-locations.conf` if nothing else is taken from this report — it is a copy of the block the legal pages already carry, four lines above it, and it is a pure addition.
 
-Then add a CSP to the app shell response (nginx `add_header`, or a `<meta http-equiv>` fallback if the shell is served statically). The shell is a static export, so a per-request nonce is not available without a templating step: either move the inline compatibility script in `+html.tsx` to a static asset and use `'self'`, or keep it inline and pin it with `'sha256-<hash of the exact script text>'`. The hash form below assumes the asset route:
+Then add a CSP to the app shell response. It has to be a header, not a `<meta>` tag, because `frame-ancestors` and `X-Frame-Options` are ignored in meta. A per-request nonce is not available for a static export, and `script-src 'self'` alone is not enough: the hydration flag is generated at export time and cannot be moved to an asset. Pin both inline scripts by hash.
 
 ```
 default-src 'self';
-script-src 'self';
+script-src 'self' 'sha256-H5Rrmrch/TlIgmZT0c+hB3IBzSsYorvgr/WJiJ6cqug=' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8=';
 style-src 'self' 'unsafe-inline';
 img-src 'self' data: blob:;
 connect-src 'self';
@@ -222,7 +222,9 @@ form-action 'self';
 frame-ancestors 'none';
 ```
 
-`style-src 'unsafe-inline'` is required by the current inline `<style>` in `+html.tsx`, or that style can be moved into the bundle as well. Roll it out in report-only mode first and check the app, the login flow and the OIDC callback before enforcing.
+Those two values are correct for the export in the working tree and are deliberately shown because they are **not stable**: the first changes on every edit to `+html.tsx` (including the A5 fix), the second changes with the Expo Router version. Emit both from the build so the nginx snippet cannot drift — `crypto.createHash("sha256").update(body, "utf8").digest("base64")` over the exact text between the tags, with the `sha256-` prefix. If that build step is not ready yet, ship `script-src 'self' 'unsafe-inline'` as an explicit stopgap and tighten it later; a hash or nonce makes `'unsafe-inline'` inert, so the two cannot be mixed in one policy.
+
+`style-src 'unsafe-inline'` is required by the export's three `<style>` blocks and by the styles React Native Web injects at runtime. Roll the policy out in report-only mode first and check the app, the login flow and the OIDC callback before enforcing.
 
 ---
 
