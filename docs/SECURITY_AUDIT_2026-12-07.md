@@ -9,14 +9,15 @@ Finding IDs here use an `A` prefix deliberately: the earlier `docs/SECURITY_UI_R
 
 The reviewed code is a hardened target. The API enforces tenant scope on every route inspected, derives role and ownership from the database on each request instead of trusting the token, binds sessions to server-side rows that can be revoked, runs OIDC with server-side state/nonce/PKCE, signs and verifies its webhooks, and defends the one client-controlled outbound URL (Web Push) against SSRF including DNS rebinding. I did not find a remotely exploitable authentication bypass, tenant-isolation break, injection, or deserialization flaw in the reviewed surface.
 
-Thirteen items are recorded below. Three are medium, six are low, four are informational. The four that need attention soonest:
+Fourteen items are recorded below. Four are medium, six are low, four are informational. The five that need attention soonest:
 
 - the setup assistant, which runs privileged and serves its one-time token over plain HTTP on all interfaces (A1);
 - a forged `X-Forwarded-For` bypassing every per-IP limit, conditional on the API being reachable without its reverse proxy (A2);
 - an unverified Android deep link that carries a one-time credential redeemable for a freshly created account (A10);
+- a report submission that closes any linked mission and bypasses the assignment check `/missions/:id/complete` enforces (A14);
 - a release gate that is currently red for 13 unexcepted dependency advisories (A3).
 
-A separate pass over cross-tenant object access — every route that loads an object from a client-supplied identifier, read as an approved account in school A holding an identifier from school B — found no reachable break. The per-path guards are under *Cross-tenant object access* below. It produced no fourteenth finding.
+A separate pass over cross-tenant object access — every route that loads an object from a client-supplied identifier, read as an approved account in school A holding an identifier from school B — found no reachable break. The per-path guards are under *Cross-tenant object access* below. It produced no finding of its own.
 
 One further observation that is not a vulnerability but matters for the report: the working tree already contains, uncommitted, three hardening changes that directly reduce A2 and related exposure — `artifacts/api-server/src/index.ts` now binds `127.0.0.1`, `helmet` is configured explicitly, and the relay validates its proxy peer before trusting `X-Forwarded-For`. They are not part of any commit yet, so a fresh checkout or a `git clean` loses them. That work should land before the next deployment.
 
@@ -24,6 +25,7 @@ One further observation that is not a vulnerability but matters for the report: 
 
 - Static review of the Express API: middleware order, session and token handling, all route registrations, tenant scoping in `missions`, `incidentReports`, `exports`, `chat`, `crypto`, `users`, `roles`, `activity`, `notifications`, `schoolSettings`, `status`, `webhooks` and `appleNotifications`.
 - Cross-tenant object access: every route above that takes an identifier from the path, body or query, traced from the handler to the SQL that loads the object, read as an approved account in school A holding an identifier from school B; plus every read of `schoolId`, `userId` or `role` from request data rather than the session.
+- Function-level authorization: every mutating route and every data-reading route on an administrative object, read as the default `sanitaeter` role, as a teacher, and as a custom role holding one permission at a time, to check whether each handler enforces the role or ownership its UI implies and whether one allowed call can reach a higher privilege.
 - Static review of the Expo client's secret storage, key handling, error surface and web shell.
 - Static review of the native client: `app.json`/`app.config.ts` and the generated entitlements, URL-scheme and deep-link handling, the Expo Router guard, `services/crypto/*` and every SecureStore/Keychain read and write, the unlock and biometric paths, token and draft storage, notification payload handling, PDF export, and the on-device crash log.
 - Static review of the installer (`ops/install`), the nginx templates, the relay, and the CI workflows.
@@ -50,6 +52,7 @@ Not performed, and therefore not claimed: live exploitation, authenticated penet
 | A11 | Low | Decrypted report and export PDFs are left in the cache and never deleted | Open |
 | A12 | Low | The E2E unlock accepts unlimited attempts and enforces only an eight-character floor | Open |
 | A13 | Low | No app-switcher or screen-capture protection around decrypted content | Open |
+| A14 | Medium | Report submission completes any linked mission, bypassing the assignment check on `/missions/:id/complete` | Open |
 
 A3 is a low-risk finding listed early because it blocks the release pipeline today; the reasoning is in the finding itself.
 
@@ -493,6 +496,68 @@ Subscribe to `AppState` in `RootLayoutNav` and render an opaque cover — a `Vie
 
 ---
 
+### A14 — MEDIUM — Report submission completes any linked mission, bypassing the assignment check on `/missions/:id/complete`
+
+**Status:** Open.
+
+**Evidence**
+
+- `artifacts/api-server/src/routes/incidentReports.ts:397-409` — `POST /api/incident-reports/:id/submit` is registered with `requireAuth` only. Its one authorization step is `canWriteDraft` (`:409`), which returns true for a `reports.read_all` holder or for the report's author holding `reports.write` (`:51-58`). Neither condition looks at the linked mission.
+- `:438-454` — if the submitted report carries a `missionId`, the handler loads that mission by id and school (`:439-442`) and, when its status is `accepted` (or `archived`), writes `status: "completed"`, `completedBy: userId`, `documentationRequired: true` (`:449`). The `where` clause contains only mission id, school and status (`:450-454`); the caller need not be the assigned paramedic and need not hold `missions.moderate`.
+- `:263-266` — `POST /api/incident-reports` accepts any `missionId` that exists in the caller's school, without an assignment check, and `:294` records the caller as `authorId`. So any `reports.write` holder can create a draft linked to another member's mission.
+- `artifacts/api-server/src/routes/missions.ts:217-224` — the dedicated completion route admits only `missions.moderate` or `missions.respond`, and for the latter the write requires `assignedParamedicId = userId` (`:237-243`); a non-assigned responder receives `403` at `:250-252`. The submit path reaches the same write without either condition.
+- `lib/domain/src/capabilities.ts:34-37` and `:50` — the `sanitaeter` template that new accounts receive (`DEFAULT_MEMBER_ROLE`, `:220`) carries `missions.create`, `missions.respond`, `missions.receive_alerts` and `reports.write`, and does not carry `missions.moderate`.
+- Mission ids are available to responders: `routes/missions.ts:69` includes every `pending` mission in the list for anyone with `missions.respond`, and `:116` puts the id in the `relatedId` of the push sent to on-duty users.
+
+**Impact**
+
+A member with `reports.write` — the default role — can close another paramedic's active mission:
+
+1. `POST /api/incident-reports` with `{"missionId": "<id of an accepted mission assigned to another member>", "contentEncrypted": "<any valid ciphertext>", "contentKeyVersion": 1}` → `201`, a draft authored by the caller.
+2. `POST /api/incident-reports/<draft-id>/submit` → `200`. The mission row becomes `completed`, `completedBy` becomes the caller, and `documentationRequired` becomes `true`.
+3. `POST /api/missions/<mission-id>/complete` with the same session → `403`, "only the assigned responder or leadership can complete this mission".
+
+The mission may still be running while it is recorded as finished; the assignee still receives it in the mission list, now marked completed and attributed to someone else — the list excludes only `rejected` and `archived` (`routes/missions.ts:73`) — and cannot open the report that closed it: the draft's responder list defaults to its author (`routes/incidentReports.ts:63-64`, `:283`) and a report is readable only by its author, a listed responder or a `reports.read_all` holder (`:39-47`), which the default role is not. The `completedBy` column names someone who was not there, the requester is told a report was submitted (`routes/incidentReports.ts:456-463`), and the record says first aid was given even when the responder would have closed it as `no_help_needed`. There is no route back: `routes/missions.ts:240-242` accepts only `pending`/`accepted`, `:200` only `pending`/`accepted`, and `:131` only `pending`. Recovery needs a database change.
+
+**Why Medium and not High:** no data is read or exposed and no standing privilege is gained; the caller needs an account the school already trusts to write reports, plus a mission id it could see or receive while the mission was pending. It is not Low because it is remote, works with the default member role, crosses an assignment boundary the neighbouring route enforces explicitly, falsifies the `completedBy` and first-aid fields of an operational incident, and cannot be undone through the API.
+
+**Verification**
+
+Source inspection of both handlers, `canWriteDraft`, the mission routes and the role templates. No instance was running and no request was executed.
+
+**Remediation**
+
+Gate the mission side effect on the same rule the dedicated route uses, inside `submit` (`routes/incidentReports.ts:438-454`). The values are already in scope: `perms` (`:400`), `userId` (`:398`), `now` (`:416`) and `mission`.
+
+```ts
+if (mission && (mission.status === "accepted" || mission.status === "archived")) {
+  const isModerator = perms.includes("missions.moderate");
+  const mayComplete =
+    isModerator || (perms.includes("missions.respond") && mission.assignedParamedicId === userId);
+  if (mayComplete) {
+    await db
+      .update(missionsTable)
+      .set({ status: "completed", completedAt: now, completedBy: userId, documentationRequired: true, closeReason: null })
+      .where(and(
+        eq(missionsTable.id, report.missionId),
+        eq(missionsTable.schoolId, schoolId),
+        inArray(missionsTable.status, ["accepted", "archived"]),
+        isModerator ? undefined : eq(missionsTable.assignedParamedicId, userId),
+      ));
+  }
+}
+```
+
+`report` is the row returned by the update at `:418-430`, so the snippet needs no new binding; `inArray`, `and` and `eq` are already imported (`:4`), and the conditional expression inside `and(...)` is the same shape the completion route uses.
+
+Only the `db.update` is filtered; the `notifyUser` block can stay where it is, because its text reports the submitted protocol, not the mission closure. Report submission itself stays open to everyone `canWriteDraft` allows.
+
+- Roles that keep the closure: `missions.moderate` holders (the `leitung` template) and the member in `assignedParamedicId`. The normal flow is unaffected — accepting a mission writes the accepting account into that column (`routes/missions.ts:129-131`), so the paramedic who accepted and then documents it still closes it. A co-responder's report still submits; the assigned paramedic closes the mission with `/missions/:id/complete` as before.
+- No migration and no client change: the response shape is unchanged, and a mission that is not closed stays `accepted` exactly as it does today when a report is submitted without a mission link.
+- Test: add a case to `routes/incidentReports.v2.http.test.ts` — a non-assigned author's submit leaves the mission `accepted`; the assigned author's submit completes it. That file already creates missions and reports.
+
+---
+
 ## Controls verified as sound
 
 Recorded so the findings above are read against a realistic baseline, and so a later reviewer does not re-litigate them.
@@ -505,7 +570,7 @@ Recorded so the findings above are read against a realistic baseline, and so a l
 
 **OIDC.** Discovery is cached, `jwtVerify` pins issuer and audience, Microsoft wildcard authorities are re-validated against a tenant pattern, Apple's `client_secret` is a short-lived ES256 JWT, state is one-time and consumed regardless of the outcome, nonce is compared against the ID token, and only token-derived email counts as verified. The native Apple path uses a server-issued, single-use nonce (`/apple/native/start` → `/complete`) and pins `algorithms: ["RS256"]`.
 
-**Authorization against escalation.** `checkAssignRole` and `canManageAccount` implement "nobody grants what they do not hold", roles are scoped per tenant, owner-only permissions are separated, self-role-change and self-approval are blocked, and `assertAdminReachable` / `assertOwnerRemains` run inside the same transaction under an advisory lock so concurrent requests cannot remove the last administrator. The custom-role routes apply the same subset rule when adding and removing permissions.
+**Authorization against escalation.** `checkAssignRole` and `canManageAccount` implement "nobody grants what they do not hold", roles are scoped per tenant, owner-only permissions are separated, self-role-change and self-approval are blocked, and `assertAdminReachable` / `assertOwnerRemains` run inside the same transaction under an advisory lock so concurrent requests cannot remove the last administrator. The custom-role routes apply the same subset rule when adding and removing permissions. The per-family evidence — what each administrative route checks, and what a default member cannot reach — is under *Function-level authorization* below; A14 is the exception that pass found.
 
 **Tenant isolation.** Every route inspected derives `schoolId` from the authenticated session (`schoolIdOf`) and not from the request, and filters on it. In cloud mode the request-supplied school ID is validated against an active row in `schools`. Direct object references — reports, missions, chats, exports, notifications, roles, sessions, device tokens — are all resolved with the school in the `where` clause.
 
@@ -529,7 +594,7 @@ The route-by-route evidence for that paragraph — which query each identifier-t
 
 ## Cross-tenant object access (checked, no finding)
 
-This pass read every route that loads an object from a client-supplied identifier — path, body or query — as an approved account in school A holding an identifier from school B, and followed each handler to the SQL that fetches the row. Nothing reached the bar for a finding: there is no `A14`. The results are recorded here so the next pass need not repeat them, and so the caller-carried cases stay visible: A6 is the first, and the addenda selects at `routes/exports.ts:160` and `:273` share its shape.
+This pass read every route that loads an object from a client-supplied identifier — path, body or query — as an approved account in school A holding an identifier from school B, and followed each handler to the SQL that fetches the row. Nothing reached the bar for a finding of its own. The results are recorded here so the next pass need not repeat them, and so the caller-carried cases stay visible: A6 is the first, and the addenda selects at `routes/exports.ts:160` and `:273` share its shape.
 
 - **Incident reports.** The row is loaded with `and(eq(id), eq(schoolId))` before any ownership test (`routes/incidentReports.ts:197-203`); `canAccessReport` (`:39-47`) answers "may this member see it", never "is it theirs", so a `reports.read_all` holder in school B cannot widen the query. `GET /api/incident-reports/<id-in-B>` from school A is a `404` at `:202` — the row is never selected. Draft edits share the shape (`:51-58`), and a submitted `missionId` must resolve in the caller's school (`:264`).
 - **Report addenda.** `addendaOf` selects by `reportId` alone (`routes/incidentReports.ts:104-117`); both call sites receive only the id of a report the handler already school-filtered (`:214`, and `:604` after the load at `:547-550`). Caller-carried, like A6, and unreachable with a foreign id.
@@ -550,20 +615,47 @@ This pass read every route that loads an object from a client-supplied identifie
 
 ---
 
+## Function-level authorization (checked, no further finding)
+
+This pass read every route that mutates or reads data on an administrative object, plus the self-scoped writes the same roles can make (chat, roster, addenda, duty, privacy requests), as a signed-in member with the default `sanitaeter` template, as a teacher, and as a custom role holding one permission at a time, on routes the app never links to. One finding came out of it (A14). Everything else enforces the permission or the ownership the UI implies; the per-family results are below so a later pass need not repeat them.
+
+The baseline matters: `requirePermission` requires every listed key (`middlewares/auth.ts:255-263`), permissions are re-read from the role tables on each request, and the two ordinary roles are narrow. `lehrkraft` gets only the `alarm` capability, and with it `missions.create` (`lib/domain/src/capabilities.ts:32`, template at `:195-199`); `sanitaeter` gets `missions.create`, `missions.respond`, `missions.receive_alerts` (`:36`), `reports.write` (`:50`) and `loa.create` (`:63`), with `team`, `statistics` and `school` at `none` (`:192`).
+
+- **Membership administration.** Approve requires `users.approve` and blocks self (`routes/users.ts:62`, `:70`), runs `canManageAccount` (`:85`) and needs `users.assign_role` before a role may be carried along (`:89-103`). Role change requires `users.assign_role`, blocks self (`:135`, `:142`), and applies `checkAssignRole` plus `canManageAccount` (`:156`). Profile correction requires `users.correct_profile` and blocks self (`:189`, `:196`). Delete requires `users.delete`, blocks self and checks the target (`:266-276`). Ownership transfer checks `isOwner` in the handler (`:305-310`).
+- **Roles and permissions.** Every write requires `roles.manage` (`routes/roles.ts:131`, `:204`, `:251`, `:325`, `:317-318`), which is owner-only in the catalog (`lib/domain/src/permissions.ts:39`) and cannot be granted by a non-owner (`routes/roles.ts:67-70`). A non-owner can add only permissions it holds, cannot add owner-only ones, and cannot remove a permission it does not hold (`:269-272`); creation applies the same rule (`:158`). Deleting a role refuses system roles (`:333`) and reassigns holders only after `checkAssignRole` (`:349`) and `canManageAccount` (`:354`). The role list itself is readable by any member but returns only names, colours, flags and holder counts, never permissions (`:82-104`).
+- **Reports.** Draft update, submit and discard go through `canWriteDraft` (`routes/incidentReports.ts:51-58`, used at `:326`, `:409`, `:516`); single-report reads and addenda go through `canAccessReport` (`:39-47`, used at `:203`, `:553`); archiving needs `reports.read_all` (`:496-497`), and discarding a protected draft needs it plus a reason (`:525-526`).
+- **Exports.** All five routes use `EXPORT_PERMS`, which requires `reports.read_all` and `reports.see_patient_info` together (`routes/exports.ts:79`) — the catalog's description of the second key includes exporting (`lib/domain/src/permissions.ts:26`).
+- **Missions.** Create needs `missions.create` (`routes/missions.ts:95`); accept, dismiss, undismiss and arrive need `missions.respond` (`:122`, `:154`, `:165`, `:174`); reject needs `missions.moderate` (`:196`); complete requires moderator status or the assigned paramedic (`:217-243`). A14 is the one path around that last rule.
+- **News.** Create sets `approved` only for `news.publish_direct` holders and `pending` otherwise (`routes/news.ts:113`); approve and reject need `news.moderate` (`:129`, `:145`); editing is author-only and limited to rejected items, which return to `pending` (`:248-255`, `:302`); the meeting toggle is author-only (`:241`); deletion is author or `news.moderate` (`:354-357`).
+- **Leave of absence.** `loa.create` for the request (`routes/loa.ts:28`); approve and reject need `loa.moderate` (`:63`, `:99`); approving one's own request needs `loa.self_approve` (`:76-78`); appeal is requester-only (`:130`). Rejecting one's own request has no such gate, but it grants nothing.
+- **Roster and chat.** Shift create, delete and membership need `roster.manage` (`routes/roster.ts:109`, `:201`, `:214`); group creation needs `roster.manage` and inserts the creator as a member (`routes/chat.ts:470-475`, `:492-495`); key upload, membership rotation and legacy access need `roster.manage` plus membership (`:532`, `:540-547`, `:569`, `:586-589`, `:788-793`, `:827-841`); message deletion requires membership and is author-or-`news.moderate` (`:873-888`); read receipts are limited to the caller's own messages (`routes/chat.ts:437-443`).
+- **School settings.** The vitals list is readable by any member and returns only the school's configured vitals (`routes/schoolSettings.ts:14-19`); changing it needs `settings.manage` (`:23`).
+- **Duty and privacy.** Duty is read and written for the session's own `userId` (`routes/status.ts:8-12`, `:15-28`); privacy requests are the caller's own unless `privacy.manage` (`routes/privacyRequests.ts:51`, `:92`).
+- **Crypto.** The three key routes operate on the caller's own row (`routes/crypto.ts:20-30`, `:45-60`, `:72-88`); DEK creation and grants require both `reports.read_all` and `reports.see_patient_info` (`:136`, `:210`), and replacing an envelope (`recover`) is owner-only (`:216`).
+- **OIDC and identities.** The link-candidate list and the link itself are owner-only (`routes/auth.ts:690`, `:717`); identities are listed and deleted only for the session's own `userId` (`:1523`, `:1562-1569`), and both removing an identity and starting a link require a session younger than 15 minutes (`:1550-1553`, `:1615-1619`).
+- **Statistics and member lists.** `activity.view` gates per-member activity (`routes/activity.ts:9`, `:75`); `users.read_all` gates the full list (`routes/users.ts:23-25`), while a single profile is self-or-`users.read_all` (`:43-52`).
+
+Of the pairs a non-owner can actually make — approve-with-role and role-change-after-approval — each stops at the same subset rule: `checkAssignRole` against the actor's own permissions (`lib/roleAssignment.ts:39-44`) and `forbiddenChanges` for owner-only keys (`routes/roles.ts:67-70`). Role creation and permission rewrites are owner-only (`routes/roles.ts:131`, `:251`), so they are not chains the roles modelled here can start.
+
+**Permission scope note.** The catalog's 24 entries contain no chat key (`lib/domain/src/permissions.ts:19-42`), so message deletion's only non-author gate is `news.moderate` (`:32`). A custom role granted news moderation for news review therefore also gains deletion of other members' chat messages in groups it belongs to. The guard exists and removes content rather than reading it, so it is not recorded as a finding; it is a scope mismatch to weigh when granting that key.
+
+---
+
 ## Recommended order of work
 
 1. **Land the uncommitted hardening** (`index.ts` loopback bind, explicit `helmet`, relay proxy validation). It is finished work that removes real exposure and is one `git clean` away from being lost.
 2. **A1** — bind the setup assistant to loopback and change the printed instruction to an SSH tunnel. Small, contained, and it removes the only privileged plaintext-HTTP surface in the product.
 3. **A2** — validate `TRUST_PROXY_HOPS` explicitly and default it to zero.
 4. **A10** — put the join-code handoff under the same verifier that `/native-session` already uses, and keep the verifier out of the return URL. The pattern and the helper already exist in the same file.
-5. **A3** — bump `@expo/cli` and dependants, then either clear the remaining advisories or record dated exceptions so the release gate goes green for the right reason.
-6. **A4** and **A5** — copy the existing header block into `location /` in `ops/install/nginx-locations.conf`, then the CSP in report-only, and stop persisting stack traces.
-7. **A11**, **A12** and **A13** — delete the PDF after sharing, apply the existing password policy to the unlock secret with a persisted attempt counter, and cover the screen on `AppState` changes.
-8. **A6** and **A7** — add the tenant join when the export path is next touched, and record the decision on meeting sign-ups.
+5. **A14** — gate the mission side effect in report submission on the same rule `/missions/:id/complete` uses. Server-only, no migration, and the assigned paramedic's own report still closes the mission.
+6. **A3** — bump `@expo/cli` and dependants, then either clear the remaining advisories or record dated exceptions so the release gate goes green for the right reason.
+7. **A4** and **A5** — copy the existing header block into `location /` in `ops/install/nginx-locations.conf`, then the CSP in report-only, and stop persisting stack traces.
+8. **A11**, **A12** and **A13** — delete the PDF after sharing, apply the existing password policy to the unlock secret with a persisted attempt counter, and cover the screen on `AppState` changes.
+9. **A6** and **A7** — add the tenant join when the export path is next touched, and record the decision on meeting sign-ups.
 
 ## Scope and limitations
 
-This audit read code; it did not run the application against an attacker. No authentication bypass, injection or tenant break is claimed to be absent — only that none was found by review of the surface listed under Method.
+This audit read code; it did not run the application against an attacker. No authentication bypass, injection or tenant break is claimed to be absent — only that none was found by review of the surface listed under Method; the one function-level authorization gap that was found is recorded as A14.
 
 The native client was examined as source, not as a running app: the Expo manifest, entitlements and ATS keys; both URL-scheme entry points and the Expo Router guards; `services/crypto/*` and every SecureStore read and write with its accessibility attributes; the unlock, biometric and rewrapping paths; bearer-token and draft storage; the notification payload handler; PDF export; and the crash log. A10–A13 and the "Native client" paragraph above are what that review found. What genuinely remains outside is device-level behaviour, not the code:
 
