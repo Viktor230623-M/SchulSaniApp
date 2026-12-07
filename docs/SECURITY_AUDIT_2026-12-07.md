@@ -3,17 +3,19 @@
 Audit date: 2026-12-07. Branch under review: `codex/chat-workspace-redesign` (working tree, uncommitted changes included), based on `6e639c1`.
 No production system, database, or patient record was accessed, modified or queried during this audit. All checks ran against the local checkout and local dependency tree.
 
+Finding IDs here use an `A` prefix deliberately: the earlier `docs/SECURITY_UI_RELEASE_AUDIT_2026-10-22.md` uses `S1`–`S4` for different issues, and the two sets must not be confused.
+
 ## Executive summary
 
 The reviewed code is a hardened target. The API enforces tenant scope on every route inspected, derives role and ownership from the database on each request instead of trusting the token, binds sessions to server-side rows that can be revoked, runs OIDC with server-side state/nonce/PKCE, signs and verifies its webhooks, and defends the one client-controlled outbound URL (Web Push) against SSRF including DNS rebinding. I did not find a remotely exploitable authentication bypass, tenant-isolation break, injection, or deserialization flaw in the reviewed surface.
 
-Eight items are recorded below. Two are medium, three are low, three are informational. The most actionable are:
+Nine items are recorded below. Two are medium, three are low, four are informational. The three that need attention soonest:
 
-- the setup assistant, which runs privileged and serves its one-time token over plain HTTP on all interfaces (S1);
-- a release gate that is currently red for 13 unexcepted dependency advisories (S2);
-- a deployment-conditional rate-limit bypass through a forged `X-Forwarded-For` header (S3).
+- the setup assistant, which runs privileged and serves its one-time token over plain HTTP on all interfaces (A1);
+- a forged `X-Forwarded-For` bypassing every per-IP limit, conditional on the API being reachable without its reverse proxy (A2);
+- a release gate that is currently red for 13 unexcepted dependency advisories (A3).
 
-One further observation that is not a vulnerability but matters for the report: the working tree already contains, uncommitted, three hardening changes that directly reduce S3 and related exposure — `artifacts/api-server/src/index.ts` now binds `127.0.0.1`, `helmet` is configured explicitly, and the relay validates its proxy peer before trusting `X-Forwarded-For`. They are not part of any commit yet, so a fresh checkout or a `git clean` loses them. That work should land before the next deployment.
+One further observation that is not a vulnerability but matters for the report: the working tree already contains, uncommitted, three hardening changes that directly reduce A2 and related exposure — `artifacts/api-server/src/index.ts` now binds `127.0.0.1`, `helmet` is configured explicitly, and the relay validates its proxy peer before trusting `X-Forwarded-For`. They are not part of any commit yet, so a fresh checkout or a `git clean` loses them. That work should land before the next deployment.
 
 ## Method
 
@@ -30,18 +32,21 @@ Not performed, and therefore not claimed: live exploitation, authenticated penet
 
 | ID | Severity | Title | Status |
 | --- | --- | --- | --- |
-| S1 | Medium | Setup assistant serves a privileged one-time token over plain HTTP on all interfaces | Open |
-| S2 | Medium (release blocker) | Dependency gate fails: 13 unexcepted advisories | Open |
-| S3 | Medium (deployment-conditional) | `trust proxy` default of one hop allows rate-limit bypass via forged `X-Forwarded-For` | Mitigated in working tree, uncommitted |
-| S4 | Low | No Content-Security-Policy for the browser app or the public pages | Open |
-| S5 | Low | Web client persists error text in `localStorage` and renders stack traces on screen | Open |
-| S6 | Info | Export addenda lookup is not tenant-scoped in the query itself | Accepted, defence-in-depth |
-| S7 | Info | Account-existence residual signal on `GET /api/auth/params` | Accepted, documented |
-| S8 | Info | Rate limiters, OIDC pending state and handoff maps are per process | Accepted, documented |
+| A1 | Medium | Setup assistant serves a privileged one-time token over plain HTTP on all interfaces | Open |
+| A2 | Medium (deployment-conditional) | `trust proxy` default of one hop allows rate-limit bypass via forged `X-Forwarded-For` | Mitigated in working tree, uncommitted |
+| A3 | Low (release blocker) | Dependency gate fails: 13 unexcepted advisories | Open |
+| A4 | Low | No Content-Security-Policy for the browser app or the public pages | Open |
+| A5 | Low | Web client persists error text in `localStorage` and renders stack traces on screen | Open |
+| A6 | Info | Export addenda lookup is not tenant-scoped in the query itself | Accepted, defence-in-depth |
+| A7 | Info | Meeting sign-up names are returned to every member of the school | Accepted, worth a decision |
+| A8 | Info | Account-existence residual signal on `GET /api/auth/params` | Accepted, documented |
+| A9 | Info | Rate limiters, OIDC pending state and handoff maps are per process | Accepted, documented |
+
+A3 is a low-risk finding listed early because it blocks the release pipeline today; the reasoning is in the finding itself.
 
 ---
 
-### S1 — MEDIUM — Setup assistant serves a privileged one-time token over plain HTTP on all interfaces
+### A1 — MEDIUM — Setup assistant serves a privileged one-time token over plain HTTP on all interfaces
 
 **Status:** Open.
 
@@ -58,6 +63,8 @@ The assistant runs as root (started by `install.sh`), writes `artifacts/api-serv
 
 The credentials of that session travel unencrypted: the token in the URL path, the session cookie in the `Set-Cookie` response, and every subsequent API call. Anyone in a position to observe the traffic — the same LAN (the installer's own instruction is to call it "von einem Geraet im selben Netz"), a proxy, or a compromised path — can take the session over before or after the operator finishes. The token also lands in browser history and any intermediate logging, which extends the window beyond the installer run.
 
+**Why Medium and not High:** the exposure is bounded to a single install run, the token is 256-bit and single-use, the session dies after 60 idle minutes, and an attacker must be on-path or on the same network. It is not Low because the outcome is not "someone changed a setting" but "someone minted the signing key and created the owner account", and because the API one file over has already been hardened against exactly this class of exposure by binding loopback.
+
 **Verification**
 
 Confirmed by source inspection only. I did not start the assistant or attempt a hijack.
@@ -71,51 +78,7 @@ Confirmed by source inspection only. I did not start the assistant or attempt a 
 
 ---
 
-### S2 — MEDIUM (release blocker) — Dependency gate fails: 13 unexcepted advisories
-
-**Status:** Open.
-
-**Evidence**
-
-`node scripts/check_audit.mjs` exits `1` and prints `13 unbelegte(s) Advisory/Advisories — Release blockiert.` The CI workflow `.github/workflows/ci.yml` runs this script in the `audit` job, so the pipeline is red on this branch for that reason alone. The same script was green when the October audit was written, which means the advisories arrived with dependency updates rather than with an unrelated change.
-
-The 13 failing entries, all reached through the Expo build toolchain and not through the API runtime:
-
-| Advisory | Severity | Package | Reached via |
-| --- | --- | --- | --- |
-| 1250823 | critical | cross-spawn | `@expo/cli > @expo/image-utils > @expo/spawn-async` |
-| 1251546 | high | cross-spawn | same |
-| 1251581 | high | cross-spawn | same |
-| 1251030 | high | ws | `@expo/cli > @expo/ws-tunnel` |
-| 1251031 | high | ws | `@expo/log-box > @expo/dom-webview > react-native > ... > @react-native/dev-middleware` |
-| 1251016 | high | minimatch | `@expo/fingerprint` |
-| 1246032 | moderate | node-forge | `@expo/cli > @expo/code-signing-certificates` |
-| 1246034 | moderate | node-forge | same |
-| 1250778 | moderate | node-forge | same |
-| 1251034 | moderate | minimatch | `@expo/fingerprint` |
-| 1251040 | moderate | terser | `@expo/cli > @expo/log-box > ... > metro-transform-worker` |
-| 1246031 | low | node-forge | `@expo/code-signing-certificates` |
-| 1251036 | low | node-forge | same |
-
-**Impact**
-
-Reachability is the mitigating factor: every path above is developer or build tooling (`@expo/cli`, `metro`, `terser`, `@expo/ws-tunnel`, the React Native dev middleware). None of it is loaded by the Express server or shipped inside the app bundle, so the practical attack surface is a developer machine or a CI runner processing untrusted input. The real damage is procedural: a red release gate trains everyone to ignore it, and the next advisory that *does* land in a runtime path will be indistinguishable from this noise. `pnpm audit` additionally reports 72 advisories overall, including critical findings in `tinypool` and `cross-spawn`; those are all in test or build tooling as well.
-
-For completeness, the runtime dependency tree of the API was checked separately and is clean of the reported advisories. In particular `zod` resolves to `4.6.7` through `@workspace/api-zod`, which is above the `>=4.6.6` fix line for the constrained-collection memory advisory; `express`, `jsonwebtoken`, `jose`, `helmet`, `nodemailer` and `web-push` carry no open advisory on the installed versions.
-
-**Verification**
-
-`node scripts/check_audit.mjs` was run and produced the failure and list above. `pnpm audit --json` was run separately and returned 3 critical, 39 high, 21 moderate and 9 low entries across the whole workspace, which is the superset the gate filters down.
-
-**Remediation**
-
-1. Check whether a newer `@expo/cli` 58.x and `@expo/fingerprint`/`@expo/image-utils` patch release move these transitive versions. `@expo/cli` is a direct devDependency in `artifacts/paramedic-app/package.json` (`58.1.21`), so a bump is a one-line change plus a lockfile refresh.
-2. Where no patched release exists yet, record a dated, justified exception in the mechanism `scripts/check_audit.mjs` already supports, naming the reason "build tooling only, not shipped, not reachable at runtime" and an expiry date. That keeps the gate meaningful instead of permanently red.
-3. Do not weaken the gate itself (no blanket severity threshold, no `--prod` trick that would also hide genuine runtime findings).
-
----
-
-### S3 — MEDIUM (deployment-conditional) — `trust proxy` default of one hop allows rate-limit bypass via forged `X-Forwarded-For`
+### A2 — MEDIUM (deployment-conditional) — `trust proxy` default of one hop allows rate-limit bypass via forged `X-Forwarded-For`
 
 **Status:** Mitigated in the working tree by the loopback bind, not yet committed.
 
@@ -138,11 +101,11 @@ Measured against the installed versions (`express@5.2.1`, `proxy-addr@2.0.8`, us
 | `2` | `1.2.3.4` | `9.9.9.9` |
 | `NaN` | `9.9.9.9` | `9.9.9.9` |
 
-Two parsing details matter. An unset or empty `TRUST_PROXY_HOPS` yields `1`, because `"" || 1` is `1`. A non-numeric value yields `NaN`, which fails closed (no hop trusted) — safe, but silent.
+Two parsing details matter. An unset or empty `TRUST_PROXY_HOPS` yields `1`, because `"" || 1` is `1`. A non-numeric value yields `NaN`, which fails closed (no hop trusted) — safe, but silent. The literal string `"0"` correctly yields `0`.
 
 **Impact**
 
-If the API is reachable without the intended single nginx hop — a firewall misconfiguration, a container port published to the host, a self-hoster running `dist/index.cjs` behind only a TLS terminator that does not set `X-Forwarded-For`, or an operator starting the process directly — then any client can present a different forged address on every request and get a fresh limiter bucket each time. That neutralises `authLimiter` (`artifacts/api-server/src/routes/auth.ts:78`, 5 requests/minute), which is the only control between an attacker and unlimited password-proof guessing against `/api/auth/login`, unlimited `POST /api/auth/params` queries, unmetered password-reset mail, and unmetered report and chat writes. The account lockout is not the limiter's only job: `waitForAuthResponse` adds a fixed floor, but that increases latency per attempt rather than bounding the number of attempts.
+If the API is reachable without the intended single nginx hop — a firewall misconfiguration, a container port published to the host, a self-hoster running `dist/index.cjs` behind only a TLS terminator that does not set `X-Forwarded-For`, or an operator starting the process directly — then any client can present a different forged address on every request and get a fresh limiter bucket each time. That neutralises `authLimiter` (`artifacts/api-server/src/routes/auth.ts:78`, 5 requests/minute), which is the only control between an attacker and unlimited password-proof guessing against `/api/auth/login`, unlimited `POST /api/auth/params` queries, unmetered password-reset mail, and unmetered report and chat writes. `waitForAuthResponse` adds a fixed floor per attempt, but that increases latency rather than bounding the number of attempts.
 
 Behind the shipped nginx template the default is correct, because `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for` appends the real peer on the right and one trusted hop returns exactly that value. The finding is about the default assuming a deployment shape that the process cannot verify.
 
@@ -169,19 +132,65 @@ Defaulting to `0` and requiring the operator to opt in when a proxy is added is 
 
 ---
 
-### S4 — LOW — No Content-Security-Policy for the browser app or the public pages
+### A3 — LOW (release blocker) — Dependency gate fails: 13 unexcepted advisories
 
 **Status:** Open.
 
 **Evidence**
 
-Every CSP in the repository consists of `frame-ancestors 'none'` alone:
+`node scripts/check_audit.mjs` exits `1` and prints `13 unbelegte(s) Advisory/Advisories — Release blockiert.` The CI workflow `.github/workflows/ci.yml` runs this script in the `audit` job, so the pipeline is red on this branch for that reason alone. The same script was green when the October audit was written, which means the advisories arrived with dependency updates rather than with an unrelated change.
+
+The 13 failing entries, all reached through the Expo build toolchain and not through the API runtime:
+
+| Advisory | Severity | Package | Reached via |
+| --- | --- | --- | --- |
+| 1250823 | critical | cross-spawn | `@expo/cli > @expo/image-utils > @expo/spawn-async` |
+| 1251546 | high | cross-spawn | same |
+| 1251581 | high | cross-spawn | same |
+| 1251030 | high | ws | `@expo/cli > @expo/ws-tunnel` |
+| 1251031 | high | ws | `@expo/log-box > @expo/dom-webview > react-native > ... > @react-native/dev-middleware` |
+| 1251016 | high | minimatch | `@expo/fingerprint` |
+| 1246032 | moderate | node-forge | `@expo/cli > @expo/code-signing-certificates` |
+| 1246034 | moderate | node-forge | same |
+| 1250778 | moderate | node-forge | same |
+| 1251034 | moderate | minimatch | `@expo/fingerprint` |
+| 1251040 | moderate | terser | `@expo/cli > @expo/log-box > ... > metro-transform-worker` |
+| 1246031 | low | node-forge | `@expo/code-signing-certificates` |
+| 1251036 | low | node-forge | same |
+
+**Why Low:** reachability, not the advisory count. Every path above is developer or build tooling (`@expo/cli`, `metro`, `terser`, `@expo/ws-tunnel`, the React Native dev middleware). None of it is loaded by the Express server or shipped inside the app bundle, so the practical attack surface is a developer machine or a CI runner processing untrusted input. The operational problem is separate and real: a red release gate trains everyone to ignore it, and the next advisory that *does* land in a runtime path will be indistinguishable from this noise. That is why this sits above the other low findings in reading order.
+
+`pnpm audit` additionally reports 72 advisories overall, including critical findings in `tinypool` and `cross-spawn`; those are in test or build tooling as well.
+
+For completeness, the runtime dependency tree of the API was checked separately and is clean of the reported advisories. In particular `zod` resolves to `4.6.7` through `@workspace/api-zod`, which is above the `>=4.6.6` fix line for the constrained-collection memory advisory; `express`, `jsonwebtoken`, `jose`, `helmet`, `nodemailer` and `web-push` carry no open advisory on the installed versions.
+
+**Verification**
+
+`node scripts/check_audit.mjs` was run and produced the failure and list above. `pnpm audit --json` was run separately and returned 3 critical, 39 high, 21 moderate and 9 low entries across the whole workspace, which is the superset the gate filters down. The production closure of `@workspace/api-server` contains none of the flagged packages.
+
+**Remediation**
+
+1. Check whether a newer `@expo/cli` 58.x and `@expo/fingerprint`/`@expo/image-utils` patch release move these transitive versions. `@expo/cli` is a direct devDependency in `artifacts/paramedic-app/package.json` (`58.1.21`), so a bump is a one-line change plus a lockfile refresh.
+2. Where no patched release exists yet, record a dated, justified exception in the mechanism `scripts/check_audit.mjs` already supports, naming the reason "build tooling only, not shipped, not reachable at runtime" and an expiry date. That keeps the gate meaningful instead of permanently red.
+3. Do not weaken the gate itself (no blanket severity threshold, no `--prod` trick that would also hide genuine runtime findings).
+
+---
+
+### A4 — LOW — No Content-Security-Policy for the browser app or the public pages
+
+**Status:** Open.
+
+**Evidence**
+
+The CSP on every HTML surface the product ships to end users is `frame-ancestors 'none'` and nothing else:
 
 - `public-site/nginx/security-headers.conf` — `Content-Security-Policy "frame-ancestors 'none'"`.
 - `ops/install/nginx-locations.conf` — the same header repeated for `impressum.html`, `datenschutz.html` and `konto-loeschen.html`.
 - `artifacts/api-server/src/app.ts:31` — `helmet({ contentSecurityPolicy: { directives: { "frame-ancestors": ["'none'"] } }, ... })`, which is correct for a JSON API but does not protect the HTML surfaces.
 
-The app shell at `artifacts/paramedic-app/app/+html.tsx` executes one inline script (the ES5 compatibility and crash-capture script, injected through `dangerouslySetInnerHTML`) and serves an Expo web bundle. There is no `script-src`, `object-src`, `base-uri` or `form-action` restriction on any HTML the deployment serves.
+The app shell at `artifacts/paramedic-app/app/+html.tsx` executes one inline script (the ES5 compatibility and crash-capture script, injected through `dangerouslySetInnerHTML`) and serves an Expo web bundle. There is no `script-src`, `object-src`, `base-uri` or `form-action` restriction on the app shell or on the public pages.
+
+This is specific to those surfaces. The installer wizard, by contrast, already ships a complete nonce-based policy (`ops/install/assistant/server.js`, `sendHtml`), which is the pattern the rest of the product should follow.
 
 **Impact**
 
@@ -212,7 +221,7 @@ frame-ancestors 'none';
 
 ---
 
-### S5 — LOW — Web client persists error text in `localStorage` and renders stack traces on screen
+### A5 — LOW — Web client persists error text in `localStorage` and renders stack traces on screen
 
 **Status:** Open.
 
@@ -235,7 +244,7 @@ Source inspection only; I did not load the web build.
 
 ---
 
-### S6 — INFO — Export addenda lookup is not tenant-scoped in the query itself
+### A6 — INFO — Export addenda lookup is not tenant-scoped in the query itself
 
 **Status:** Accepted; defence-in-depth suggestion only.
 
@@ -273,7 +282,29 @@ and pass `schoolId` into `addendaById`.
 
 ---
 
-### S7 — INFO — Account-existence residual signal on `GET /api/auth/params`
+### A7 — INFO — Meeting sign-up names are returned to every member of the school
+
+**Status:** Accepted; worth an explicit decision.
+
+**Evidence**
+
+`artifacts/api-server/src/routes/news.ts:73` — the news list response includes `meetingSignups: signups` for every item, where each entry carries `userId`, `name` and `signedAt` (written at `news.ts:191`). The route requires only `requireAuth`; there is no permission gate, and the list is otherwise correctly school-scoped.
+
+**Impact**
+
+Every approved account in the school can read who signed up for which meeting, including colleagues who may not share a shift or a role. For an internal first-aid service this is probably intended and harmless — meeting attendance is normally visible to the group — but it is personal data leaving a route with no permission check, and the decision should be recorded rather than implied. It is not an access-control bug: no one outside the school can read it.
+
+**Verification**
+
+Source inspection only.
+
+**Remediation**
+
+Either leave it and record the decision in the privacy documentation, or return only `signedUp` plus an aggregate count to regular members and the full list to the meeting author and `news.moderate` holders. The client renders the list, so a change here has a matching UI change.
+
+---
+
+### A8 — INFO — Account-existence residual signal on `GET /api/auth/params`
 
 **Status:** Accepted and already documented in the source.
 
@@ -295,7 +326,7 @@ Either return `hasKeypair: true` unconditionally and let the client handle a mis
 
 ---
 
-### S8 — INFO — Rate limiters, OIDC pending state and handoff maps are per process
+### A9 — INFO — Rate limiters, OIDC pending state and handoff maps are per process
 
 **Status:** Accepted and documented in the code.
 
@@ -321,7 +352,7 @@ Before running more than one instance, move the limiter store to Redis (`rate-li
 
 Recorded so the findings above are read against a realistic baseline, and so a later reviewer does not re-litigate them.
 
-**Session and token model.** Bearer tokens are JWTs carrying only a `sid`; `requireAuth` loads the session row, rejects revoked/expired/mismatched sessions, re-reads role, ownership, approval state, `passwordVersion` and school from the database on every request with a 60-second cache, and refuses unconfirmed profiles on the routes that matter. Changing a password or resetting it bumps `passwordVersion` and revokes every session. Logout revokes both the cookie session and the `sid` in the bearer token. Tokens are never persisted on the client — `authToken` is a module variable, and the Zustand persist config deliberately excludes it (`store/useAppStore.ts`, `partialize`).
+**Session and token model.** Bearer tokens are JWTs carrying only a `sid`; `requireAuth` loads the session row, rejects revoked/expired/mismatched sessions, re-reads role, ownership, approval state, `passwordVersion` and school from the database on every request with a 60-second cache, and refuses unconfirmed profiles on the routes that matter. Changing or resetting a password bumps `passwordVersion` and revokes every session. Logout revokes both the cookie session and the `sid` in the bearer token. Tokens are never persisted on the client — `authToken` is a module variable, and the Zustand persist config deliberately excludes it (`store/useAppStore.ts`, `partialize`).
 
 **Session storage.** Only SHA-256 hashes of session tokens and auth tokens are stored (`lib/sessions.ts`, `lib/authTokens.ts`). 256 bits of entropy per token. Sliding expiry plus an absolute cap, both enforced for bearer tokens as well as cookies.
 
@@ -329,7 +360,7 @@ Recorded so the findings above are read against a realistic baseline, and so a l
 
 **OIDC.** Discovery is cached, `jwtVerify` pins issuer and audience, Microsoft wildcard authorities are re-validated against a tenant pattern, Apple's `client_secret` is a short-lived ES256 JWT, state is one-time and consumed regardless of the outcome, nonce is compared against the ID token, and only token-derived email counts as verified. The native Apple path uses a server-issued, single-use nonce (`/apple/native/start` → `/complete`) and pins `algorithms: ["RS256"]`.
 
-**Authorization against escalation.** `checkAssignRole` and `canManageAccount` implement "nobody grants what they do not hold", roles are scoped per tenant, owner-only permissions are separated, self-role-change and self-approval are blocked, and `assertAdminReachable` / `assertOwnerRemains` run inside the same transaction under an advisory lock so concurrent requests cannot remove the last administrator. The custom-role routes apply the same subset rule to adding and removing permissions.
+**Authorization against escalation.** `checkAssignRole` and `canManageAccount` implement "nobody grants what they do not hold", roles are scoped per tenant, owner-only permissions are separated, self-role-change and self-approval are blocked, and `assertAdminReachable` / `assertOwnerRemains` run inside the same transaction under an advisory lock so concurrent requests cannot remove the last administrator. The custom-role routes apply the same subset rule when adding and removing permissions.
 
 **Tenant isolation.** Every route inspected derives `schoolId` from the authenticated session (`schoolIdOf`) and not from the request, and filters on it. In cloud mode the request-supplied school ID is validated against an active row in `schools`. Direct object references — reports, missions, chats, exports, notifications, roles, sessions, device tokens — are all resolved with the school in the `where` clause.
 
@@ -337,7 +368,7 @@ Recorded so the findings above are read against a realistic baseline, and so a l
 
 **Webhook verification.** Sender is authenticated with an HMAC over `id.timestamp.body`, a five-minute timestamp window, a length check and `timingSafeEqual`, with the raw body captured in the JSON parser (`routes/webhooks.ts`). Apple notifications are verified with `jwtVerify` against Apple's JWKS with issuer and audience pinned, and a length cap (`routes/appleNotifications.ts`).
 
-**End-to-end encryption boundaries.** The server never receives report plaintext on new writes; `withoutReportPlaintext` strips the legacy plaintext columns before any response, and export refuses to run while legacy plaintext exists. Public keys are pinned client-side (TOFU) so a malicious server cannot silently swap one in. The private key is stored only as ciphertext in the Keychain/Keystore with `WHEN_UNLOCKED_THIS_DEVICE_ONLY`.
+**End-to-end encryption boundaries.** The server never receives report plaintext on new writes; `withoutReportPlaintext` strips the legacy plaintext columns before any response, and export refuses to run while legacy plaintext exists. Public keys are pinned client-side (TOFU) inside `wrapChatKeyForMembers`, which every chat wrap path routes through, and on the DEK grant path with an unpin only for owner recovery. The private key is stored only as ciphertext in the Keychain/Keystore with `WHEN_UNLOCKED_THIS_DEVICE_ONLY`.
 
 **Input handling and output hygiene.** Body limits of 50 kB, Zod schemas with `.strict()` on the chat surface, explicit type guards on every raw `req.body` field I traced, parameterised SQL throughout (no string-built queries; the only `sql` interpolation is through Drizzle placeholders), no `eval`, `new Function` or `child_process` in the API, no file-path handling from user input, and no dynamic HTML rendering beyond the static inline script.
 
@@ -350,11 +381,11 @@ Recorded so the findings above are read against a realistic baseline, and so a l
 ## Recommended order of work
 
 1. **Land the uncommitted hardening** (`index.ts` loopback bind, explicit `helmet`, relay proxy validation). It is finished work that removes real exposure and is one `git clean` away from being lost.
-2. **S1** — bind the setup assistant to loopback and change the printed instruction to an SSH tunnel. Small, contained, and it removes the only privileged plaintext-HTTP surface in the product.
-3. **S3** — validate `TRUST_PROXY_HOPS` explicitly and default it to zero.
-4. **S2** — bump `@expo/cli` and dependants, then either clear the remaining advisories or record dated exceptions so the release gate goes green for the right reason.
-5. **S4** and **S5** — CSP in report-only first, and stop persisting stack traces.
-6. **S6** — add the tenant join when the export path is next touched.
+2. **A1** — bind the setup assistant to loopback and change the printed instruction to an SSH tunnel. Small, contained, and it removes the only privileged plaintext-HTTP surface in the product.
+3. **A2** — validate `TRUST_PROXY_HOPS` explicitly and default it to zero.
+4. **A3** — bump `@expo/cli` and dependants, then either clear the remaining advisories or record dated exceptions so the release gate goes green for the right reason.
+5. **A4** and **A5** — CSP in report-only first, and stop persisting stack traces.
+6. **A6** and **A7** — add the tenant join when the export path is next touched, and record the decision on meeting sign-ups.
 
 ## Scope and limitations
 
@@ -370,7 +401,7 @@ This audit read code; it did not run the application against an attacker. No aut
 
 ## References
 
-- `docs/SECURITY_UI_RELEASE_AUDIT_2026-10-22.md` — previous audit; S1 (DEK wrap overwrite) and S2 (legacy plaintext) remain the relevant open items there.
-- `docs/AGENT_HANDOFF.md` — records the `/params` residual signal reproduced as S7 here.
+- `docs/SECURITY_UI_RELEASE_AUDIT_2026-10-22.md` — the previous audit. Its `S1` (DEK wrap overwrite) was fixed and independently reviewed, and the current code confirms it: ordinary grants use an insert-only path and owner recovery is the only overwrite. Its `S2` (legacy plaintext mission fields) is partially mitigated and remains open pending production evidence. Its `S3` (DEK revocation and rotation) and `S4` (privacy follow-ups) remain open hardening items and are not re-reviewed here.
+- `docs/AGENT_HANDOFF.md` — records the `/params` residual signal reproduced as A8 here.
 - `artifacts/api-server/.env.example` — full configuration surface, including `TRUST_PROXY_HOPS`.
-- `ops/install/README.md` — installer behaviour that S1 refers to.
+- `ops/install/README.md` — installer behaviour that A1 refers to.
