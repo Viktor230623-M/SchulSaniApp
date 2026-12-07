@@ -35,7 +35,7 @@ Not performed, and therefore not claimed: live exploitation, authenticated penet
 | A1 | Medium | Setup assistant serves a privileged one-time token over plain HTTP on all interfaces | Open |
 | A2 | Medium (deployment-conditional) | `trust proxy` default of one hop allows rate-limit bypass via forged `X-Forwarded-For` | Mitigated in working tree, uncommitted |
 | A3 | Low (release blocker) | Dependency gate fails: 13 unexcepted advisories | Open |
-| A4 | Low | No Content-Security-Policy for the browser app or the public pages | Open |
+| A4 | Low | Missing CSP on the app shell; no security headers at all on a self-hosted shell | Open |
 | A5 | Low | Web client persists error text in `localStorage` and renders stack traces on screen | Open |
 | A6 | Info | Export addenda lookup is not tenant-scoped in the query itself | Accepted, defence-in-depth |
 | A7 | Info | Meeting sign-up names are returned to every member of the school | Accepted, worth a decision |
@@ -63,7 +63,7 @@ The assistant runs as root (started by `install.sh`), writes `artifacts/api-serv
 
 The credentials of that session travel unencrypted: the token in the URL path, the session cookie in the `Set-Cookie` response, and every subsequent API call. Anyone in a position to observe the traffic — the same LAN (the installer's own instruction is to call it "von einem Geraet im selben Netz"), a proxy, or a compromised path — can take the session over before or after the operator finishes. The token also lands in browser history and any intermediate logging, which extends the window beyond the installer run.
 
-**Why Medium and not High:** the exposure is bounded to a single install run, the token is 256-bit and single-use, the session dies after 60 idle minutes, and an attacker must be on-path or on the same network. It is not Low because the outcome is not "someone changed a setting" but "someone minted the signing key and created the owner account", and because the API one file over has already been hardened against exactly this class of exposure by binding loopback.
+**Why Medium and not High:** the exposure is bounded to a single install run, the token is 256-bit and single-use, the session dies after 60 idle minutes, and an attacker must be on-path or on the same network. It is not Low because the outcome is not "someone changed a setting" but "someone minted the signing key and created the owner account", and because the API's own entrypoint (`artifacts/api-server/src/index.ts`, a separate package from the installer) has already been hardened against exactly this class of exposure by binding loopback.
 
 **Verification**
 
@@ -138,7 +138,7 @@ Defaulting to `0` and requiring the operator to opt in when a proxy is added is 
 
 **Evidence**
 
-`node scripts/check_audit.mjs` exits `1` and prints `13 unbelegte(s) Advisory/Advisories — Release blockiert.` The CI workflow `.github/workflows/ci.yml` runs this script in the `audit` job, so the pipeline is red on this branch for that reason alone. The same script was green when the October audit was written, which means the advisories arrived with dependency updates rather than with an unrelated change.
+`node scripts/check_audit.mjs` exits `1` and prints `13 unbelegte(s) Advisory/Advisories — Release blockiert.` The CI workflow `.github/workflows/ci.yml` runs this script in the `audit` job, so the pipeline is red on this branch for that reason alone. The October audit did not record this gate's result, so when it last passed is unknown; every failing path belongs to the Expo toolchain and the advisories appear to have arrived with recent dependency updates rather than with an unrelated change.
 
 The 13 failing entries, all reached through the Expo build toolchain and not through the API runtime:
 
@@ -176,16 +176,17 @@ For completeness, the runtime dependency tree of the API was checked separately 
 
 ---
 
-### A4 — LOW — No Content-Security-Policy for the browser app or the public pages
+### A4 — LOW — Missing CSP on the app shell; no security headers at all on a self-hosted shell
 
 **Status:** Open.
 
 **Evidence**
 
-The CSP on every HTML surface the product ships to end users is `frame-ancestors 'none'` and nothing else:
+Where the product sends security headers at all, the CSP is `frame-ancestors 'none'` and nothing else. On a self-hosted instance it is worse than that: the app shell is served with no security headers whatsoever.
 
-- `public-site/nginx/security-headers.conf` — `Content-Security-Policy "frame-ancestors 'none'"`.
-- `ops/install/nginx-locations.conf` — the same header repeated for `impressum.html`, `datenschutz.html` and `konto-loeschen.html`.
+- `public-site/nginx/security-headers.conf` — `Content-Security-Policy "frame-ancestors 'none'"`, included by `public-site/nginx/canonical-site.conf` for the main-domain app shell and the public pages.
+- `ops/install/nginx-locations.conf:24-55` — the same header, and the rest of the set, repeated for `impressum.html`, `datenschutz.html` and `konto-loeschen.html`.
+- `ops/install/nginx-locations.conf:57` — the block that actually serves the app shell on a self-hosted instance is `location / { try_files $uri $uri/ /index.html; }`, with no `add_header` of any kind. `ops/install/nginx.conf.template` sets none at server level and `install.sh` does not add any. So a self-hosted shell goes out with no CSP, no `X-Frame-Options`, no HSTS, no `nosniff` and no `Referrer-Policy`, while the three legal pages next to it have all of them and the API gets helmet's set.
 - `artifacts/api-server/src/app.ts:31` — `helmet({ contentSecurityPolicy: { directives: { "frame-ancestors": ["'none'"] } }, ... })`, which is correct for a JSON API but does not protect the HTML surfaces.
 
 The app shell at `artifacts/paramedic-app/app/+html.tsx` executes one inline script (the ES5 compatibility and crash-capture script, injected through `dangerouslySetInnerHTML`) and serves an Expo web bundle. There is no `script-src`, `object-src`, `base-uri` or `form-action` restriction on the app shell or on the public pages.
@@ -196,17 +197,21 @@ This is specific to those surfaces. The installer wizard, by contrast, already s
 
 The Expo web build is the one surface where a client-side injection would matter: the session cookie is `HttpOnly`, but the app holds a bearer token in memory and decrypts report contents in the page. A CSP is the control that turns a single sanitisation mistake in a chat message, a display name or a rendered Markdown field into a blocked script instead of a token and key exfiltration. The React components escape by default and I found no `dangerouslySetInnerHTML` outside the static compatibility script, so this is a missing layer rather than an open hole.
 
+On self-hosted instances the missing `X-Frame-Options`/`frame-ancestors` allows the shell to be framed by any site. The practical impact is bounded by `SameSite=Lax` on the session cookie: a cross-site subframe does not receive it, so an embedded app renders signed out rather than showing an authenticated screen. What remains framable is the login and update surface, which is a phishing amplifier rather than a clickjacking path into live data. The missing HSTS and `nosniff` on the HTML are the more concrete part of the gap.
+
 **Verification**
 
 Source and nginx configuration inspection. No browser test was run, and I did not attempt to exploit a rendering path.
 
 **Remediation**
 
-Add a CSP to the app shell response (nginx `add_header`, or a `<meta http-equiv>` fallback if the shell is served statically):
+Add the missing header block to `location /` in `ops/install/nginx-locations.conf` if nothing else is taken from this report — it is a copy of the block the legal pages already carry, four lines above it, and it is a pure addition.
+
+Then add a CSP to the app shell response (nginx `add_header`, or a `<meta http-equiv>` fallback if the shell is served statically). The shell is a static export, so a per-request nonce is not available without a templating step: either move the inline compatibility script in `+html.tsx` to a static asset and use `'self'`, or keep it inline and pin it with `'sha256-<hash of the exact script text>'`. The hash form below assumes the asset route:
 
 ```
 default-src 'self';
-script-src 'self' 'nonce-<per-request>';
+script-src 'self';
 style-src 'self' 'unsafe-inline';
 img-src 'self' data: blob:;
 connect-src 'self';
@@ -217,7 +222,7 @@ form-action 'self';
 frame-ancestors 'none';
 ```
 
-`style-src 'unsafe-inline'` is required by the current inline `<style>` in `+html.tsx`; the inline script needs the nonce, or it can be moved to a static asset and the policy tightened to `script-src 'self'`. Roll it out in report-only mode first and check the app, the login flow and the OIDC callback before enforcing.
+`style-src 'unsafe-inline'` is required by the current inline `<style>` in `+html.tsx`, or that style can be moved into the bundle as well. Roll it out in report-only mode first and check the app, the login flow and the OIDC callback before enforcing.
 
 ---
 
@@ -384,7 +389,7 @@ Recorded so the findings above are read against a realistic baseline, and so a l
 2. **A1** — bind the setup assistant to loopback and change the printed instruction to an SSH tunnel. Small, contained, and it removes the only privileged plaintext-HTTP surface in the product.
 3. **A2** — validate `TRUST_PROXY_HOPS` explicitly and default it to zero.
 4. **A3** — bump `@expo/cli` and dependants, then either clear the remaining advisories or record dated exceptions so the release gate goes green for the right reason.
-5. **A4** and **A5** — CSP in report-only first, and stop persisting stack traces.
+5. **A4** and **A5** — copy the existing header block into `location /` in `ops/install/nginx-locations.conf`, then the CSP in report-only, and stop persisting stack traces.
 6. **A6** and **A7** — add the tenant join when the export path is next touched, and record the decision on meeting sign-ups.
 
 ## Scope and limitations
