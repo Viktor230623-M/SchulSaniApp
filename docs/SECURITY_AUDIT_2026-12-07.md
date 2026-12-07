@@ -9,7 +9,7 @@ Finding IDs here use an `A` prefix deliberately: the earlier `docs/SECURITY_UI_R
 
 The reviewed code is a hardened target. The API enforces tenant scope on every route inspected, derives role and ownership from the database on each request instead of trusting the token, binds sessions to server-side rows that can be revoked, runs OIDC with server-side state/nonce/PKCE, signs and verifies its webhooks, and defends the one client-controlled outbound URL (Web Push) against SSRF including DNS rebinding. I did not find a remotely exploitable authentication bypass, tenant-isolation break, injection, or deserialization flaw in the reviewed surface.
 
-Fourteen items are recorded below. Four are medium, six are low, four are informational. The five that need attention soonest:
+Fifteen items are recorded below. Four are medium, seven are low, four are informational. The five that need attention soonest:
 
 - the setup assistant, which runs privileged and serves its one-time token over plain HTTP on all interfaces (A1);
 - a forged `X-Forwarded-For` bypassing every per-IP limit, conditional on the API being reachable without its reverse proxy (A2);
@@ -17,7 +17,7 @@ Fourteen items are recorded below. Four are medium, six are low, four are inform
 - a report submission that closes any linked mission and bypasses the assignment check `/missions/:id/complete` enforces (A14);
 - a release gate that is currently red for 13 unexcepted dependency advisories (A3).
 
-A separate pass over cross-tenant object access — every route that loads an object from a client-supplied identifier, read as an approved account in school A holding an identifier from school B — found no reachable break. The per-path guards are under *Cross-tenant object access* below. It produced no finding of its own. A further pass over input handling and the data layer — SQL construction, uploads and downloads, filesystem paths, shell, outbound requests, rendering and redirects — also produced no finding; its per-sink evidence is under *Input handling and data-layer safety* below.
+A separate pass over cross-tenant object access — every route that loads an object from a client-supplied identifier, read as an approved account in school A holding an identifier from school B — found no reachable break. The per-path guards are under *Cross-tenant object access* below. It produced no finding of its own. A further pass over input handling and the data layer — SQL construction, uploads and downloads, filesystem paths, shell, outbound requests, rendering and redirects — also produced no finding; its per-sink evidence is under *Input handling and data-layer safety* below. A further pass over authentication, session lifecycle and the browser trust boundary recorded one finding (A15); everything else it read is under *Authentication and session lifecycle* below.
 
 One further observation that is not a vulnerability but matters for the report: the working tree already contains, uncommitted, three hardening changes that directly reduce A2 and related exposure — `artifacts/api-server/src/index.ts` now binds `127.0.0.1`, `helmet` is configured explicitly, and the relay validates its proxy peer before trusting `X-Forwarded-For`. They are not part of any commit yet, so a fresh checkout or a `git clean` loses them. That work should land before the next deployment.
 
@@ -27,6 +27,7 @@ One further observation that is not a vulnerability but matters for the report: 
 - Cross-tenant object access: every route above that takes an identifier from the path, body or query, traced from the handler to the SQL that loads the object, read as an approved account in school A holding an identifier from school B; plus every read of `schoolId`, `userId` or `role` from request data rather than the session.
 - Function-level authorization: every mutating route and every data-reading route on an administrative object, read as the default `sanitaeter` role, as a teacher, and as a custom role holding one permission at a time, to check whether each handler enforces the role or ownership its UI implies and whether one allowed call can reach a higher privilege.
 - Input handling and the data layer: every SQL construction, body parser and limit, filesystem path, shell invocation, outbound request, redirect and renderer, traced from the request value to the sink; the setup assistant and the OIDC relay were read as separate servers.
+- Authentication and the browser boundary: password proof and storage, registration/verification/reset tokens, session creation, cookie attributes, expiry and revocation, JWT signing and verification, OIDC and Apple state/nonce/PKCE, logout, CORS and CSRF on every state-changing method, rate limiting, and every place identity is read from request data.
 - Static review of the Expo client's secret storage, key handling, error surface and web shell.
 - Static review of the native client: `app.json`/`app.config.ts` and the generated entitlements, URL-scheme and deep-link handling, the Expo Router guard, `services/crypto/*` and every SecureStore/Keychain read and write, the unlock and biometric paths, token and draft storage, notification payload handling, PDF export, and the on-device crash log.
 - Static review of the installer (`ops/install`), the nginx templates, the relay, and the CI workflows.
@@ -54,6 +55,7 @@ Not performed, and therefore not claimed: live exploitation, authenticated penet
 | A12 | Low | The E2E unlock accepts unlimited attempts and enforces only an eight-character floor | Open |
 | A13 | Low | No app-switcher or screen-capture protection around decrypted content | Open |
 | A14 | Medium | Report submission completes any linked mission, bypassing the assignment check on `/missions/:id/complete` | Open |
+| A15 | Low | Web OIDC callback and handoff redeem a state/code without binding it to the initiating browser | Open |
 
 A3 is a low-risk finding listed early because it blocks the release pipeline today; the reasoning is in the finding itself.
 
@@ -559,6 +561,122 @@ Only the `db.update` is filtered; the `notifyUser` block can stay where it is, b
 
 ---
 
+### A15 — LOW — Web OIDC callback and handoff redeem a state/code without binding it to the initiating browser
+
+**Status:** Open.
+
+**Evidence**
+
+- `artifacts/api-server/src/routes/auth.ts:287-299` — the session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/` and `Secure` in production, but no second cookie ties the browser to the flow: `/start` (`:1655-1694`) and the callback (`:1903-2119`) read and write no binding cookie, and a search for a binding name across the API returns nothing.
+- `artifacts/api-server/src/routes/auth.ts:1909-1914` — the callback copies `state` and `code` out of the request (query on GET, body for the Apple `form_post` POST) and `:1918` passes only those values to `provider.completeRedirect(query)`.
+- `artifacts/api-server/src/auth/providers/oidc.ts:294-303` — the pending entry is keyed by the random `state` and stores nonce, PKCE verifier, return target and school, but nothing that identifies the user agent. `:324-344` — `completeRedirect` looks the entry up from the request's `state` alone, deletes it and continues; it never reads a cookie.
+- `artifacts/api-server/src/routes/auth.ts:2074-2091` — on success the handler creates a session for the reconciled account and writes `sani-session` into the response, i.e. into whichever browser made the callback request.
+- `artifacts/api-server/src/routes/auth.ts:2086-2089` and `:1136-1171` — relay mode splits the same step in two: the callback stores the session in `webHandoffs` and redirects to `/api/auth/handoff?code=…`, which sets the cookie from the code alone.
+- `artifacts/api-server/src/routes/auth.ts:2057-2068` — the same callback sets the five-minute account-selection cookie from the state-owned challenge, so a fixed callback reaches the account chooser too.
+
+**Impact**
+
+An approved member can fix their own session into another user's browser:
+
+1. The attacker starts `GET /api/auth/<provider>/start` and signs in at the school's IdP with their own account. The server stores state `S` for that flow.
+2. The IdP is about to redirect the attacker's browser to `GET /api/auth/<provider>/callback?code=C&state=S`. The attacker captures that URL (proxy, devtools, or a blocked navigation) and does not let it complete.
+3. The attacker sends the URL to the victim. The victim's browser requests it; the server exchanges `C`, resolves the attacker's account, calls `createSession` and answers `Set-Cookie: sani-session=<attacker's session>`.
+4. The victim now works in the attacker's account. A report, chat message or export request they submit is stored under the attacker's identity, where the attacker can read it; the victim's own cookie is replaced, and their next request silently acts as the attacker.
+
+The handoff route reproduces this with a two-minute code (`:1136-1171`), and the account-selection branch reaches the chooser with the attacker's accounts (`:2057-2068`). The native handoff is verifier-bound (`:1077-1082`), so this specific swap is web-only.
+
+**Why Low and not Medium:** the attacker needs an approved account, must complete an IdP login and capture their own callback before it is fetched, and must get the victim to open the URL inside the ten-minute state lifetime; the victim sees the attacker's name and role, no existing data is exposed and no privilege is gained. It is not Info because it is a silent, scriptable session fixation on a route every member can drive, and the fix is local to the flow.
+
+**Verification**
+
+Source inspection of the callback, the provider state handling and the handoff route. No IdP flow was executed and no browser was driven.
+
+**Remediation**
+
+Bind the state to the browser and check the binding on the first-party handoff that every session-issuing web sign-in flow will pass through. The callback itself must not read or set a cookie: Apple's `form_post` arrives cross-site, and a `SameSite=Lax` cookie is not sent on that POST.
+
+1. `beginRedirect` generates a binding when asked, stores only its hash with the pending entry and returns the raw value once; `completeRedirect` returns the hash in `AuthResult`. No check happens in the provider, so old one-argument callers keep compiling.
+
+```ts
+// auth/types.ts
+beginRedirect(options?: { returnTo?: string; handoffChallenge?: string; linkUserId?: string; schoolId?: string; bindBrowser?: boolean }): Promise<{ redirectUrl: string; browserBinding?: string }>;
+export interface AuthResult { /* … */ browserBindingHash?: string; }
+```
+
+```ts
+// auth/providers/oidc.ts
+// in beginRedirect:
+const browserBinding = options.bindBrowser ? generateOpaqueToken() : undefined;
+pendingRequests.set(opaque, {
+  /* nonce, codeVerifier, returnTo, handoffChallenge, linkUserId, schoolId */
+  bindingHash: browserBinding ? createHash("sha256").update(browserBinding).digest("hex") : undefined,
+  createdAt: Date.now(),
+});
+return { redirectUrl: url.toString(), browserBinding };
+
+// in completeRedirect's return:
+return { /* … */ browserBindingHash: pending.bindingHash };
+```
+
+2. `GET /api/auth/:provider/start` (`routes/auth.ts:1655-1694`) sets the cookie for web starts only; native starts (`returnTo`) take the verifier-bound handoff and set nothing.
+
+```ts
+const { redirectUrl, browserBinding } = await provider.beginRedirect({
+  returnTo, handoffChallenge, schoolId, bindBrowser: !returnTo,
+});
+if (browserBinding) {
+  res.cookie("sani-oidc", browserBinding, {
+    httpOnly: true,
+    secure: process.env["NODE_ENV"] === "production" || process.env["COOKIE_SECURE"] === "true",
+    sameSite: "lax",
+    path: "/api/auth",
+    maxAge: 10 * 60 * 1000,
+  });
+}
+res.redirect(redirectUrl);
+```
+
+3. `completeOidcCallback` stops setting `sani-session` or the selection cookie for web flows. Both direct and relay mode create a `webHandoff` carrying `authResult.browserBindingHash` and redirect first-party to `/api/auth/handoff?code=…`; relay mode already does this (`routes/auth.ts:2086-2089`), so the change is to use the same branch in direct mode and pass the hash.
+
+```ts
+if (selection) {
+  if (authResult.returnTo) {
+    // unchanged native selection handoff
+    return;
+  }
+  const handoffCode = createWebSelectionHandoff(selection.selectionToken, authResult.browserBindingHash);
+  res.redirect(`${config.allowedOrigins[0]}/api/auth/handoff?code=${handoffCode}`);
+  return;
+}
+const { token: sessionToken } = await createSession(account.userId);
+if (authResult.returnTo) {
+  // unchanged native handoff, verifier-bound
+  return;
+}
+const handoffCode = createWebHandoff(sessionToken, authResult.browserBindingHash);
+res.redirect(`${config.allowedOrigins[0]}/api/auth/handoff?code=${handoffCode}`);
+```
+
+4. `createWebHandoff`/`createWebSelectionHandoff` take the optional hash and store it on the `webHandoffs` entry; `GET /handoff` checks it immediately after `webHandoffs.delete(code)` (`routes/auth.ts:1148`) and before the selection branch (`:1149-1159`), then clears the cookie:
+
+```ts
+const bindingCookie = typeof req.cookies?.["sani-oidc"] === "string" ? req.cookies["sani-oidc"] : "";
+if (handoff.bindingHash) {
+  const presented = createHash("sha256").update(bindingCookie).digest();
+  const expected = Buffer.from(handoff.bindingHash, "hex");
+  if (!bindingCookie || presented.length !== expected.length || !timingSafeEqual(presented, expected)) {
+    webHandoffs.delete(code);
+    res.status(401).json({ error: "Uebergabecode ist abgelaufen." });
+    return;
+  }
+}
+res.clearCookie("sani-oidc", { path: "/api/auth" });
+```
+
+No migration and no client change: the web client already follows the callback redirect to `/handoff` in relay mode; direct mode gains the same first-party hop. Native OIDC (`returnTo`) and Apple native are untouched. `createHash` and `timingSafeEqual` are already imported in `routes/auth.ts:1`, and the cookie parser is mounted before the router (`app.ts:79`). If the web client ever calls `/start` across origins, that request must use `credentials: "include"`; today app and API share the origin served by the shipped nginx template.
+
+---
+
 ## Controls verified as sound
 
 Recorded so the findings above are read against a realistic baseline, and so a later reviewer does not re-litigate them.
@@ -567,9 +685,9 @@ Recorded so the findings above are read against a realistic baseline, and so a l
 
 **Session storage.** Only SHA-256 hashes of session tokens and auth tokens are stored (`lib/sessions.ts`, `lib/authTokens.ts`). 256 bits of entropy per token. Sliding expiry plus an absolute cap, both enforced for bearer tokens as well as cookies.
 
-**CSRF.** Origin/Referer allowlist for every state-changing method under `/api`, with the single form-post OIDC callback exempted and separately protected by state, PKCE and a nonce inside a signed ID token (`middlewares/csrf.ts`). Cookie is `HttpOnly`, `SameSite=Lax`, `Secure` under `NODE_ENV=production` (which the PM2 template sets).
+**CSRF.** Origin/Referer allowlist for every state-changing method under `/api`, with the single form-post OIDC callback exempted and separately protected by state, PKCE and a nonce inside a signed ID token (`middlewares/csrf.ts`). Cookie is `HttpOnly`, `SameSite=Lax`, `Secure` under `NODE_ENV=production` (which the PM2 template sets). A15 records the one place this boundary is incomplete: the OIDC state is not bound to the browser that started the flow.
 
-**OIDC.** Discovery is cached, `jwtVerify` pins issuer and audience, Microsoft wildcard authorities are re-validated against a tenant pattern, Apple's `client_secret` is a short-lived ES256 JWT, state is one-time and consumed regardless of the outcome, nonce is compared against the ID token, and only token-derived email counts as verified. The native Apple path uses a server-issued, single-use nonce (`/apple/native/start` → `/complete`) and pins `algorithms: ["RS256"]`.
+**OIDC.** Discovery is cached, `jwtVerify` pins issuer and audience, Microsoft wildcard authorities are re-validated against a tenant pattern, Apple's `client_secret` is a short-lived ES256 JWT, state is one-time once presented, nonce is compared against the ID token, and only token-derived email counts as verified. The native Apple path uses a server-issued, single-use nonce (`/apple/native/start` → `/complete`) and pins `algorithms: ["RS256"]`.
 
 **Authorization against escalation.** `checkAssignRole` and `canManageAccount` implement "nobody grants what they do not hold", roles are scoped per tenant, owner-only permissions are separated, self-role-change and self-approval are blocked, and `assertAdminReachable` / `assertOwnerRemains` run inside the same transaction under an advisory lock so concurrent requests cannot remove the last administrator. The custom-role routes apply the same subset rule when adding and removing permissions. The per-family evidence — what each administrative route checks, and what a default member cannot reach — is under *Function-level authorization* below; A14 is the exception that pass found.
 
@@ -662,12 +780,32 @@ This pass followed every value a request can carry — body, query, path, and th
 
 ---
 
+## Authentication and session lifecycle (checked; A15 is the exception)
+
+This pass read every route that issues, verifies, refreshes or revokes a credential, the middleware that enforces them, and the browser-facing boundary around them. One finding came out of it (A15); the rest is recorded here so a later pass need not repeat it.
+
+- **Password verification.** The server never receives the password. The client derives a login proof with Argon2id at opslimit 3 and 256 MiB (`auth/providers/local.ts:24-25`); the server stores only SHA-256 of that proof (`:35-37`) and compares a presented proof in constant time (`:39-43`). Unknown accounts are compared against a dummy hash and answered with the same generic error (`:30-32`, `:105-124`), so `/login` does not reveal existence without a correct proof. Legacy bcrypt hashes fail by construction and are reset-only (`:73-76`, `:113-116`).
+- **Login and activation.** `POST /api/auth/login` requires a proof of 20–500 characters, resolves the school from the body or environment, loads the account by `(school, provider, subject)` and refuses it before creating anything when the account is unapproved (`routes/auth.ts:582-621`) or its email is unverified (`:615`). Registration creates the row only after mail configuration is verified, stores the proof hash, and sets `isApproved` true only when the school's join code was presented (`:744-890`, value at `:855`); without a code the account waits for an administrator. There is no admin-invite token in the codebase: the only `usersTable` inserts are registration (`:840`) and OIDC reconciliation (`:1856`), and a grep over `artifacts/api-server/src` finds no production caller of `createOneTimePassword`.
+- **Session creation and cookie.** Every session is 32 random bytes; only its SHA-256 is stored, and the clear token leaves `createSession` once (`lib/sessions.ts:19-56`). The cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` when `NODE_ENV=production` or `COOKIE_SECURE=true`, `Max-Age` 30 days, and carries a `Domain` only in relay mode (`routes/auth.ts:287-299`); the installer's PM2 template sets `NODE_ENV=production` (`ops/install/ecosystem.config.js:21`). Logout clears the same path and domain (`routes/auth.ts:301-307`).
+- **Expiry and revocation.** Two server-side deadlines apply: a 30-day sliding window and a 180-day absolute cap that the extension cannot exceed (`lib/sessionRules.ts:16-48`). `requireAuth` loads the session row and rejects missing, foreign, revoked or expired entries with one answer (`middlewares/auth.ts:126-160`), then reloads role, owner flag, approval, school and `passwordVersion` from the database (`:162-199`), so the JWT's `role` never authorizes anything.
+- **Fixation and rotation.** No session exists before authentication. Login, account selection, password change and join-code redemption each create a new session id (`routes/auth.ts:470-479`, `:620-629`, `:1049-1055`, `:2310-2311`); password change revokes every session before issuing the new one (`:1050-1054`). A pre-login cookie is therefore never promoted to an authenticated session. A role change does not rotate the session (`routes/users.ts:160-176`), but `requireAuth` reloads role, permissions, approval, school and `passwordVersion` from the database on every request and the role write invalidates the cache (`middlewares/auth.ts:162-197`, `routes/users.ts:182`), so no stale privilege survives the change.
+- **JWT handling.** The secret is mandatory and at least 32 characters at startup (`middlewares/auth.ts:6-12`). Tokens are HMAC JWTs (`HS256` by default) signed and verified with that secret; `jwt.verify` with a string secret accepts only HMAC algorithms, not `none` or an RSA public key, and no `aud`/`iss` is pinned because the token never leaves the instance and the session row is re-read on every request (`:33-40`, `:162-197`; production signs 2-hour tokens inline at `routes/auth.ts:473-479`). They carry only `userId`, `role`, `passwordVersion`, `authTime` and `sid`, expire after two hours, and every claim that grants access is re-read from the database per request. The 24-hour `signToken` helper is used only by tests.
+- **Reset and verification tokens.** Reset links and email link tokens are 32 random bytes (`lib/authTokens.ts:4-22`); the email code is six digits (`routes/auth.ts:334-341`). All are stored as SHA-256 rows. Reset links live one hour, are consumed inside a transaction together with the password write, are accepted only for local accounts, and invalidate every other reset token and every session (`routes/auth.ts:1006-1033`). Forgot answers 202 with one message for every well-formed address once the local provider and school context resolve (404 at `:965`, 400 at `:986-990`) after a fixed 400 ms floor and only mails verified addresses (`:964-1004`; malformed addresses get 400 at `:966-970`, an unconfigured or unreachable mailer 503 at `:972-984`; floor `:164-167`), with a per-address limiter of three per hour (`:120-126`). Email verification accepts either the 256-bit link token or the 6-digit code, consumes the row and is idempotent for an already-verified link (`:893-925`); resend returns the same 202 for every well-formed address once the provider and school resolve (404 at `:929`, 400 at `:947-951`; malformed 400 at `:930-935`, mailer 503 at `:936-947`) (`:928-962`).
+- **OIDC state, nonce and PKCE.** Each flow gets 32-byte state, nonce and PKCE verifier, with an S256 challenge; state is stored server-side for ten minutes and consumed once a matching state is presented; an `error` or missing-state response is rejected before the lookup (`auth/providers/oidc.ts:319-328`), a state with a foreign relay prefix is rejected at `:335-337`, and either case leaves the entry to expire (`:340-344`). The ID token is verified with `jose` against the discovery JWKS with issuer and audience pinned (`:395-408`), the nonce is compared with the stored value (`:410-413`), Microsoft wildcard issuers are re-checked against a tenant UUID (`:403-407`), and only token-verified email counts, or the provider is configured as authoritative via `emailsAreVerified` (`:422-426`). Apple's client secret is a short-lived ES256 JWT (`:262-278`).
+- **Apple native and step-up.** The native nonce is 24 random bytes, expires after ten minutes, is deleted before verification whatever the outcome and is compared with the token claim (`routes/auth.ts:2128-2169`; `auth/providers/oidc.ts:492-499`), with `algorithms: ["RS256"]` pinned (`:489-494`). I read `routes/auth.ts` end to end (2,361 lines) and the mount list at `routes/index.ts:26-46`: there is no MFA route or verification step, and the API dependency list in `artifacts/api-server/package.json` contains no TOTP/WebAuthn library. Sensitive changes use a 15-minute `authTime` freshness instead: identity unlink (`routes/auth.ts:1551`), link start (`:1616`) and account deletion (`:1200`); password change additionally requires the current proof (`:1035-1046`).
+- **Logout and account deletion.** `POST /api/auth/logout` revokes the cookie's session, revokes the bearer token's `sid` and clears the cookie (`routes/auth.ts:1175-1191`). Account deletion removes every session row inside its transaction (`:1244`) and clears the cookie, so no bearer token survives it.
+- **Rate limiting and lockout.** Login is limited to 5/minute per client IP — `authLimiter` has no key generator, so it keys on `req.ip`, as A2 notes (`routes/auth.ts:78-82`); password-forgot to 30/hour per client IP and 3/hour per e-mail; reset completion, registration, verification and resend to 10/hour; password change to 5/minute (`routes/auth.ts:78-136`, with the route assignments at `:964`, `:1006`, `:744`, `:893`, `:928`, `:1035`); forgot, registration and resend responses are held to the 400 ms floor (reset completion returns without the floor, `routes/auth.ts:1006-1033`) (`:164-167`). There is no per-account lockout, deliberately: it would let an attacker disable a known account, and the submitted value is an Argon2id proof rather than a password, so each online guess carries the client's KDF cost as well as the per-IP limit. The join-code route keeps its handoff after a wrong code and is covered by the same login limiter (`:2269-2361`; A10 covers the handoff itself).
+- **CORS and CSRF.** CORS accepts only exact `https` origins from `ALLOWED_ORIGINS` (localhost excepted), refuses `*`, and allows credentials only for those origins (`config.ts:36-80`, `app.ts:63-66`; preflight is answered by the same middleware from the same exact-origin list). CSRF blocks POST, PATCH, PUT and DELETE under `/api` whenever an Origin or Referer is present and does not exactly match an allowed origin; only the OIDC `form_post` callback is exempt (`middlewares/csrf.ts:26-52`, mounted at `app.ts:69`). The session cookie is `SameSite=Lax`, and data routes accept only a Bearer token (`middlewares/auth.ts:114-124`), so the cookie alone cannot drive a state change. A15 records the callback's missing browser binding.
+- **Identity from request data.** No route takes a user id or role from a header or query for authorization; the only identity-relevant header is `X-Forwarded-For` (A2). Unauthenticated auth routes derive the school from body/query and validate it against active schools (`routes/auth.ts:239-263`, `lib/schools.ts:44-75`); authenticated routes use the session's `schoolId` (`middlewares/auth.ts:200-205`).
+
+---
+
 ## Recommended order of work
 
 1. **Land the uncommitted hardening** (`index.ts` loopback bind, explicit `helmet`, relay proxy validation). It is finished work that removes real exposure and is one `git clean` away from being lost.
 2. **A1** — bind the setup assistant to loopback and change the printed instruction to an SSH tunnel. Small, contained, and it removes the only privileged plaintext-HTTP surface in the product.
 3. **A2** — validate `TRUST_PROXY_HOPS` explicitly and default it to zero.
-4. **A10** — put the join-code handoff under the same verifier that `/native-session` already uses, and keep the verifier out of the return URL. The pattern and the helper already exist in the same file.
+4. **A10 and A15** — put the join-code handoff under the same verifier that `/native-session` already uses, and keep the verifier out of the return URL; bind the web OIDC state to the initiating browser with a short-lived cookie and check it on the first-party `/handoff` that the session-issuing web sign-in flows pass through. The verifier pattern and the handoff route already exist in the same file.
 5. **A14** — gate the mission side effect in report submission on the same rule `/missions/:id/complete` uses. Server-only, no migration, and the assigned paramedic's own report still closes the mission.
 6. **A3** — bump `@expo/cli` and dependants, then either clear the remaining advisories or record dated exceptions so the release gate goes green for the right reason.
 7. **A4** and **A5** — copy the existing header block into `location /` in `ops/install/nginx-locations.conf`, then the CSP in report-only, and stop persisting stack traces.
