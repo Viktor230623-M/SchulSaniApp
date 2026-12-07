@@ -9,10 +9,11 @@ Finding IDs here use an `A` prefix deliberately: the earlier `docs/SECURITY_UI_R
 
 The reviewed code is a hardened target. The API enforces tenant scope on every route inspected, derives role and ownership from the database on each request instead of trusting the token, binds sessions to server-side rows that can be revoked, runs OIDC with server-side state/nonce/PKCE, signs and verifies its webhooks, and defends the one client-controlled outbound URL (Web Push) against SSRF including DNS rebinding. I did not find a remotely exploitable authentication bypass, tenant-isolation break, injection, or deserialization flaw in the reviewed surface.
 
-Nine items are recorded below. Two are medium, three are low, four are informational. The three that need attention soonest:
+Thirteen items are recorded below. Three are medium, six are low, four are informational. The four that need attention soonest:
 
 - the setup assistant, which runs privileged and serves its one-time token over plain HTTP on all interfaces (A1);
 - a forged `X-Forwarded-For` bypassing every per-IP limit, conditional on the API being reachable without its reverse proxy (A2);
+- an unverified Android deep link that carries a one-time credential redeemable for a freshly created account (A10);
 - a release gate that is currently red for 13 unexcepted dependency advisories (A3).
 
 One further observation that is not a vulnerability but matters for the report: the working tree already contains, uncommitted, three hardening changes that directly reduce A2 and related exposure — `artifacts/api-server/src/index.ts` now binds `127.0.0.1`, `helmet` is configured explicitly, and the relay validates its proxy peer before trusting `X-Forwarded-For`. They are not part of any commit yet, so a fresh checkout or a `git clean` loses them. That work should land before the next deployment.
@@ -21,12 +22,13 @@ One further observation that is not a vulnerability but matters for the report: 
 
 - Static review of the Express API: middleware order, session and token handling, all route registrations, tenant scoping in `missions`, `incidentReports`, `exports`, `chat`, `crypto`, `users`, `roles`, `activity`, `notifications`, `schoolSettings`, `status`, `webhooks` and `appleNotifications`.
 - Static review of the Expo client's secret storage, key handling, error surface and web shell.
+- Static review of the native client: `app.json`/`app.config.ts` and the generated entitlements, URL-scheme and deep-link handling, the Expo Router guard, `services/crypto/*` and every SecureStore/Keychain read and write, the unlock and biometric paths, token and draft storage, notification payload handling, PDF export, and the on-device crash log.
 - Static review of the installer (`ops/install`), the nginx templates, the relay, and the CI workflows.
 - Dependency audit with `pnpm audit` and with the repository's own gate, `node scripts/check_audit.mjs`.
 - One runtime measurement: the behaviour of `trust proxy` for the installed `express@5.2.1` plus `proxy-addr@2.0.8`, to confirm what `req.ip` returns for a forged header.
 - Spot check for credential material in tracked files and for a working secret scanner.
 
-Not performed, and therefore not claimed: live exploitation, authenticated penetration testing against a running instance, dynamic scanning, fuzzing, mobile-device testing, App Store configuration review, or any production verification.
+Not performed, and therefore not claimed: live exploitation, authenticated penetration testing against a running instance, dynamic scanning, fuzzing, on-device instrumentation (the app was not installed on a phone or an emulator), App Store review behaviour, or any production verification.
 
 ## Findings
 
@@ -41,6 +43,10 @@ Not performed, and therefore not claimed: live exploitation, authenticated penet
 | A7 | Info | Meeting sign-up names are returned to every member of the school | Accepted, worth a decision |
 | A8 | Info | Account-existence residual signal on `GET /api/auth/params` | Accepted, documented |
 | A9 | Info | Rate limiters, OIDC pending state and handoff maps are per process | Accepted, documented |
+| A10 | Medium | OIDC join-code handoff travels over an unverified Android URL scheme and redeems for a session | Open |
+| A11 | Low | Decrypted report and export PDFs are left in the cache and never deleted | Open |
+| A12 | Low | The E2E unlock accepts unlimited attempts and enforces only an eight-character floor | Open |
+| A13 | Low | No app-switcher or screen-capture protection around decrypted content | Open |
 
 A3 is a low-risk finding listed early because it blocks the release pipeline today; the reasoning is in the finding itself.
 
@@ -355,11 +361,140 @@ Before running more than one instance, move the limiter store to Redis (`rate-li
 
 ---
 
+### A10 — MEDIUM — OIDC join-code handoff travels over an unverified Android URL scheme and redeems for a session
+
+**Status:** Open.
+
+**Evidence**
+
+- `artifacts/paramedic-app/app.json:7` — `"scheme": "paramedic-app"`. Neither `app.json`, `app.config.ts` nor `eas.json` declares `ios.associatedDomains`, an Android `intentFilters` entry or `autoVerify`, so the custom scheme is the only link mechanism and neither platform verifies which app owns it.
+- `artifacts/paramedic-app/app/login.tsx:274` — the native return URL is `Linking.createURL("login")`, i.e. `paramedic-app://login`. The same handler creates a 32-byte verifier (`login.tsx:30-33`) and its SHA-256 challenge (`login.tsx:35-40`), and sends only the challenge to the server (`services/ApiService.ts:926-930`).
+- `artifacts/api-server/src/routes/auth.ts:1711-1716` — `isAllowedNativeReturnUrl` accepts exactly that scheme and host, plus the Expo dev-client `exp://` origins. It is the allowlist for the OIDC `returnTo`.
+- `artifacts/api-server/src/routes/auth.ts:2019-2027` — when the school gates entry with a join code and the reconciled account is not yet approved, the server mints a 32-byte handoff (`JOIN_CODE_TTL_MS` is 15 minutes, `auth.ts:214`) and redirects the browser to `paramedic-app://login?joinCode=1&handoff=<token>`.
+- `artifacts/api-server/src/routes/auth.ts:2269-2311` — `POST /api/auth/join-code` accepts `{ handoff, joinCode }`, checks the handoff map and the school's join code, marks the account approved, calls `createSession(entry.userId)` and returns the bearer token plus a session cookie. The route never receives a verifier.
+- The contrast sits in the same file. `/auth/native-session` stores `handoff.verifierHash` and compares `sha256(verifier)` with `timingSafeEqual` (`auth.ts:1077-1082`); the client sends the verifier from memory (`services/ApiService.ts:815-819`). The challenge is in scope on the join-code branch too — the following branch passes `authResult.handoffChallenge!` into `createNativeSelectionHandoff` (`auth.ts:2052`) — it is simply not recorded on the handoff.
+- The Apple native path is not reachable this way: its handoff arrives in the JSON body over TLS (`auth.ts:2199-2200`) and the client raises it as an `AuthError` (`services/ApiService.ts:742-745`, inside `completeAppleNative`, handled at `app/login.tsx:224`). `JOIN_CODE_REQUIRED` is emitted at exactly one place, that route (`auth.ts:2200`); no local-login path produces a handoff.
+
+**Impact**
+
+On Android, `openAuthSessionAsync` has no native auth-session implementation and falls back to the browser polyfill (`node_modules/expo-web-browser/build/WebBrowser.js:163-189`, `310-322`), so the callback comes back as an OS intent to `paramedic-app://login`. A second app that registers that scheme can receive the URL instead: when two apps match, Android shows a chooser; when one is set as the handler, it is used without asking. The URL carries the join-code handoff in clear text, and the attacker redeems it with the school's join code — a shared secret every pupil of that school holds — and receives a session for the victim's account. The redemption is also what approves the account (`auth.ts:2299-2303`), so no administrator is involved.
+
+On iOS the callback cannot be taken this way: `openAuthSessionAsync` is `ASWebAuthenticationSession` with `callbackURLScheme` (`node_modules/expo-web-browser/ios/WebAuthSession.swift:33-41, 59-63`), which delivers the URL to the app that started the session, not to whichever app claims the scheme. The Apple-native sign-in is likewise out of reach because its handoff never travels in a URL. The exposure is the Android browser hop.
+
+**Why Medium and not High:** it is Android-only, and it needs a second app installed that claims the scheme, the school's join code, and an account that is still unapproved. When both apps match, the system's chooser stands between the attacker and the token, and the account at stake was just created and holds no data yet. It is not Low because the payload is a bearer credential for a real account, the theft is silent once the choice is made, and the fix is the pattern the neighbouring route already implements.
+
+**Verification**
+
+Source inspection of both ends. I did not register a competing app, install the build, or run a device.
+
+**Remediation**
+
+1. Record the challenge on the handoff and require it back where one exists. At `auth.ts:2021`, store `verifierHash: authResult.handoffChallenge` alongside `userId` and `expiresAt`. In `/join-code`, accept an optional `verifier` and verify it only when the entry carries a `verifierHash`, copying the comparison from `auth.ts:1077-1082`; reject with `401` on mismatch, or when the hash is present and the verifier is missing. Do **not** require it unconditionally: the Apple-native handoff (`auth.ts:2199`) has no challenge, the client has no verifier for it (`services/ApiService.ts:742-745`), and an unconditional check would reject every Apple sign-in on a join-code school. If that path should be bound as well, `/apple/native/start` needs a challenge parameter and `completeAppleNative` has to send the verifier — a client change, not just a server one.
+2. Keep the verifier out of the URL. `login.tsx:275` holds it in a local variable; store it in a module-level variable (or the store) before `router.replace` to `/schul-code` at `login.tsx:314`, and send it from `ApiService.completeJoinCode` (`services/ApiService.ts:769-777`). Passing it as a route parameter would put it on exactly the path being protected.
+3. Longer term, replace the scheme with a Universal Link / App Link (`https://<domain>/login`, `associatedDomains` plus an `autoVerify` intent filter) so the OS proves ownership. That is a larger change and is not needed to close this finding.
+
+Shortening `JOIN_CODE_TTL_MS` does not help: the attacker redeems within seconds.
+
+---
+
+### A11 — LOW — Decrypted report and export PDFs are left in the cache and never deleted
+
+**Status:** Open.
+
+**Evidence**
+
+- `artifacts/paramedic-app/app/report/[id].tsx:339-341` — `new File(Paths.cache, filename)`, `dest.write(toBase64(bytes), { encoding: "base64" })`, `Sharing.shareAsync(dest.uri, { mimeType: "application/pdf" })`. The name is derived from the report id only (`report/[id].tsx:324`).
+- `artifacts/paramedic-app/app/admin/exports.tsx:123-126` — the same sequence for a school export bundle (`filename` at `exports.tsx:107`).
+- Neither file calls `delete()`; a search for it in both returns nothing. The comment at `report/[id].tsx:338` is correct that the cache is app-private and that the PDF leaves the device only through the share sheet — but the file stays behind afterwards.
+- `node_modules/expo-file-system/build/Paths.d.ts:6` documents the cache as files "that can be deleted by the system when the device runs low on storage" — retention is opportunistic, not bounded.
+
+**Impact**
+
+A decrypted incident report — patient name, findings, vitals, addenda — or a whole export bundle sits outside the encryption envelope until the OS decides to reclaim the space. On a jailbroken or rooted device, or through a forensic extraction of the app container, it is readable in clear text. On an ordinary device the exposure is limited to someone holding an unlocked phone with file access, which is exactly the position the E2E design otherwise assumes away.
+
+**Why Low:** the file is in app-private storage, kept out of iCloud/iTunes backups because it lives in `Library/Caches`, and unreadable by other apps on a non-compromised device. The defect is retention, not placement.
+
+**Verification**
+
+Source inspection only; no device was instrumented.
+
+**Remediation**
+
+Wrap the share in `try`/`finally` and delete the file afterwards:
+
+```ts
+const dest = new File(Paths.cache, filename);
+try {
+  dest.write(toBase64(bytes), { encoding: "base64" });
+  if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(dest.uri, { mimeType: "application/pdf" });
+} finally {
+  try { dest.delete(); } catch {}
+}
+```
+
+`File.delete()` is the SDK 54+ replacement for the deprecated `deleteAsync` (`node_modules/expo-file-system/build/legacyWarnings.d.ts:19`). Delete only after `shareAsync` resolves; the share sheet reads the file while it is open.
+
+---
+
+### A12 — LOW — The E2E unlock accepts unlimited attempts and enforces only an eight-character floor
+
+**Status:** Open.
+
+**Evidence**
+
+- `artifacts/paramedic-app/app/entsperren.tsx:111-148` — `handleUnlock` derives the KEK and attempts the decryption on every press. There is no attempt counter, no delay, and no persisted state that would survive a relaunch; the only retry logic in the file concerns the key-status lookup (`entsperren.tsx:226`).
+- `artifacts/paramedic-app/app/entsperren.tsx:114` — the only rule for a new unlock secret is `newSecret.trim().length < 8`. The login password is held to a much stronger policy (`constants/passwordPolicy.ts`: 10–200 characters, lower/upper/digit classes, common-word and personal-data checks), and that policy is not applied here.
+- `artifacts/paramedic-app/services/crypto/keyManager.ts:11-12` — Argon2id with opslimit 3 and a 256 MiB memory limit. This is the strong half of the design and the reason the finding is Low rather than higher.
+- The material for an offline attack is server-side by design: `GET /api/crypto/key` returns `encryptedPrivateKey` and `saltEnc` (`services/ApiService.ts:428-470`), so anyone who can read the database — or the operator — holds both halves needed to test guesses without touching the app.
+
+**Impact**
+
+On the device, guessing is limited only by typing speed and the cost of Argon2; a shoulder-surfed short code in a shared staff room is reachable. Offline, a short or human-chosen secret falls to an attack bounded only by Argon2id's cost per guess — significant, but not a substitute for entropy. A genuinely random secret is not at risk; the gap is that nothing in the product pushes users toward one.
+
+**Why Low:** no remote path, the KDF is configured correctly, and the server never sees the secret so it cannot rate-limit; the only place a policy can live is the client, and the client enforces almost nothing.
+
+**Verification**
+
+Source inspection only.
+
+**Remediation**
+
+1. Apply `checkPassword` to `newSecret` at creation and change in `entsperren.tsx`. The module is pure and already used by the registration, change and reset screens, so no dependency is involved. Existing shorter secrets keep working; only new ones are held to the policy.
+2. Persist a per-user failure counter in AsyncStorage and add exponential backoff after five failures, resetting on success. This stops on-device guessing; it does not stop an attacker who copies the ciphertext, which is the KDF's job and the policy's job.
+
+---
+
+### A13 — LOW — No app-switcher or screen-capture protection around decrypted content
+
+**Status:** Open.
+
+**Evidence**
+
+- `artifacts/paramedic-app/app/_layout.tsx` never subscribes to `AppState`. The only use of it in the app is the chat polling guard at `app/chat/[groupId].tsx:6,140`.
+- `expo-screen-capture` is not a dependency (`artifacts/paramedic-app/package.json`, dependencies), so `preventScreenCaptureAsync` is neither available nor called.
+- The screens that render patient data once `cryptoLocked` is false — for example `app/(tabs)/missions/index.tsx` and `app/report/[id].tsx` — are guarded only by the route wrapper at `app/_layout.tsx:195`.
+
+**Impact**
+
+iOS writes a snapshot of the app's last frame into its container when the app leaves the foreground and shows that image in the app switcher; returning to the app restores the same screen without a new unlock. Anyone who picks up the unlocked phone sees decrypted patient data in the switcher, and the snapshot remains until the app is resumed. On Android, screenshots and screen recording are unrestricted.
+
+**Why Low:** physical access only, and the device lock is the primary control. It is recorded because the rest of the design (E2E, biometric unlock, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`) is undone for as long as the app sits in the background.
+
+**Verification**
+
+Source inspection only; no device was used.
+
+**Remediation**
+
+Subscribe to `AppState` in `RootLayoutNav` and render an opaque cover — a `View` with `theme.background`, or the already-installed `expo-blur` `BlurView` — whenever the state is not `"active"`. iOS reports `inactive` while the app is still on screen, so a cover rendered on that transition is what the snapshot captures. For the Android half, add `expo-screen-capture` and call `preventScreenCaptureAsync()` on the report and mission-detail screens; that one needs a native rebuild, the AppState cover does not.
+
+---
+
 ## Controls verified as sound
 
 Recorded so the findings above are read against a realistic baseline, and so a later reviewer does not re-litigate them.
 
-**Session and token model.** Bearer tokens are JWTs carrying only a `sid`; `requireAuth` loads the session row, rejects revoked/expired/mismatched sessions, re-reads role, ownership, approval state, `passwordVersion` and school from the database on every request with a 60-second cache, and refuses unconfirmed profiles on the routes that matter. Changing or resetting a password bumps `passwordVersion` and revokes every session. Logout revokes both the cookie session and the `sid` in the bearer token. Tokens are never persisted on the client — `authToken` is a module variable, and the Zustand persist config deliberately excludes it (`store/useAppStore.ts`, `partialize`).
+**Session and token model.** Bearer tokens are JWTs carrying only a `sid`; `requireAuth` loads the session row, rejects revoked/expired/mismatched sessions, re-reads role, ownership, approval state, `passwordVersion` and school from the database on every request with a 60-second cache, and refuses unconfirmed profiles on the routes that matter. Changing or resetting a password bumps `passwordVersion` and revokes every session. Logout revokes both the cookie session and the `sid` in the bearer token. Tokens are never persisted on the client — `authToken` is a module variable, and the Zustand persist config deliberately excludes it (`store/useAppStore.ts`, `partialize`). That statement covers the bearer token; whether the native networking stack also persists the `httpOnly` session cookie is listed as unverified under Scope and limitations.
 
 **Session storage.** Only SHA-256 hashes of session tokens and auth tokens are stored (`lib/sessions.ts`, `lib/authTokens.ts`). 256 bits of entropy per token. Sliding expiry plus an absolute cap, both enforced for bearer tokens as well as cookies.
 
@@ -375,7 +510,9 @@ Recorded so the findings above are read against a realistic baseline, and so a l
 
 **Webhook verification.** Sender is authenticated with an HMAC over `id.timestamp.body`, a five-minute timestamp window, a length check and `timingSafeEqual`, with the raw body captured in the JSON parser (`routes/webhooks.ts`). Apple notifications are verified with `jwtVerify` against Apple's JWKS with issuer and audience pinned, and a length cap (`routes/appleNotifications.ts`).
 
-**End-to-end encryption boundaries.** The server never receives report plaintext on new writes; `withoutReportPlaintext` strips the legacy plaintext columns before any response, and export refuses to run while legacy plaintext exists. Public keys are pinned client-side (TOFU) inside `wrapChatKeyForMembers`, which every chat wrap path routes through, and on the DEK grant path with an unpin only for owner recovery. The private key is stored only as ciphertext in the Keychain/Keystore with `WHEN_UNLOCKED_THIS_DEVICE_ONLY`.
+**End-to-end encryption boundaries.** The server never receives report plaintext on new writes; `withoutReportPlaintext` strips the legacy plaintext columns before any response, and export refuses to run while legacy plaintext exists. Public keys are pinned client-side (TOFU) inside `wrapChatKeyForMembers`, which every chat wrap path routes through, and on the DEK grant path with an unpin only for owner recovery. The private key is stored only as ciphertext in the Keychain/Keystore with `WHEN_UNLOCKED_THIS_DEVICE_ONLY` (`services/crypto/secureStore.ts:75-84`).
+
+**Native client.** The design claims in the client hold up. The bearer token and the KEK exist only as module variables (`services/ApiService.ts` `authToken`; `services/crypto/keyManager.ts:38-40`), and the persisted store keeps only `themePreference`, `language` and `selectedSchool` (`store/useAppStore.ts:206-212`). Biometric unlock stores the KEK under `requireAuthentication: true`, which `expo-secure-store` implements as `.biometryCurrentSet` on iOS (`node_modules/expo-secure-store/ios/SecureStoreModule.swift:227-238`) and as a Keystore key with `setUserAuthenticationRequired(true)` on Android (`node_modules/expo-secure-store/android/src/main/java/expo/modules/securestore/encryptors/AESEncryptor.kt:57-64`), so on iOS adding a fingerprint invalidates the item. Logout clears the Keychain material, the biometric key, local drafts, the DEK and chat-key caches, and calls `clearCryptoSession()` (`services/ApiService.ts:1014-1017`). The on-device crash log redacts bearer tokens, JWTs, query parameters, e-mail addresses and `key=value` secrets before storing or uploading (`lib/domain/src/crashRedaction.ts:8-19`). Push payloads are content-free: APNs carries the literal title `Neue Meldung` plus a type/id map (`artifacts/api-server/src/services/notifications.ts:218`), and the client maps `type` to one of five fixed routes without interpolating it (`app/_layout.tsx:45-55`). There is no WebView, and no `Linking.openURL` is reached with a value derived from a request or a notification. ATS is at its default (`NSAllowsArbitraryLoads` false, `NSAllowsLocalNetworking` true), the base URL is `https` except for literal loopback (`constants/routes.ts:4-10`), the Android build produces an `app-bundle`, `usesNonExemptEncryption` is `false`, and neither `expo-updates` nor `expo-dev-client` is a dependency — so there is no OTA channel to subvert.
 
 **Input handling and output hygiene.** Body limits of 50 kB, Zod schemas with `.strict()` on the chat surface, explicit type guards on every raw `req.body` field I traced, parameterised SQL throughout (no string-built queries; the only `sql` interpolation is through Drizzle placeholders), no `eval`, `new Function` or `child_process` in the API, no file-path handling from user input, and no dynamic HTML rendering beyond the static inline script.
 
@@ -390,18 +527,24 @@ Recorded so the findings above are read against a realistic baseline, and so a l
 1. **Land the uncommitted hardening** (`index.ts` loopback bind, explicit `helmet`, relay proxy validation). It is finished work that removes real exposure and is one `git clean` away from being lost.
 2. **A1** — bind the setup assistant to loopback and change the printed instruction to an SSH tunnel. Small, contained, and it removes the only privileged plaintext-HTTP surface in the product.
 3. **A2** — validate `TRUST_PROXY_HOPS` explicitly and default it to zero.
-4. **A3** — bump `@expo/cli` and dependants, then either clear the remaining advisories or record dated exceptions so the release gate goes green for the right reason.
-5. **A4** and **A5** — copy the existing header block into `location /` in `ops/install/nginx-locations.conf`, then the CSP in report-only, and stop persisting stack traces.
-6. **A6** and **A7** — add the tenant join when the export path is next touched, and record the decision on meeting sign-ups.
+4. **A10** — put the join-code handoff under the same verifier that `/native-session` already uses, and keep the verifier out of the return URL. The pattern and the helper already exist in the same file.
+5. **A3** — bump `@expo/cli` and dependants, then either clear the remaining advisories or record dated exceptions so the release gate goes green for the right reason.
+6. **A4** and **A5** — copy the existing header block into `location /` in `ops/install/nginx-locations.conf`, then the CSP in report-only, and stop persisting stack traces.
+7. **A11**, **A12** and **A13** — delete the PDF after sharing, apply the existing password policy to the unlock secret with a persisted attempt counter, and cover the screen on `AppState` changes.
+8. **A6** and **A7** — add the tenant join when the export path is next touched, and record the decision on meeting sign-ups.
 
 ## Scope and limitations
 
-This audit read code; it did not run the application against an attacker. No authentication bypass, injection or tenant break is claimed to be absent — only that none was found by review of the surface listed under Method. The following remain unverified and should not be treated as covered by this report:
+This audit read code; it did not run the application against an attacker. No authentication bypass, injection or tenant break is claimed to be absent — only that none was found by review of the surface listed under Method.
+
+The native client was examined as source, not as a running app: the Expo manifest, entitlements and ATS keys; both URL-scheme entry points and the Expo Router guards; `services/crypto/*` and every SecureStore read and write with its accessibility attributes; the unlock, biometric and rewrapping paths; bearer-token and draft storage; the notification payload handler; PDF export; and the crash log. A10–A13 and the "Native client" paragraph above are what that review found. What genuinely remains outside is device-level behaviour, not the code:
 
 - runtime behaviour under a real reverse proxy, including header handling and the `Secure` cookie flag;
 - the OIDC flows against real Apple, Google and Microsoft endpoints;
-- the mobile build's Keychain/Keystore behaviour on a device, and biometric unlock;
-- App Transport Security and any native network configuration;
+- on-device Keychain/KeyStore behaviour: the accessibility attributes and the biometric ACLs are read from the source and from `expo-secure-store`'s native implementation, but no phone was instrumented to confirm what the OS stores, when a prompt appears, or what survives an app reinstall;
+- whether the native networking stack persists the `httpOnly` session cookie across launches. The client restores the session from that cookie on every start (`app/_layout.tsx`, the session-restore effect), which implies it does on at least some platforms; if so, the session credential lives in the platform cookie store rather than the Keychain, and the "tokens are never persisted" statement is true of the bearer token only;
+- App Store and TestFlight review behaviour, and the jailbroken/rooted-device threat model;
+- live APNs/FCM delivery and what a notification actually presents on a lock screen;
 - the client-side XSS surface of the web build in a browser;
 - load, timing and race behaviour under concurrency beyond what the existing tests assert;
 - the production state of the legacy plaintext mission fields recorded in the October audit.
