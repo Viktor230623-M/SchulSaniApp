@@ -17,6 +17,7 @@ function loadDemoFetch() {
     { id: 'demo-excluded', firstName: 'Sam', lastName: 'Beispiel', role: 'sanitaeter', permissions: [] },
   ];
   const requireStub = (path) => {
+    if (path === '@/store/useAppStore') return { useAppStore: { getState: () => ({ language: 'en' }) } };
     if (path === '../crypto/encoding') return { toBase64: (value) => Buffer.from(value).toString('base64') };
     if (path === '../crypto/keyManager') return { setCryptoSession: () => {}, encryptJson: async (value) => `cipher:${JSON.stringify(value)}` };
     if (path === '../crypto/sodium') return { loadSodium: async () => ({

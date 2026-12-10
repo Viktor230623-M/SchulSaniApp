@@ -17,14 +17,9 @@ test('chat member management explains encrypted history access in German and Eng
   assert.match(members, /tr\("membersHistoryNotice"\)/);
 });
 
-test('chat retention notice describes the proposal and pending external review', () => {
-  const notices = [...i18n.matchAll(/retentionNotice:\s*"([^"]+)"/g)].map((match) => match[1]);
-
-  assert.equal(notices.length, 2, 'German and English notices are required');
-  assert.ok(notices.every((value) => /indefinitely|unbegrenzt/.test(value)));
-  assert.ok(notices.every((value) => /review|Prüfung/.test(value)));
-  assert.ok(notices.every((value) => /not legal approval|keine rechtliche Freigabe/.test(value)));
-  assert.match(chatIndex, /tr\("retentionNotice"\)/);
+test('the chat inbox omits the retention notice and its translations', () => {
+  assert.doesNotMatch(chatIndex, /retentionNotice/);
+  assert.doesNotMatch(i18n, /retentionNotice:/);
 });
 
 test('chat encryption copy reflects whether the group key is configured', () => {

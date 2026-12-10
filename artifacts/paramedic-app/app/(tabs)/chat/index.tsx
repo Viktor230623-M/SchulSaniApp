@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, Stack, useFocusEffect } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -16,7 +16,7 @@ import {
 
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
-import { ChatError, ChatIcon, ChatPageHeader, ChatPrimaryAction, ChatSurface, useChatEnvironment } from "@/components/chat/ChatPrimitives";
+import { ChatIcon, ChatPageHeader, ChatPrimaryAction, ChatSurface, useChatEnvironment } from "@/components/chat/ChatPrimitives";
 import { useNativeTabHeaderOptions } from "@/components/nativeTabHeader";
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import type { ChatGroupItem } from "@/models";
@@ -33,23 +33,38 @@ export default function ChatIndexScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<"all" | "unread" | "direct" | "groups">("all");
+  const groupLoad = useRef({ active: false, pending: false });
   const nativeHeaderBase = useNativeTabHeaderOptions(tr("title"));
 
-  const loadGroups = useCallback(async (pull = false) => {
-    if (pull) setRefreshing(true);
+  const loadGroups = useCallback(async (source: "focus" | "pull" | "retry") => {
+    const request = groupLoad.current;
+    if (source === "pull") setRefreshing(true);
+    if (request.active) {
+      if (source !== "retry") request.pending = true;
+      return;
+    }
+    request.active = true;
+    setLoading(true);
     setFailed(false);
     try {
-      setGroups(await ApiService.getChatGroups());
-    } catch {
-      setFailed(true);
+      do {
+        request.pending = false;
+        try {
+          const nextGroups = await ApiService.getChatGroups();
+          if (!request.pending) setGroups(nextGroups);
+        } catch {
+          if (!request.pending) setFailed(true);
+        }
+      } while (request.pending);
     } finally {
+      request.active = false;
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
   useFocusEffect(useCallback(() => {
-    void loadGroups();
+    void loadGroups("focus");
   }, [loadGroups]));
 
   const visibleGroups = useMemo(() => {
@@ -88,7 +103,7 @@ export default function ChatIndexScreen() {
         contentContainerStyle={[styles.list, contentPadding]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={() => { void loadGroups(true); }} tintColor={theme.action} />}
+        refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={() => { void loadGroups("pull"); }} tintColor={theme.action} />}
         ListHeaderComponent={
           <View style={[styles.headerContent, { maxWidth: responsiveMaxWidth }]}>
             <ChatPageHeader
@@ -100,14 +115,6 @@ export default function ChatIndexScreen() {
               actions={<ChatPrimaryAction label={tr("newConversation")} icon="add" onPress={openPrivate} theme={theme} />}
             />
             {canManage ? <ChatPrimaryAction label={tr("create")} icon="people" onPress={openCreate} theme={theme} outlined /> : null}
-            <ChatSurface style={styles.retentionNotice} theme={theme}>
-              <View style={styles.noticeRow}>
-                <View style={[styles.noticeIcon, { backgroundColor: theme.tintLight }]}>
-                  <Ionicons name="lock-closed-outline" size={16} color={theme.action} />
-                </View>
-                <Text style={[styles.noticeText, { color: theme.textSecondary }]}>{tr("retentionNotice")}</Text>
-              </View>
-            </ChatSurface>
             {groups.length > 0 ? <View style={[styles.searchWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
               <Ionicons accessible={false} name="search" size={19} color={theme.textTertiary} />
               <TextInput
@@ -121,14 +128,18 @@ export default function ChatIndexScreen() {
                 style={[styles.searchInput, { color: theme.text }]}
               />
             </View> : null}
-            <View style={styles.filters} accessibilityRole="tablist">
+            {groups.length > 0 ? <View style={styles.filters} accessibilityRole="tablist">
               {(["all", "unread", "direct", "groups"] as const).map((value) => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: filter === value }} onPress={() => setFilter(value)} style={[styles.filter, { backgroundColor: filter === value ? theme.tintLight : theme.card, borderColor: theme.cardBorder }]}>
                 <Text style={[styles.filterText, { color: filter === value ? theme.action : theme.textSecondary }]}>{tr(`filter_${value}`)}</Text>
               </Pressable>)}
-            </View>
-            {loading ? <View style={styles.loadingRow}><ActivityIndicator accessibilityLabel={tr("loading")} color={theme.action} /></View> : null}
-            {failed ? <ChatError message={tr("error")} theme={theme} onRetry={() => { void loadGroups(); }} retryLabel={tr("retryLoad")} /> : null}
-            {!loading && !failed && (query.trim() || filter !== "all") && visibleGroups.length === 0 ? <View style={styles.emptySearch}>
+            </View> : null}
+            {loading && groups.length === 0 && !refreshing ? <View style={styles.loadingRow}><ActivityIndicator accessibilityLabel={tr("loading")} color={theme.action} /></View> : null}
+            {failed ? <ChatSurface style={styles.emptyState} theme={theme}>
+              <ChatIcon icon="alert-circle-outline" theme={theme} size={26} />
+              <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.emptyTitle, { color: theme.text }]}>{tr("error")}</Text>
+              <ChatPrimaryAction label={tr("retryLoad")} icon="refresh" onPress={() => { void loadGroups("retry"); }} theme={theme} />
+            </ChatSurface> : null}
+            {!loading && !failed && groups.length > 0 && visibleGroups.length === 0 ? <View style={styles.emptySearch}>
               <Text style={[styles.emptySearchText, { color: theme.textSecondary }]}>{tr(query.trim() ? "noSearchResults" : "noFilteredResults")}</Text>
             </View> : null}
             {!loading && !failed && groups.length === 0 ? <ChatSurface style={styles.emptyState} theme={theme}>
@@ -200,10 +211,6 @@ const styles = StyleSheet.create({
   headerContent: { width: "100%", alignSelf: "center", gap: 14, marginBottom: 2 },
   nativeHeaderActions: { flexDirection: "row", alignItems: "center", gap: 4 },
   subtitle: { fontSize: 14, lineHeight: 20 },
-  retentionNotice: { width: "100%", maxWidth: 920, alignSelf: "stretch", borderRadius: 20, padding: 12 },
-  noticeRow: { width: "100%", alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 10 },
-  noticeIcon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-  noticeText: { flex: 1, flexShrink: 1, minWidth: 0, fontSize: 13, lineHeight: 19 },
   filters: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingVertical: 2 },
   filter: { minHeight: 38, borderWidth: StyleSheet.hairlineWidth, borderRadius: 20, paddingHorizontal: 14, justifyContent: "center" },
   filterText: { fontSize: 13, lineHeight: 18, fontWeight: "600" },

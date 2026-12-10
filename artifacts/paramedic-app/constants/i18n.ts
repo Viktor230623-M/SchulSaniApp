@@ -33,7 +33,6 @@ const translations = {
     chat: {
       title: "Teamchat",
       intro: "Nachrichten sind Ende zu Ende verschlüsselt. Der Server kann sie nicht lesen.",
-      retentionNotice: "Geplante Aufbewahrung: unbegrenzt. Externe Prüfung zum Datenschutz offen; keine rechtliche Freigabe.",
       search: "Gruppen suchen",
       noSearchResults: "Keine Gruppen gefunden.",
       newConversation: "Neuer Chat",
@@ -1271,7 +1270,6 @@ const translations = {
     chat: {
       title: "Team chat",
       intro: "Messages are end to end encrypted. The server cannot read them.",
-      retentionNotice: "Planned retention: indefinitely. External privacy review pending; not legal approval.",
       search: "Search groups",
       noSearchResults: "No groups found.",
       newConversation: "New chat",

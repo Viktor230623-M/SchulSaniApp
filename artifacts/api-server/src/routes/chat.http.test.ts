@@ -141,6 +141,21 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
     expect(response.status).toBe(403);
   });
 
+  it("loads only the member's conversations with an encrypted preview", async () => {
+    const response = await api(users.member, "/groups");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([
+      expect.objectContaining({
+        id: groupId,
+        conversationType: "group",
+        unreadCount: 1,
+        lastMessageEncrypted: expect.any(String),
+        lastMessageKeyVersion: 1,
+      }),
+    ]);
+    expect(JSON.stringify(response.body)).not.toContain("legacy visible plaintext");
+  });
+
   it("returns the member's wrapped key for the requested chat key version", async () => {
     const response = await api(users.member, `/groups/${groupId}/key?keyVersion=1`);
     expect(response.status).toBe(200);

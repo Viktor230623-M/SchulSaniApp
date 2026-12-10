@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 const chatIndex = readFileSync(fileURLToPath(new URL('../app/(tabs)/chat/index.tsx', import.meta.url)), 'utf8');
+const contactPicker = readFileSync(fileURLToPath(new URL('../app/(tabs)/chat/new.tsx', import.meta.url)), 'utf8');
 
 test('chat inbox resizes to the current window and stays bounded on wide screens', () => {
   assert.doesNotMatch(chatIndex, /list:\s*\{[^}]*alignItems:\s*"center"/,
@@ -16,4 +17,10 @@ test('chat inbox resizes to the current window and stays bounded on wide screens
   assert.match(chatIndex, /headerContent:\s*\{[^}]*width:\s*"100%"[^}]*alignSelf:\s*"center"/);
   assert.match(chatIndex, /maxWidth:\s*responsiveMaxWidth/,
     'conversation rows should resize when the app window changes size');
+});
+
+test('new chat bounds the header and contact rows to the same centered width', () => {
+  assert.match(contactPicker, /content:\s*\{[^}]*width:\s*"100%"[^}]*maxWidth:\s*760[^}]*alignSelf:\s*"center"/);
+  assert.match(contactPicker, /ListHeaderComponent=\{<View style=\{\[styles\.content, styles\.header\]\}/);
+  assert.match(contactPicker, /styles\.content, styles\.row/);
 });
