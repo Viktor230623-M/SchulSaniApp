@@ -83,6 +83,10 @@ describe.skipIf(!DB_URL)("Antwortinhalte sensibler Lese-Endpunkte", () => {
       news("c1-news-pending-sani2", ids.sani2, "pending"),
       news("c1-news-rejected-sani2", ids.sani2, "rejected"),
       news("c1-news-pending-sani", ids.sani, "pending"),
+      {
+        ...news("c1-news-meeting", ids.sani2, "approved"),
+        meetingSignupsJson: [{ userId: ids.sani, name: "PRIVATE-SIGNUP-NAME", signedAt: jetzt.toISOString() }],
+      },
     ]);
   });
 
@@ -107,7 +111,7 @@ describe.skipIf(!DB_URL)("Antwortinhalte sensibler Lese-Endpunkte", () => {
     it("ohne news.moderate: freigegebene und eigene ausstehende, keine fremden unfreigegebenen oder abgelehnten", async () => {
       const res = await request(app).get("/api/news").set("Authorization", token(ids.sani));
       expect(res.status).toBe(200);
-      expect(res.body.map((n: { id: string }) => n.id).sort()).toEqual(["c1-news-approved", "c1-news-pending-sani"]);
+      expect(res.body.map((n: { id: string }) => n.id).sort()).toEqual(["c1-news-approved", "c1-news-meeting", "c1-news-pending-sani"]);
       expect(JSON.stringify(res.body)).not.toContain("INHALT-c1-news-pending-sani2");
       expect(JSON.stringify(res.body)).not.toContain("INHALT-c1-news-rejected-sani2");
     });
@@ -115,15 +119,39 @@ describe.skipIf(!DB_URL)("Antwortinhalte sensibler Lese-Endpunkte", () => {
     it("loa.moderate ohne news.moderate reicht nicht fuer fremde Entwuerfe", async () => {
       const res = await request(app).get("/api/news").set("Authorization", token(ids.leitung));
       expect(res.status).toBe(200);
-      expect(res.body.map((n: { id: string }) => n.id)).toEqual(["c1-news-approved"]);
+      expect(res.body.map((n: { id: string }) => n.id).sort()).toEqual(["c1-news-approved", "c1-news-meeting"]);
     });
 
     it("news.moderate sieht auch ausstehende und abgelehnte Beitraege", async () => {
       const res = await request(app).get("/api/news").set("Authorization", token(ids.lehrer));
       expect(res.status).toBe(200);
       expect(res.body.map((n: { id: string }) => n.id).sort()).toEqual([
-        "c1-news-approved", "c1-news-pending-sani", "c1-news-pending-sani2", "c1-news-rejected-sani2",
+        "c1-news-approved", "c1-news-meeting", "c1-news-pending-sani", "c1-news-pending-sani2", "c1-news-rejected-sani2",
       ]);
+    });
+
+    it("zeigt normale Nutzern nur Teilnehmerzahl und eigene Anmeldung, niemals fremde Namen", async () => {
+      const res = await request(app).get("/api/news").set("Authorization", token(ids.sani));
+      expect(res.status).toBe(200);
+      const meeting = res.body.find((item: { id: string }) => item.id === "c1-news-meeting");
+      expect(meeting.meetingSignupCount).toBe(1);
+      expect(meeting.signedUp).toBe(true);
+      expect(meeting).not.toHaveProperty("meetingSignups");
+      expect(meeting).not.toHaveProperty("meetingSignupsJson");
+      expect(JSON.stringify(meeting)).not.toContain("PRIVATE-SIGNUP-NAME");
+    });
+
+    it("zeigt Teilnehmernamen nur der Autorin oder news.moderate", async () => {
+      const authorResponse = await request(app).get("/api/news").set("Authorization", token(ids.sani2));
+      const moderatorResponse = await request(app).get("/api/news").set("Authorization", token(ids.lehrer));
+      for (const response of [authorResponse, moderatorResponse]) {
+        expect(response.status).toBe(200);
+        const meeting = response.body.find((item: { id: string }) => item.id === "c1-news-meeting");
+        expect(meeting.meetingSignups).toEqual([
+          { userId: ids.sani, name: "PRIVATE-SIGNUP-NAME", signedAt: expect.any(String) },
+        ]);
+        expect(meeting).not.toHaveProperty("meetingSignupsJson");
+      }
     });
   });
 

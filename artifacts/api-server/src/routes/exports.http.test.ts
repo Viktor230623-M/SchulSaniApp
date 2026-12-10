@@ -172,6 +172,7 @@ vi.mock("@workspace/db", async () => {
         return chain;
       },
       where: (c: any) => { cond = c; return chain; },
+      innerJoin: () => chain,
       orderBy: () => chain,
       limit: () => chain,
       for: () => chain,

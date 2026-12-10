@@ -302,7 +302,7 @@ describe.skipIf(!DB_URL)("Sign in with Apple ueber die Routen", () => {
     expect(dort).toMatchObject({ schoolId: ANDERE_SCHULE, isOwner: false, isApproved: false, role: DEFAULT_MEMBER_ROLE });
   });
 
-  it("Web: Apples form_post-Ruecksprung von appleid.apple.com meldet an und setzt die Sitzung", async () => {
+  it("Web: Apples form_post-Ruecksprung stellt die Anmeldung first-party fertig", async () => {
     // Schon /start liest Apples Discovery-Dokument: die Attrappe muss vorher
     // stehen, sonst haengt der Test am echten Netz.
     let idToken = "";
@@ -322,6 +322,9 @@ describe.skipIf(!DB_URL)("Sign in with Apple ueber die Routen", () => {
     try {
       const start = await request(app).get("/api/auth/apple/start");
       expect(start.status).toBe(302);
+      const startCookies = ([] as string[]).concat(start.headers["set-cookie"] ?? []);
+      const browserCookie = startCookies.find((cookie) => cookie.startsWith("sani-oidc="));
+      expect(browserCookie).toMatch(/HttpOnly/i);
       const authorize = new URL(start.headers["location"]!);
       expect(authorize.searchParams.get("client_id")).toBe(SERVICES_ID);
       const state = authorize.searchParams.get("state")!;
@@ -337,9 +340,28 @@ describe.skipIf(!DB_URL)("Sign in with Apple ueber die Routen", () => {
         .type("form")
         .send({ state, code: "einmal-code" });
       expect(callback.status).toBe(302);
-      expect(callback.headers["location"]).toBe(ORIGIN);
-      const cookies = ([] as string[]).concat(callback.headers["set-cookie"] ?? []);
-      expect(cookies.some((c) => /HttpOnly/i.test(c))).toBe(true);
+      const handoffLocation = new URL(callback.headers["location"]!);
+      expect(handoffLocation.origin).toBe(ORIGIN);
+      expect(handoffLocation.pathname).toBe("/api/auth/handoff");
+      const handoffCode = handoffLocation.searchParams.get("code");
+      expect(handoffCode).toBeTruthy();
+
+      const deniedLanding = await request(app)
+        .get(handoffLocation.pathname)
+        .query({ code: handoffCode });
+      expect(deniedLanding.status).toBe(401);
+      expect(([] as string[]).concat(deniedLanding.headers["set-cookie"] ?? [])
+        .some((cookie) => cookie.startsWith("sani-session="))).toBe(false);
+
+      const landing = await request(app)
+        .get(handoffLocation.pathname)
+        .query({ code: handoffCode })
+        .set("Cookie", browserCookie!.split(";")[0]!);
+      expect(landing.status).toBe(302);
+      expect(landing.headers["location"]).toBe(ORIGIN);
+      const cookies = ([] as string[]).concat(landing.headers["set-cookie"] ?? []);
+      const sessionCookie = cookies.find((cookie) => cookie.startsWith("sani-session="));
+      expect(sessionCookie).toMatch(/HttpOnly/i);
 
       // Derselbe state ein zweites Mal: verbraucht.
       const replay = await request(app)

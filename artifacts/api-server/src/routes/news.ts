@@ -140,9 +140,10 @@ router.post("/", requireAuth, validate({ body: newsCreateBody }), async (req: Au
     meetingNotifyOnSignup: meetingNotifyOnSignup === true,
     meetingSignupsJson: null,
   };
-  await db.insert(newsTable).values(newItem);
+  const [createdItem] = await db.insert(newsTable).values(newItem).returning();
+  if (!createdItem) throw new Error("News insert did not return the created row.");
 
-  res.status(201).json(serializeNews(newItem, userId, req.user!.permissions ?? [], false));
+  res.status(201).json(serializeNews(createdItem, userId, req.user!.permissions ?? [], false));
 });
 
 router.post("/:id/approve", requireAuth, requirePermission("news.moderate"), async (req: AuthRequest, res) => {
