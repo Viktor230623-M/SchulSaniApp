@@ -66,6 +66,7 @@ overrides:
   terser@>=5 <5.51.3: ^5.51.4
 
 patchedDependencies:
+  '@expo/cli@54.0.27': 6b268a687e5bcc3b5fdc4c29634528eb3f867bb9bfaa86e77443681a8bf7a2da
   react-native-screens@4.19.0: f7204383a806b0c06022328fbd6d5f363b6794d7334374a7471336c173c91c54
 
 importers:
@@ -340,7 +341,7 @@ importers:
         version: 7.29.7
       '@expo/cli':
         specifier: 54.0.27
-        version: 54.0.27(expo-router@6.0.24)(expo@54.0.37)(graphql@16.8.1)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))
+        version: 54.0.27(patch_hash=6b268a687e5bcc3b5fdc4c29634528eb3f867bb9bfaa86e77443681a8bf7a2da)(expo-router@6.0.24)(expo@54.0.37)(graphql@16.8.1)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))
       '@expo/ngrok':
         specifier: ^4.1.0
         version: 4.1.3
@@ -6835,7 +6836,7 @@ snapshots:
     dependencies:
       uuid: 11.1.1
 
-  '@expo/cli@54.0.27(expo-router@6.0.24)(expo@54.0.37)(graphql@16.8.1)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))':
+  '@expo/cli@54.0.27(patch_hash=6b268a687e5bcc3b5fdc4c29634528eb3f867bb9bfaa86e77443681a8bf7a2da)(expo-router@6.0.24)(expo@54.0.37)(graphql@16.8.1)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))':
     dependencies:
       '@0no-co/graphql.web': 1.2.0(graphql@16.8.1)
       '@expo/code-signing-certificates': 0.0.6
@@ -9727,7 +9728,7 @@ snapshots:
   expo@54.0.37(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(graphql@16.8.1)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0):
     dependencies:
       '@babel/runtime': 7.28.6
-      '@expo/cli': 54.0.27(expo-router@6.0.24)(expo@54.0.37)(graphql@16.8.1)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))
+      '@expo/cli': 54.0.27(patch_hash=6b268a687e5bcc3b5fdc4c29634528eb3f867bb9bfaa86e77443681a8bf7a2da)(expo-router@6.0.24)(expo@54.0.37)(graphql@16.8.1)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))
       '@expo/config': 12.0.14
       '@expo/config-plugins': 54.0.5
       '@expo/devtools': 0.1.8(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)

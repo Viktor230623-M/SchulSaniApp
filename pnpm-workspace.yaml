@@ -127,4 +127,5 @@ auditConfig:
     - GHSA-5p2g-fcmc-qvqq
 
 patchedDependencies:
+  '@expo/cli@54.0.27': patches/@expo__cli@54.0.27.patch
   react-native-screens@4.19.0: patches/react-native-screens@4.19.0.patch
