@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Sharing from "expo-sharing";
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import * as Crypto from "expo-crypto";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -336,12 +336,29 @@ export default function ReportScreen() {
         return;
       }
       // cacheDirectory ist app-privat; das PDF verlaesst das Geraet nur ueber das Teilen-Menue.
+      await clearStaleReportPdfs();
       const dest = new File(Paths.cache, filename);
-      dest.write(toBase64(bytes), { encoding: "base64" });
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(dest.uri, { mimeType: "application/pdf" });
+      try {
+        dest.write(toBase64(bytes), { encoding: "base64" });
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(dest.uri, { mimeType: "application/pdf" });
+        }
+      } finally {
+        try { dest.delete(); } catch { /* Best effort; next share clears stale PDFs. */ }
+      }
     } catch (e) {
-      notify(t("common.error", lang), e instanceof Error ? e.message : String(e));
+      notify(t("common.error", lang), t("settings.exportFailed", lang));
     }
+  }
+
+  async function clearStaleReportPdfs() {
+    try {
+      for (const entry of new Directory(Paths.cache).list()) {
+        if (entry instanceof File && /^Einsatzbericht-[a-f0-9]{8}\.pdf$/i.test(entry.name)) {
+          try { entry.delete(); } catch { /* Best effort cleanup. */ }
+        }
+      }
+    } catch { /* Cache cleanup must not prevent sharing. */ }
   }
 
   if (loading) {

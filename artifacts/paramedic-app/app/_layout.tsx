@@ -8,8 +8,10 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import * as ScreenCapture from "expo-screen-capture";
+import { Directory, File, Paths } from "expo-file-system";
 import React, { useEffect, useState } from "react";
-import { StyleSheet, useColorScheme, View } from "react-native";
+import { AppState, Platform, StyleSheet, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -20,7 +22,7 @@ import { GlassLoader } from "@/components/GlassLoader";
 import { SessionRestoreErrorScreen } from "@/components/SessionRestoreErrorScreen";
 import { WebThemeSync } from "@/components/WebThemeSync";
 import { useAppGate } from "@/hooks/useAppGate";
-import { recordCrash, uploadCrashLog } from "@/services/crashReporter";
+import { clearLegacyCrashLog, recordCrash, uploadCrashLog } from "@/services/crashReporter";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import ApiService, { setAuthToken } from "@/services/ApiService";
 import {
@@ -62,6 +64,8 @@ function RootLayoutNav() {
   // einem erfassten Startfehler eine Fehlermeldung statt einer weissen Seite.
   useEffect(() => {
     (window as any).__schulsaniMounted = true;
+    try { window.localStorage.removeItem("schulsani.lastError"); } catch { /* Storage may be unavailable. */ }
+    void clearLegacyCrashLog();
   }, []);
 
   const authStatus = useAppStore((s) => s.authStatus);
@@ -81,6 +85,22 @@ function RootLayoutNav() {
   const { gate } = useAppGate();
   const needsProfileConfirmation = authStatus === "authed" && profileConfirmedAt === null;
   const needsPasswordChange = authStatus === "authed" && user?.mustChangePassword === true;
+
+  // Blocks Android screenshots and screen recording while an authenticated
+  // session may contain decrypted records. The native API is reference counted.
+  useEffect(() => {
+    if (Platform.OS === "web" || authStatus !== "authed") return;
+    let active = true;
+    void ScreenCapture.preventScreenCaptureAsync("authenticated-session").catch(() => {});
+    if (Platform.OS === "ios") {
+      void ScreenCapture.enableAppSwitcherProtectionAsync(0.8).catch(() => {});
+    }
+    return () => {
+      if (active) void ScreenCapture.allowScreenCaptureAsync("authenticated-session").catch(() => {});
+      if (Platform.OS === "ios") void ScreenCapture.disableAppSwitcherProtectionAsync().catch(() => {});
+      active = false;
+    };
+  }, [authStatus]);
 
   useEffect(() => {
     if (token) setAuthToken(token);
@@ -246,6 +266,24 @@ export default function RootLayout() {
   // Schulnetz). Ohne dieses Limit bliebe die App dauerhaft weiss: RootLayout
   // gibt null zurueck und der weisse Splash-Screen wird nie ausgeblendet.
   const [fontTimeout, setFontTimeout] = useState(false);
+  const [appIsActive, setAppIsActive] = useState(AppState.currentState === "active");
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      setAppIsActive(state === "active");
+    });
+    try {
+      for (const entry of new Directory(Paths.cache).list()) {
+        if (
+          entry instanceof File &&
+          /^(?:Einsatzbericht-[a-f0-9]{8}|SchulSani-Export-[a-f0-9]{8})\.pdf$/i.test(entry.name)
+        ) {
+          try { entry.delete(); } catch { /* Best effort startup cleanup. */ }
+        }
+      }
+    } catch { /* Cache cleanup must not prevent app startup. */ }
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => setFontTimeout(true), 4000);
@@ -264,7 +302,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ErrorBoundary onError={(error, stack) => recordCrash(error, stack)}>
+      <ErrorBoundary onError={(error) => recordCrash(error)}>
         <QueryClientProvider client={queryClient}>
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
@@ -273,6 +311,14 @@ export default function RootLayout() {
                 colorScheme={istDunklesThema(theme.background) ? "dark" : "light"}
               />
               <RootLayoutNav />
+              {!appIsActive && (
+                <View
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={[StyleSheet.absoluteFill, { backgroundColor: theme.background, zIndex: 10000 }]}
+                />
+              )}
             </KeyboardProvider>
           </GestureHandlerRootView>
         </QueryClientProvider>

@@ -44,6 +44,7 @@ interface PendingRequest {
   linkUserId?: string;
   schoolId?: string;
   createdAt: number;
+  bindingHash?: string;
 }
 
 interface OidcDiscoveryDocument {
@@ -285,6 +286,7 @@ export function createOidcRedirectProvider(cfg: OidcRedirectProviderConfig): Red
       const nonce = generateOpaqueToken();
       const codeVerifier = generateCodeVerifier();
       const codeChallenge = codeChallengeFromVerifier(codeVerifier);
+      const browserBinding = options.bindBrowser ? generateOpaqueToken() : undefined;
 
       pruneExpired(Date.now());
       // Der Praefix steht vor dem eigentlichen Token, damit der Relay den
@@ -300,6 +302,7 @@ export function createOidcRedirectProvider(cfg: OidcRedirectProviderConfig): Red
         linkUserId: options.linkUserId,
         schoolId: options.schoolId,
         createdAt: Date.now(),
+        bindingHash: browserBinding ? createHash("sha256").update(browserBinding).digest("hex") : undefined,
       });
 
       const url = new URL(doc.authorization_endpoint);
@@ -313,7 +316,7 @@ export function createOidcRedirectProvider(cfg: OidcRedirectProviderConfig): Red
       url.searchParams.set("code_challenge_method", "S256");
       if (cfg.responseMode === "form_post") url.searchParams.set("response_mode", "form_post");
 
-      return { redirectUrl: url.toString() };
+      return { redirectUrl: url.toString(), browserBinding };
     },
 
     async completeRedirect(params: Record<string, string>): Promise<AuthResult> {
@@ -472,6 +475,7 @@ export function createOidcRedirectProvider(cfg: OidcRedirectProviderConfig): Red
         handoffChallenge: pending.handoffChallenge,
         linkUserId: pending.linkUserId,
         schoolId: pending.schoolId,
+        browserBindingHash: pending.bindingHash,
       };
     },
 

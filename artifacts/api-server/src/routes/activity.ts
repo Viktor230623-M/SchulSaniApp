@@ -2,6 +2,7 @@ import { Router } from "express";
 import { and, eq, desc, sql } from "drizzle-orm";
 import { db, usersTable, missionActivityLogTable } from "@workspace/db";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
+import { logError } from "../lib/logger";
 
 const router = Router();
 
@@ -46,7 +47,7 @@ router.get("/users", requireAuth, requirePermission("activity.view"), async (req
 
     res.json(result);
   } catch (err) {
-    console.error("Failed to get activity users:", err);
+    logError("Failed to get activity users", err, { requestId: res.locals.requestId });
     res.status(500).json({ error: "Failed to load activity users" });
   }
 });
@@ -66,7 +67,7 @@ router.get("/my", requireAuth, async (req: AuthRequest, res) => {
 
     res.json(activities);
   } catch (err) {
-    console.error("Failed to get my activity:", err);
+    logError("Failed to get my activity", err, { requestId: res.locals.requestId });
     res.status(500).json({ error: "Failed to load activities" });
   }
 });
@@ -91,7 +92,7 @@ router.get("/user/:userId", requireAuth, requirePermission("activity.view"), asy
 
     res.json(activities);
   } catch (err) {
-    console.error("Failed to get user activity:", err);
+    logError("Failed to get user activity", err, { requestId: res.locals.requestId });
     res.status(500).json({ error: "Failed to load user activities" });
   }
 });

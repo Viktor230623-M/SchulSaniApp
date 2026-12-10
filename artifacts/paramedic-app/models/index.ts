@@ -191,6 +191,7 @@ export interface NewsItem {
   meetingEndAt?: string | null;
   meetingLocation?: string | null;
   meetingNotifyOnSignup?: boolean;
+  meetingSignupCount?: number;
   meetingSignups?: MeetingSignup[] | null;
   signedUp?: boolean;
 }

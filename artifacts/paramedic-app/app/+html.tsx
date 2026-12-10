@@ -21,26 +21,18 @@ import { APP_NAME } from "@/constants/appConfig";
  */
 const COMPAT_SCRIPT = `
 (function () {
-  // Absturz-Erfassung: Bleibt die App weiss (z. B. Absturz beim Start in
-  // Safari), soll der ausloesende Fehler sichtbar und fuer die Fehlersuche
-  // gespeichert sein. Laeuft vor dem Bundle, damit auch Fehler beim Parsen
-  // oder Starten des Bundles ankommen.
-  var __lastErr = "";
-  function __recordErr(message, stack) {
-    var text = String(message) + (stack ? "\\n" + stack : "");
-    __lastErr = text;
-    try {
-      window.localStorage.setItem("schulsani.lastError", text.slice(0, 4000));
-    } catch (e) {}
-  }
+  // Fehlerdetails koennen personenbezogene Inhalte enthalten. Nur ein
+  // fluechtiger Zustand steuert die generische Startmeldung.
+  try { window.localStorage.removeItem("schulsani.lastError"); } catch (e) {}
+  var __lastErr = false;
+  function __recordErr() { __lastErr = true; }
   window.addEventListener("error", function (e) {
     // Ressourcen-/Cross-Origin-Fehler (Fonts, Bilder) sind keine Abstuerze.
     if (!e.error && (!e.message || e.message === "Script error.")) return;
-    __recordErr(e.error ? e.error.message || String(e.error) : e.message || "Unbekannter Fehler", e.error && e.error.stack ? e.error.stack : "");
+    __recordErr();
   });
   window.addEventListener("unhandledrejection", function (e) {
-    var r = e.reason;
-    __recordErr(r && r.message ? r.message : String(r), r && r.stack ? r.stack : "");
+    __recordErr();
   });
   window.__schulsaniMounted = false;
   setTimeout(function () {
@@ -50,7 +42,22 @@ const COMPAT_SCRIPT = `
     if (root && root.childElementCount > 1) return; // App hat gerendert, nur langsam
     var overlay = document.createElement("div");
     overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:#ffffff;z-index:2147483647;overflow:auto;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;";
-    overlay.innerHTML = "<div style='max-width:640px;margin:0 auto'><h2 style='font-size:20px;color:#111111;margin:0 0 8px'>Die App konnte nicht gestartet werden</h2><p style='font-size:14px;color:#444444;margin:0 0 12px'>Dieser Fehler ist beim Start aufgetreten. Bitte melde ihn, damit er behoben werden kann:</p><pre style='font-size:12px;line-height:1.5;background:#f5f5f5;padding:12px;border-radius:8px;white-space:pre-wrap;word-break:break-word;color:#222222;margin:0 0 16px'>" + String(__lastErr).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</pre><button onclick='location.reload()' style='padding:10px 20px;border:0;border-radius:8px;background:#0a7dff;color:#ffffff;font-size:15px;cursor:pointer'>Neu laden</button></div>";
+    var content = document.createElement("div");
+    content.style.cssText = "max-width:640px;margin:0 auto";
+    var heading = document.createElement("h2");
+    heading.style.cssText = "font-size:20px;color:#111111;margin:0 0 8px";
+    heading.textContent = "Die App konnte nicht gestartet werden";
+    var message = document.createElement("p");
+    message.style.cssText = "font-size:14px;color:#444444;margin:0 0 16px";
+    message.textContent = "Bitte lade die App erneut. Wenn das Problem bleibt, wende dich an den Support.";
+    var button = document.createElement("button");
+    button.style.cssText = "padding:10px 20px;border:0;border-radius:8px;background:#0a7dff;color:#ffffff;font-size:15px;cursor:pointer";
+    button.textContent = "Neu laden";
+    button.onclick = function () { location.reload(); };
+    content.appendChild(heading);
+    content.appendChild(message);
+    content.appendChild(button);
+    overlay.appendChild(content);
     document.body.appendChild(overlay);
   }, 8000);
 
@@ -64,7 +71,17 @@ const COMPAT_SCRIPT = `
     var styles = "position:fixed;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:#ffffff;z-index:2147483647;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;text-align:center;padding:24px;";
     var box = document.createElement("div");
     box.style.cssText = styles;
-    box.innerHTML = "<div style='max-width:460px'><h1 style='font-size:22px;line-height:1.3;margin:0 0 12px;color:#111111'>Dein Browser ist zu alt</h1><p style='font-size:15px;line-height:1.5;margin:0;color:#444444'>Diese App braucht einen aktuellen Browser. Bitte aktualisiere Safari (14.1 oder neuer) oder nutze die neueste Version von Chrome, Firefox oder Edge.</p></div>";
+    var oldBrowserContent = document.createElement("div");
+    oldBrowserContent.style.cssText = "max-width:460px";
+    var oldBrowserTitle = document.createElement("h1");
+    oldBrowserTitle.style.cssText = "font-size:22px;line-height:1.3;margin:0 0 12px;color:#111111";
+    oldBrowserTitle.textContent = "Dein Browser ist zu alt";
+    var oldBrowserMessage = document.createElement("p");
+    oldBrowserMessage.style.cssText = "font-size:15px;line-height:1.5;margin:0;color:#444444";
+    oldBrowserMessage.textContent = "Diese App braucht einen aktuellen Browser. Bitte aktualisiere Safari (14.1 oder neuer) oder nutze die neueste Version von Chrome, Firefox oder Edge.";
+    oldBrowserContent.appendChild(oldBrowserTitle);
+    oldBrowserContent.appendChild(oldBrowserMessage);
+    box.appendChild(oldBrowserContent);
     document.addEventListener("DOMContentLoaded", function () {
       document.body.appendChild(box);
     });

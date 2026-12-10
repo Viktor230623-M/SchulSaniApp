@@ -47,6 +47,7 @@ import {
 } from "@workspace/domain";
 
 const API_BASE = `${APP_ORIGIN}/api`;
+let pendingJoinCodeVerifier: string | undefined;
 
 /** Anmeldeweg dieser Installation, wie ihn GET /auth/providers liefert. */
 export interface AppStatus {
@@ -767,14 +768,16 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
    * (POST /auth/join-code). Erfolg ist ein Login wie jeder andere.
    */
   async completeJoinCode(handoff: string, joinCode: string): Promise<{ user: User; token: string }> {
+    const verifier = pendingJoinCodeVerifier;
     const resp = await fetchWithTimeout(`${API_BASE}/auth/join-code`, {
       method: "POST",
       headers: headers(),
       credentials: "include",
-      body: JSON.stringify({ handoff, joinCode }),
+      body: JSON.stringify({ handoff, joinCode, ...(verifier ? { verifier } : {}) }),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.error ?? "Der Schul-Zugangscode ist falsch.");
+    pendingJoinCodeVerifier = undefined;
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
     await syncCryptoLockState();
@@ -923,7 +926,8 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   },
 
   /** URL des Weiterleitungsstarts eines Anmeldewegs (GET /auth/:provider/start). */
-  getProviderStartUrl(providerKey: string, returnTo?: string, handoffChallenge?: string, schoolId?: string): string {
+  getProviderStartUrl(providerKey: string, returnTo?: string, handoffChallenge?: string, schoolId?: string, handoffVerifier?: string): string {
+    pendingJoinCodeVerifier = returnTo ? handoffVerifier : undefined;
     const url = `${API_BASE}/auth/${encodeURIComponent(providerKey)}/start`;
     if (!returnTo) return url;
     const params = new URLSearchParams({ returnTo });

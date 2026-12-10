@@ -86,11 +86,13 @@ overrides:
   # Patched versions for vulnerable transitive deps of the expo toolchain (all within-major bumps)
   "shell-quote@<1.11.0": "^1.11.0"
   "fast-uri@>=3 <3.1.2": "^3.1.2"
-  "node-forge@<1.4.1": "1.4.1"
-  # Expo 54 pins glob 13 and minimatch 9/10; newer upstream security fixes are
-  # currently released only as glob 14 and minimatch 11. Validate toolchain builds.
-  "glob@>=9 <14.0.2": "14.0.2"
-  "minimatch@>=7 <11.0.1": "11.0.1"
+  "node-forge@<=1.4.3": "1.4.4"
+  # Expo's toolchain pins older vulnerable transitive releases. Keep overrides
+  # on the latest patched lines available for each package.
+  "glob@>=9 <14.0.6": "14.0.9"
+  "minimatch@>=7 <11.0.8": "11.0.12"
+  "cross-spawn@>=7 <7.1.2": "7.1.2"
+  "css-what@>=2 <8.1.0": "8.1.0"
   "picomatch@>=2 <2.3.2": "^2.3.2"
   "picomatch@>=3 <3.0.2": "^3.0.2"
   "picomatch@>=4 <4.0.4": "^4.0.4"
@@ -100,13 +102,13 @@ overrides:
   "brace-expansion@>=2 <2.1.7": "^2.1.7"
   "brace-expansion@>=5 <5.0.12": "^5.0.12"
   "postcss@>=8 <8.5.23": "^8.5.23"
-  "ws@>=6 <6.2.4": "^6.2.4"
-  "ws@>=7 <7.5.11": "^7.5.11"
-  "ws@>=8 <8.20.1": "^8.20.1"
+  "ws@>=6 <6.2.7": "^6.2.7"
+  "ws@>=7 <7.5.14": "^7.5.14"
+  "ws@>=8 <8.23.0": "8.23.1"
   "yaml@>=1 <1.10.3": "^1.10.3"
   "yaml@>=2 <2.8.3": "^2.8.3"
   "uuid@<11.1.1": "^11.1.1"
-  "tar@<7.5.21": "^7.5.21"
+  "tar@<8.0.0": "8.1.5"
   "undici@<6.29.1": "^6.29.1"
   "source-map-js@>=1 <1.2.2": "^1.2.2"
   "js-yaml@<4": "^3.15.2"
@@ -114,6 +116,7 @@ overrides:
   "nanoid@<3.3.18": "^3.3.18"
   "@babel/core@<7.29.6": "^7.29.6"
   "body-parser@>=2 <2.4.0": "^2.4.0"
+  "terser@>=5 <5.51.3": "^5.51.4"
 
 # Nur Meldungen ohne Laufzeitpfad im Backend. image-size sitzt allein in der
 # Expo-Build-Kette (Asset-Vermessung beim Export); der Fix verlangt den Sprung

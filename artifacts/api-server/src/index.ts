@@ -35,8 +35,8 @@ if (Number.isNaN(port) || port <= 0) {
 async function main(): Promise<void> {
   const { default: app } = await import("./app");
   const { startScheduler } = await import("./jobs/scheduler");
-  app.listen(port, () => {
-    console.log(`Server listening on port ${port}`);
+  app.listen(port, "127.0.0.1", () => {
+    console.log(`Server listening on 127.0.0.1:${port}`);
     startScheduler();
   });
 }

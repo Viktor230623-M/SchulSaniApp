@@ -3,6 +3,7 @@ import { archiveStaleMissions } from "./missionArchive";
 import { runSchoolExports } from "./exports";
 import { runHealthMonitor, startHealthMonitor } from "./healthMonitor";
 import { db } from "@workspace/db";
+import { logError } from "../lib/logger";
 
 /** Prueft die DB-Erreichbarkeit fuer den Health-Monitor (wirft bei Fehler). */
 function checkDbHealth(): Promise<unknown> {
@@ -19,7 +20,7 @@ async function archiveTick(): Promise<void> {
     const n = await archiveStaleMissions();
     if (n > 0) console.log(`[missions] ${n} Einsaetze archiviert`);
   } catch (err) {
-    console.error("[missions] Archivierung fehlgeschlagen:", err);
+    logError("Mission archival job failed", err);
   }
 }
 
@@ -35,7 +36,7 @@ async function tick(): Promise<void> {
       }
     }
   } catch (err) {
-    console.error("[retention] Durchlauf fehlgeschlagen:", err);
+    logError("Retention job failed", err);
   }
 
   try {
@@ -48,7 +49,7 @@ async function tick(): Promise<void> {
       }
     }
   } catch (err) {
-    console.error("[export] Durchlauf fehlgeschlagen:", err);
+    logError("Scheduled export job failed", err);
   }
 }
 

@@ -178,9 +178,10 @@ const nativeHandoffs = new Map<string, { sessionToken?: string; selection?: Acco
 // navigiert first-party zur Instanz; /api/auth/handoff setzt dort das
 // Session- oder Kontowahl-Cookie.
 const WEB_HANDOFF_TTL_MS = 2 * 60 * 1000;
-const webHandoffs = new Map<string, { sessionToken?: string; selectionToken?: string; expiresAt: number }>();
+const OIDC_BROWSER_COOKIE = "sani-oidc";
+const webHandoffs = new Map<string, { sessionToken?: string; selectionToken?: string; bindingHash?: string; expiresAt: number }>();
 
-function createWebHandoff(sessionToken: string): string {
+function createWebHandoff(sessionToken: string, bindingHash?: string): string {
   const now = Date.now();
   for (const [code, handoff] of webHandoffs) {
     if (handoff.expiresAt <= now) webHandoffs.delete(code);
@@ -188,18 +189,19 @@ function createWebHandoff(sessionToken: string): string {
   const code = randomUUID();
   webHandoffs.set(code, {
     sessionToken,
+    bindingHash,
     expiresAt: now + WEB_HANDOFF_TTL_MS,
   });
   return code;
 }
 
-function createWebSelectionHandoff(selectionToken: string): string {
+function createWebSelectionHandoff(selectionToken: string, bindingHash?: string): string {
   const now = Date.now();
   for (const [code, handoff] of webHandoffs) {
     if (handoff.expiresAt <= now) webHandoffs.delete(code);
   }
   const code = randomUUID();
-  webHandoffs.set(code, { selectionToken, expiresAt: now + WEB_HANDOFF_TTL_MS });
+  webHandoffs.set(code, { selectionToken, bindingHash, expiresAt: now + WEB_HANDOFF_TTL_MS });
   return code;
 }
 
@@ -212,7 +214,7 @@ function createWebSelectionHandoff(selectionToken: string): string {
 // Selbsthosting: ein gemeinsamer Code aus der Umgebung. Cloud-Betrieb: ein
 // Code je Schule aus der schools-Tabelle.
 const JOIN_CODE_TTL_MS = 15 * 60 * 1000;
-const joinCodeHandoffs = new Map<string, { userId: string; expiresAt: number }>();
+const joinCodeHandoffs = new Map<string, { userId: string; verifierHash?: string; browserBindingHash?: string; expiresAt: number }>();
 
 /** true, wenn diese Schule eine Eintrittskarte verlangt (global oder je Schule). */
 async function joinCodeRequiredFor(schoolId: string): Promise<boolean> {
@@ -1145,6 +1147,16 @@ router.get("/handoff", sessionLimiter, async (req, res) => {
     res.status(401).json({ error: "Uebergabecode ist abgelaufen." });
     return;
   }
+  const browserBinding = req.cookies?.[OIDC_BROWSER_COOKIE];
+      res.clearCookie(OIDC_BROWSER_COOKIE, { path: "/api/auth" });
+  if (handoff.bindingHash) {
+    const actual = createHash("sha256").update(typeof browserBinding === "string" ? browserBinding : "").digest();
+    const expected = Buffer.from(handoff.bindingHash, "hex");
+    if (!browserBinding || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+      res.status(401).json({ error: "Anmeldevorgang nicht im startenden Browser fortgesetzt." });
+      return;
+    }
+  }
   webHandoffs.delete(code);
   if (handoff.selectionToken) {
     res.cookie(ACCOUNT_SELECTION_COOKIE, handoff.selectionToken, {
@@ -1672,7 +1684,18 @@ router.get("/:provider/start", authLimiter, async (req, res) => {
     const schoolId = config.multiTenant
       ? (typeof req.query["schoolId"] === "string" ? req.query["schoolId"] : undefined)
       : undefined;
-    const { redirectUrl } = await provider.beginRedirect({ returnTo, handoffChallenge, schoolId });
+    const { redirectUrl, browserBinding } = await provider.beginRedirect({ returnTo, handoffChallenge, schoolId, bindBrowser: !returnTo });
+    if (browserBinding) {
+      res.cookie(OIDC_BROWSER_COOKIE, browserBinding, {
+        httpOnly: true,
+        secure: process.env["NODE_ENV"] === "production" || process.env["COOKIE_SECURE"] === "true",
+        sameSite: "lax",
+        path: "/api/auth",
+        // OIDC state can live for 10 minutes; the join-code handoff then lives
+        // for 15 more. Keep the browser binding valid for the full combined window.
+        maxAge: 30 * 60 * 1000,
+      });
+    }
     res.redirect(redirectUrl);
   } catch (err) {
     logError("OIDC-Weiterleitung konnte nicht gestartet werden", err);
@@ -2018,7 +2041,12 @@ async function completeOidcCallback(req: import("express").Request, res: import(
     // nativen Ablauf reist der Handoff als Query-Parameter zurueck in die App.
     if ((await joinCodeRequiredFor(schoolId)) && !account.isApproved) {
       const token = randomBytes(32).toString("base64url");
-      joinCodeHandoffs.set(token, { userId: account.userId, expiresAt: Date.now() + JOIN_CODE_TTL_MS });
+      joinCodeHandoffs.set(token, {
+        userId: account.userId,
+        verifierHash: authResult.handoffChallenge,
+        browserBindingHash: authResult.returnTo ? undefined : authResult.browserBindingHash,
+        expiresAt: Date.now() + JOIN_CODE_TTL_MS,
+      });
       if (authResult.returnTo) {
         const landingUrl = new URL(authResult.returnTo);
         landingUrl.searchParams.set("joinCode", "1");
@@ -2056,18 +2084,12 @@ async function completeOidcCallback(req: import("express").Request, res: import(
         return;
       }
       if (relaySettings) {
-        const handoffCode = createWebSelectionHandoff(selection.selectionToken);
+        const handoffCode = createWebSelectionHandoff(selection.selectionToken, authResult.browserBindingHash);
         res.redirect(`${config.allowedOrigins[0]}/api/auth/handoff?code=${handoffCode}`);
         return;
       }
-      res.cookie(ACCOUNT_SELECTION_COOKIE, selection.selectionToken, {
-        httpOnly: true,
-        secure: process.env["NODE_ENV"] === "production" || process.env["COOKIE_SECURE"] === "true",
-        sameSite: "lax",
-        path: "/api/auth/account-selection",
-        maxAge: 5 * 60 * 1000,
-      });
-      res.redirect(new URL("/login?chooseAccount=1", config.allowedOrigins[0] ?? "http://localhost").toString());
+      const handoffCode = createWebSelectionHandoff(selection.selectionToken, authResult.browserBindingHash);
+      res.redirect(`${config.allowedOrigins[0]}/api/auth/handoff?code=${handoffCode}`);
       return;
     }
 
@@ -2080,16 +2102,9 @@ async function completeOidcCallback(req: import("express").Request, res: import(
       return;
     }
 
-    if (relaySettings) {
-      // Kein Cookie durch den Relay (third-party, wird verworfen): einmaliger
-      // Code, den der Browser first-party bei der Instanz einloest.
-      const handoffCode = createWebHandoff(sessionToken);
-      res.redirect(`${config.allowedOrigins[0]}/api/auth/handoff?code=${handoffCode}`);
-      return;
-    }
-
-    res.cookie(SESSION_COOKIE, sessionToken, sessionCookieOptions());
-    res.redirect(config.allowedOrigins[0] ?? "/");
+    // Always issue web sessions through a first-party, browser-bound handoff.
+    const handoffCode = createWebHandoff(sessionToken, authResult.browserBindingHash);
+    res.redirect(`${config.allowedOrigins[0]}/api/auth/handoff?code=${handoffCode}`);
   } catch (err) {
     if (err instanceof EmailBelongsToOtherAccount) {
       // Die blockierte Adresse reist mit: Die App bietet an, die
@@ -2279,6 +2294,24 @@ router.post("/join-code", authLimiter, async (req, res) => {
     res.status(401).json({ error: "Der Schul-Zugangscode ist abgelaufen. Bitte melde dich erneut an." });
     return;
   }
+  if (entry.verifierHash) {
+    const verifier = typeof req.body?.verifier === "string" ? req.body.verifier : "";
+    const actual = createHash("sha256").update(verifier).digest();
+    const expected = Buffer.from(entry.verifierHash, "hex");
+    if (!verifier || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+      res.status(401).json({ error: "Der Anmeldevorgang ist abgelaufen. Bitte melde dich erneut an." });
+      return;
+    }
+  }
+  if (entry.browserBindingHash) {
+    const browserBinding = req.cookies?.[OIDC_BROWSER_COOKIE];
+    const actual = createHash("sha256").update(typeof browserBinding === "string" ? browserBinding : "").digest();
+    const expected = Buffer.from(entry.browserBindingHash, "hex");
+    if (!browserBinding || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+      res.status(401).json({ error: "Bitte setze die Anmeldung im Browser fort, in dem du sie gestartet hast." });
+      return;
+    }
+  }
 
   // Die Eintrittskarte haengt an der Schule des Kontos, nicht an der Instanz:
   // im Cloud-Betrieb koennen verschiedene Schulen verschiedene Codes haben.
@@ -2295,6 +2328,7 @@ router.post("/join-code", authLimiter, async (req, res) => {
     return;
   }
   joinCodeHandoffs.delete(handoff);
+  if (entry.browserBindingHash) res.clearCookie(OIDC_BROWSER_COOKIE, { path: "/api/auth" });
 
   const [approved] = await db
     .update(usersTable)

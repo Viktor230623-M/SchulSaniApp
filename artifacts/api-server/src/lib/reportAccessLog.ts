@@ -1,13 +1,13 @@
 import { randomUUID } from "crypto";
 import { db, reportAccessLogTable } from "@workspace/db";
 
-export type ReportAccessAction = "list" | "detail" | "pdf";
+export type ReportAccessAction = "list" | "detail" | "pdf" | "export";
 
 /**
  * Haelt fest, wer ein Einsatzprotokoll gelesen hat.
  *
- * Bewusst ohne await aufgerufen: ein Fehler beim Protokollieren darf den
- * Lesevorgang nicht scheitern lassen. Fehler landen im Serverlog.
+ * Aufrufer koennen den Promise abwarten, damit sensible Exportantworten erst
+ * nach erfolgreicher Auditierung ausgeliefert werden.
  */
 export function logReportAccess(input: {
   schoolId: string;
@@ -17,8 +17,8 @@ export function logReportAccess(input: {
   action: ReportAccessAction;
   patientVisible: boolean;
   count?: number;
-}): void {
-  void db
+}): Promise<void> {
+  return db
     .insert(reportAccessLogTable)
     .values({
       id: randomUUID(),
@@ -30,5 +30,5 @@ export function logReportAccess(input: {
       patientVisible: input.patientVisible,
       resultCount: input.count ?? null,
     })
-    .catch((err) => console.error("[access-log] Eintrag fehlgeschlagen:", err));
+    .then(() => undefined);
 }

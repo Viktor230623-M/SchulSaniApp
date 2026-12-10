@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as Sharing from "expo-sharing";
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -56,8 +56,8 @@ export default function ExportsScreen() {
       const data = await ApiService.getExportOverview();
       setInterval(data.interval);
       setExports(data.exports ?? []);
-    } catch (err) {
-      await notify(t("common.error", lang), err instanceof Error ? err.message : t("settings.exportFailed", lang));
+    } catch {
+      await notify(t("common.error", lang), t("settings.exportFailed", lang));
     } finally {
       setLoading(false);
     }
@@ -75,8 +75,8 @@ export default function ExportsScreen() {
       await ApiService.setExportInterval(next);
       setInterval(next);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (err) {
-      await notify(t("common.error", lang), err instanceof Error ? err.message : t("settings.exportFailed", lang));
+    } catch {
+      await notify(t("common.error", lang), t("settings.exportFailed", lang));
     } finally {
       setSavingInterval(false);
     }
@@ -88,8 +88,8 @@ export default function ExportsScreen() {
       await ApiService.createExport();
       await load();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (err) {
-      await notify(t("common.error", lang), err instanceof Error ? err.message : t("settings.exportNoReports", lang));
+    } catch {
+      await notify(t("common.error", lang), t("settings.exportNoReports", lang));
     } finally {
       setCreating(false);
     }
@@ -120,21 +120,35 @@ export default function ExportsScreen() {
       } else {
         // App-privater Cache, kein iCloud-/Geräte-Sync: Das Buendel verlässt
         // das Geraet nur ueber das Teilen-Menue, nie ueber den Server.
+        await clearStaleExportPdfs();
         const dest = new File(Paths.cache, filename);
-        dest.write(toBase64(bytes), { encoding: "base64" });
-        if (await Sharing.isAvailableAsync()) {
+        try {
+          dest.write(toBase64(bytes), { encoding: "base64" });
+          if (!(await Sharing.isAvailableAsync())) return;
           await Sharing.shareAsync(dest.uri, { mimeType: "application/pdf" });
+        } finally {
+          try { dest.delete(); } catch { /* Best effort; next export clears stale PDFs. */ }
         }
       }
 
       await ApiService.confirmExport(exp.id);
       await load();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (err) {
-      await notify(t("common.error", lang), err instanceof Error ? err.message : t("settings.exportFailed", lang));
+    } catch {
+      await notify(t("common.error", lang), t("settings.exportFailed", lang));
     } finally {
       setDownloadingId(null);
     }
+  }
+
+  async function clearStaleExportPdfs() {
+    try {
+      for (const entry of new Directory(Paths.cache).list()) {
+        if (entry instanceof File && /^SchulSani-Export-[a-f0-9]{8}\.pdf$/i.test(entry.name)) {
+          try { entry.delete(); } catch { /* Best effort cleanup. */ }
+        }
+      }
+    } catch { /* Cache cleanup must not prevent export. */ }
   }
 
   if (!canExport) {

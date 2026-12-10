@@ -1122,6 +1122,11 @@ try {
 
 server = http.createServer(async (req, res) => {
   resetIdleTimer();
+  const host = (req.headers.host || "").toLowerCase();
+  if (host !== "localhost" && host !== "127.0.0.1" && host !== `127.0.0.1:${PORT}` && host !== `localhost:${PORT}`) {
+    return sendJson(res, 403, { ok: false, error: "Ungueltiger Host." });
+  }
+  res.setHeader("Referrer-Policy", "no-referrer");
   const url = new URL(req.url, "http://localhost");
   const pathname = url.pathname;
 
@@ -1179,7 +1184,7 @@ idleTimer = setInterval(() => {
 }, 30 * 1000);
 idleTimer.unref?.();
 
-server.listen(PORT, "0.0.0.0", () => {
+server.listen(PORT, "127.0.0.1", () => {
   logLine(`Einrichtungsassistent laeuft auf Port ${PORT}.`);
   void tokenConsumed;
 });

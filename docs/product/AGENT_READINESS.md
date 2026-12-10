@@ -215,11 +215,11 @@ Browser check: the home page renders in light and dark mode and at 375 px. `/log
 Production is the host behind `ssh netcup`. Paths below are the current ones on that host.
 
 1. Copy `public-site/` to `/opt/schulsani/public-site/` and the changed `artifacts/paramedic-app/public/`
-   files into the app. Then run the normal frontend build (see the deploy runbook) so `dist/` gets the new
-   `llms.txt` and `sitemap.xml`.
+   files into the app. The normal frontend build writes to `dist/`; installer managed production
+   releases live in the sibling `dist-releases/` directory so Expo cannot remove the active release.
 2. Render the two snippets into `/etc/nginx/schulsani/`:
    ```bash
-   sed -e 's#<DIST_PATH>#/opt/schulsani/artifacts/paramedic-app/dist#g' -e 's#<LANDING_PATH>#/opt/schulsani/landing-site#g' -e 's#<SITE_PATH>#/opt/schulsani/public-site/out#g' -e 's#<SNIPPET_DIR>#/etc/nginx/schulsani#g' /opt/schulsani/public-site/nginx/canonical-site.conf > /etc/nginx/schulsani/canonical-site.conf
+   sed -e 's#<DIST_PATH>#/opt/schulsani/artifacts/paramedic-app/dist-releases/<release-id>#g' -e 's#<LANDING_PATH>#/opt/schulsani/landing-site#g' -e 's#<SITE_PATH>#/opt/schulsani/public-site/out#g' -e 's#<SNIPPET_DIR>#/etc/nginx/schulsani#g' /opt/schulsani/public-site/nginx/canonical-site.conf > /etc/nginx/schulsani/canonical-site.conf
    ```
    ```bash
    cp /opt/schulsani/public-site/nginx/security-headers.conf /etc/nginx/schulsani/security-headers.conf

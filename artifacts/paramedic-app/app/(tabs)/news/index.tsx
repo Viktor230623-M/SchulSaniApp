@@ -106,10 +106,12 @@ function NewsCard({
   const [showParticipants, setShowParticipants] = useState(false);
   const cat = categoryConfig(item.category, theme.tint, lang);
   const canDelete = isOwner || canModerate;
+  const canViewMeetingNames = isOwner || canModerate;
   const isMeeting = !!item.meetingAt;
   const meetingEnds = item.meetingEndAt ? new Date(item.meetingEndAt) : item.meetingAt ? new Date(item.meetingAt) : null;
   const meetingEnded = isMeeting && !!meetingEnds && meetingEnds.getTime() < Date.now();
   const participants = item.meetingSignups ?? [];
+  const participantCount = item.meetingSignupCount ?? participants.length;
 
   async function handleDelete() {
     const confirmed = await confirmAction({
@@ -180,17 +182,24 @@ function NewsCard({
                   {item.signedUp ? t("news.meetingSignOut", lang) : t("news.meetingSignUp", lang)}
                 </Text>
               </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setShowParticipants(!showParticipants)}
-                hitSlop={8}
-                style={styles.meetingCountBtn}
-              >
+              {canViewMeetingNames ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showParticipants }}
+                  onPress={() => setShowParticipants(!showParticipants)}
+                  hitSlop={8}
+                  style={styles.meetingCountBtn}
+                >
+                  <Text style={[styles.meetingCountText, { color: theme.textSecondary }]}>
+                    {t("news.meetingParticipants", lang).replace("{n}", String(participantCount))}
+                  </Text>
+                  <Ionicons name={showParticipants ? "chevron-up" : "chevron-down"} size={13} color={theme.textTertiary} />
+                </Pressable>
+              ) : (
                 <Text style={[styles.meetingCountText, { color: theme.textSecondary }]}>
-                  {t("news.meetingParticipants", lang).replace("{n}", String(participants.length))}
+                  {t("news.meetingParticipants", lang).replace("{n}", String(participantCount))}
                 </Text>
-                <Ionicons name={showParticipants ? "chevron-up" : "chevron-down"} size={13} color={theme.textTertiary} />
-              </Pressable>
+              )}
             </View>
           )}
           {isOwner && item.status === "approved" && (
@@ -205,7 +214,7 @@ function NewsCard({
               </Text>
             </Pressable>
           )}
-          {showParticipants && (
+          {showParticipants && canViewMeetingNames && (
             <View style={styles.participantList}>
               {participants.length === 0 ? (
                 <Text style={[styles.participantText, { color: theme.textTertiary }]}>{t("news.noParticipants", lang)}</Text>
@@ -499,7 +508,7 @@ export default function NewsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
       const updated = await ApiService.signupNews(id);
-      updateNewsItem(id, { meetingSignups: updated.meetingSignups, signedUp: true });
+      updateNewsItem(id, { meetingSignups: updated.meetingSignups, meetingSignupCount: updated.meetingSignupCount, signedUp: true });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
       notify(t("common.error", lang), err instanceof Error ? err.message : "Anmeldung fehlgeschlagen");
@@ -510,7 +519,7 @@ export default function NewsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
       const updated = await ApiService.unsignNews(id);
-      updateNewsItem(id, { meetingSignups: updated.meetingSignups, signedUp: false });
+      updateNewsItem(id, { meetingSignups: updated.meetingSignups, meetingSignupCount: updated.meetingSignupCount, signedUp: false });
     } catch (err) {
       notify(t("common.error", lang), err instanceof Error ? err.message : "Abmeldung fehlgeschlagen");
     }

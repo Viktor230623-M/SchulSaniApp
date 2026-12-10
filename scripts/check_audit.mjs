@@ -9,6 +9,7 @@
  * Aufruf: node scripts/check_audit.mjs
  * Exit 0 = nur dokumentierte Advisories, Exit 1 = neues/kritisches Advisory.
  */
+import { createHash } from "node:crypto";
 import { execSync } from "node:child_process";
 
 // Dokumentierte, derzeit NICHT behebbare Advisories (kein Patch released).
@@ -23,6 +24,16 @@ const ALLOWED = new Map([
   [
     "GHSA-5p2g-fcmc-qvqq",
     "image-size (JXL/HEIF-Parser-DoS) — identische Ursache wie GHSA-w3rx-r6r6-pgpr (zweite Advisory-ID fuer denselben Code-Pfad). Build-Zeit-Tooling, kein Patch released.",
+  ],
+  [
+    "GHSA-c6wh-w8c3-cv3g",
+    {
+      reviewBy: "2027-01-31",
+      reason: "glob 7.2.3 in the React Native and Metro build toolchain; the fixed release is glob 14.0.6, but upgrading this callback based transitive API across React Native tooling is not compatible without upstream changes. The affected patterns are repository controlled and the package is not in the shipped app bundle. Recheck on the next Expo upgrade.",
+      approvedVersions: ["7.2.3"],
+      approvedPathCount: 100,
+      approvedPathsSha256: "bd7a7790469c90b241d512463e61ca02695b643c2a715cb370c3e225a655068f",
+    },
   ],
   // Stand 2026-10-06: fuer die folgenden vier gibt es keine gepatchte Version
   // innerhalb der Major, die die Expo-SDK-54-Kette laden kann. Alle hangen an
@@ -39,16 +50,23 @@ const ALLOWED = new Map([
     "GHSA-hp3w-g68c-fv3c",
     { reviewBy: "2027-01-31", reason: "sprintf-js <=1.1.3 (DoS durch unbegrenzte Praezision) — nur babel-jest/istanbul ueber react-native (Test-Tooling), Formatstrings stammen nicht von Nutzern. Kein Fix released (1.1.3 ist die neueste Version)." },
   ],
-  [
-    "GHSA-gcqx-w48m-w2h4",
-    { reviewBy: "2026-12-07", reason: "deepmerge 4.3.1; upstream advisory https://github.com/advisories/GHSA-gcqx-w48m-w2h4 has no patched version. Reaches Expo config/build tooling only and is absent from the shipped app bundle; the relevant config inputs are repository controlled, not user supplied. Owner approved this scoped exception through 2026-12-07; recheck upstream before expiry." },
-  ],
 ]);
 
 function allowedEntry(key) {
   const entry = ALLOWED.get(key);
   if (entry === undefined) return undefined;
   return typeof entry === "string" ? { reason: entry } : entry;
+}
+
+function matchesApprovedPaths(advisory, entry) {
+  if (!entry.approvedVersions) return true;
+  const findings = advisory.findings ?? [];
+  const versions = [...new Set(findings.map((finding) => String(finding.version)))].sort();
+  const paths = findings.flatMap((finding) => finding.paths ?? []).sort();
+  const digest = createHash("sha256").update(paths.join("\n")).digest("hex");
+  return versions.join(",") === [...entry.approvedVersions].sort().join(",")
+    && paths.length === entry.approvedPathCount
+    && digest === entry.approvedPathsSha256;
 }
 
 const today = new Date().toISOString().slice(0, 10);
@@ -81,6 +99,8 @@ for (const [id, adv] of Object.entries(advisories)) {
   const expired = entry?.reviewBy !== undefined && entry.reviewBy < today;
   if (entry && expired) {
     findings.push(`${id} [${severity}] ${adv.module_name}: Ausnahme abgelaufen (reviewBy ${entry.reviewBy}) — neu bewerten`);
+  } else if (entry && !matchesApprovedPaths(adv, entry)) {
+    findings.push(`${id} [${severity}] ${adv.module_name}: Ausnahmepfade oder Paketversion geaendert — neu bewerten`);
   } else if (entry && severity !== "critical") {
     allowedHits.push(`OK (dokumentiert${entry.reviewBy ? ` bis ${entry.reviewBy}` : ""}) ${ghsa || id} [${severity}] ${adv.module_name}: ${entry.reason.slice(0, 90)}…`);
   } else {

@@ -8,6 +8,7 @@ import { validate } from "../middlewares/validate";
 import { addDismissal, getDismissedFor, removeDismissal } from "../data/dismissals";
 import { notifyOnDutyUsers, notifyUser } from "../services/notifications";
 import { serializeMission, type ReportState } from "../lib/missionSerialization";
+import { logError } from "../lib/logger";
 
 
 async function logMissionAction(
@@ -114,7 +115,7 @@ router.post("/", requireAuth, requirePermission("missions.create"), validate({ b
     body: `${title} - ${location}`,
     priority: priority === "high" ? "high" : "normal",
     relatedId: created!.id,
-  }).catch(console.error);
+  }).catch((err) => logError("Mission notification failed", err, { requestId: res.locals.requestId }));
 
   res.status(201).json(serializeMission(created!, req.user!.permissions));
 });
@@ -144,9 +145,9 @@ router.post("/:id/accept", requireAuth, requirePermission("missions.respond"), a
     title: "Mission angenommen",
     body: `Deine Mission "${m.title}" wurde angenommen`,
     relatedId: m.id,
-  }).catch(console.error);
+  }).catch((err) => logError("Mission notification failed", err, { requestId: res.locals.requestId }));
 
-  logMissionAction(req.user!.userId, m.id, m.title, "accepted", schoolId).catch(console.error);
+  logMissionAction(req.user!.userId, m.id, m.title, "accepted", schoolId).catch((err) => logError("Mission activity logging failed", err, { requestId: res.locals.requestId }));
 
   res.json(serializeMission(m, req.user!.permissions));
 });
@@ -158,7 +159,7 @@ router.post("/:id/dismiss", requireAuth, requirePermission("missions.respond"), 
   if (!existing) { res.status(404).json({ error: "Not found" }); return; }
   await addDismissal(req.user!.userId, missionId, schoolId);
   const [mission] = await db.select({ title: missionsTable.title }).from(missionsTable).where(and(eq(missionsTable.id, missionId), eq(missionsTable.schoolId, schoolId)));
-  if (mission) logMissionAction(req.user!.userId, missionId, mission.title, "dismissed", schoolId).catch(console.error);
+  if (mission) logMissionAction(req.user!.userId, missionId, mission.title, "dismissed", schoolId).catch((err) => logError("Mission activity logging failed", err, { requestId: res.locals.requestId }));
   res.json({ success: true, missionId });
 });
 
@@ -273,10 +274,10 @@ router.post("/:id/complete", requireAuth, validate({ body: missionCompleteBody }
       title: "Mission abgeschlossen",
       body: `Die Mission "${m.title}" wurde abgeschlossen`,
       relatedId: m.id,
-    }).catch(console.error);
+    }).catch((err) => logError("Mission notification failed", err, { requestId: res.locals.requestId }));
   }
   if (m.assignedParamedicId) {
-    logMissionAction(m.assignedParamedicId, m.id, m.title, "completed", schoolId).catch(console.error);
+    logMissionAction(m.assignedParamedicId, m.id, m.title, "completed", schoolId).catch((err) => logError("Mission activity logging failed", err, { requestId: res.locals.requestId }));
   }
 
   res.json(await respond(req, m));

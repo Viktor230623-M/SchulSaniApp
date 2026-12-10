@@ -5,6 +5,7 @@ import { db, incidentAddendaTable, incidentReportsTable, schoolExportsTable, sch
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
 import { hasReportPlaintext, withoutReportPlaintext } from "../lib/reportSerialization";
 import { EXPORT_INTERVALS, type ExportInterval } from "../lib/exportIntervals";
+import { logReportAccess } from "../lib/reportAccessLog";
 
 // Die PDF-Erzeugung liegt mit der Ende-zu-Ende-Verschluesselung beim Client:
 // Der Server kann die Inhalte nicht lesen und liefert deshalb nur das
@@ -45,10 +46,9 @@ type BundleAddendum = {
  * der Fremdschluessel (ON DELETE CASCADE) die Nachtraege mitnimmt: was hier
  * fehlt, ist danach nicht mehr da.
  *
- * Der Zuschnitt haengt allein an den uebergebenen Protokoll-Kennungen, und die
- * stammen aus der bereits schul- und zeitgebundenen Abfrage des Buendels.
+ * Der Zuschnitt wird ausdruecklich an Schule und Protokoll-Kennungen gebunden.
  */
-async function addendaById(addendumIds: string[]): Promise<Map<string, BundleAddendum[]>> {
+async function addendaById(schoolId: string, addendumIds: string[]): Promise<Map<string, BundleAddendum[]>> {
   const byReport = new Map<string, BundleAddendum[]>();
   for (let i = 0; i < addendumIds.length; i += EXPORT_IDS_BATCH) {
     const rows = await db
@@ -61,6 +61,10 @@ async function addendaById(addendumIds: string[]): Promise<Map<string, BundleAdd
         createdAt: incidentAddendaTable.createdAt,
       })
       .from(incidentAddendaTable)
+      .innerJoin(incidentReportsTable, and(
+        eq(incidentReportsTable.id, incidentAddendaTable.reportId),
+        eq(incidentReportsTable.schoolId, schoolId),
+      ))
       .where(inArray(incidentAddendaTable.id, addendumIds.slice(i, i + EXPORT_IDS_BATCH)))
       .orderBy(asc(incidentAddendaTable.createdAt));
     for (const row of rows) {
@@ -223,7 +227,16 @@ router.get("/:id/bundle", requireAuth, EXPORT_PERMS, async (req: AuthRequest, re
     return;
   }
 
-  const nachtraege = await addendaById(exp.addendumIds);
+  const nachtraege = await addendaById(schoolId, exp.addendumIds);
+
+  await logReportAccess({
+    schoolId,
+    userId: req.user!.userId,
+    action: "export",
+    reportId: null,
+    patientVisible: false,
+    count: reports.length,
+  });
 
   res.json({
     id: exp.id,

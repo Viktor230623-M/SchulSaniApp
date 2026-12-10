@@ -15,6 +15,7 @@ POSTGRES_MIN_MAJOR_VERSION="17"
 DB_NAME="${SCHULSANI_DB_NAME:-schulSani}"
 DB_ROLE="${SCHULSANI_DB_ROLE:-saniapp}"
 PM2_NAME="${SCHULSANI_PM2_NAME:-sani-backend}"
+WEB_EXPORT_DIST=""
 
 # --- Ausgabegestaltung -------------------------------------------------
 
@@ -576,15 +577,6 @@ step_install_nginx_template() {
 STATE_DIR="/var/lib/schulsani-install"
 STATE_FILE="${STATE_DIR}/state.json"
 
-server_ip_hint() {
-  local ip
-  ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
-  if [[ -z "$ip" ]]; then
-    ip="<server-ip>"
-  fi
-  echo "$ip"
-}
-
 step_start_assistant() {
   step_start "Einrichtungsassistenten starten"
 
@@ -615,10 +607,10 @@ step_start_assistant() {
   token="$(openssl rand -hex 32)"
   # Eigener Assistenten-Port, falls die Standardspanne nicht passt.
   port="${SCHULSANI_ASSISTANT_PORT:-$(( (RANDOM % 10000) + 40000 ))}"
-  ip="$(server_ip_hint)"
-
-  printf '\n  Adresse fuer die Einrichtung (von einem Geraet im selben Netz aufrufen):\n'
-  printf '  %shttp://%s:%s/setup/%s%s\n\n' "$COLOR_BOLD" "$ip" "$port" "$token" "$COLOR_RESET"
+  printf '\n  Der Assistent ist nur lokal auf dem Server erreichbar.\n'
+  printf '  Auf deinem Rechner ein SSH-Tunnel Terminal starten:\n'
+  printf '  %sssh -L %s:127.0.0.1:%s root@<server>%s\n' "$COLOR_BOLD" "$port" "$port" "$COLOR_RESET"
+  printf '  Dann lokal oeffnen: %shttp://127.0.0.1:%s/setup/%s%s\n\n' "$COLOR_BOLD" "$port" "$token" "$COLOR_RESET"
   printf '  Der Assistent beendet sich nach Abschluss der Einrichtung von selbst\n'
   printf '  oder spaetestens nach 60 Minuten ohne Eingabe.\n'
   log_line "Einrichtungsassistent wird gestartet auf Port ${port} (Token nicht protokolliert)."
@@ -700,10 +692,12 @@ step_web_export() {
     return 0
   fi
 
-  local script_dir app_root app_dir
+  local script_dir app_root app_dir build_id
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   app_root="$(cd "${script_dir}/../.." && pwd)"
   app_dir="${app_root}/artifacts/paramedic-app"
+  build_id="$(date '+%Y%m%d%H%M%S')-$$"
+  WEB_EXPORT_DIST="${app_dir}/dist-releases/${build_id}"
 
   if [[ ! -f "${app_dir}/.env" ]]; then
     fail_with "artifacts/paramedic-app/.env fehlt." "Erst Konfiguration/Einrichtungsassistenten durchlaufen lassen."
@@ -739,13 +733,81 @@ step_web_export() {
     EXPO_PUBLIC_THEME_COLOR="$expo_theme_color" \
     APP_BUNDLE_ID="$expo_bundle_id" \
     EXPO_PUBLIC_VAPID_PUBLIC_KEY="$expo_vapid_key" \
-    npx expo export --platform web )
+    npx expo export --platform web --output-dir "$WEB_EXPORT_DIST" )
   local rc=$?
   set -e
   if [[ "$rc" -ne 0 ]]; then
     fail_with "Web-Export fehlgeschlagen (Code ${rc})." "Ausgabe oben pruefen."
   fi
-  step_ok "Web-Export gebaut nach artifacts/paramedic-app/dist/."
+  if [[ -f "${app_dir}/scripts/generate-csp-headers.js" ]]; then
+    ( cd "$app_dir" && run node scripts/generate-csp-headers.js "$WEB_EXPORT_DIST" )
+  fi
+  step_ok "Web-Export gebaut in einem versionierten Release-Verzeichnis."
+}
+
+# Refresh the managed app locations during updates. Keep the existing nginx
+# server blocks and preserve the canonical public site replacement when set.
+step_refresh_nginx_locations() {
+  step_start "nginx App-Sicherheit aktualisieren"
+
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    step_skip "Trockenlauf — nginx-Konfiguration wird nicht aktualisiert."
+    return 0
+  fi
+
+  local script_dir app_root app_dir dist_path landing_path current backup canonical canonical_file canonical_backup
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  app_root="$(cd "${script_dir}/../.." && pwd)"
+  app_dir="${app_root}/artifacts/paramedic-app"
+  dist_path="${WEB_EXPORT_DIST:-${app_dir}/dist}"
+  landing_path="${app_root}/landing-site"
+  current="/etc/nginx/schulsani/locations.conf"
+  backup="${current}.codex-backup"
+  canonical_file="/etc/nginx/schulsani/canonical-site.conf"
+  canonical_backup="${canonical_file}.codex-backup"
+
+  if [[ ! -f "$current" ]]; then
+    step_skip "Keine verwaltete nginx locations.conf gefunden."
+    return 0
+  fi
+  if [[ ! -f "${dist_path}/csp-headers.conf" ]]; then
+    fail_with "CSP-Konfiguration fehlt nach dem Web-Export." "nginx wird nicht neu geladen."
+  fi
+
+  canonical=0
+  if grep -Fq 'include /etc/nginx/schulsani/canonical-site.conf;' "$current"; then canonical=1; fi
+  if [[ "$canonical" -eq 1 ]]; then
+    if [[ ! -f "$canonical_file" ]]; then
+      fail_with "Kanonische nginx-Seite ist eingebunden, aber die Vorlage fehlt." "nginx-Konfiguration unveraendert gelassen."
+    fi
+    cp -a "$canonical_file" "$canonical_backup"
+    if ! node "${script_dir}/patch-canonical-csp.js" "$canonical_file" "$dist_path"; then
+      mv "$canonical_backup" "$canonical_file"
+      fail_with "CSP konnte nicht in die kanonischen App-Routen eingetragen werden." "nginx-Konfiguration unveraendert gelassen."
+    fi
+  fi
+
+  cp -a "$current" "$backup"
+  if ! node "${script_dir}/merge-nginx-security.js" \
+    "${script_dir}/nginx-locations.conf" "$current" "$dist_path" "$BACKEND_PORT" "$landing_path"; then
+    mv "$backup" "$current"
+    if [[ "$canonical" -eq 1 ]]; then mv "$canonical_backup" "$canonical_file"; fi
+    fail_with "nginx-Sicherheitslocations konnten nicht ohne Verlust vorhandener Routen aktualisiert werden." "nginx-Konfiguration unveraendert gelassen."
+  fi
+  if ! nginx -t; then
+    mv "$backup" "$current"
+    if [[ "$canonical" -eq 1 ]]; then mv "$canonical_backup" "$canonical_file"; fi
+    fail_with "nginx-Konfiguration ist ungueltig." "Vorherige Konfiguration wurde wiederhergestellt."
+  fi
+  if ! systemctl reload nginx; then
+    mv "$backup" "$current"
+    if [[ "$canonical" -eq 1 ]]; then mv "$canonical_backup" "$canonical_file"; fi
+    nginx -t && systemctl reload nginx || true
+    fail_with "nginx konnte die aktualisierte Konfiguration nicht laden." "Vorherige Konfiguration wurde wiederhergestellt."
+  fi
+  rm -f "$backup"
+  if [[ "$canonical" -eq 1 ]]; then rm -f "$canonical_backup"; fi
+  step_ok "nginx App-Sicherheit aktualisiert; Server-Bloecke und kanonische Hauptseite erhalten."
 }
 
 # --- nginx-Site aktivieren und TLS beziehen (Schritt 11) -------------------
@@ -762,7 +824,7 @@ step_setup_tls() {
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   app_root="$(cd "${script_dir}/../.." && pwd)"
   domain="$(read_env_value "${app_root}/artifacts/paramedic-app/.env" "EXPO_PUBLIC_DOMAIN")"
-  dist_path="${app_root}/artifacts/paramedic-app/dist"
+  dist_path="${WEB_EXPORT_DIST:-${app_root}/artifacts/paramedic-app/dist}"
   landing_path="${app_root}/landing-site"
 
   if [[ -z "$domain" ]]; then
@@ -978,6 +1040,7 @@ update_main() {
 
   step_run_migrations
   step_web_export
+  step_refresh_nginx_locations
   step_start_service_and_check
 
   printf '\n%s✔ Aktualisierung abgeschlossen.%s\n' "$COLOR_GREEN" "$COLOR_RESET"

@@ -7,6 +7,7 @@ import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "..
 import { notifySanitaeters, notifyUser } from "../services/notifications";
 import { z } from "@workspace/api-zod";
 import { validate } from "../middlewares/validate";
+import { logError } from "../lib/logger";
 
 const router = Router();
 
@@ -37,6 +38,24 @@ interface MeetingSignup {
   signedAt: string;
 }
 
+function serializeNews(
+  item: typeof newsTable.$inferSelect,
+  userId: string,
+  permissions: readonly string[],
+  isRead?: boolean,
+) {
+  const signups = parseSignups(item.meetingSignupsJson);
+  const { meetingSignupsJson: _privateSignups, ...publicItem } = item;
+  const canViewNames = item.authorId === userId || permissions.includes("news.moderate");
+  return {
+    ...publicItem,
+    ...(isRead === undefined ? {} : { isRead }),
+    meetingSignupCount: signups.length,
+    ...(canViewNames ? { meetingSignups: signups } : {}),
+    signedUp: signups.some((s) => s.userId === userId),
+  };
+}
+
 function parseSignups(raw: unknown): MeetingSignup[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter((x): x is MeetingSignup => {
@@ -60,7 +79,8 @@ async function geleseneNewsIds(userId: string, schoolId: string): Promise<Set<st
 router.get("/", requireAuth, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);
-  const canModerate = (req.user!.permissions ?? []).includes("news.moderate");
+  const permissions = req.user!.permissions ?? [];
+  const canModerate = permissions.includes("news.moderate");
   const items = await db.select().from(newsTable).where(eq(newsTable.schoolId, schoolId)).orderBy(desc(newsTable.publishedAt));
   const filtered = items.filter((n) => {
     if (canModerate) return true;
@@ -69,8 +89,7 @@ router.get("/", requireAuth, async (req: AuthRequest, res) => {
   });
   const gelesen = await geleseneNewsIds(userId, schoolId);
   res.json(filtered.map((n) => {
-    const signups = parseSignups(n.meetingSignupsJson);
-    return { ...n, isRead: gelesen.has(n.id), meetingSignups: signups, signedUp: signups.some((s) => s.userId === userId) };
+    return serializeNews(n, userId, permissions, gelesen.has(n.id));
   }));
 });
 
@@ -123,7 +142,7 @@ router.post("/", requireAuth, validate({ body: newsCreateBody }), async (req: Au
   };
   await db.insert(newsTable).values(newItem);
 
-  res.status(201).json({ ...newItem, isRead: false });
+  res.status(201).json(serializeNews(newItem, userId, req.user!.permissions ?? [], false));
 });
 
 router.post("/:id/approve", requireAuth, requirePermission("news.moderate"), async (req: AuthRequest, res) => {
@@ -137,9 +156,9 @@ router.post("/:id/approve", requireAuth, requirePermission("news.moderate"), asy
     title: item.title,
     body: item.summary ?? "Neue Nachricht veröffentlicht",
     relatedId: item.id,
-  }).catch(console.error);
+  }).catch((err) => logError("News notification failed", err, { requestId: res.locals.requestId }));
 
-  res.json(item);
+  res.json(serializeNews(item, req.user!.userId, req.user!.permissions ?? []));
 });
 
 router.post("/:id/reject", requireAuth, requirePermission("news.moderate"), async (req: AuthRequest, res) => {
@@ -155,7 +174,7 @@ router.post("/:id/reject", requireAuth, requirePermission("news.moderate"), asyn
   }
   const [item] = await db.update(newsTable).set({ status: "rejected", rejectionReason: reason }).where(and(eq(newsTable.id, req.params.id as string), eq(newsTable.schoolId, schoolId))).returning();
   if (!item) { res.status(404).json({ error: "Not found" }); return; }
-  res.json(item);
+  res.json(serializeNews(item, req.user!.userId, req.user!.permissions ?? []));
 });
 
 async function loadMeetingItem(req: AuthRequest, res: Response) {
@@ -198,9 +217,9 @@ router.post("/:id/signup", requireAuth, meetingSignupLimiter, async (req: AuthRe
         title: `Neue Anmeldung: ${item.title}`,
         body: `${name} hat sich angemeldet (${signups.length} Teilnehmende).`,
         relatedId: item.id,
-      }).catch(console.error);
+      }).catch((err) => logError("Meeting signup notification failed", err, { requestId: res.locals.requestId }));
     }
-    res.json({ ...updated, meetingSignups: signups, signedUp: true });
+    res.json(serializeNews(updated, userId, req.user!.permissions ?? []));
   });
 });
 
@@ -225,9 +244,9 @@ router.post("/:id/unsign", requireAuth, meetingSignupLimiter, async (req: AuthRe
         title: `Abmeldung: ${item.title}`,
         body: `${name} hat sich abgemeldet (${signups.length} Teilnehmende).`,
         relatedId: item.id,
-      }).catch(console.error);
+      }).catch((err) => logError("Meeting cancellation notification failed", err, { requestId: res.locals.requestId }));
     }
-    res.json({ ...updated, meetingSignups: signups, signedUp: false });
+    res.json(serializeNews(updated, userId, req.user!.permissions ?? []));
   });
 });
 
@@ -242,7 +261,7 @@ router.post("/:id/meeting-notify", requireAuth, async (req: AuthRequest, res) =>
   const enabled = req.body?.enabled === true;
   const [updated] = await db.update(newsTable).set({ meetingNotifyOnSignup: enabled })
     .where(and(eq(newsTable.id, req.params.id as string), eq(newsTable.schoolId, schoolId))).returning();
-  res.json({ ...updated, meetingSignups: parseSignups(updated.meetingSignupsJson), signedUp: parseSignups(updated.meetingSignupsJson).some((x) => x.userId === userId) });
+  res.json(serializeNews(updated, userId, req.user!.permissions ?? []));
 });
 
 router.patch("/:id", requireAuth, async (req: AuthRequest, res) => {
@@ -302,8 +321,7 @@ router.patch("/:id", requireAuth, async (req: AuthRequest, res) => {
     status: "pending",
     rejectionReason: null,
   }).where(and(eq(newsTable.id, req.params.id as string), eq(newsTable.schoolId, schoolId))).returning();
-  const signups = parseSignups(updated.meetingSignupsJson);
-  res.json({ ...updated, meetingSignups: signups, signedUp: signups.some((x) => x.userId === req.user!.userId) });
+  res.json(serializeNews(updated, userId, req.user!.permissions ?? []));
 });
 
 router.post("/:id/read", requireAuth, async (req: AuthRequest, res) => {

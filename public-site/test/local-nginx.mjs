@@ -41,6 +41,7 @@ function fixtureDist() {
   for (const file of ["_expo/static/js/web/entry-0c48b0be.js", "_expo/static/css/web-1a2b3c.css", "favicon.ico", "assets/icon.png", "assets/logo.svg"]) {
     write(path.join(dist, file), "x");
   }
+  write(path.join(dist, "csp-headers.conf"), "add_header Content-Security-Policy \"default-src 'self'; script-src 'self'\" always;\n");
   for (const file of ["robots.txt", "sitemap.xml", "llms.txt"]) {
     fs.copyFileSync(path.join(repo, "artifacts/paramedic-app/public", file), path.join(dist, file));
   }
@@ -72,7 +73,7 @@ for (const file of ["canonical-site.conf", "security-headers.conf"]) {
 }
 
 // Genau der Eingriff aus der Deploy-Anleitung: SPA-Fallback raus, Include rein.
-const spaFallback = /location \/ \{\n\s*try_files \$uri \$uri\/ \/index\.html;\n\}/;
+const spaFallback = /^location \/ \{[\s\S]*?^\}/m;
 const installLocations = fs.readFileSync(path.join(repo, "ops/install/nginx-locations.conf"), "utf8");
 if (!spaFallback.test(installLocations)) throw new Error("SPA-Fallback in ops/install/nginx-locations.conf nicht gefunden");
 write(

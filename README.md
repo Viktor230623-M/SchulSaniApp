@@ -105,6 +105,10 @@ cd artifacts/paramedic-app && npx expo start
 cd artifacts/paramedic-app && npx expo export --platform web
 ```
 
+Installer managed production exports are stored in the sibling
+`artifacts/paramedic-app/dist-releases/` directory. Normal Expo exports use
+`dist/` and cannot remove the active production release.
+
 ## Datenschutz
 
 Die Einsatzprotokolle enthalten gesundheitsbezogene Daten (Patientenangaben,

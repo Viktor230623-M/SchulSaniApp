@@ -274,7 +274,7 @@ export default function LoginScreen() {
       const returnUrl = Platform.OS === "web" ? undefined : Linking.createURL("login");
       const verifier = Platform.OS === "web" ? undefined : await createHandoffVerifier();
       const challenge = verifier ? await createHandoffChallenge(verifier) : undefined;
-      const startUrl = ApiService.getProviderStartUrl(provider.key, returnUrl, challenge, selectedSchoolId);
+      const startUrl = ApiService.getProviderStartUrl(provider.key, returnUrl, challenge, selectedSchoolId, verifier);
 
       if (Platform.OS === "web") {
         window.location.href = startUrl;

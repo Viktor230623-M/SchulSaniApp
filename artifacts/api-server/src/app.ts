@@ -24,10 +24,11 @@ app.disable("x-powered-by");
 app.disable("etag");
 // Behind nginx — trust exactly the number of proxy hops so req.ip is the
 // real client address; without this every client shares nginx's IP and the
-// rate limiters throttle all users as one. Mehrere Hops (z.B. CDN vor nginx)
-// erfordern TRUST_PROXY_HOPS. Die Limiter laufen in-memory; fuer mehrere
-// Backend-Instanzen braucht es einen geteilten Store (rate-limit-redis).
-app.set("trust proxy", Number(process.env["TRUST_PROXY_HOPS"] || 1));
+// rate limiters throttle all users as one. The listener binds to loopback,
+// so public clients cannot bypass nginx and spoof this header.
+// Only the local reverse proxy is trusted. The API listener binds to 127.0.0.1
+// and Nginx connects over loopback, so remote X-Forwarded-* values are ignored.
+app.set("trust proxy", "loopback");
 app.use(helmet());
 // JSON- und Text-Antworten ab ~1KB komprimieren. Nginx vor dem Backend
 // komprimiert selbst nichts, also passiert es hier.

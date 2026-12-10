@@ -10,6 +10,7 @@ import { notifyUser } from "../services/notifications";
 import { logReportAccess } from "../lib/reportAccessLog";
 import { withoutReportPlaintext } from "../lib/reportSerialization";
 import { loadRolePermissions } from "../lib/rolePermissions";
+import { logError } from "../lib/logger";
 
 // Der Server sieht den Inhalt eines Einsatzprotokolls nie im Klartext: Alle
 // Gesundheitsfelder liegen nur als Chiffrat (content_encrypted) vor, das der
@@ -158,7 +159,7 @@ router.get("/", requireAuth, async (req: AuthRequest, res) => {
 
   // Ob der Aufrufer Inhalte entschluesseln kann, entscheidet sein Client an
   // der Schluesselverteilung (DEK-Umschlag) -- der Server sieht es nicht.
-  logReportAccess({
+  await logReportAccess({
     schoolId,
     userId,
     action: "list",
@@ -202,7 +203,7 @@ router.get("/:id", requireAuth, async (req: AuthRequest, res) => {
   if (!report) { res.status(404).json({ error: "Not found" }); return; }
   if (!canAccessReport(report, userId, perms)) { res.status(403).json({ error: "Forbidden" }); return; }
 
-  logReportAccess({
+  await logReportAccess({
     schoolId,
     userId,
     reportId: report.id,
@@ -441,7 +442,8 @@ router.post("/:id/submit", requireAuth, async (req: AuthRequest, res) => {
       .from(missionsTable)
       .where(and(eq(missionsTable.id, report.missionId), eq(missionsTable.schoolId, schoolId)));
 
-    if (mission && (mission.status === "accepted" || mission.status === "archived")) {
+    if (mission && (mission.status === "accepted" || mission.status === "archived")
+      && (perms.includes("missions.moderate") || (perms.includes("missions.respond") && mission.assignedParamedicId === userId))) {
       // Ein eingereichter Bericht belegt Erste Hilfe. Der Server uebernimmt nur
       // Status und Zeitpunkte, keine Inhalte.
       await db
@@ -450,17 +452,21 @@ router.post("/:id/submit", requireAuth, async (req: AuthRequest, res) => {
         .where(and(
           eq(missionsTable.id, report.missionId),
           eq(missionsTable.schoolId, schoolId),
-          inArray(missionsTable.status, ["accepted", "archived"]),
+          perms.includes("missions.moderate")
+            ? inArray(missionsTable.status, ["accepted", "archived"])
+            : and(inArray(missionsTable.status, ["accepted", "archived"]), eq(missionsTable.assignedParamedicId, userId)),
         ));
+    }
 
-      // Notify leadership that the mission has a report
+    if (mission) {
+      // Report submission notifications are independent of mission close rights.
       notifyUser(mission.requestedBy ?? "unknown", {
         schoolId,
         type: "mission_completed",
         title: "Einsatzprotokoll eingereicht",
         body: `Protokoll für "${mission.title}" wurde abgegeben`,
         relatedId: mission.id,
-      }).catch(console.error);
+      }).catch((err) => logError("Mission completion notification failed", err, { requestId: res.locals.requestId }));
     }
   }
 

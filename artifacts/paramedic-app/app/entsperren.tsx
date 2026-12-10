@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as LocalAuthentication from "expo-local-authentication";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -28,6 +28,8 @@ import { toBase64 } from "@/services/crypto/encoding";
 import { useAppStore } from "@/store/useAppStore";
 import { HOME_ROUTE } from "@/constants/routes";
 import { WrongEncryptionSecretError } from "@/services/crypto/rewrapPrivateKey";
+import { checkPassword, passwordRuleMessageKey } from "@/constants/passwordPolicy";
+import { PasswordRequirements } from "@/components/PasswordRequirements";
 
 /**
  * Entsperrt die Ende-zu-Ende-Verschluesselung dieser Sitzung. Gezeigt wird der
@@ -43,6 +45,7 @@ export default function EntsperrenScreen() {
   const theme = getTheme(useAppStore((s) => s.theme));
   const topPad = useTopPad();
   const selectedSchool = useAppStore((s) => s.selectedSchool);
+  const user = useAppStore((s) => s.user);
   const userId = useAppStore((s) => s.user?.id);
   const displayName = selectedSchool?.name || APP_NAME;
 
@@ -58,6 +61,31 @@ export default function EntsperrenScreen() {
   const [biometricsAvailable, setBiometricsAvailable] = useState(false);
   const [useBiometrics, setUseBiometrics] = useState(false);
   const [checkingBiometrics, setCheckingBiometrics] = useState(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const [cooldownLoaded, setCooldownLoaded] = useState(false);
+  const unlockInProgress = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!userId) { setCooldownSeconds(0); setCooldownLoaded(true); return; }
+    setCooldownLoaded(false);
+    void secureStore.getUnlockCooldownMs(userId).then((ms) => {
+      if (!cancelled) setCooldownSeconds(Math.ceil(ms / 1000));
+    }).finally(() => { if (!cancelled) setCooldownLoaded(true); });
+    return () => { cancelled = true; };
+  }, [userId]);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = setTimeout(() => {
+      setCooldownSeconds((remaining) => {
+        const next = Math.max(0, remaining - 1);
+        setError(next > 0 ? t("crypto.unlockCooldown", lang).replace("{seconds}", String(next)) : "");
+        return next;
+      });
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [cooldownSeconds, lang]);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,7 +119,10 @@ export default function EntsperrenScreen() {
           setCheckingBiometrics(true);
           try {
             const unlocked = await ensureCryptoUnlockedWithBiometrics(t("crypto.biometricPrompt", lang));
-            if (unlocked && !cancelled) router.replace(HOME_ROUTE);
+            if (unlocked && !cancelled) {
+              await secureStore.clearUnlockFailures(userId);
+              router.replace(HOME_ROUTE);
+            }
           } catch {
             // A canceled biometric prompt leaves password unlock available.
           } finally {
@@ -106,10 +137,17 @@ export default function EntsperrenScreen() {
   }, [userId, keyStatus, lang]);
 
   async function handleUnlock() {
+    if (unlockInProgress.current || !cooldownLoaded || cooldownSeconds > 0) return;
     if ((keyStatus === "present" || keyStatus === "legacy") && !secret.trim()) return;
     if (keyStatus === "legacy" || keyStatus === "absent" || changeMode) {
-      if (newSecret.trim().length < 8) {
-        setError(t("crypto.secretTooShort", lang));
+      const policy = checkPassword(newSecret, {
+        email: user?.email,
+        username: user?.iservUsername,
+        firstName: user?.firstName,
+        lastName: user?.lastName,
+      });
+      if (!policy.ok) {
+        setError(t(passwordRuleMessageKey(policy.firstFailed!), lang));
         return;
       }
       if (newSecret !== confirmSecret) {
@@ -117,6 +155,7 @@ export default function EntsperrenScreen() {
         return;
       }
     }
+    unlockInProgress.current = true;
     setBusy(true);
     setError("");
     try {
@@ -135,12 +174,23 @@ export default function EntsperrenScreen() {
           // The password unlock still succeeds if this device cannot save a biometric key.
         }
       }
+      if (userId) await secureStore.clearUnlockFailures(userId);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace(HOME_ROUTE);
     } catch (err) {
-      setError(err instanceof WrongEncryptionSecretError ? t("crypto.wrongSecret", lang) : t("crypto.unlockFailed", lang));
+      if (err instanceof WrongEncryptionSecretError) {
+        const delay = userId ? await secureStore.recordFailedUnlock(userId) : 0;
+        const seconds = Math.ceil(delay / 1000);
+        setCooldownSeconds(seconds);
+        setError(seconds > 0
+          ? t("crypto.unlockCooldown", lang).replace("{seconds}", String(seconds))
+          : t("crypto.wrongSecret", lang));
+      } else {
+        setError(t("crypto.unlockFailed", lang));
+      }
     } finally {
       setBusy(false);
+      unlockInProgress.current = false;
     }
   }
 
@@ -273,6 +323,12 @@ export default function EntsperrenScreen() {
                 autoCorrect={false}
                 style={[styles.secretInput, styles.confirmInput, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.inputBackground }]}
               />
+              <PasswordRequirements
+                password={newSecret}
+                context={{ email: user?.email, username: user?.iservUsername, firstName: user?.firstName, lastName: user?.lastName }}
+                theme={theme}
+                lang={lang}
+              />
               <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{t("crypto.confirmSecret", lang)}</Text>
               <TextInput
                 value={confirmSecret}
@@ -308,7 +364,7 @@ export default function EntsperrenScreen() {
           )}
 
           <Pressable
-            disabled={busy || ((keyStatus === "present" || keyStatus === "legacy") && !secret.trim()) || ((keyStatus === "legacy" || keyStatus === "absent" || changeMode) && (!newSecret.trim() || !confirmSecret.trim()))}
+            disabled={busy || !cooldownLoaded || cooldownSeconds > 0 || ((keyStatus === "present" || keyStatus === "legacy") && !secret.trim()) || ((keyStatus === "legacy" || keyStatus === "absent" || changeMode) && (!newSecret.trim() || !confirmSecret.trim()))}
             onPress={handleUnlock}
             style={({ pressed }) => [
               styles.unlockBtn,
