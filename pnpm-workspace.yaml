@@ -127,4 +127,4 @@ auditConfig:
     - GHSA-5p2g-fcmc-qvqq
 
 patchedDependencies:
-  react-native-screens@4.19.0: patches/react-native-screens@4.19.0.patch
+  react-native-libsodium@1.7.0: patches/react-native-libsodium@1.7.0.patch
