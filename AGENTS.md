@@ -7,6 +7,7 @@ SchulSaniApp is an Expo and React Native client with an Express and Drizzle API 
 ## Working rules
 
 - Act directly on routine, reversible local work. Do not ask for approval before reading, editing, or verifying project files.
+- When a requested build, test, or release step fails, investigate the cause, fix it, rerun the step, and verify the outcome before handing off. Report a blocker only when it cannot be resolved safely with the available access.
 - Preserve user changes and the current branch. Use a separate Git worktree for parallel changes when the Codex app supports it.
 - Keep tasks small. Delegate only independent work with clear ownership and expected evidence. Use one agent for small edits.
 - Read current source, configuration, and tests before relying on stored notes.
