@@ -11,6 +11,7 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
   body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #111827; background: #fff; line-height: 1.7; -webkit-font-smoothing: antialiased; }
   a { color: #15803D; text-decoration: none; }
   a:hover { text-decoration: underline; }
@@ -28,14 +29,18 @@
   ul { margin: 0 0 18px 24px; color: #374151; }
   li { margin-bottom: 8px; }
   .box { background: #F4F6F5; border: 1px solid #E5E7EB; border-radius: 12px; padding: 20px 22px; margin: 24px 0; }
+  footer { border-top: 1px solid #E5E7EB; padding: 24px; text-align: center; color: #4B5563; }
+  footer a { color: #4B5563; }
 </style>
+<link rel="stylesheet" href="/interactions.css">
+<script src="/interactions.js" defer></script>
 </head>
 <body>
-<nav class="nav"><div class="nav-inner">
+<header><nav class="nav" aria-label="Hauptnavigation"><div class="nav-inner">
   <span class="brand">SchulSaniApp</span>
   <a class="nav-back" href="/">← Zur Startseite</a>
-</div></nav>
-<article>
+</div></nav></header>
+<main id="inhalt"><article>
   <span class="eyebrow">Rechtliches</span>
   <h1>Impressum</h1>
   <p>Angaben gemäß § 5 DDG (Digitale-Dienste-Gesetz).</p>
@@ -76,6 +81,7 @@
 
   <h2>Urheberrecht</h2>
   <p>Die durch die Seitenbetreiber erstellten Inhalte und Werke auf diesen Seiten unterliegen dem deutschen Urheberrecht. Beiträge Dritter sind als solche gekennzeichnet.</p>
-</article>
+</article></main>
+<footer><nav aria-label="Rechtliches und Ressourcen"><a href="/privacy">Datenschutz</a> · <a href="/terms">Nutzungsbedingungen</a> · <a href="/accessibility">Barrierefreiheit</a> · <a href="/impressum.html" aria-current="page">Impressum</a> · <a href="mailto:support@schulsaniapp.com">Kontakt</a></nav></footer>
 </body>
 </html>

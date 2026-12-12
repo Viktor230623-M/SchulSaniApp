@@ -30,6 +30,7 @@ Umgebung:
 | `RELAY_PORT` | Port, Default 3004 |
 | `RELAY_ALLOWED_ORIGINS` | Kommagetrennte Liste erlaubter Instanz-Origins (https) |
 | `RELAY_ALLOWED_ORIGINS_FILE` | Alternativ: Pfad zu einer JSON-Liste |
+| `RELAY_TRUSTED_PROXY_IPS` | Optional, kommagetrennte IPs duerfen die letzte gueltige Adresse aus `X-Forwarded-For` liefern; ohne Eintrag werden nur Loopback-Proxies vertraut |
 
 nginx auf der zentralen Domain:
 

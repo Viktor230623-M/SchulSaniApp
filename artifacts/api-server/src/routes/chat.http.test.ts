@@ -24,6 +24,7 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
   let db: typeof import("@workspace/db").db;
   let signToken: typeof import("../middlewares/auth").signToken;
   const sessions: Record<string, string> = {};
+  let directConversationId: string | null = null;
 
   const token = (userId: string) => `Bearer ${signToken({
     userId,
@@ -38,8 +39,13 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
 
   async function cleanup() {
     await db.execute(sql`DELETE FROM chat_group_key_wraps WHERE group_id = ${groupId}`);
+    await db.execute(sql`DELETE FROM chat_group_key_wraps WHERE group_id IN (SELECT id FROM chat_groups WHERE created_by LIKE 'chat-http-%')`);
+    await db.execute(sql`DELETE FROM chat_message_reads WHERE message_id LIKE 'chat-http-%'`);
     await db.execute(sql`DELETE FROM chat_messages WHERE group_id = ${groupId}`);
+    await db.execute(sql`DELETE FROM chat_messages WHERE group_id IN (SELECT id FROM chat_groups WHERE created_by LIKE 'chat-http-%')`);
     await db.execute(sql`DELETE FROM chat_group_members WHERE group_id = ${groupId}`);
+    await db.execute(sql`DELETE FROM chat_group_members WHERE group_id IN (SELECT id FROM chat_groups WHERE created_by LIKE 'chat-http-%')`);
+    await db.execute(sql`DELETE FROM chat_groups WHERE created_by LIKE 'chat-http-%' AND conversation_type = 'direct'`);
     await db.execute(sql`DELETE FROM chat_groups WHERE id = ${groupId}`);
     await db.execute(sql`DELETE FROM chat_groups WHERE id = ${foreignGroupId}`);
     await db.execute(sql`DELETE FROM sessions WHERE user_id LIKE 'chat-http-%'`);
@@ -84,6 +90,9 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
         firstName: "Chat", lastName: "Staff", createdAt: now, updatedAt: now,
       },
     ]);
+    await db.insert(dbMod.userCryptoKeysTable).values(Object.values(users).map((userId) => ({
+      userId, publicKey: `public-${userId}`, encryptedPrivateKey: "encrypted-private-key", saltEnc: "salt",
+    })));
     await db.insert(dbMod.chatGroupsTable).values({
       id: groupId, schoolId: SCHOOL_A, title: "Team", createdBy: users.manager, keyVersion: 1,
     });
@@ -158,13 +167,22 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
     ]));
   });
 
-  it("rejects unknown chat history query fields without mutating Express request state", async () => {
+  it("ignores unrelated query fields for chat reads while retaining strict legacy validation", async () => {
     const legacy = await api(users.manager, `/groups/${groupId}/legacy?unexpected=value`);
     const encrypted = await api(users.member, `/groups/${groupId}/messages?unexpected=value`);
+    const key = await api(users.member, `/groups/${groupId}/key?keyVersion=1&unexpected=value`);
+    const invalidCursor = await api(users.member, `/groups/${groupId}/messages?cursor=${"x".repeat(257)}&unexpected=value`);
+    const invalidKeyVersion = await api(users.member, `/groups/${groupId}/key?keyVersion=invalid&unexpected=value`);
     expect(legacy.status).toBe(400);
-    expect(encrypted.status).toBe(400);
+    expect(encrypted.status).toBe(200);
+    expect(key.status).toBe(200);
     expect(legacy.body.error).toBe("Validation failed");
-    expect(encrypted.body.error).toBe("Validation failed");
+    expect(encrypted.body.messages).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "chat-http-ciphertext", contentEncrypted: expect.any(String), keyVersion: 1 }),
+    ]));
+    expect(key.body).toEqual({ keyVersion: 1, wrappedKey: "opaque-member-wrap" });
+    expect(invalidCursor.status).toBe(400);
+    expect(invalidKeyVersion.status).toBe(400);
   });
 
   it("serves only encrypted message fields on the regular read route", async () => {
@@ -178,6 +196,81 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
     expect(response.body.legacyPendingCount).toBe(2);
   });
 
+  it("accepts a standard base64 encrypted message body and persists ciphertext only", async () => {
+    const clientMessageId = randomUUID();
+    const contentEncrypted = Buffer.alloc(54, 7).toString("base64");
+    expect(contentEncrypted).toHaveLength(72);
+    const response = await request(app).post(`/api/chat/groups/${groupId}/messages`)
+      .set("Authorization", token(users.member))
+      .send({ clientMessageId, contentEncrypted, keyVersion: 1 });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual(expect.objectContaining({
+      id: clientMessageId,
+      groupId,
+      authorId: users.member,
+      contentEncrypted,
+      keyVersion: 1,
+    }));
+    expect(response.body).not.toHaveProperty("content");
+    const [stored] = await db.select().from(dbMod.chatMessagesTable).where(sql`id = ${clientMessageId}`);
+    expect(stored).toEqual(expect.objectContaining({
+      encryptedContent: contentEncrypted,
+      content: null,
+      keyVersion: 1,
+    }));
+  });
+
+  it("creates one private encrypted conversation per unordered eligible pair", async () => {
+    const wrappedKeys = [users.member, users.staff].map((userId) => ({ userId, wrappedKey: "A".repeat(108) }));
+    const first = await request(app).post("/api/chat/direct")
+      .set("Authorization", token(users.member)).send({ recipientId: users.staff, wrappedKeys });
+    expect(first.status).toBe(201);
+    expect(first.body.created).toBe(true);
+    expect(first.body.conversation.conversationType).toBe("direct");
+    expect(first.body.conversation.memberCount).toBe(2);
+    expect(first.body.conversation.title).toBe("Chat Staff");
+    directConversationId = first.body.conversation.id;
+
+    const second = await request(app).post("/api/chat/direct")
+      .set("Authorization", token(users.staff)).send({
+        recipientId: users.member,
+        wrappedKeys: [users.member, users.staff].map((userId) => ({ userId, wrappedKey: "B".repeat(108) })),
+      });
+    expect(second.status).toBe(200);
+    expect(second.body.created).toBe(false);
+    expect(second.body.conversation.id).toBe(directConversationId);
+  });
+
+  it("exposes only same school contacts with minimal encryption eligibility", async () => {
+    const response = await api(users.member, "/contacts");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(expect.arrayContaining([
+      { id: users.staff, name: "Chat Staff", hasEncryptionKey: true },
+    ]));
+    expect(response.body).not.toEqual(expect.arrayContaining([expect.objectContaining({ id: users.member })]));
+    expect(JSON.stringify(response.body)).not.toContain("publicKey");
+  });
+
+  it("records immutable per message read times and reveals them only to the author", async () => {
+    const read = await request(app).post(`/api/chat/groups/${groupId}/read`)
+      .set("Authorization", token(users.member)).send({ messageIds: ["chat-http-ciphertext"] });
+    expect(read.status).toBe(204);
+    const first = await api(users.manager, `/groups/${groupId}/read-receipts?messageIds=chat-http-ciphertext`);
+    expect(first.status).toBe(200);
+    expect(first.body[0].readers).toEqual([
+      expect.objectContaining({ userId: users.member, name: "Chat Member", readAt: expect.any(String) }),
+    ]);
+    const originalReadAt = first.body[0].readers[0].readAt;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await request(app).post(`/api/chat/groups/${groupId}/read`)
+      .set("Authorization", token(users.member)).send({ messageIds: ["chat-http-ciphertext"] });
+    const second = await api(users.manager, `/groups/${groupId}/read-receipts?messageIds=chat-http-ciphertext`);
+    expect(second.body[0].readers[0].readAt).toBe(originalReadAt);
+    const forbidden = await api(users.staff, `/groups/${groupId}/read-receipts?messageIds=chat-http-ciphertext`);
+    expect(forbidden.status).toBe(403);
+  });
+
   it("blocks adding a new member while removed legacy plaintext remains", async () => {
     const newUserId = "chat-http-new-member";
     const now = new Date();
@@ -187,9 +280,9 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
       firstName: "New", lastName: "Member", createdAt: now, updatedAt: now,
     });
     const memberIds = [...Object.values(users), newUserId];
-    await db.insert(dbMod.userCryptoKeysTable).values(memberIds.map((userId) => ({
-      userId, publicKey: "public-key", encryptedPrivateKey: "encrypted-private-key", saltEnc: "salt",
-    })));
+    await db.insert(dbMod.userCryptoKeysTable).values({
+      userId: newUserId, publicKey: "public-key", encryptedPrivateKey: "encrypted-private-key", saltEnc: "salt",
+    });
     await db.update(dbMod.chatMessagesTable).set({ content: null })
       .where(sql`id = 'chat-http-legacy-visible'`);
 
@@ -201,5 +294,45 @@ describe.skipIf(!DB_URL)("Encrypted chat HTTP routes", () => {
 
     expect(response.status).toBe(409);
     expect(response.body.code).toBe("CHAT_LEGACY_BACKFILL_REQUIRED");
+  });
+
+  it("serializes read acknowledgement against member removal", async () => {
+    await db.execute(sql`DELETE FROM chat_message_reads WHERE message_id = 'chat-http-ciphertext' AND user_id = ${users.staff}`);
+    let signalLocked!: () => void;
+    let release!: () => void;
+    const locked = new Promise<void>((resolve) => { signalLocked = resolve; });
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    const removal = db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT id FROM chat_groups WHERE id = ${groupId} FOR UPDATE`);
+      signalLocked();
+      await released;
+      await tx.execute(sql`DELETE FROM chat_message_reads WHERE message_id = 'chat-http-ciphertext' AND user_id = ${users.staff}`);
+      await tx.execute(sql`DELETE FROM chat_group_members WHERE group_id = ${groupId} AND user_id = ${users.staff}`);
+    });
+    await locked;
+    const acknowledgement = request(app).post(`/api/chat/groups/${groupId}/read`)
+      .set("Authorization", token(users.staff)).send({ messageIds: ["chat-http-ciphertext"] });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    release();
+    await removal;
+    const response = await acknowledgement;
+    expect(response.status).toBe(404);
+    const [receipt] = await db.select().from(dbMod.chatMessageReadsTable).where(sql`message_id = 'chat-http-ciphertext' AND user_id = ${users.staff}`);
+    expect(receipt).toBeUndefined();
+    await db.insert(dbMod.chatGroupMembersTable).values({
+      id: "chat-http-staff-member", schoolId: SCHOOL_A, groupId, userId: users.staff, userName: "Chat Staff",
+    });
+  });
+
+  it("does not return read receipt details for a message removed after reading", async () => {
+    const read = await request(app).post(`/api/chat/groups/${groupId}/read`)
+      .set("Authorization", token(users.staff)).send({ messageIds: ["chat-http-ciphertext"] });
+    expect(read.status).toBe(204);
+    const removed = await request(app).delete("/api/chat/messages/chat-http-ciphertext")
+      .set("Authorization", token(users.manager));
+    expect(removed.status).toBe(204);
+    const receipts = await api(users.manager, `/groups/${groupId}/read-receipts?messageIds=chat-http-ciphertext`);
+    expect(receipts.status).toBe(403);
+    expect(receipts.body.code).toBe("CHAT_RECEIPTS_FORBIDDEN");
   });
 });

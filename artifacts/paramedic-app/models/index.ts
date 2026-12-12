@@ -111,6 +111,8 @@ export interface ChatGroupItem {
   createdAt: string;
   updatedAt: string;
   keyVersion: number;
+  conversationType?: "group" | "direct";
+  unreadCount?: number;
   memberCount: number;
   isMuted: boolean;
   members: ChatGroupMemberItem[];
@@ -119,6 +121,17 @@ export interface ChatGroupItem {
   lastMessageAuthorName?: string | null;
   lastMessageIsMine?: boolean;
   lastMessageAt?: string | null;
+}
+
+export interface ChatContact {
+  id: string;
+  name: string;
+  hasEncryptionKey: boolean;
+}
+
+export interface ChatReadReceipt {
+  messageId: string;
+  readers: Array<{ userId: string; name: string; readAt: string }>;
 }
 
 export interface ChatMessageItem {
@@ -142,6 +155,7 @@ export interface ChatHistoryPage {
   messages: ChatMessageItem[];
   legacyPendingCount: number;
   nextCursor: string | null;
+  unreadableCount: number;
 }
 
 export interface LegacyChatMessage {

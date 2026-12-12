@@ -69,10 +69,12 @@ CLAUDE.md
 
 # Marketing-Landing (demo.schulsaniapp.com) — kommt nicht auf GitHub
 landing-site/*
-# Ausnahme: Rechtstexte (Impressum/Datenschutz) sind release-kritisch und muessen versioniert sein
+# Ausnahme: Veroeffentlichte Rechtstexte und Zugangsinformationen muessen versioniert sein
 !landing-site/impressum.html
 !landing-site/datenschutz.html
 !landing-site/konto-loeschen.html
+!landing-site/nutzungsbedingungen.html
+!landing-site/barrierefreiheit.html
 
 # graphify — lokale Artefakte, nicht committen
 .graphify/branch.json
@@ -139,3 +141,6 @@ scripts/md_to_pdf.py
 
 # Local Apple build output
 /artifacts/paramedic-app/build/
+
+# Local generated documents may contain private material.
+/output/

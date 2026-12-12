@@ -53,3 +53,6 @@ Use `$code-graph` for Graphify routing. Run `pnpm run graph:update` to refresh t
 ## Interface review
 
 For meaningful screen changes, use `.engineering/workflows/ui-review.md` and the `ui_critic` profile. Use `.engineering/workflows/customer-simulation.md` and `customer_simulator` only for requirement based tasks on a local build with synthetic data.
+
+## Demo site screenshots
+When an app screen shown on the demo site changes materially, recapture all four demo screens in German and English in the iOS simulator and replace the matching files under `landing-site/screens/`. Check that both interface labels and example content use the correct language. Follow `docs/demo/LANDING_SCREENSHOT_REFRESH.md` before deployment.

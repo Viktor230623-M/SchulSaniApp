@@ -46,7 +46,7 @@ export function HeaderIconButton({ icon, tone = "default", loading = false, onPr
 const styles = StyleSheet.create({
   btn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   iconFrame: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
-  icon: { includeFontPadding: false, textAlign: "center", lineHeight: 20 },
+  icon: { includeFontPadding: false, textAlign: "center", lineHeight: 22 },
   pressed: { opacity: 0.75 },
 });
 

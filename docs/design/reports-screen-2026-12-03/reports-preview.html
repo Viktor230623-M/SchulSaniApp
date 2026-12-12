@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5f1">
+  <title>SchulSaniApp · Berichte Vorschau</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #e8eee8;
+      --screen: #f5f7f4;
+      --surface: #ffffff;
+      --surface-raised: #f0f4ef;
+      --ink: #18211c;
+      --secondary: #66716a;
+      --tertiary: #87918a;
+      --line: #dce3dc;
+      --green: #16834e;
+      --green-soft: #e4f2e9;
+      --green-ink: #14623e;
+      --red: #c33f3c;
+      --red-soft: #f9e9e7;
+      --amber: #98611b;
+      --amber-soft: #f5eddd;
+      --glass: rgb(255 255 255 / 76%);
+      --glass-border: rgb(255 255 255 / 82%);
+      --shadow: 0 16px 40px rgb(28 47 33 / 14%), 0 3px 9px rgb(28 47 33 / 8%);
+      --radius-screen: 46px;
+    }
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --page: #111914;
+      --screen: #171f1a;
+      --surface: #202923;
+      --surface-raised: #28322b;
+      --ink: #eff4ef;
+      --secondary: #b5c0b7;
+      --tertiary: #89958c;
+      --line: #354138;
+      --green: #55cb82;
+      --green-soft: #20392a;
+      --green-ink: #8be0a9;
+      --red: #ff7770;
+      --red-soft: #402624;
+      --amber: #e2b66d;
+      --amber-soft: #3a3121;
+      --glass: rgb(40 49 43 / 82%);
+      --glass-border: rgb(255 255 255 / 12%);
+      --shadow: 0 16px 40px rgb(0 0 0 / 30%), 0 3px 9px rgb(0 0 0 / 18%);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--page);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { color: inherit; font: inherit; }
+    .stage {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 40px 24px;
+    }
+    .preview { width: min(100%, 430px); }
+    .preview-tools {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 6px 16px;
+      color: var(--secondary);
+      font-size: 12px;
+      letter-spacing: .01em;
+    }
+    .preview-tools strong { color: var(--ink); font-weight: 600; }
+    .theme-toggle {
+      min-height: 36px;
+      padding: 0 13px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface);
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+    .theme-toggle:hover { border-color: var(--green); }
+    .phone {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 390 / 844;
+      overflow: hidden;
+      border: 9px solid #121513;
+      border-radius: var(--radius-screen);
+      background: var(--screen);
+      box-shadow: var(--shadow);
+    }
+    .screen {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border-radius: calc(var(--radius-screen) - 9px);
+      background: var(--screen);
+    }
+    .statusbar {
+      position: relative;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 25px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -.02em;
+    }
+    .island {
+      position: absolute;
+      left: 50%;
+      top: 10px;
+      width: 112px;
+      height: 30px;
+      transform: translateX(-50%);
+      border-radius: 18px;
+      background: #090b0a;
+    }
+    .status-icons { display: flex; gap: 5px; align-items: center; color: var(--ink); }
+    .battery {
+      width: 22px;
+      height: 11px;
+      border: 1.4px solid currentColor;
+      border-radius: 3px;
+      position: relative;
+    }
+    .battery::before { content: ""; position: absolute; inset: 2px 5px 2px 2px; background: currentColor; border-radius: 1px; }
+    .battery::after { content: ""; position: absolute; right: -3px; top: 3px; width: 2px; height: 4px; border-radius: 0 2px 2px 0; background: currentColor; }
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 20px 17px;
+    }
+    .title-block { min-width: 0; }
+    .eyebrow { margin-bottom: 3px; color: var(--secondary); font-size: 11px; font-weight: 550; }
+    h1 { margin: 0; font-size: 27px; line-height: 1.12; letter-spacing: -.035em; font-weight: 650; }
+    .header-actions { display: flex; align-items: center; gap: 9px; }
+    .icon-button {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--surface);
+      cursor: pointer;
+      transition: background-color 140ms ease, transform 140ms ease, border-color 140ms ease;
+    }
+    .icon-button:hover { border-color: var(--green); background: var(--green-soft); }
+    .icon-button:active { transform: scale(.97); }
+    .walkin {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--green);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 620;
+      cursor: pointer;
+      transition: filter 140ms ease, transform 140ms ease;
+    }
+    .walkin:hover { filter: brightness(.95); }
+    .walkin:active { transform: scale(.97); }
+    .filters { padding: 0 20px; }
+    .filter-tabs {
+      display: flex;
+      align-items: stretch;
+      gap: 21px;
+      border-bottom: 1px solid var(--line);
+    }
+    .filter-tab {
+      position: relative;
+      min-height: 42px;
+      padding: 0 1px 10px;
+      border: 0;
+      background: transparent;
+      color: var(--secondary);
+      font-size: 14px;
+      font-weight: 520;
+      cursor: pointer;
+    }
+    .filter-tab[aria-selected="true"] { color: var(--ink); font-weight: 640; }
+    .filter-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: -1px;
+      left: 0;
+      height: 2px;
+      border-radius: 2px 2px 0 0;
+      background: var(--green);
+    }
+    .count { margin-left: 4px; color: var(--tertiary); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .scope-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 45px;
+      color: var(--secondary);
+      font-size: 12px;
+    }
+    .scope { display: inline-flex; align-items: center; gap: 11px; }
+    .scope button {
+      padding: 4px 0;
+      border: 0;
+      background: none;
+      color: var(--secondary);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .scope button[aria-pressed="true"] { color: var(--green-ink); font-weight: 650; }
+    .scope-divider { width: 1px; height: 12px; background: var(--line); }
+    .sort { display: inline-flex; gap: 5px; align-items: center; color: var(--tertiary); }
+    .list-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin: 5px 20px 2px;
+    }
+    .list-heading h2 { margin: 0; font-size: 14px; font-weight: 640; letter-spacing: -.01em; }
+    .list-heading span { color: var(--tertiary); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .report-list { padding: 0 20px 112px; }
+    .report {
+      position: relative;
+      display: grid;
+      grid-template-columns: 45px minmax(0, 1fr) auto;
+      gap: 11px;
+      align-items: start;
+      padding: 17px 0 16px;
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+      outline: none;
+    }
+    .report:focus-visible { border-radius: 8px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 30%, transparent); }
+    .date-col { padding-top: 2px; color: var(--tertiary); text-align: left; font-variant-numeric: tabular-nums; }
+    .date-day { display: block; color: var(--ink); font-size: 16px; font-weight: 660; letter-spacing: -.03em; }
+    .date-month { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; letter-spacing: .045em; text-transform: uppercase; }
+    .report-main { min-width: 0; }
+    .report-topline { display: flex; gap: 6px; align-items: center; margin: 1px 0 5px; color: var(--secondary); font-size: 10px; font-weight: 570; }
+    .severity-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+    .severity-dot.high { background: var(--red); }
+    .severity-dot.low { background: var(--green); }
+    .dot-separator { color: var(--tertiary); }
+    .report h3 { overflow: hidden; margin: 0; color: var(--ink); font-size: 15px; line-height: 1.25; font-weight: 640; letter-spacing: -.018em; text-overflow: ellipsis; white-space: nowrap; }
+    .report-location { overflow: hidden; margin-top: 5px; color: var(--secondary); font-size: 11px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+    .report-meta { overflow: hidden; margin-top: 4px; color: var(--tertiary); font-size: 10px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+    .report-status { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; color: var(--green-ink); font-size: 10px; font-weight: 620; white-space: nowrap; }
+    .report-status.open { color: var(--amber); }
+    .report-status .status-mark { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .empty-note { margin: 26px 0; color: var(--secondary); text-align: center; font-size: 13px; }
+    .tabbar-wrap {
+      position: absolute;
+      z-index: 3;
+      right: 12px;
+      bottom: 11px;
+      left: 12px;
+      padding: 0 8px;
+    }
+    .tabbar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      min-height: 66px;
+      padding: 4px;
+      border: 1px solid var(--glass-border);
+      border-radius: 25px;
+      background: var(--glass);
+      box-shadow: 0 5px 20px rgb(19 37 25 / 12%), inset 0 1px rgb(255 255 255 / 44%);
+      backdrop-filter: blur(22px) saturate(155%);
+      -webkit-backdrop-filter: blur(22px) saturate(155%);
+    }
+    .tab {
+      display: flex;
+      min-width: 0;
+      height: 56px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      border: 0;
+      border-radius: 19px;
+      background: transparent;
+      color: var(--secondary);
+      font-size: 9px;
+      line-height: 1.1;
+      font-weight: 520;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+    .tab[aria-current="page"] { background: var(--green-soft); color: var(--green-ink); font-weight: 640; }
+    .tab svg { width: 20px; height: 20px; }
+    .home-indicator { position: absolute; right: 0; bottom: 4px; left: 0; width: 105px; height: 4px; margin: auto; border-radius: 4px; background: var(--ink); opacity: .75; }
+    .toast {
+      position: absolute;
+      z-index: 5;
+      right: 18px;
+      bottom: 91px;
+      left: 18px;
+      padding: 11px 14px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      color: var(--ink);
+      font-size: 12px;
+      opacity: 0;
+      transform: translateY(5px);
+      pointer-events: none;
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    button:focus-visible { outline: 3px solid color-mix(in srgb, var(--green) 40%, transparent); outline-offset: 2px; }
+    @media (max-width: 520px) {
+      .stage { min-height: 100svh; padding: 0; }
+      .preview { width: 100%; }
+      .preview-tools { position: absolute; z-index: 5; top: 10px; right: 12px; gap: 8px; margin: 0; }
+      .preview-tools > span { display: none; }
+      .theme-toggle { min-height: 32px; background: var(--glass); }
+      .phone { min-height: 100svh; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
+      .screen { border-radius: 0; padding-top: env(safe-area-inset-top); }
+      .statusbar { height: 53px; }
+      .home-indicator { bottom: max(4px, env(safe-area-inset-bottom)); }
+      .tabbar-wrap { bottom: max(12px, calc(env(safe-area-inset-bottom) + 9px)); }
+      .report-list { padding-bottom: 135px; }
+    }
+    @media (hover: none) { .report:hover { background: transparent; } }
+    @media (prefers-reduced-transparency: reduce) {
+      .tabbar { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" id="stage" data-theme="light">
+    <section class="preview" aria-label="Interaktive SchulSaniApp Vorschau">
+      <div class="preview-tools">
+        <span><strong>SchulSaniApp</strong> · Berichte · Konzeptvorschau</span>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Dunkles Erscheinungsbild aktivieren">Dunkel</button>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <div class="statusbar" aria-label="Statusleiste">
+            <span>9:41</span>
+            <span class="island" aria-hidden="true"></span>
+            <span class="status-icons" aria-hidden="true">
+              <svg width="17" height="13" viewBox="0 0 17 13" fill="none"><path d="M1 4.4C5.3.8 11.7.8 16 4.4M3.7 7.1c2.8-2.3 6.8-2.3 9.6 0M6.5 9.8c1.2-1 2.8-1 4 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8.5" cy="11.5" r=".9" fill="currentColor"/></svg>
+              <span class="battery"></span>
+            </span>
+          </div>
+          <header class="app-header">
+            <div class="title-block">
+              <div class="eyebrow">Schulsanitätsdienst</div>
+              <h1>Berichte</h1>
+            </div>
+            <div class="header-actions">
+              <button class="icon-button" type="button" aria-label="Teamansicht" title="Teamansicht">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3.1" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19c.2-3.2 2.3-5 5.5-5s5.3 1.8 5.5 5H3.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16 5.2a3 3 0 0 1 0 5.7M17 14c2.3.6 3.5 2.2 3.6 4.7h-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </button>
+              <button class="walkin" id="walkin" type="button" aria-label="Walk in Bericht beginnen">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <span>Walk in</span>
+              </button>
+            </div>
+          </header>
+          <nav class="filters" aria-label="Berichte filtern">
+            <div class="filter-tabs" role="tablist" aria-label="Status">
+              <button class="filter-tab" role="tab" aria-selected="false" data-filter="open">Offen<span class="count">1</span></button>
+              <button class="filter-tab" role="tab" aria-selected="true" data-filter="completed">Abgeschlossen</button>
+              <button class="filter-tab" role="tab" aria-selected="false" data-filter="archive">Archiv</button>
+            </div>
+            <div class="scope-row">
+              <div class="scope" aria-label="Umfang">
+                <button type="button" aria-pressed="false" data-scope="mine">Meine</button>
+                <span class="scope-divider" aria-hidden="true"></span>
+                <button type="button" aria-pressed="true" data-scope="all">Alle</button>
+              </div>
+              <span class="sort">
+                Neueste zuerst
+                <svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </div>
+          </nav>
+          <div class="list-heading"><h2 id="listTitle">Abgeschlossen</h2><span id="itemCount">3 Einträge</span></div>
+          <div class="report-list" id="reportList" aria-live="polite">
+            <article class="report" tabindex="0" data-status="completed" data-owner="all">
+              <div class="date-col"><span class="date-day">23</span><span class="date-month">Okt</span></div>
+              <div class="report-main">
+                <div class="report-topline"><span class="severity-dot high"></span><span>Hoch</span><span class="dot-separator">·</span><span>18:42</span></div>
+                <h3>Fingerverletzung</h3>
+                <div class="report-location">Triathlon · Bauers Park</div>
+                <div class="report-status"><span class="status-mark"></span>Rettungsdienst verständigt</div>
+              </div>
+              <span class="report-status">Abgeschlossen</span>
+            </article>
+            <article class="report" tabindex="0" data-status="completed" data-owner="mine">
+              <div class="date-col"><span class="date-day">22</span><span class="date-month">Okt</span></div>
+              <div class="report-main">
+                <div class="report-topline"><span class="severity-dot"></span><span>Mittel</span><span class="dot-separator">·</span><span>12:16</span></div>
+                <h3>Kreislaufbeschwerden</h3>
+                <div class="report-location">Flur 2 · Hauptgebäude</div>
+                <div class="report-status"><span class="status-mark"></span>Zurück im Unterricht</div>
+              </div>
+              <span class="report-status">Abgeschlossen</span>
+            </article>
+            <article class="report" tabindex="0" data-status="completed" data-owner="all">
+              <div class="date-col"><span class="date-day">21</span><span class="date-month">Okt</span></div>
+              <div class="report-main">
+                <div class="report-topline"><span class="severity-dot low"></span><span>Niedrig</span><span class="dot-separator">·</span><span>10:05</span></div>
+                <h3>Schürfwunde beim Sport</h3>
+                <div class="report-location">Sporthalle</div>
+                <div class="report-status"><span class="status-mark"></span>Erste Hilfe geleistet</div>
+              </div>
+              <span class="report-status">Abgeschlossen</span>
+            </article>
+          </div>
+          <div class="toast" id="toast" role="status" aria-live="polite">Walk in Bericht beginnen</div>
+          <div class="tabbar-wrap">
+            <nav class="tabbar" aria-label="Hauptnavigation">
+              <button class="tab" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m13.5 2.5-8 11h6l-1 8 8-12h-6l1-7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Einsatz</span></button>
+              <button class="tab" type="button" aria-current="page"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3.8h8l4.5 4.5v12H6z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 4v5h5M9 13h6M9 16.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Berichte</span></button>
+              <button class="tab" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v10M7 12h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Dienst</span></button>
+              <button class="tab" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4.5h14v15H5zM8 8h8M8 11.5h8M8 15h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>News</span></button>
+              <button class="tab" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5h11a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-4l-4 3v-3H4a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 9h2a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3h-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Chat</span></button>
+            </nav>
+            <div class="home-indicator" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const stage = document.querySelector("#stage");
+    const themeToggle = document.querySelector("#themeToggle");
+    themeToggle.addEventListener("click", () => {
+      const dark = stage.dataset.theme !== "dark";
+      stage.dataset.theme = dark ? "dark" : "light";
+      themeToggle.textContent = dark ? "Hell" : "Dunkel";
+      themeToggle.setAttribute("aria-label", dark ? "Helles Erscheinungsbild aktivieren" : "Dunkles Erscheinungsbild aktivieren");
+    });
+    const tabs = [...document.querySelectorAll(".filter-tab")];
+    const reports = [...document.querySelectorAll(".report")];
+    const listTitle = document.querySelector("#listTitle");
+    const itemCount = document.querySelector("#itemCount");
+    function updateList() {
+      const activeTab = tabs.find((tab) => tab.getAttribute("aria-selected") === "true");
+      const scope = document.querySelector('.scope button[aria-pressed="true"]')?.dataset.scope || "all";
+      const filtered = reports.filter((report) => report.dataset.status === activeTab.dataset.filter && (scope === "all" || report.dataset.owner === "mine"));
+      reports.forEach((report) => { report.hidden = !filtered.includes(report); });
+      const names = { open: "Offen", completed: "Abgeschlossen", archive: "Archiv" };
+      listTitle.textContent = names[activeTab.dataset.filter];
+      itemCount.textContent = `${filtered.length} ${filtered.length === 1 ? "Eintrag" : "Einträge"}`;
+      if (!filtered.length) {
+        let empty = document.querySelector(".empty-note");
+        if (!empty) { empty = document.createElement("p"); empty.className = "empty-note"; empty.textContent = "Hier gibt es noch keine Berichte."; document.querySelector("#reportList").append(empty); }
+        empty.hidden = false;
+      } else {
+        const empty = document.querySelector(".empty-note"); if (empty) empty.hidden = true;
+      }
+    }
+    tabs.forEach((tab) => tab.addEventListener("click", () => {
+      tabs.forEach((item) => item.setAttribute("aria-selected", String(item === tab)));
+      updateList();
+    }));
+    document.querySelectorAll(".scope button").forEach((button) => button.addEventListener("click", () => {
+      document.querySelectorAll(".scope button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+      updateList();
+    }));
+    const toast = document.querySelector("#toast");
+    document.querySelector("#walkin").addEventListener("click", () => {
+      toast.classList.add("show");
+      window.clearTimeout(window.toastTimer);
+      window.toastTimer = window.setTimeout(() => toast.classList.remove("show"), 1800);
+    });
+  </script>
+</body>
+</html>

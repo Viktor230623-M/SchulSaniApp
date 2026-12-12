@@ -26,7 +26,9 @@ export const NAV = [
 
 export const FOOTER_LINKS = [
   { href: "/impressum.html", label: "Impressum" },
-  { href: "/datenschutz.html", label: "Datenschutzerklärung" },
+  { href: "/privacy", label: "Datenschutz" },
+  { href: "/terms", label: "Nutzungsbedingungen" },
+  { href: "/accessibility", label: "Barrierefreiheit" },
   { href: "/contact", label: "Kontakt" },
   { href: "/llms.txt", label: "llms.txt" },
   { href: "/sitemap.xml", label: "Sitemap" },

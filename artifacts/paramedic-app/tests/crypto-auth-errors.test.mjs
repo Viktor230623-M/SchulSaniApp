@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { loadCommonJs } from './loadCommonJs.mjs';
 import ts from 'typescript';
 
 const sourcePath = fileURLToPath(new URL('../services/crypto/keyManager.ts', import.meta.url));
@@ -11,7 +12,6 @@ function loadKeyManager(openSecretbox, openSealedBox) {
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const exports = {};
   const sodium = {
     loadSodium: async () => ({
       crypto_secretbox_NONCEBYTES: 24,
@@ -43,8 +43,7 @@ function loadKeyManager(openSecretbox, openSealedBox) {
     if (id === '@react-native-async-storage/async-storage' || id === 'expo-crypto') return {};
     throw new Error(`Unexpected import: ${id}`);
   };
-  new Function('exports', 'require', compiled)(exports, mockedRequire);
-  return exports;
+  return loadCommonJs(compiled, sourcePath, mockedRequire);
 }
 
 const encoded = (length) => Buffer.alloc(length).toString('base64');

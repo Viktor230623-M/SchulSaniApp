@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { loadCommonJs } from './loadCommonJs.mjs';
 import ts from 'typescript';
 
 const sourcePath = fileURLToPath(new URL('../services/crypto/cryptoKeyResponse.ts', import.meta.url));
@@ -11,9 +12,7 @@ function loadParser() {
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const exports = {};
-  new Function('exports', compiled)(exports);
-  return { ...exports };
+  return loadCommonJs(compiled, sourcePath);
 }
 
 test('only an explicit successful absence selects first time key setup', async () => {
@@ -39,6 +38,35 @@ test('server and malformed status responses keep crypto protected for retry', as
   assert.equal(await resolveCryptoLockedState({ ok: false, json: async () => ({ hasKeypair: false }) }, isUnlocked), true);
   assert.equal(await resolveCryptoLockedState({ ok: true, json: async () => { throw new Error('invalid json'); } }, isUnlocked), true);
   assert.equal(await resolveCryptoLockedState({ ok: true, json: async () => ({}) }, isUnlocked), true);
+});
+
+test('demo crypto key lookup explicitly reports that no keypair exists', async () => {
+  const source = readFileSync(fileURLToPath(new URL('../services/demo/mockFetch.ts', import.meta.url)), 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const requireStub = (path) => {
+    if (path === '@/store/useAppStore') return { useAppStore: { getState: () => ({ language: 'de' }) } };
+    if (path === '../crypto/encoding') return { toBase64: () => '' };
+    if (path === '../crypto/keyManager') return { setCryptoSession: () => {} };
+    if (path === '../crypto/sodium') return { loadSodium: async () => { throw new Error('not needed'); } };
+    if (path === './daten') return {
+      BENACHRICHTIGUNGEN: [], EINSAETZE: [], ICH: { id: 'demo' }, NEUIGKEITEN: [],
+      PROTOKOLLE: [], ROLLEN: [], SCHICHTEN: [], TEAM: [],
+    };
+    throw new Error(`Unexpected import: ${path}`);
+  };
+  const exports = loadCommonJs(compiled, fileURLToPath(new URL('../services/demo/mockFetch.ts', import.meta.url)), requireStub);
+
+  const previousFetch = globalThis.fetch;
+  try {
+    exports.installiereVorschau();
+    const response = await globalThis.fetch('https://demo.test/api/crypto/key');
+    assert.equal(response.ok, true);
+    assert.deepEqual(await response.json(), { hasKeypair: false });
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
 });
 
 test('the unlock screen keeps key lookup failure retryable and separate from setup', () => {

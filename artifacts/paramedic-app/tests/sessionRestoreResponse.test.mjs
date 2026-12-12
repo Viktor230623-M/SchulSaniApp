@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { loadCommonJs } from './loadCommonJs.mjs';
 import ts from 'typescript';
 
 const sourcePath = fileURLToPath(new URL('../services/sessionRestoreResponse.ts', import.meta.url));
@@ -11,9 +12,7 @@ function loadParser() {
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const exports = {};
-  new Function('exports', compiled)(exports);
-  return exports.parseSessionRestoreResponse;
+  return loadCommonJs(compiled, sourcePath).parseSessionRestoreResponse;
 }
 
 test('an expired or absent session is the only response classified as anonymous', async () => {

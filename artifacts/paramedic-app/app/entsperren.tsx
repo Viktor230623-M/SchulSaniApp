@@ -28,6 +28,8 @@ import { toBase64 } from "@/services/crypto/encoding";
 import { useAppStore } from "@/store/useAppStore";
 import { HOME_ROUTE } from "@/constants/routes";
 import { WrongEncryptionSecretError } from "@/services/crypto/rewrapPrivateKey";
+import { confirmAction } from "@/lib/dialog";
+import { hasIncidentDraftsForUser } from "@/services/incidentDraftStore";
 
 /**
  * Entsperrt die Ende-zu-Ende-Verschluesselung dieser Sitzung. Gezeigt wird der
@@ -44,6 +46,7 @@ export default function EntsperrenScreen() {
   const topPad = useTopPad();
   const selectedSchool = useAppStore((s) => s.selectedSchool);
   const userId = useAppStore((s) => s.user?.id);
+  const logout = useAppStore((s) => s.logout);
   const displayName = selectedSchool?.name || APP_NAME;
 
   const [keyStatus, setKeyStatus] = useState<"loading" | "present" | "legacy" | "absent" | "error">("loading");
@@ -142,6 +145,23 @@ export default function EntsperrenScreen() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleSwitchAccount() {
+    const hasUnsavedReports = userId
+      ? await hasIncidentDraftsForUser(userId).catch(() => false)
+      : false;
+    const confirmed = await confirmAction({
+      title: t("settings.logout", lang),
+      message: t(hasUnsavedReports ? "settings.logoutUnsavedReports" : "settings.logoutConfirm", lang),
+      confirmLabel: t("settings.logout", lang),
+      cancelLabel: t("common.cancel", lang),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    await ApiService.logout();
+    logout();
+    router.replace("/");
   }
 
   const dunkel = istDunklesThema(theme.background);
@@ -326,6 +346,15 @@ export default function EntsperrenScreen() {
               </>
             )}
           </Pressable>
+          <Pressable
+            onPress={() => void handleSwitchAccount()}
+            accessibilityRole="button"
+            style={styles.switchAccountButton}
+          >
+            <Text style={[styles.switchAccountText, { color: theme.textSecondary }]}>
+              {t("auth.switchAccount", lang)}
+            </Text>
+          </Pressable>
           </>
           )}
         </View>
@@ -381,4 +410,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   unlockBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  switchAccountButton: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  switchAccountText: { fontSize: 14, fontFamily: "Inter_500Medium" },
 });

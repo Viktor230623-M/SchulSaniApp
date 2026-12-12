@@ -11,6 +11,7 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
   body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #111827; background: #fff; line-height: 1.7; -webkit-font-smoothing: antialiased; }
   a { color: #15803D; text-decoration: none; }
   a:hover { text-decoration: underline; }
@@ -37,10 +38,12 @@
   footer { border-top: 1px solid #E5E7EB; padding: 32px 24px; text-align: center; color: #6B7280; font-size: 13.5px; }
   footer a { color: #6B7280; }
 </style>
+<link rel="stylesheet" href="/interactions.css">
+<script src="/interactions.js" defer></script>
 </head>
 <body>
 
-<nav class="nav">
+<header><nav class="nav" aria-label="Hauptnavigation">
   <div class="nav-inner">
     <a class="brand" href="/" aria-label="SchulSaniApp Startseite">
       <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#22C55E"/><rect x="26" y="12" width="12" height="40" rx="3" fill="#fff"/><rect x="12" y="26" width="40" height="12" rx="3" fill="#fff"/></svg>
@@ -48,9 +51,9 @@
     </a>
     <a class="nav-back" href="/">← Zur Startseite</a>
   </div>
-</nav>
+</nav></header>
 
-<article>
+<main id="inhalt"><article>
   <span class="eyebrow">Datenschutz</span>
   <h1>Konto löschen &amp; Daten löschen</h1>
   <p class="lede">Du kannst dein SchulSaniApp-Konto jederzeit löschen — direkt in der App oder per E-Mail.</p>
@@ -87,10 +90,10 @@
   <p><b>Sicherungskopien.</b> Gelöschte Daten können noch bis zu 30 Tage in verschlüsselten Sicherungskopien enthalten sein; danach werden diese überschrieben.</p>
 
   <div class="box"><p><b>Fragen?</b> Schreib an <a href="mailto:support@schulsaniapp.com">support@schulsaniapp.com</a>. Weitere Informationen findest du in der <a href="/datenschutz.html">Datenschutzerklärung</a>.</p></div>
-</article>
+</article></main>
 
 <footer>
-  © 2026 SchulSaniApp · <a href="/">Zur Startseite</a> · <a href="mailto:support@schulsaniapp.com">support@schulsaniapp.com</a>
+  <nav aria-label="Rechtliches und Ressourcen">© 2026 SchulSaniApp · <a href="/">Zur Startseite</a> · <a href="/privacy">Datenschutz</a> · <a href="/terms">Nutzungsbedingungen</a> · <a href="/accessibility">Barrierefreiheit</a> · <a href="/impressum.html">Impressum</a> · <a href="mailto:support@schulsaniapp.com">Kontakt</a></nav>
 </footer>
 
 </body>

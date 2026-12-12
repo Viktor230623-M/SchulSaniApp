@@ -64,3 +64,14 @@ export function useTabListPadding(): ReturnType<typeof useListPadding> {
   const listPadding = useListPadding();
   return Platform.OS === "web" ? listPadding : { ...listPadding, paddingTop: 0 };
 }
+
+/** Padding for pages pushed above the tab navigator. */
+export function useStackPagePadding(): ReturnType<typeof useListPadding> {
+  const { left, right, bottom } = useScreenInsets();
+  return {
+    paddingTop: 0,
+    paddingBottom: bottom + 16,
+    paddingLeft: SEITENRAND + left,
+    paddingRight: SEITENRAND + right,
+  };
+}

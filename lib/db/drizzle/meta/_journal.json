@@ -260,6 +260,13 @@
       "when": 1794025278821,
       "tag": "0036_account_groups_crypto_secret",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1794050000000,
+      "tag": "0037_chat_direct_and_read_receipts",
+      "breakpoints": true
     }
   ]
 }

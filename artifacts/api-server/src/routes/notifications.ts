@@ -56,6 +56,17 @@ router.get("/", requireAuth, async (req: AuthRequest, res) => {
   res.json(items);
 });
 
+const notificationParams = z.object({ id: z.string().min(1).max(128) });
+
+router.delete("/:id", requireAuth, validate({ params: notificationParams }), async (req: AuthRequest, res) => {
+  await db.delete(notificationsTable).where(and(
+    eq(notificationsTable.id, req.params.id as string),
+    eq(notificationsTable.userId, req.user!.userId),
+    eq(notificationsTable.schoolId, schoolIdOf(req)),
+  ));
+  res.status(204).end();
+});
+
 router.post("/read-all", requireAuth, async (req: AuthRequest, res) => {
   const { userId } = req.user!;
   const schoolId = schoolIdOf(req);

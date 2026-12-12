@@ -63,6 +63,7 @@ const render = (text) =>
   text
     .replaceAll("<DIST_PATH>", dist)
     .replaceAll("<LANDING_PATH>", path.join(repo, "landing-site"))
+    .replaceAll("<SITE_SOURCE_PATH>", path.join(repo, "public-site"))
     .replaceAll("<SITE_PATH>", path.join(repo, "public-site/out"))
     .replaceAll("<SNIPPET_DIR>", snippets)
     .replaceAll("<BACKEND_PORT>", "9");

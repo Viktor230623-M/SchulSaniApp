@@ -132,6 +132,16 @@ export default (): ExpoConfig => {
       ...basis.experiments,
       ...(webBaseUrl ? { baseUrl: webBaseUrl } : {}),
     },
-    plugins: mitRouterOrigin(basis.plugins as PluginEntry[] | undefined),
+    plugins: [
+      ...mitRouterOrigin(basis.plugins as PluginEntry[] | undefined),
+      "expo-splash-screen",
+      ["expo-awesome-app-icon", {
+        icons: {
+          greenCross: {
+            ios: { light: "./assets/images/app-icons/green-cross.png" },
+          },
+        },
+      }],
+    ],
   };
 };

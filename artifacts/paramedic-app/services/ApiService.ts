@@ -1,6 +1,8 @@
 import type {
   ActivityLog,
   ChatGroupItem,
+  ChatContact,
+  ChatReadReceipt,
   ChatHistoryPage,
   ChatMemberCandidate,
   ChatMessageItem,
@@ -23,6 +25,9 @@ import type {
   PermissionDef,
 } from "@/models";
 import * as keyManager from "./crypto/keyManager";
+import { ChatHistoryApiError, isUnreadableChatMessageError } from "./chatHistoryErrors.mjs";
+import { describeChatRequestFailure, describeChatSendFailure } from "./chatValidationErrors.mjs";
+import { buildChatSendPayload } from "./chatSendRequest.mjs";
 import * as secureStore from "./crypto/secureStore";
 import { rewrapPrivateKey, WrongEncryptionSecretError } from "./crypto/rewrapPrivateKey";
 import { createPasswordChangePayload } from "./crypto/passwordChangePayload";
@@ -1368,6 +1373,11 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return resp.json();
   },
 
+  async dismissNotification(id: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/notifications/${encodeURIComponent(id)}`, { method: "DELETE", headers: headers() });
+    if (!resp.ok) throw new Error("Notification dismissal failed");
+  },
+
   async markAllNotificationsRead(): Promise<void> {
     const resp = await apiFetch(`${API_BASE}/notifications/read-all`, { method: "POST", headers: headers() });
     if (!resp.ok) {
@@ -1440,7 +1450,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
   async getChatGroups(): Promise<ChatGroupItem[]> {
     const resp = await apiFetch(`${API_BASE}/chat/groups`, { headers: headers() });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || !Array.isArray(data)) throw new Error(data.error ?? "Chatgruppen konnten nicht geladen werden.");
+    if (!resp.ok || !Array.isArray(data)) throw new Error(describeChatRequestFailure(data, "Chatgruppen konnten nicht geladen werden."));
     const { useAppStore } = await import("@/store/useAppStore");
     const userId = useAppStore.getState().user?.id;
     return Promise.all((data as Array<Record<string, unknown>>).map(async (row) => {
@@ -1466,6 +1476,49 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
         lastMessageAt: typeof row.lastMessageAt === "string" ? row.lastMessageAt : null,
       } as unknown as ChatGroupItem;
     }));
+  },
+
+  async getChatContacts(): Promise<ChatContact[]> {
+    const resp = await apiFetch(`${API_BASE}/chat/contacts`, { headers: headers() });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !Array.isArray(data)) throw new Error(data.error ?? "Chat contacts could not be loaded.");
+    return data.filter((row): row is ChatContact => row && typeof row.id === "string" && typeof row.name === "string" && typeof row.hasEncryptionKey === "boolean");
+  },
+
+  async createDirectChat(recipientId: string): Promise<ChatGroupItem> {
+    const { useAppStore } = await import("@/store/useAppStore");
+    const userId = useAppStore.getState().user?.id;
+    if (!userId) throw new Error("Anmeldung erforderlich.");
+    const key = await newChatKey();
+    const wrappedKeys = await wrapChatKeyForMembers(key, [userId, recipientId]);
+    const resp = await apiFetch(`${API_BASE}/chat/direct`, {
+      method: "POST", headers: headers(), body: JSON.stringify({ recipientId, wrappedKeys }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.conversation || typeof data.created !== "boolean") throw new Error(data.error ?? "Private chat could not be created.");
+    const conversation = data.conversation as ChatGroupItem;
+    if (data.created) chatKeyCache.set(`${conversation.id}:${conversation.keyVersion}`, { keyVersion: conversation.keyVersion, key });
+    else if (conversation.keyVersion > 0) await getChatKey(conversation.id, conversation.keyVersion);
+    return conversation;
+  },
+
+  async markChatRead(groupId: string, messageIds: string[]): Promise<void> {
+    const unique = [...new Set(messageIds)].slice(0, 50);
+    if (!unique.length) return;
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/read`, {
+      method: "POST", headers: headers(), body: JSON.stringify({ messageIds: unique }),
+    });
+    if (!resp.ok) throw new Error("Read receipts could not be saved.");
+  },
+
+  async getChatReadReceipts(groupId: string, messageIds: string[]): Promise<ChatReadReceipt[]> {
+    const unique = [...new Set(messageIds)].slice(0, 50);
+    if (!unique.length) return [];
+    const query = `messageIds=${encodeURIComponent(unique.join(","))}`;
+    const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/read-receipts?${query}`, { headers: headers() });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !Array.isArray(data)) throw new Error(data.error ?? "Read receipts could not be loaded.");
+    return data as ChatReadReceipt[];
   },
 
   async createChatGroup(title: string, memberIds: string[]): Promise<ChatGroupItem> {
@@ -1535,13 +1588,44 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
     const response = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/messages${query}`, { headers: headers() });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok || !Array.isArray(data.messages)) throw new Error(data.error ?? "Chatnachrichten konnten nicht geladen werden.");
+    if (!response.ok || !Array.isArray(data.messages)) {
+      const validationMessage = describeChatRequestFailure(data, null);
+      throw new ChatHistoryApiError(typeof data.code === "string" ? data.code : undefined, validationMessage ?? undefined);
+    }
     const messages: ChatMessageItem[] = [];
+    let unreadableCount = 0;
+    const unavailableKeyVersions = new Set<number>();
     for (const row of data.messages as Array<Record<string, unknown>>) {
       if (typeof row.contentEncrypted !== "string" || typeof row.keyVersion !== "number") continue;
-      const key = await getChatKey(groupId, row.keyVersion);
-      const plaintext = await keyManager.decryptJson<{ text?: unknown }>(row.contentEncrypted, key);
-      if (typeof plaintext.text !== "string") throw new Error("Chatnachricht konnte nicht entschluesselt werden.");
+      if (unavailableKeyVersions.has(row.keyVersion)) {
+        unreadableCount += 1;
+        continue;
+      }
+      let key: Uint8Array;
+      try {
+        key = await getChatKey(groupId, row.keyVersion);
+      } catch (cause) {
+        if (isUnreadableChatMessageError(cause)) {
+          unavailableKeyVersions.add(row.keyVersion);
+          unreadableCount += 1;
+          continue;
+        }
+        throw cause;
+      }
+      let plaintext: { text?: unknown };
+      try {
+        plaintext = await keyManager.decryptJson<{ text?: unknown }>(row.contentEncrypted, key);
+      } catch (cause) {
+        if (isUnreadableChatMessageError(cause)) {
+          unreadableCount += 1;
+          continue;
+        }
+        throw cause;
+      }
+      if (typeof plaintext.text !== "string") {
+        unreadableCount += 1;
+        continue;
+      }
       messages.push({
         id: String(row.id), groupId: String(row.groupId), authorId: String(row.authorId),
         authorName: typeof row.authorName === "string" ? row.authorName : null,
@@ -1554,6 +1638,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       messages,
       legacyPendingCount: Number(data.legacyPendingCount ?? 0),
       nextCursor: typeof data.nextCursor === "string" ? data.nextCursor : null,
+      unreadableCount,
     };
   },
 
@@ -1564,10 +1649,12 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const key = await getChatKey(groupId, group.keyVersion);
     const contentEncrypted = await keyManager.encryptJson({ text: content }, key);
     const resp = await apiFetch(`${API_BASE}/chat/groups/${encodeURIComponent(groupId)}/messages`, {
-      method: "POST", headers: headers(), body: JSON.stringify({ clientMessageId, contentEncrypted, keyVersion: group.keyVersion }),
+      method: "POST", headers: headers(), body: JSON.stringify(buildChatSendPayload({ clientMessageId, contentEncrypted, keyVersion: group.keyVersion })),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Nachricht konnte nicht gesendet werden.");
+    if (!resp.ok) {
+      throw new Error(describeChatSendFailure(data));
+    }
     const { useAppStore } = await import("@/store/useAppStore");
     const userId = useAppStore.getState().user?.id;
     return {

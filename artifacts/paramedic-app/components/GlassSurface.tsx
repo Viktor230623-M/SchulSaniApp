@@ -41,7 +41,7 @@ export function GlassSurface({ variant, theme, dunkel, deckend: immerDeckend, fa
   const deckend = fallbackColor ?? theme.backgroundTertiary;
 
   const flaeche = StyleSheet.flatten([
-    StyleSheet.absoluteFillObject,
+    StyleSheet.absoluteFill,
     { borderRadius: token.radius, overflow: "hidden" as const },
   ]);
 

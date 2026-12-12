@@ -13,7 +13,11 @@ const HTML = { Accept: "text/html" };
 
 function assertSecurityHeaders(res) {
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
-  assert.match(res.headers.get("strict-transport-security") ?? "", /max-age=/);
+  assert.match(res.headers.get("strict-transport-security") ?? "", /max-age=31536000; includeSubDomains/i);
+  assert.equal(res.headers.get("x-frame-options"), "DENY");
+  assert.match(res.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+  assert.equal(res.headers.get("cross-origin-opener-policy"), "same-origin");
+  assert.equal(res.headers.get("cross-origin-resource-policy"), "same-origin");
   assert.equal(res.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
 }
 
@@ -26,6 +30,19 @@ test("/ liefert HTML mit Inhalt fuer Browser", { skip }, async () => {
   const body = await res.text();
   assert.match(body, /<h1>SchulSaniApp/);
   assert.match(body, /application\/ld\+json/);
+});
+
+test("Homepage Footer Link oeffnet die Datenschutzerklaerung ohne 404", { skip }, async () => {
+  const home = await get("/", HTML);
+  assert.equal(home.status, 200);
+  const html = await home.text();
+  const footer = html.match(/<footer>[\s\S]*?<\/footer>/)?.[0];
+  assert.ok(footer, "Footer vorhanden");
+  const privacyHref = footer.match(/<a href="([^"]+)"[^>]*>Datenschutz(?:erklärung)?<\/a>/)?.[1];
+  assert.ok(privacyHref, "Datenschutzlink im Footer vorhanden");
+  const policy = await get(privacyHref, HTML);
+  assert.equal(policy.status, 200, privacyHref);
+  assert.match(await policy.text(), /<title>Datenschutzerklärung/);
 });
 
 test("/ ohne Accept-Header liefert HTML", { skip }, async () => {
@@ -79,6 +96,15 @@ test("App-Routen funktionieren weiter", { skip }, async () => {
   for (const path of ["/login", "/missions", "/admin/members", "/report/3f2a9c"]) {
     const res = await get(path, HTML);
     assert.equal(res.status, 200, path);
+    assertSecurityHeaders(res);
+  }
+});
+
+test("Ausgeschlossene App-Pfade behalten Sicherheitsheader auf 404", { skip }, async () => {
+  for (const path of ["/_sitemap", "/+not-found", "/(tabs)/missions"]) {
+    const res = await get(path, HTML);
+    assert.equal(res.status, 404, path);
+    assertSecurityHeaders(res);
   }
 });
 
@@ -102,12 +128,50 @@ test("/privacy liefert die bestehende Datenschutzerklaerung", { skip }, async ()
   assert.match(await res.text(), /<title>Datenschutzerklärung/);
 });
 
+test("Standalone Rechtstexte tragen Sicherheitsheader", { skip }, async () => {
+  for (const path of ["/impressum.html", "/datenschutz.html", "/konto-loeschen.html"]) {
+    const res = await get(path, HTML);
+    assert.equal(res.status, 200, path);
+    assertSecurityHeaders(res);
+  }
+});
+
+test("Der Datenschutzlink im Homepage Footer fuehrt zur Policy statt 404", { skip }, async () => {
+  const home = await get("/", HTML);
+  assert.equal(home.status, 200);
+  const markup = await home.text();
+  const footer = markup.match(/<footer>[\s\S]*?<\/footer>/)?.[0];
+  assert.ok(footer, "Homepage Footer gefunden");
+  const policyHref = footer.match(/<a href="([^"]+)"[^>]*>Datenschutz<\/a>/)?.[1];
+  assert.equal(policyHref, "/privacy");
+  const policy = await get(policyHref);
+  assert.equal(policy.status, 200);
+  assert.match(await policy.text(), /<title>Datenschutzerklärung/);
+});
+
+test("Footer Rechtstexte laden ueber ihre sprechenden URLs", { skip }, async () => {
+  for (const [path, heading] of [["/terms", "Nutzungsbedingungen"], ["/accessibility", "Erklärung zur Barrierefreiheit"]]) {
+    const response = await get(path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("content-type") ?? "", /^text\/html/, path);
+    assert.match(await response.text(), new RegExp(`<h1>${heading}</h1>`), path);
+  }
+});
+
 test("Discovery-Dateien", { skip }, async () => {
   for (const [path, type] of [["/llms.txt", /^text\/plain; charset=utf-8$/], ["/robots.txt", /^text\/plain; charset=utf-8$/], ["/sitemap.xml", /^text\/xml; charset=utf-8$/]]) {
     const res = await get(path);
     assert.equal(res.status, 200, path);
     assert.match(res.headers.get("content-type"), type, path);
   }
+});
+
+test("security.txt ist nach RFC 9116 erreichbar und traegt Header", { skip }, async () => {
+  const res = await get("/.well-known/security.txt");
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type"), /^text\/plain/);
+  assertSecurityHeaders(res);
+  assert.match(await res.text(), /Contact: mailto:support@schulsaniapp\.com/);
 });
 
 test("Interne Pfade sind nicht direkt erreichbar", { skip }, async () => {

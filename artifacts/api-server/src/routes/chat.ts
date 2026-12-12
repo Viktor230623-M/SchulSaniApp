@@ -1,12 +1,13 @@
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { Router } from "express";
 import type { RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
-import { and, asc, count, desc, eq, inArray, isNotNull, lt, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 import {
   chatGroupKeyWrapsTable,
   chatGroupMembersTable,
   chatGroupsTable,
+  chatMessageReadsTable,
   chatMessagesTable,
   db,
   userCryptoKeysTable,
@@ -14,7 +15,7 @@ import {
 } from "@workspace/db";
 import { z } from "@workspace/api-zod";
 import { requireAuth, requirePermission, schoolIdOf, type AuthRequest } from "../middlewares/auth";
-import { validate } from "../middlewares/validate";
+import { logChatValidationFailure, validate } from "../middlewares/validate";
 import { createNotificationForMultipleUsers } from "../services/notifications";
 
 const router = Router();
@@ -44,6 +45,14 @@ const rotateMembersSchema = z.object({
   wrappedKeys: wrappedKeysSchema,
 }).strict();
 
+const directChatSchema = z.object({
+  recipientId: z.string().min(1).max(200),
+  wrappedKeys: z.array(z.object({ userId: z.string().min(1).max(200), wrappedKey: SEALED_KEY }).strict()).length(2),
+}).strict();
+
+const readSchema = z.object({ messageIds: z.array(z.string().min(1).max(200)).min(1).max(50) }).strict();
+const receiptQuerySchema = z.object({ messageIds: z.string().min(1).max(10_000) }).strict();
+
 const messageSchema = z.object({
   clientMessageId: z.string().uuid().optional(),
   contentEncrypted: CIPHERTEXT,
@@ -55,14 +64,30 @@ const legacyEncryptSchema = z.object({
   keyVersion: z.number().int().min(1).max(2_147_483_647),
 }).strict();
 
-const cursorSchema = z.object({ cursor: z.string().max(256).optional() }).strict();
-const keyVersionQuerySchema = z.object({ keyVersion: z.coerce.number().int().min(1).max(2_147_483_647).optional() }).strict();
+// Read routes consume only documented query values and ignore unrelated parameters.
+const cursorSchema = z.object({ cursor: z.string().max(256).optional() });
+const legacyCursorSchema = cursorSchema.strict();
+const keyVersionQuerySchema = z.object({ keyVersion: z.coerce.number().int().min(1).max(2_147_483_647).optional() });
 
 // Express 5 exposes req.query as a getter, so query validation must not assign
 // the parsed value back onto the request as the shared validator does.
 const validateCursorQuery: RequestHandler = (req, res, next) => {
   const parsed = cursorSchema.safeParse(req.query);
   if (!parsed.success) {
+    logChatValidationFailure(req, res, parsed.error);
+    res.status(400).json({
+      error: "Validation failed",
+      details: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
+    });
+    return;
+  }
+  next();
+};
+
+const validateLegacyCursorQuery: RequestHandler = (req, res, next) => {
+  const parsed = legacyCursorSchema.safeParse(req.query);
+  if (!parsed.success) {
+    logChatValidationFailure(req, res, parsed.error);
     res.status(400).json({
       error: "Validation failed",
       details: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
@@ -75,6 +100,7 @@ const validateCursorQuery: RequestHandler = (req, res, next) => {
 const validateKeyVersionQuery: RequestHandler = (req, res, next) => {
   const parsed = keyVersionQuerySchema.safeParse(req.query);
   if (!parsed.success) {
+    logChatValidationFailure(req, res, parsed.error);
     res.status(400).json({
       error: "Validation failed",
       details: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
@@ -188,10 +214,39 @@ async function groupResponse(schoolId: string, groupId: string, currentUserId: s
     eq(chatMessagesTable.status, "visible"),
     isNotNull(chatMessagesTable.encryptedContent),
   )).orderBy(desc(chatMessagesTable.createdAt), desc(chatMessagesTable.id)).limit(1);
+  const [unread] = await db.select({ value: count() }).from(chatMessagesTable)
+    .innerJoin(chatGroupKeyWrapsTable, and(
+      eq(chatGroupKeyWrapsTable.schoolId, chatMessagesTable.schoolId),
+      eq(chatGroupKeyWrapsTable.groupId, chatMessagesTable.groupId),
+      eq(chatGroupKeyWrapsTable.keyVersion, chatMessagesTable.keyVersion),
+      eq(chatGroupKeyWrapsTable.userId, currentUserId),
+    )).leftJoin(chatMessageReadsTable, and(
+      eq(chatMessageReadsTable.messageId, chatMessagesTable.id),
+      eq(chatMessageReadsTable.userId, currentUserId),
+    )).where(and(
+      eq(chatMessagesTable.schoolId, schoolId),
+      eq(chatMessagesTable.groupId, groupId),
+      eq(chatMessagesTable.status, "visible"),
+      ne(chatMessagesTable.authorId, currentUserId),
+      isNotNull(chatMessagesTable.encryptedContent),
+      isNull(chatMessageReadsTable.id),
+    ));
+  const unreadCount = unread?.value ?? 0;
+  let title = group.title;
+  if (group.conversationType === "direct") {
+    const other = members.find((member) => member.userId !== currentUserId);
+    if (other) {
+      const [person] = await db.select({ firstName: usersTable.firstName, lastName: usersTable.lastName })
+        .from(usersTable).where(and(eq(usersTable.id, other.userId), eq(usersTable.schoolId, schoolId))).limit(1);
+      title = person ? memberName({ id: other.userId, ...person }) : other.userId;
+    }
+  }
   return {
     id: group.id,
     schoolId: group.schoolId,
-    title: group.title,
+    title,
+    conversationType: group.conversationType,
+    unreadCount,
     createdBy: group.createdBy,
     createdAt: group.createdAt,
     updatedAt: latestMessage?.createdAt ?? group.updatedAt,
@@ -206,6 +261,78 @@ async function groupResponse(schoolId: string, groupId: string, currentUserId: s
     lastMessageAt: latestMessage?.createdAt?.toISOString() ?? null,
   };
 }
+
+function pairDigest(first: string, second: string): string {
+  return createHash("sha256").update([first, second].sort().join("\0")).digest("hex");
+}
+
+router.get("/contacts", requireAuth, async (req: AuthRequest, res) => {
+  const schoolId = schoolIdOf(req);
+  const userId = req.user!.userId;
+  const rows = await db.select({
+    id: usersTable.id,
+    firstName: usersTable.firstName,
+    lastName: usersTable.lastName,
+    hasEncryptionKey: userCryptoKeysTable.userId,
+  }).from(usersTable).leftJoin(userCryptoKeysTable, eq(userCryptoKeysTable.userId, usersTable.id))
+    .where(and(eq(usersTable.schoolId, schoolId), eq(usersTable.isApproved, true)))
+    .orderBy(asc(usersTable.firstName), asc(usersTable.lastName));
+  res.json(rows.filter((row) => row.id !== userId).map((row) => ({
+    id: row.id,
+    name: memberName({ id: row.id, firstName: row.firstName, lastName: row.lastName }),
+    hasEncryptionKey: row.hasEncryptionKey !== null,
+  })));
+});
+
+router.post("/direct", requireAuth, mutationLimiter, validate({ body: directChatSchema },), async (req: AuthRequest, res) => {
+  const schoolId = schoolIdOf(req);
+  const actorId = req.user!.userId;
+  const { recipientId, wrappedKeys } = req.body as z.infer<typeof directChatSchema>;
+  if (recipientId === actorId || !envelopesMatchMembers([actorId, recipientId], wrappedKeys)) {
+    res.status(422).json({ error: "A private chat requires exactly two matching key envelopes", code: "CHAT_KEY_ENVELOPES_INCOMPLETE" });
+    return;
+  }
+  const eligible = await userAndKeyRows(schoolId, [actorId, recipientId]);
+  if (!eligible) {
+    res.status(422).json({ error: "Both people must be approved and have an encryption key", code: "CHAT_MEMBER_KEY_REQUIRED" });
+    return;
+  }
+  const digest = pairDigest(actorId, recipientId);
+  const existing = async () => {
+    const [row] = await db.select({ id: chatGroupsTable.id }).from(chatGroupsTable)
+      .where(and(eq(chatGroupsTable.schoolId, schoolId), eq(chatGroupsTable.directPairKey, digest))).limit(1);
+    return row?.id ?? null;
+  };
+  let conversationId = await existing();
+  let created = false;
+  if (!conversationId) {
+    const candidateId = randomUUID();
+    try {
+      await db.transaction(async (tx) => {
+        await tx.insert(chatGroupsTable).values({
+          id: candidateId, schoolId, title: "Private chat", createdBy: actorId,
+          conversationType: "direct", directPairKey: digest, keyVersion: 1,
+        });
+        await tx.insert(chatGroupMembersTable).values(eligible.map((member) => ({
+          id: randomUUID(), schoolId, groupId: candidateId, userId: member.id,
+          userName: memberName(member),
+        })));
+        await tx.insert(chatGroupKeyWrapsTable).values(wrappedKeys.map((item) => ({
+          schoolId, groupId: candidateId, userId: item.userId, keyVersion: 1, wrappedKey: item.wrappedKey,
+        })));
+      });
+      conversationId = candidateId;
+      created = true;
+    } catch (error) {
+      // A concurrent request for this unordered pair wins at the unique index.
+      conversationId = await existing();
+      if (!conversationId) throw error;
+    }
+  }
+  const conversation = await groupResponse(schoolId, conversationId, actorId);
+  if (!conversation) { res.status(500).json({ error: "Unable to create chat" }); return; }
+  res.status(created ? 201 : 200).json({ conversation, created });
+});
 
 router.get("/candidates", requireAuth, requirePermission("roster.manage"), async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
@@ -239,6 +366,105 @@ router.get("/groups", requireAuth, async (req: AuthRequest, res) => {
     )).orderBy(asc(chatGroupsTable.createdAt));
   const result = await Promise.all(groups.map(({ group }) => groupResponse(schoolId, group.id, userId)));
   res.json(result.filter((group) => group !== null));
+});
+
+router.post("/groups/:groupId/read", requireAuth, mutationLimiter, validate({ body: readSchema }), async (req: AuthRequest, res) => {
+  const schoolId = schoolIdOf(req);
+  const groupId = req.params.groupId as string;
+  const userId = req.user!.userId;
+  const messageIds = [...new Set((req.body as z.infer<typeof readSchema>).messageIds)];
+  const result = await db.transaction(async (tx) => {
+    // Keep this lock order aligned with member mutation: group row first,
+    // then membership rows, then message and receipt rows.
+    const [group] = await tx.select({ id: chatGroupsTable.id }).from(chatGroupsTable)
+      .where(and(eq(chatGroupsTable.id, groupId), eq(chatGroupsTable.schoolId, schoolId)))
+      .for("update").limit(1);
+    if (!group) return { error: "not_found" as const };
+    const [membership] = await tx.select({ id: chatGroupMembersTable.id }).from(chatGroupMembersTable)
+      .where(and(
+        eq(chatGroupMembersTable.schoolId, schoolId),
+        eq(chatGroupMembersTable.groupId, groupId),
+        eq(chatGroupMembersTable.userId, userId),
+      )).limit(1);
+    if (!membership) return { error: "not_member" as const };
+    const readable = await tx.select({ id: chatMessagesTable.id }).from(chatMessagesTable)
+      .innerJoin(chatGroupKeyWrapsTable, and(
+        eq(chatGroupKeyWrapsTable.schoolId, chatMessagesTable.schoolId),
+        eq(chatGroupKeyWrapsTable.groupId, chatMessagesTable.groupId),
+        eq(chatGroupKeyWrapsTable.keyVersion, chatMessagesTable.keyVersion),
+        eq(chatGroupKeyWrapsTable.userId, userId),
+      )).where(and(
+        eq(chatMessagesTable.schoolId, schoolId), eq(chatMessagesTable.groupId, groupId),
+        inArray(chatMessagesTable.id, messageIds), ne(chatMessagesTable.authorId, userId),
+        eq(chatMessagesTable.status, "visible"), isNotNull(chatMessagesTable.encryptedContent),
+      ));
+    if (readable.length !== messageIds.length) return { error: "invalid_messages" as const };
+    await tx.insert(chatMessageReadsTable).values(messageIds.map((messageId) => ({
+      id: randomUUID(), messageId, userId,
+    }))).onConflictDoNothing({ target: [chatMessageReadsTable.messageId, chatMessageReadsTable.userId] });
+    return { error: null };
+  });
+  if (result.error === "not_found" || result.error === "not_member") {
+    res.status(404).json({ error: "Chat group not found" });
+    return;
+  }
+  if (result.error === "invalid_messages") {
+    res.status(422).json({ error: "Only visible incoming messages with an available key can be acknowledged", code: "CHAT_READ_MESSAGES_INVALID" });
+    return;
+  }
+  res.status(204).end();
+});
+
+router.get("/groups/:groupId/read-receipts", requireAuth, async (req: AuthRequest, res) => {
+  const schoolId = schoolIdOf(req);
+  const groupId = req.params.groupId as string;
+  const userId = req.user!.userId;
+  const parsed = receiptQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    logChatValidationFailure(req, res, parsed.error);
+    res.status(400).json({ error: "Validation failed", details: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })) });
+    return;
+  }
+  const messageIds = [...new Set(parsed.data.messageIds.split(",").filter(Boolean))];
+  if (messageIds.length === 0 || messageIds.length > 50) {
+    res.status(400).json({ error: "At most 50 message identifiers may be requested", code: "CHAT_RECEIPT_QUERY_LIMIT" });
+    return;
+  }
+  if (!(await getGroup(schoolId, groupId)) || !(await isMember(schoolId, groupId, userId))) {
+    res.status(404).json({ error: "Chat group not found" });
+    return;
+  }
+  const authored = await db.select({ id: chatMessagesTable.id }).from(chatMessagesTable).where(and(
+    eq(chatMessagesTable.schoolId, schoolId), eq(chatMessagesTable.groupId, groupId),
+    eq(chatMessagesTable.authorId, userId), eq(chatMessagesTable.status, "visible"),
+    inArray(chatMessagesTable.id, messageIds),
+  ));
+  if (authored.length !== messageIds.length) {
+    res.status(403).json({ error: "Read receipts are available only for your own messages", code: "CHAT_RECEIPTS_FORBIDDEN" });
+    return;
+  }
+  const rows = await db.select({
+    messageId: chatMessageReadsTable.messageId,
+    userId: chatMessageReadsTable.userId,
+    readAt: chatMessageReadsTable.readAt,
+    name: chatGroupMembersTable.userName,
+  }).from(chatMessageReadsTable).innerJoin(chatMessagesTable, eq(chatMessagesTable.id, chatMessageReadsTable.messageId))
+    .innerJoin(chatGroupMembersTable, and(
+      eq(chatGroupMembersTable.groupId, chatMessagesTable.groupId),
+      eq(chatGroupMembersTable.schoolId, chatMessagesTable.schoolId),
+      eq(chatGroupMembersTable.userId, chatMessageReadsTable.userId),
+    )).where(and(
+      eq(chatMessagesTable.schoolId, schoolId), eq(chatMessagesTable.groupId, groupId),
+      eq(chatMessagesTable.status, "visible"),
+      inArray(chatMessageReadsTable.messageId, messageIds), ne(chatMessageReadsTable.userId, userId),
+    ));
+  const readersByMessage = new Map<string, Array<{ userId: string; name: string; readAt: string }>>();
+  for (const row of rows) {
+    const readers = readersByMessage.get(row.messageId) ?? [];
+    readers.push({ userId: row.userId, name: row.name ?? row.userId, readAt: row.readAt.toISOString() });
+    readersByMessage.set(row.messageId, readers);
+  }
+  res.json(messageIds.map((messageId) => ({ messageId, readers: readersByMessage.get(messageId) ?? [] })));
 });
 
 router.post("/groups", requireAuth, requirePermission("roster.manage"), mutationLimiter,
@@ -356,6 +582,7 @@ router.put("/groups/:groupId/members", requireAuth, requirePermission("roster.ma
       const [group] = await tx.select().from(chatGroupsTable)
         .where(and(eq(chatGroupsTable.id, groupId), eq(chatGroupsTable.schoolId, schoolId))).for("update").limit(1);
       if (!group) return { error: "not_found" as const };
+      if (group.conversationType === "direct") return { error: "direct_immutable" as const };
       const currentMembers = await tx.select({ userId: chatGroupMembersTable.userId })
         .from(chatGroupMembersTable)
         .where(and(eq(chatGroupMembersTable.schoolId, schoolId), eq(chatGroupMembersTable.groupId, groupId)));
@@ -380,6 +607,13 @@ router.put("/groups/:groupId/members", requireAuth, requirePermission("roster.ma
       const finalIds = new Set(memberIds);
       const removedIds = [...currentIds].filter((id) => !finalIds.has(id));
       if (removedIds.length > 0) {
+        const groupMessageIds = tx.select({ id: chatMessagesTable.id }).from(chatMessagesTable).where(and(
+          eq(chatMessagesTable.schoolId, schoolId), eq(chatMessagesTable.groupId, groupId),
+        ));
+        await tx.delete(chatMessageReadsTable).where(and(
+          inArray(chatMessageReadsTable.userId, removedIds),
+          inArray(chatMessageReadsTable.messageId, groupMessageIds),
+        ));
         await tx.delete(chatGroupMembersTable).where(and(
           eq(chatGroupMembersTable.schoolId, schoolId),
           eq(chatGroupMembersTable.groupId, groupId),
@@ -401,6 +635,7 @@ router.put("/groups/:groupId/members", requireAuth, requirePermission("roster.ma
       return { error: null };
     });
     if (result.error === "not_found" || result.error === "not_member") { res.status(404).json({ error: "Chat group not found" }); return; }
+    if (result.error === "direct_immutable") { res.status(409).json({ error: "Private chats cannot have members added or removed", code: "CHAT_DIRECT_IMMUTABLE" }); return; }
     if (result.error === "version") { res.status(409).json({ error: "Chat key version is stale", code: "CHAT_KEY_VERSION_CONFLICT" }); return; }
     if (result.error === "legacy_pending") { res.status(409).json({ error: "Encrypt the existing messages before adding new members", code: "CHAT_LEGACY_BACKFILL_REQUIRED" }); return; }
     if (result.error === "member_key") { res.status(422).json({ error: "Every group member must be approved and have an encryption key", code: "CHAT_MEMBER_KEY_REQUIRED" }); return; }
@@ -550,7 +785,7 @@ router.post("/groups/:groupId/messages", requireAuth, messageLimiter, (req, res,
   res.status(result.duplicate ? 200 : 201).json(result.created);
 });
 
-router.get("/groups/:groupId/legacy", requireAuth, requirePermission("roster.manage"), validateCursorQuery, async (req: AuthRequest, res) => {
+router.get("/groups/:groupId/legacy", requireAuth, requirePermission("roster.manage"), validateLegacyCursorQuery, async (req: AuthRequest, res) => {
   const schoolId = schoolIdOf(req);
   const groupId = req.params.groupId as string;
   const userId = req.user!.userId;

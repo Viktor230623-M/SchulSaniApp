@@ -194,6 +194,7 @@ function RootLayoutNav() {
     >
       <Stack.Protected guard={authStatus === "authed" && !needsPasswordChange && !cryptoLocked && !needsProfileConfirmation}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="chat" options={{ headerShown: false }} />
         <Stack.Screen name="report/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="admin/index" options={{ headerShown: true }} />
         <Stack.Screen name="admin/sani-activity" options={{ headerShown: false }} />
