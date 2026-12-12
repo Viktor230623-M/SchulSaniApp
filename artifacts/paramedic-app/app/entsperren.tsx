@@ -196,6 +196,7 @@ export default function EntsperrenScreen() {
                   value={secret}
                   onChangeText={setSecret}
                   placeholder={keyStatus === "legacy" ? t("crypto.currentSecretPlaceholder", lang) : t("crypto.secretPlaceholder", lang)}
+                  accessibilityLabel={keyStatus === "legacy" ? t("crypto.currentSecret", lang) : t("crypto.secret", lang)}
                   placeholderTextColor={theme.textTertiary}
                   secureTextEntry={!showSecret}
                   autoCapitalize="none"
@@ -223,6 +224,7 @@ export default function EntsperrenScreen() {
                 value={newSecret}
                 onChangeText={setNewSecret}
                 placeholder={t("crypto.newSecretPlaceholder", lang)}
+                accessibilityLabel={t("crypto.newSecret", lang)}
                 placeholderTextColor={theme.textTertiary}
                 secureTextEntry={!showSecret}
                 autoCapitalize="none"
@@ -234,6 +236,7 @@ export default function EntsperrenScreen() {
                 value={confirmSecret}
                 onChangeText={setConfirmSecret}
                 placeholder={t("crypto.confirmSecretPlaceholder", lang)}
+                accessibilityLabel={t("crypto.confirmSecret", lang)}
                 placeholderTextColor={theme.textTertiary}
                 secureTextEntry={!showSecret}
                 autoCapitalize="none"

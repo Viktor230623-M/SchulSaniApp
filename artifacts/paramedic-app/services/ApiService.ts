@@ -550,9 +550,17 @@ export async function ensureCryptoUnlockedWithBiometrics(prompt?: string, accoun
   const encodedKek = await secureStore.readBiometricUnlockKey(userId, prompt);
   if (!encodedKek) return false;
 
-  const resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
-  if (!resp.ok) throw new Error("Verschluesselung konnte nicht geladen werden.");
-  const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+  let resp: Response | null = null;
+  let data: Record<string, unknown>;
+  try {
+    resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
+    data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+  } catch {
+    const cached = await secureStore.readKeyMaterial(userId);
+    if (!cached) throw new Error("Schluesselmaterial ist offline nicht verfuegbar.");
+    data = { hasKeypair: true, ...cached };
+  }
+  if (resp && !resp.ok) throw new Error("Verschluesselung konnte nicht geladen werden.");
   if (
     data.hasKeypair !== true ||
     typeof data.saltEnc !== "string" ||
@@ -578,11 +586,13 @@ export async function ensureCryptoUnlockedWithBiometrics(prompt?: string, accoun
     keypair: { publicKey: fromBase64(data.publicKey), privateKey },
     saltEnc: data.saltEnc,
   });
-  await secureStore.writeKeyMaterial(userId, {
-    publicKey: data.publicKey,
-    encryptedPrivateKey: data.encryptedPrivateKey,
-    saltEnc: data.saltEnc,
-  });
+  if (resp) {
+    await secureStore.writeKeyMaterial(userId, {
+      publicKey: data.publicKey,
+      encryptedPrivateKey: data.encryptedPrivateKey,
+      saltEnc: data.saltEnc,
+    });
+  }
   await setStoreCryptoLocked(false);
   return true;
 }
