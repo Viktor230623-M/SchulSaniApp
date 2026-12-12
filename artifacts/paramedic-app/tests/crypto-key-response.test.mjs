@@ -46,6 +46,7 @@ test('demo crypto key lookup explicitly reports that no keypair exists', async (
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const requireStub = (path) => {
+    if (path === '@/store/useAppStore') return { useAppStore: { getState: () => ({ language: 'de' }) } };
     if (path === '../crypto/encoding') return { toBase64: () => '' };
     if (path === '../crypto/keyManager') return { setCryptoSession: () => {} };
     if (path === '../crypto/sodium') return { loadSodium: async () => { throw new Error('not needed'); } };
