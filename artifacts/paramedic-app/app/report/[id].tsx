@@ -33,6 +33,7 @@ import {
 import { useTopPad } from "@/hooks/useTopPad";
 import { GlassLoader } from "@/components/GlassLoader";
 import ReportForm from "@/components/report/ReportForm";
+import { TranslatedContent } from "@/components/TranslatedContent";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema } from "@/constants/theme";
 import type { IncidentReport } from "@/models";
@@ -375,9 +376,7 @@ export default function ReportScreen() {
           >
             <Ionicons name="chevron-back" size={22} color={theme.text} />
           </Pressable>
-          <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1} accessibilityRole="header">
-            {title ?? tr("noTitle")}
-          </Text>
+          <TranslatedContent source={title ?? tr("noTitle")} language={lang} style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1} accessibilityRole="header" />
           <View style={[styles.badge, { backgroundColor: (isLocked ? "#22C55E" : theme.tint) + "22" }]}>
             <Text style={[styles.badgeText, { color: isLocked ? "#16A34A" : theme.tint }]}>{statusLabel}</Text>
           </View>
@@ -540,7 +539,7 @@ export default function ReportScreen() {
                   {a.section ? ` · ${tr(`sections.${a.section}`)}` : ""} · {a.authorName} ·{" "}
                   {new Date(a.createdAt).toLocaleString(lang === "de" ? "de-DE" : "en-GB", { dateStyle: "short", timeStyle: "short" })}
                 </Text>
-                <Text style={{ color: theme.text, fontSize: 15 }} selectable>{a.text}</Text>
+                <TranslatedContent source={a.text} language={lang} style={{ color: theme.text, fontSize: 15 }} selectable />
               </View>
             ))}
           </View>

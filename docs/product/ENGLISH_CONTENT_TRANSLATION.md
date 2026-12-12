@@ -8,6 +8,10 @@ The English setting already translates interface labels. It should also offer En
 
 Reports and missions can contain health information. The app decrypts them on the device. Use on device translation after decryption so plaintext does not go to our server or a public translation API. On iOS 18 and later, Apple's Translation framework supports this processing on the device. Before Android support, choose an equivalent on device model. LibreTranslate may be useful for synthetic demo fixtures, but even a self hosted server would receive plaintext and would change the current end to end encryption promise if used for real reports.
 
+The iOS implementation uses a local Expo module that calls Apple's Translation framework only after the app has decrypted text. It translates mission titles, descriptions, locations and patient information, report titles and free text in the read view, and duty titles and rooms. Original German report values remain visible below their English display. Language models must already be installed in iOS Translate settings. If iOS is older than 18, the model is missing, or translation fails, the German original remains visible. Android and web continue to show the original for free text. No translated plaintext is cached on the server or stored in reports.
+
+The local module was scaffolded with `create-expo-module` solely to connect the app to Apple's framework. It adds no runtime package dependency, has no service fee, and its Swift code is maintained in this repository. The generator uses Expo's module template and is not a continuing dependency.
+
 ## Term control
 
 Translate structured codes and controlled labels before free text. Maintain a reviewed glossary keyed by field and context, not unrestricted word replacement. Initial entries for review:

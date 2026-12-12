@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions 
 
 import { getTheme, type ThemeColors } from "@/constants/theme";
 import { useAppStore } from "@/store/useAppStore";
+import { useContentTranslation } from "@/utils/contentTranslation";
 
 // Bausteine des Berichtseditors. Im Lesemodus (editable = false) zeigen sie
 // nur vorhandene Werte als Text, damit ein abgeschlossener Bericht in denselben
@@ -69,6 +70,7 @@ export function Field({
   keyboardType,
   multiline,
   invalid,
+  translateReadOnly = multiline ?? false,
 }: {
   label: string;
   value: string | undefined;
@@ -78,9 +80,10 @@ export function Field({
   keyboardType?: KeyboardTypeOptions;
   multiline?: boolean;
   invalid?: boolean;
+  translateReadOnly?: boolean;
 }) {
   const theme = useTheme();
-  if (!editable) return value ? <ReadOnly label={label} value={value} /> : null;
+  if (!editable) return value ? <ReadOnly label={label} value={value} translate={translateReadOnly} /> : null;
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
@@ -140,12 +143,15 @@ export function NumberField({
   );
 }
 
-export function ReadOnly({ label, value }: { label: string; value: string }) {
+export function ReadOnly({ label, value, translate = false }: { label: string; value: string; translate?: boolean }) {
   const theme = useTheme();
+  const language = useAppStore((s) => s.language);
+  const display = useContentTranslation(value, translate ? language : "de");
   return (
     <View style={styles.readOnly}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
-      <Text style={[styles.readOnlyValue, { color: theme.text }]} selectable>{value}</Text>
+      <Text style={[styles.readOnlyValue, { color: theme.text }]} selectable>{display}</Text>
+      {display !== value && <Text style={[styles.label, { color: theme.textTertiary }]} selectable>{value}</Text>}
     </View>
   );
 }
