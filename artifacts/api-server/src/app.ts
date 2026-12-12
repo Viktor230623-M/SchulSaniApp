@@ -28,7 +28,13 @@ app.disable("etag");
 // erfordern TRUST_PROXY_HOPS. Die Limiter laufen in-memory; fuer mehrere
 // Backend-Instanzen braucht es einen geteilten Store (rate-limit-redis).
 app.set("trust proxy", Number(process.env["TRUST_PROXY_HOPS"] || 1));
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: { directives: { "frame-ancestors": ["'none'"] } },
+  frameguard: { action: "deny" },
+  strictTransportSecurity: { maxAge: 31_536_000, includeSubDomains: true },
+  crossOriginOpenerPolicy: { policy: "same-origin" },
+  crossOriginResourcePolicy: { policy: "same-origin" },
+}));
 // JSON- und Text-Antworten ab ~1KB komprimieren. Nginx vor dem Backend
 // komprimiert selbst nichts, also passiert es hier.
 app.use(compression({ threshold: 1024 }));

@@ -1,0 +1,15 @@
+[Unit]
+Description=SchulSani host ingress allowlist
+Wants=network-pre.target
+Before=network-pre.target ssh.service nginx.service haproxy.service postfix.service dovecot.service sani-proxy.service docker.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/bin/sh -c '/usr/sbin/nft delete table inet schulsani_ingress 2>/dev/null || true'
+ExecStart=/usr/sbin/nft -f /etc/schulsani/ingress-firewall.nft
+ExecStop=/usr/sbin/nft delete table inet schulsani_ingress
+
+[Install]
+WantedBy=multi-user.target

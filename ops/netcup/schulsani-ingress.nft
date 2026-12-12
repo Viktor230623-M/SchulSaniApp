@@ -1,0 +1,15 @@
+table inet schulsani_ingress {
+    chain input {
+        type filter hook input priority -10; policy drop;
+
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        meta l4proto icmp accept
+        meta l4proto ipv6-icmp accept
+
+        # SSH, HTTP/HTTPS, mail submission/delivery, and the school proxy.
+        tcp dport { 22, 25, 80, 143, 443, 465, 587, 993, 8080 } ct state new accept
+    }
+}

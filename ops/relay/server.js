@@ -24,6 +24,7 @@
 const http = require("node:http");
 const https = require("node:https");
 const fs = require("node:fs");
+const net = require("node:net");
 
 const PORT = Number(process.env.RELAY_PORT || 3004);
 const CALLBACK_RE = /^\/api\/auth\/([a-z0-9._-]+)\/callback$/;
@@ -88,16 +89,24 @@ const ALLOWED_ORIGINS = loadAllowedOrigins();
 const RATE_WINDOW_MS = 60 * 1000;
 const RATE_MAX = 60;
 const hits = new Map();
+const TRUSTED_PROXY_IPS = new Set([
+  "127.0.0.1",
+  "::1",
+  ...(process.env.RELAY_TRUSTED_PROXY_IPS || "").split(",").map((ip) => ip.trim()).filter(Boolean),
+]);
 
 function rateLimited(ip) {
   const now = Date.now();
-  const windowStart = now - RATE_WINDOW_MS;
-  for (const [key, until] of hits) {
-    if (until <= windowStart) hits.delete(key);
+  for (const [key, entry] of hits) {
+    if (entry.resetAt <= now) hits.delete(key);
   }
-  const count = (hits.get(ip) || 0) + 1;
-  hits.set(ip, count);
-  return count > RATE_MAX;
+  let entry = hits.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    entry = { count: 0, resetAt: now + RATE_WINDOW_MS };
+    hits.set(ip, entry);
+  }
+  entry.count += 1;
+  return entry.count > RATE_MAX;
 }
 
 function readBody(req) {
@@ -129,12 +138,24 @@ function originFromState(state) {
 }
 
 function clientIp(req) {
-  // Hinter einer vorgeschalteten nginx liefert der Socket nur deren Loopback-
-  // Adresse; dann steht die echte Adresse schon in X-Forwarded-For. Ohne
-  // vorgeschalteten Proxy ist es direkt der Socket.
+  // X-Forwarded-For ist nur vertrauenswuerdig, wenn die direkte Verbindung
+  // von einem explizit vertrauten Proxy kommt. Nginx haengt bei
+  // $proxy_add_x_forwarded_for die echte Peer-Adresse rechts an; links
+  // stehende Eintraege kann der Client selbst einschleusen.
+  const peer = normaliseIp(req.socket.remoteAddress || "");
+  if (!peer || !TRUSTED_PROXY_IPS.has(peer)) return peer || "unknown";
   const forwarded = req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim() !== "") return forwarded.trim();
-  return req.socket.remoteAddress || "";
+  if (typeof forwarded === "string") {
+    const chain = forwarded.split(",").map(normaliseIp).filter(Boolean);
+    if (chain.length) return chain[chain.length - 1];
+  }
+  return peer;
+}
+
+function normaliseIp(value) {
+  const ip = String(value).trim();
+  if (net.isIP(ip)) return ip.startsWith("::ffff:") && net.isIP(ip.slice(7)) === 4 ? ip.slice(7) : ip;
+  return "";
 }
 
 function forward(req, res, target, body) {
@@ -256,6 +277,10 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  process.stdout.write(`sani-relay laeuft auf Port ${PORT}, ${ALLOWED_ORIGINS.size} Freigabe-Origins.\n`);
-});
+if (require.main === module) {
+  server.listen(PORT, () => {
+    process.stdout.write(`sani-relay laeuft auf Port ${PORT}, ${ALLOWED_ORIGINS.size} Freigabe-Origins.\n`);
+  });
+}
+
+module.exports = { clientIp, normaliseIp, rateLimited };
