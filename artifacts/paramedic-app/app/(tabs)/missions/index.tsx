@@ -175,14 +175,18 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
         </View>
       </View>
 
-      <Text style={[styles.missionTitle, { color: theme.text }]}>{title}</Text>
+      <Text style={[styles.missionTitle, { color: theme.text }]}>{lang === "en" && title !== mission.title ? `EN · ${title}` : title}</Text>
+      {lang === "en" && title !== mission.title && <Text style={[styles.missionDesc, { color: theme.textTertiary }]}>{`DE · ${mission.title}`}</Text>}
       {!!mission.description && (
-        <Text style={[styles.missionDesc, { color: theme.textSecondary }]}>{description}</Text>
+        <View>
+          <Text style={[styles.missionDesc, { color: theme.textSecondary }]}>{lang === "en" && description !== mission.description ? `EN · ${description}` : description}</Text>
+          {lang === "en" && description !== mission.description && <Text style={[styles.missionDesc, { color: theme.textTertiary }]}>{`DE · ${mission.description}`}</Text>}
+        </View>
       )}
 
       <View style={styles.metaRow}>
         <Feather name="map-pin" size={13} color={theme.textTertiary} />
-        <Text style={[styles.metaText, { color: theme.textTertiary }]}>{location}</Text>
+        <Text style={[styles.metaText, { color: theme.textTertiary }]}>{lang === "en" && location !== mission.location ? `EN · ${location} · DE · ${mission.location}` : location}</Text>
       </View>
       {mission.status === "pending" && (
         <View style={styles.metaRow}>
@@ -203,7 +207,7 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
         <View style={styles.metaRow}>
           <Ionicons name="person-outline" size={13} color={theme.textTertiary} />
           <Text style={[styles.metaText, { color: theme.textTertiary }]}>
-            {t("missions.legacyPatientInfo", lang)}: {patientInfo}
+            {t("missions.legacyPatientInfo", lang)}: {lang === "en" && patientInfo !== mission.patientInfo ? `EN · ${patientInfo} · DE · ${mission.patientInfo}` : patientInfo}
           </Text>
         </View>
       )}

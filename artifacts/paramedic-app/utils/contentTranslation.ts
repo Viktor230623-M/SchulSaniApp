@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 
 import SchoolTranslationModule from "@/modules/school-translation/src/SchoolTranslationModule";
+import { useAppStore } from "@/store/useAppStore";
 
 const ENGLISH_GLOSSARY: Readonly<Record<string, string>> = {
   "Bericht": "Report",
@@ -18,6 +19,44 @@ const ENGLISH_GLOSSARY: Readonly<Record<string, string>> = {
   "Sportplatz": "Sports field",
   "Z02": "Z02",
 };
+
+const translationCache = new Map<string, Promise<string>>();
+let cacheAccountId = useAppStore.getState().user?.id;
+useAppStore.subscribe((state) => {
+  if (state.user?.id !== cacheAccountId) {
+    translationCache.clear();
+    cacheAccountId = state.user?.id;
+  }
+});
+
+function translateFragment(source: string): Promise<string> {
+  if (!source.trim() || !SchoolTranslationModule) return Promise.resolve(source);
+  const existing = translationCache.get(source);
+  if (existing) return existing;
+  const pending = SchoolTranslationModule.translate(source).catch((error: unknown) => {
+    translationCache.delete(source);
+    throw error;
+  });
+  if (translationCache.size >= 200) translationCache.delete(translationCache.keys().next().value!);
+  translationCache.set(source, pending);
+  return pending;
+}
+
+async function translateWithGlossary(source: string): Promise<string> {
+  const terms = Object.keys(ENGLISH_GLOSSARY).filter((term) => term !== "Z02").sort((a, b) => b.length - a.length);
+  const escapedTerms = terms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const pattern = new RegExp(`(^|[^A-Za-zÄÖÜäöüß])(${escapedTerms.join("|")})(?=$|[^A-Za-zÄÖÜäöüß])`, "g");
+  const pieces: string[] = [];
+  let cursor = 0;
+  for (const match of source.matchAll(pattern)) {
+    const start = match.index + match[1].length;
+    pieces.push(source.slice(cursor, start), match[2]);
+    cursor = start + match[2].length;
+  }
+  pieces.push(source.slice(cursor));
+  const translated = await Promise.all(pieces.map((piece) => ENGLISH_GLOSSARY[piece] ?? translateFragment(piece)));
+  return translated.join("");
+}
 
 export function glossaryTranslation(value: string): string | undefined {
   const trimmed = value.trim();
@@ -40,7 +79,7 @@ export function useContentTranslation(value: string | null | undefined, language
     if (Platform.OS !== "ios" || !SchoolTranslationModule) return;
 
     let active = true;
-    SchoolTranslationModule.translate(source)
+    translateWithGlossary(source)
       .then((value) => { if (active) setTranslated({ source, value }); })
       .catch(() => { if (active) setTranslated(null); });
     return () => { active = false; };

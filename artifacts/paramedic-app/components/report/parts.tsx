@@ -150,8 +150,8 @@ export function ReadOnly({ label, value, translate = false }: { label: string; v
   return (
     <View style={styles.readOnly}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
-      <Text style={[styles.readOnlyValue, { color: theme.text }]} selectable>{display}</Text>
-      {display !== value && <Text style={[styles.label, { color: theme.textTertiary }]} selectable>{value}</Text>}
+      <Text style={[styles.readOnlyValue, { color: theme.text }]} selectable>{display !== value ? `EN · ${display}` : display}</Text>
+      {display !== value && <Text style={[styles.label, { color: theme.textTertiary }]} selectable>{`DE · ${value}`}</Text>}
     </View>
   );
 }

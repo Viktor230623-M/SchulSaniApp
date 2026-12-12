@@ -5,5 +5,10 @@ import { useContentTranslation } from "@/utils/contentTranslation";
 
 export function TranslatedContent({ source, language, ...props }: Omit<TextProps, "children"> & { source: string; language: string }) {
   const display = useContentTranslation(source, language);
-  return <Text {...props} accessibilityHint={display !== source ? source : props.accessibilityHint}>{display}</Text>;
+  if (display === source) return <Text {...props}>{source}</Text>;
+  return (
+    <Text {...props} accessibilityLabel={`English translation: ${display}. German original: ${source}`}>
+      {`EN · ${display}\nDE · ${source}`}
+    </Text>
+  );
 }
