@@ -33,6 +33,7 @@ import { useTabAllowed } from "@/hooks/useTabAllowed";
 import ApiService from "@/services/ApiService";
 import { has, useAppStore } from "@/store/useAppStore";
 import { localized } from "@/utils/localize";
+import { useContentTranslation } from "@/utils/contentTranslation";
 import { canSeeManagement } from "@workspace/domain";
 
 function PriorityBadge({ priority, lang }: { priority: MissionPriority; lang: AppLanguage }) {
@@ -86,6 +87,12 @@ function openReport(mission: Mission) {
 }
 
 function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUserId, canRespond, canModerate }: MissionCardProps) {
+  const translatedTitle = useContentTranslation(mission.title, lang);
+  const translatedDescription = useContentTranslation(mission.description, lang);
+  const title = localized(mission, "title", lang, translatedTitle);
+  const description = localized(mission, "description", lang, translatedDescription);
+  const location = useContentTranslation(mission.location, lang);
+  const patientInfo = useContentTranslation(mission.patientInfo, lang);
   const [loading, setLoading] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
   const isMine = !!currentUserId && mission.assignedParamedicId === currentUserId;
@@ -168,14 +175,21 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
         </View>
       </View>
 
-      <Text style={[styles.missionTitle, { color: theme.text }]}>{localized(mission, "title", lang, mission.title)}</Text>
+      <Text style={[styles.missionTitle, { color: theme.text }]}>{lang === "en" && title !== mission.title ? `EN · ${title}` : title}</Text>
+      {lang === "en" && title !== mission.title && <Text style={[styles.missionDesc, { color: theme.textTertiary, fontSize: 11, opacity: 0.72 }]}>{`DE · ${mission.title}`}</Text>}
       {!!mission.description && (
-        <Text style={[styles.missionDesc, { color: theme.textSecondary }]}>{localized(mission, "description", lang, mission.description)}</Text>
+        <View>
+          <Text style={[styles.missionDesc, { color: theme.textSecondary }]}>{lang === "en" && description !== mission.description ? `EN · ${description}` : description}</Text>
+          {lang === "en" && description !== mission.description && <Text style={[styles.missionDesc, { color: theme.textTertiary, fontSize: 11, opacity: 0.72 }]}>{`DE · ${mission.description}`}</Text>}
+        </View>
       )}
 
       <View style={styles.metaRow}>
         <Feather name="map-pin" size={13} color={theme.textTertiary} />
-        <Text style={[styles.metaText, { color: theme.textTertiary }]}>{mission.location}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.metaText, { color: theme.textTertiary }]}>{lang === "en" && location !== mission.location ? `EN · ${location}` : location}</Text>
+          {lang === "en" && location !== mission.location && <Text style={[styles.metaText, { color: theme.textTertiary, opacity: 0.72 }]}>{`DE · ${mission.location}`}</Text>}
+        </View>
       </View>
       {mission.status === "pending" && (
         <View style={styles.metaRow}>
@@ -195,9 +209,10 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
       {!!mission.patientInfo && (
         <View style={styles.metaRow}>
           <Ionicons name="person-outline" size={13} color={theme.textTertiary} />
-          <Text style={[styles.metaText, { color: theme.textTertiary }]}>
-            {t("missions.legacyPatientInfo", lang)}: {mission.patientInfo}
-          </Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.metaText, { color: theme.textTertiary }]}>{t("missions.legacyPatientInfo", lang)}: {lang === "en" && patientInfo !== mission.patientInfo ? `EN · ${patientInfo}` : patientInfo}</Text>
+            {lang === "en" && patientInfo !== mission.patientInfo && <Text style={[styles.metaText, { color: theme.textTertiary, opacity: 0.72 }]}>{`DE · ${mission.patientInfo}`}</Text>}
+          </View>
         </View>
       )}
 

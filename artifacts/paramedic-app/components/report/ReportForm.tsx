@@ -133,7 +133,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
       {shown("patient") && (
         <Section title={tr("sections.patient")} open={isOpen("patient")} onLayout={layout("patient")}>
           {withTitle && (
-            <Field label={tr("reportTitle")} value={c.title} editable={editable} onChange={(v) => set("title", text(v))}
+            <Field label={tr("reportTitle")} value={c.title} editable={editable} translateReadOnly onChange={(v) => set("title", text(v))}
               placeholder={t("report.walkinNamePlaceholder", lang)} />
           )}
           <View style={{ flexDirection: "row", gap: 8 }}>
@@ -177,7 +177,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
           ) : base ? (
             <ReadOnly label={tr("occurredAt")} value={new Date(base).toLocaleString(lang === "de" ? "de-DE" : "en-GB", { dateStyle: "medium", timeStyle: "short" })} />
           ) : null}
-          <Field label={tr("location")} value={c.incident.location} editable={editable} onChange={(v) => incident({ location: text(v) })}
+          <Field label={tr("location")} value={c.incident.location} editable={editable} translateReadOnly onChange={(v) => incident({ location: text(v) })}
             placeholder={t("report.placeholders.location", lang)} />
           <MultiChips label={tr("categories")} options={categoryOptions} values={c.incident.categories} editable={editable}
             onChange={(v) => incident({ categories: v })} freePlaceholder={t("report.categoryPlaceholder", lang)} />
@@ -235,14 +235,14 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
             options={Array.from({ length: 11 }, (_, i) => ({ key: String(i), label: String(i) }))}
             value={c.assessment.painScore === undefined ? undefined : String(c.assessment.painScore)}
             editable={editable} onChange={(v) => assessment({ painScore: v === undefined ? undefined : Number(v) })} />
-          <Field label={tr("painLocation")} value={c.assessment.painLocation} editable={editable}
+          <Field label={tr("painLocation")} value={c.assessment.painLocation} editable={editable} translateReadOnly
             onChange={(v) => assessment({ painLocation: text(v) })} />
           {moreToggle("assessment")}
           {more("assessment") && (
             <>
               <Field label={tr("symptoms")} value={c.assessment.symptoms} editable={editable} multiline onChange={(v) => assessment({ symptoms: text(v) })} />
-              <Field label={tr("allergies")} value={c.assessment.allergies} editable={editable} onChange={(v) => assessment({ allergies: text(v) })} />
-              <Field label={tr("medications")} value={c.assessment.medications} editable={editable} onChange={(v) => assessment({ medications: text(v) })} />
+              <Field label={tr("allergies")} value={c.assessment.allergies} editable={editable} translateReadOnly onChange={(v) => assessment({ allergies: text(v) })} />
+              <Field label={tr("medications")} value={c.assessment.medications} editable={editable} translateReadOnly onChange={(v) => assessment({ medications: text(v) })} />
               <Field label={tr("observations")} value={c.assessment.observations} editable={editable} multiline onChange={(v) => assessment({ observations: text(v) })} />
             </>
           )}
@@ -348,7 +348,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
                     style={[styles.input, { backgroundColor: theme.background, color: theme.text, borderColor: theme.cardBorder }]}
                   />
                 ) : (
-                  <Text style={{ color: theme.text, paddingTop: 12 }} selectable>{e.text}</Text>
+                  <ReadOnly label="" value={e.text} translate />
                 )}
               </View>
             </View>
@@ -390,7 +390,7 @@ export default function ReportForm({ content: c, onChange, editable, lang, vital
               <Field label={tr("handedOverTo")} value={c.outcome.handedOverTo} editable={editable} onChange={(v) => outcome({ handedOverTo: text(v) })} />
               <Field label={tr("accompaniedBy")} value={c.outcome.accompaniedBy} editable={editable}
                 placeholder={t("report.placeholders.accompaniedBy", lang)} onChange={(v) => outcome({ accompaniedBy: text(v) })} />
-              <Field label={tr("belongings")} value={c.outcome.belongings} editable={editable} onChange={(v) => outcome({ belongings: text(v) })} />
+              <Field label={tr("belongings")} value={c.outcome.belongings} editable={editable} translateReadOnly onChange={(v) => outcome({ belongings: text(v) })} />
               <Field label={tr("outcomeNotes")} value={c.outcome.notes} editable={editable} multiline onChange={(v) => outcome({ notes: text(v) })} />
             </>
           )}

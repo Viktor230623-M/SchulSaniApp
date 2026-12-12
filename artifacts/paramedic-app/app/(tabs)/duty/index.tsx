@@ -22,6 +22,7 @@ import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
 import { RefreshActivity } from "@/components/RefreshActivity";
 import { InlineRefreshButton } from "@/components/InlineRefreshButton";
+import { TranslatedContent } from "@/components/TranslatedContent";
 import { useRoles } from "@/hooks/useRoles";
 import { MedicalCross } from "@/components/MedicalCross";
 import { appleCardStyle } from "@/components/AppleSurface";
@@ -706,8 +707,8 @@ export default function DutyScreen() {
                           <Text style={[styles.shiftTimeEnd, { color: theme.textTertiary }]}>{fmtTime(new Date(s.endsAt))}</Text>
                         </View>
                         <View style={styles.shiftInfo}>
-                          <Text style={[styles.shiftTitle, { color: theme.text }]}>{s.title}</Text>
-                          {s.location ? <Text style={[styles.shiftLocation, { color: theme.textSecondary }]}>{s.location}</Text> : null}
+                          <TranslatedContent source={s.title} language={lang} style={[styles.shiftTitle, { color: theme.text }]} />
+                          {s.location ? <TranslatedContent source={s.location} language={lang} style={[styles.shiftLocation, { color: theme.textSecondary }]} /> : null}
                           <Text style={[styles.shiftMembers, { color: theme.textTertiary }]}>
                             {s.members.length > 0 ? s.members.map((m) => m.userName).join(", ") : t("duty.rosterNoMembers", lang)}
                           </Text>

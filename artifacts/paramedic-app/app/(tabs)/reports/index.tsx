@@ -15,6 +15,7 @@ import {
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
 import { ReportViewPicker, type ReportView } from "@/components/report/ReportViewPicker";
+import { TranslatedContent } from "@/components/TranslatedContent";
 import { useReduceTransparency } from "@/hooks/useReduceTransparency";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
@@ -204,11 +205,9 @@ export default function ReportsIndexScreen() {
             ? (t(`report.categories.${category}`, lang).startsWith("report.") ? category : t(`report.categories.${category}`, lang))
             : null;
           const title = item.missionTitle ?? c?.title ?? catLabel ?? t("report.v2.noTitle", lang);
-          const meta = [
-            disposition ? t(`report.v2.dispositions.${disposition}`, lang) : null,
-            c?.incident.location ?? item.location ?? null,
-            item.missionTitle && catLabel ? catLabel : null,
-          ].filter(Boolean).join(" · ");
+          const dispositionLabel = disposition ? t(`report.v2.dispositions.${disposition}`, lang) : null;
+          const location = c?.incident.location ?? item.location ?? null;
+          const secondaryCategory = item.missionTitle && catLabel ? catLabel : null;
           const color = outcomeColor(disposition ?? null);
           return (
             <Pressable
@@ -234,11 +233,13 @@ export default function ReportsIndexScreen() {
                   />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
-                    {title}
-                  </Text>
-                  {!!meta && (
-                    <Text style={[styles.cardMeta, { color: theme.textSecondary }]} numberOfLines={1}>{meta}</Text>
+                  <TranslatedContent source={title} language={item.missionTitle || c?.title ? lang : "de"} style={[styles.cardTitle, { color: theme.text }]} />
+                  {!!(dispositionLabel || location || secondaryCategory) && (
+                    <View>
+                      {dispositionLabel && <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>{dispositionLabel}</Text>}
+                      {location && <TranslatedContent source={location} language={lang} style={[styles.cardMeta, { color: theme.textSecondary }]} />}
+                      {secondaryCategory && <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>{secondaryCategory}</Text>}
+                    </View>
                   )}
                 </View>
                 <View style={[
