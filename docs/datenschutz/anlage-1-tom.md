@@ -41,11 +41,12 @@ Umsetzung im Einzelnen:
   Schlüssel auf ein eigenes Verschlüsselungsgeheimnis umgeschlüsselt wurde.
   Das Geheimnis und der daraus abgeleitete Schlüssel werden nie an den Server
   übertragen. Passkey/PRF bleiben als spätere Option offen.
-- **Automatische Entsperrung:** Nach einer erfolgreichen Entsperrung speichert
-  das Gerät den abgeleiteten Schlüssel nur in seiner gerätegebundenen
-  Keychain oder seinem Keystore. Auf einem entsperrten Gerät kann die App
-  damit die Sitzung ohne erneute Eingabe öffnen. Bei Abmeldung wird dieser
-  Eintrag gelöscht. Ein neues Gerät benötigt weiterhin das Geheimnis.
+- **Biometrische Entsperrung:** Nach einer erfolgreichen Entsperrung kann
+  das Gerät den abgeleiteten Schlüssel biometrisch geschützt in seiner
+  gerätegebundenen Keychain oder seinem Keystore speichern. Die App kann
+  damit nach Face ID oder Touch ID die Sitzung ohne erneute Geheimniseingabe
+  öffnen. Ohne verfügbare Biometrie, nach Abbruch oder auf einem neuen Gerät
+  ist das Geheimnis erneut nötig. Bei Abmeldung wird der Eintrag gelöscht.
 - **Speicherung:** Der Server speichert ausschließlich: öffentliche
   Schlüssel, mit dem abgeleiteten Schlüssel verschlüsselte private
   Schlüssel, Salts und verpackte DEKs — niemals einen Wert, mit dem er

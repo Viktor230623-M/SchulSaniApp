@@ -209,11 +209,14 @@ export async function syncCryptoLockState(userId?: string): Promise<void> {
     const resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
     locked = await resolveCryptoLockedState(resp, () => keyManager.isUnlocked());
   } catch {
-    // An existing device key can still restore from cached encrypted material.
+    // A failed status check keeps protected areas locked for recovery.
   }
   if (locked && userId) {
     try {
-      if (await ensureCryptoUnlockedWithDeviceKey(userId)) return;
+      const { useAppStore } = await import("@/store/useAppStore");
+      const { t } = await import("@/constants/i18n");
+      const prompt = t("crypto.biometricPrompt", useAppStore.getState().language);
+      if (await ensureCryptoUnlockedWithBiometrics(prompt, userId)) return;
     } catch {
       // Keep the recovery route available when native crypto or storage fails.
     }
@@ -477,7 +480,6 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
         saltEnc: data.saltEnc,
       });
     }
-    await secureStore.writeDeviceUnlockKey(userId, toBase64(kek)).catch(() => {});
     await setStoreCryptoLocked(false);
     return;
   }
@@ -509,65 +511,8 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
   }
   keyManager.setCryptoSession({ kek, keypair: kp, saltEnc });
   await secureStore.writeKeyMaterial(userId, { publicKey: toBase64(kp.publicKey), encryptedPrivateKey, saltEnc });
-  await secureStore.writeDeviceUnlockKey(userId, toBase64(kek)).catch(() => {});
   clearDekCache();
   await setStoreCryptoLocked(false);
-}
-
-/** Restores a verified encryption session from this device's Keychain. */
-export async function ensureCryptoUnlockedWithDeviceKey(accountUserId?: string): Promise<boolean> {
-  const userId = accountUserId ?? await currentUserId();
-  const savedKey = await secureStore.readDeviceUnlockKey(userId);
-  if (!savedKey) return false;
-
-  let response: Response | null = null;
-  let data: Record<string, unknown>;
-  try {
-    response = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
-    data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  } catch {
-    const cached = await secureStore.readKeyMaterial(userId);
-    if (!cached) throw new Error("Schluesselmaterial ist offline nicht verfuegbar.");
-    data = { hasKeypair: true, ...cached };
-  }
-  if (response && !response.ok) throw new Error("Verschluesselung konnte nicht geladen werden.");
-  if (data.hasKeypair !== true || typeof data.saltEnc !== "string" ||
-      typeof data.encryptedPrivateKey !== "string" || typeof data.publicKey !== "string") {
-    return false;
-  }
-
-  let kek: Uint8Array;
-  try {
-    kek = fromBase64(savedKey);
-    if (kek.length !== keyManager.KEY_LENGTH) throw new Error("Invalid device key length");
-  } catch {
-    await secureStore.clearDeviceUnlockKey(userId);
-    return false;
-  }
-
-  let privateKey: Uint8Array;
-  try {
-    privateKey = await keyManager.decryptWithKey(data.encryptedPrivateKey, kek);
-  } catch (cause) {
-    if (!(cause instanceof keyManager.CryptoAuthenticationError)) throw cause;
-    await secureStore.clearDeviceUnlockKey(userId);
-    return false;
-  }
-
-  keyManager.setCryptoSession({
-    kek,
-    keypair: { publicKey: fromBase64(data.publicKey), privateKey },
-    saltEnc: data.saltEnc,
-  });
-  if (response) {
-    await secureStore.writeKeyMaterial(userId, {
-      publicKey: data.publicKey,
-      encryptedPrivateKey: data.encryptedPrivateKey,
-      saltEnc: data.saltEnc,
-    });
-  }
-  await setStoreCryptoLocked(false);
-  return true;
 }
 
 /** Rewraps this account's existing private key with its separately chosen encryption secret. */
@@ -594,17 +539,14 @@ export async function changeCryptoSecret(currentSecret: string, newSecret: strin
   keyManager.setCryptoSession({ kek, keypair: { publicKey: fromBase64(data.publicKey), privateKey }, saltEnc });
   await secureStore.clearBiometricUnlockKey(userId);
   await secureStore.writeKeyMaterial(userId, { publicKey: data.publicKey, encryptedPrivateKey, saltEnc });
-  await secureStore.writeDeviceUnlockKey(userId, toBase64(kek)).catch(() => {});
   clearDekCache();
   clearChatKeyCache();
   await setStoreCryptoLocked(false);
 }
 
 /** Unlocks the current account with its device-bound, biometric protected KEK. */
-export async function ensureCryptoUnlockedWithBiometrics(prompt?: string): Promise<boolean> {
-  const { useAppStore } = await import("@/store/useAppStore");
-  const userId = useAppStore.getState().user?.id;
-  if (!userId) return false;
+export async function ensureCryptoUnlockedWithBiometrics(prompt?: string, accountUserId?: string): Promise<boolean> {
+  const userId = accountUserId ?? await currentUserId();
   const encodedKek = await secureStore.readBiometricUnlockKey(userId, prompt);
   if (!encodedKek) return false;
 
@@ -624,10 +566,11 @@ export async function ensureCryptoUnlockedWithBiometrics(prompt?: string): Promi
   let privateKey: Uint8Array;
   try {
     privateKey = await keyManager.decryptWithKey(data.encryptedPrivateKey, kek);
-  } catch {
-    // A password change or key rotation invalidates the old local biometric key.
+  } catch (cause) {
+    if (!(cause instanceof keyManager.CryptoAuthenticationError)) throw cause;
+    // Only an authentication failure proves that the saved key is stale.
     await secureStore.clearBiometricUnlockKey(userId);
-    throw new Error("Biometrischer Schluessel ist veraltet. Bitte mit deinem Passwort entsperren.");
+    throw new Error("Biometrischer Schluessel ist veraltet. Bitte mit deinem Verschluesselungsgeheimnis entsperren.");
   }
 
   keyManager.setCryptoSession({
@@ -640,7 +583,6 @@ export async function ensureCryptoUnlockedWithBiometrics(prompt?: string): Promi
     encryptedPrivateKey: data.encryptedPrivateKey,
     saltEnc: data.saltEnc,
   });
-  await secureStore.writeDeviceUnlockKey(userId, encodedKek).catch(() => {});
   await setStoreCryptoLocked(false);
   return true;
 }
@@ -1073,11 +1015,6 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
         await secureStore.clearBiometricUnlockKey(userId);
       } catch {
         // A biometric key cleanup failure must not prevent logout.
-      }
-      try {
-        await secureStore.clearDeviceUnlockKey(userId);
-      } catch {
-        // A device key cleanup failure must not prevent logout.
       }
     }
     setAuthToken(null);

@@ -34,7 +34,7 @@ function isSealedBoxAuthenticationFailure(cause: unknown): boolean {
 }
 
 // Der entschluesselte private Schluessel lebt nur im Speicher dieser Sitzung.
-// Ein Geraeteschluessel kann den KEK geschuetzt in der Keychain halten.
+// Nur ein biometrisch geschuetzter Keychain Eintrag darf den KEK ueber Sitzungen halten.
 let kek: Uint8Array | null = null;
 let keypair: KeyPair | null = null;
 let saltEnc: string | null = null;
