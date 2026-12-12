@@ -6,8 +6,8 @@ public class SchoolTranslationModule: Module {
     Name("SchoolTranslation")
 
     AsyncFunction("translate") { (value: String) async throws -> String in
-      guard #available(iOS 18.0, *) else {
-        throw NSError(domain: "SchoolTranslation", code: 1, userInfo: [NSLocalizedDescriptionKey: "Requires iOS 18 or later"])
+      guard #available(iOS 26.0, *) else {
+        throw NSError(domain: "SchoolTranslation", code: 1, userInfo: [NSLocalizedDescriptionKey: "Requires iOS 26 or later"])
       }
 
       let german = Locale.Language(identifier: "de")
