@@ -1373,6 +1373,11 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     return resp.json();
   },
 
+  async dismissNotification(id: string): Promise<void> {
+    const resp = await apiFetch(`${API_BASE}/notifications/${encodeURIComponent(id)}`, { method: "DELETE", headers: headers() });
+    if (!resp.ok) throw new Error("Notification dismissal failed");
+  },
+
   async markAllNotificationsRead(): Promise<void> {
     const resp = await apiFetch(`${API_BASE}/notifications/read-all`, { method: "POST", headers: headers() });
     if (!resp.ok) {

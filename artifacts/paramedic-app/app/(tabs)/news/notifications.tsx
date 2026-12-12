@@ -1,7 +1,9 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, Stack } from "expo-router";
-import React, { useEffect, useState } from "react";
+import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
+import React, { useEffect, useRef, useState } from "react";
+import { notify } from "@/lib/dialog";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import {
   ActivityIndicator,
@@ -54,37 +56,98 @@ function timeAgo(iso: string | null | undefined, lang: AppLanguage) {
   return t("time.daysAgo", lang).replace("{n}", String(Math.floor(h / 24)));
 }
 
-function HighPriorityBanner({ items, theme, lang }: { items: NotificationItem[]; theme: ThemeColors; lang: AppLanguage }) {
-  if (items.length === 0) return null;
+interface RowProps {
+  item: NotificationItem;
+  theme: ThemeColors;
+  lang: AppLanguage;
+  onDismiss: (id: string) => Promise<void>;
+}
+
+function NotificationRow({ item, theme, lang, onDismiss }: RowProps) {
+  const swipe = useRef<SwipeableMethods>(null);
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [actionVisible, setActionVisible] = useState(false);
+  const priority = item.priority === "high" && !item.isRead;
+  const deleteLabel = t("notifications.dismissItem", lang).replace("{title}", item.title);
+
+  async function dismiss() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    try {
+      await onDismiss(item.id);
+    } catch {
+      swipe.current?.close();
+      await notify(t("common.error", lang), t("notifications.dismissFailed", lang));
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
   return (
-    <View style={[styles.hpSection, { backgroundColor: theme.danger + "20", borderColor: theme.danger + "40" }]}>
-      <View style={styles.hpHeader}>
-        <Ionicons name="warning" size={16} color={theme.danger} />
-        <Text style={[styles.hpTitle, { color: theme.danger }]}>{t("notifications.highPriority", lang)}</Text>
-      </View>
-      {items.map((n) => (
-        <View key={n.id} style={styles.hpCard}>
-          <View style={[styles.hpDot, { backgroundColor: theme.danger }]} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.hpCardTitle, { color: theme.danger }]}>{n.title}</Text>
-            <Text style={[styles.hpCardBody, { color: theme.danger }]}>{n.body}</Text>
-          </View>
+    <Swipeable
+      ref={swipe}
+      enabled={!pending}
+      leftThreshold={64}
+      dragOffsetFromLeft={16}
+      overshootLeft={false}
+      containerStyle={styles.swipeRow}
+      onSwipeableOpen={() => setActionVisible(true)}
+      onSwipeableWillClose={() => setActionVisible(false)}
+      renderLeftActions={() => (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={deleteLabel}
+          accessibilityElementsHidden={!actionVisible}
+          importantForAccessibility={actionVisible ? "yes" : "no-hide-descendants"}
+          accessibilityState={{ disabled: pending, busy: pending }}
+          disabled={!actionVisible || pending}
+          onPress={() => { void dismiss(); }}
+          style={({ pressed }) => [styles.swipeAction, { opacity: pressed ? 0.8 : 1 }]}
+        >
+          <Text style={styles.swipeText}>{t("notifications.dismiss", lang)}</Text>
+        </Pressable>
+      )}
+    >
+      <View style={{ backgroundColor: theme.background }}>
+        <View style={[styles.card, appleCardStyle(theme), priority
+          ? { backgroundColor: withAlpha(theme.danger, 0.12), borderColor: withAlpha(theme.danger, 0.28) }
+          : { borderColor: item.isRead ? theme.cardBorder : withAlpha(theme.tint, 0.27) }]}>
+          {priority ? (
+            <View style={styles.cardContent}>
+              <View style={styles.hpHeader}>
+                <Ionicons name="warning" size={16} color={theme.danger} />
+                <Text style={[styles.hpTitle, { color: theme.danger }]}>{t("notifications.highPriority", lang)}</Text>
+              </View>
+              <Text style={[styles.hpCardTitle, { color: theme.text }]}>{item.title}</Text>
+              <Text style={[styles.hpCardBody, { color: theme.textSecondary }]}>{item.body}</Text>
+            </View>
+          ) : <NotificationDetails item={item} theme={theme} lang={lang} />}
+          <Pressable accessibilityRole="button" accessibilityLabel={deleteLabel}
+            disabled={pending} accessibilityState={{ disabled: pending, busy: pending }}
+            onPress={() => { void dismiss(); }}
+            style={({ pressed }) => [styles.dismissBtn, { opacity: pressed ? 0.65 : 1 }]}>
+            {pending ? <ActivityIndicator size="small" color={theme.textSecondary} /> :
+              <Ionicons name="close-circle-outline" size={21} color={theme.textSecondary} />}
+          </Pressable>
         </View>
-      ))}
-    </View>
+      </View>
+    </Swipeable>
   );
 }
 
-function NotifCard({ item, theme, lang }: { item: NotificationItem; theme: ThemeColors; lang: AppLanguage }) {
+function NotificationDetails({ item, theme, lang }: Omit<RowProps, "onDismiss">) {
   const conf = notifConfig(item.type);
   return (
-    <View style={[styles.card, appleCardStyle(theme), { borderColor: !item.isRead ? theme.tint + "44" : theme.cardBorder }]}>
+    <>
       <View style={[styles.iconWrap, { backgroundColor: withAlpha(conf.color, 0.14) }]}>
         <Ionicons name={conf.icon as any} size={20} color={conf.color} />
       </View>
       <View style={styles.cardContent}>
         <View style={styles.cardTop}>
-          <Text style={[styles.notifTitle, { color: theme.text, fontFamily: !item.isRead ? "Inter_700Bold" : "Inter_500Medium" }]} numberOfLines={1}>
+          <Text style={[styles.notifTitle, { color: theme.text, fontFamily: !item.isRead ? "Inter_700Bold" : "Inter_500Medium" }]}>
             {item.title}
           </Text>
           <Text style={[styles.timeText, { color: theme.textTertiary }]}>{timeAgo(item.createdAt, lang)}</Text>
@@ -92,7 +155,7 @@ function NotifCard({ item, theme, lang }: { item: NotificationItem; theme: Theme
         <Text style={[styles.notifBody, { color: theme.textSecondary }]} numberOfLines={2}>{item.body}</Text>
       </View>
       {!item.isRead && <View style={[styles.unreadDot, { backgroundColor: theme.tint }]} />}
-    </View>
+    </>
   );
 }
 
@@ -102,6 +165,7 @@ export default function NotificationsScreen() {
   const theme = getTheme(themeKey);
   const dunkel = istDunklesThema(theme.background);
   const { notifications, notificationsLoading, setNotifications, setNotificationsLoading, markAllNotificationsRead } = useAppStore();
+  const dismissed = useRef(new Set<string>());
   const [refreshing, setRefreshing] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
 
@@ -114,12 +178,19 @@ export default function NotificationsScreen() {
     setLoadError(null);
     try {
       const data = await ApiService.getNotifications();
-      setNotifications(data);
+      setNotifications(data.filter((n) => !dismissed.current.has(n.id)));
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Failed to load notifications");
     } finally {
       setNotificationsLoading(false);
     }
+  }
+
+  async function dismissNotification(id: string) {
+    await ApiService.dismissNotification(id);
+    dismissed.current.add(id);
+    const current = useAppStore.getState();
+    current.setNotifications(current.notifications.filter((n) => n.id !== id));
   }
 
   async function onRefresh() {
@@ -141,9 +212,10 @@ export default function NotificationsScreen() {
 
   const user = useAppStore((s) => s.user);
   const safeNotifications = Array.isArray(notifications) ? notifications : [];
-  const highPriority = safeNotifications.filter((n) => n.priority === "high" && !n.isRead);
-  const normal = safeNotifications.filter((n) => n.priority !== "high");
-  const unread = safeNotifications.filter((n) => !n.isRead && n.userId === user?.id).length;
+  const inbox = safeNotifications.filter((n) => n.userId === user?.id);
+  const isAlert = (item: NotificationItem) => item.priority === "high" && !item.isRead;
+  const ordered = [...inbox.filter(isAlert), ...inbox.filter((item) => !isAlert(item))];
+  const unread = inbox.filter((n) => !n.isRead).length;
   const contentPadding = useTabListPadding();
 
   return (
@@ -164,7 +236,7 @@ export default function NotificationsScreen() {
         }}
       />
       <FlatList
-        data={normal}
+        data={ordered}
         keyExtractor={(n) => n.id}
         contentContainerStyle={{
           ...contentPadding,
@@ -189,22 +261,13 @@ export default function NotificationsScreen() {
               theme={theme}
               lang={lang}
               dunkel={dunkel}
-              subtitle={
-                unread > 0 ? (
-                  <Text style={[styles.unreadHint, { color: theme.tint }]}>
-                    {unread} {t("notifications.unread", lang)}
-                  </Text>
-                ) : null
-              }
             />
             {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void onRefresh(); }} refreshing={refreshing} label={t("common.refresh", lang)} theme={theme} />}
-            {Platform.OS !== "web" && unread > 0 && (
-              <Text style={[styles.unreadHint, { color: theme.tint, marginBottom: 10 }]}>
-                {unread} {t("notifications.unread", lang)}
-              </Text>
-            )}
             {unread > 0 && (
               <View style={styles.markAllRow}>
+                <Text style={[styles.unreadHint, { color: theme.textSecondary }]}>
+                  {unread} {t("notifications.unread", lang)}
+                </Text>
                 <Pressable
                   onPress={handleMarkAllRead}
                   disabled={markingAll}
@@ -220,7 +283,6 @@ export default function NotificationsScreen() {
                 </Pressable>
               </View>
             )}
-            <HighPriorityBanner items={highPriority} theme={theme} lang={lang} />
           </View>
         }
         ListEmptyComponent={
@@ -235,7 +297,7 @@ export default function NotificationsScreen() {
           )
         }
         refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="transparent" colors={["transparent"]} progressBackgroundColor="transparent" />}
-        renderItem={({ item }) => <NotifCard item={item} theme={theme} lang={lang} />}
+        renderItem={({ item }) => <NotificationRow item={item} theme={theme} lang={lang} onDismiss={dismissNotification} />}
         showsVerticalScrollIndicator={false}
       />
       <RefreshActivity visible={refreshing} color={theme.action} backgroundColor={theme.background} dark={dunkel} />
@@ -247,16 +309,17 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   headerBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
-  markAllRow: { flexDirection: "row", justifyContent: "flex-end", marginTop: 10, marginBottom: 10 },
+  markAllRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 4 },
   heading: { fontSize: 28, fontFamily: "Inter_700Bold" },
   unreadHint: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
   markAllBtn: { minHeight: 44, maxWidth: "100%", flexShrink: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 18, paddingVertical: 12, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth },
   markAllText: { fontSize: 14, fontFamily: "Inter_600SemiBold", flexShrink: 1, textAlign: "center" },
-  hpSection: { borderRadius: 14, padding: 14, marginBottom: 14, gap: 10, borderWidth: 1 },
+  swipeRow: { borderRadius: 16, overflow: "hidden" },
+  swipeAction: { minWidth: 88, minHeight: 44, backgroundColor: "#B42318", justifyContent: "center", alignItems: "center", paddingHorizontal: 14 },
+  swipeText: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  dismissBtn: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   hpHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
   hpTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
-  hpCard: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
-  hpDot: { width: 8, height: 8, borderRadius: 4, marginTop: 5, flexShrink: 0 },
   hpCardTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
   hpCardBody: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 16, marginTop: 2 },
   card: { flexDirection: "row", padding: 14, gap: 12, alignItems: "center" },

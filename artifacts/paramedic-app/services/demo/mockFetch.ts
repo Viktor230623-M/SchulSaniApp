@@ -469,11 +469,16 @@ function antwort(
   }
 
   if (bereich === "notifications") {
-    if (zweites === "read-all") {
-      stand.benachrichtigungen.forEach((x) => { x.isRead = true; });
+    const inbox = stand.benachrichtigungen.filter((n) => n.userId === requesterId);
+    if (methode === "DELETE" && zweites) {
+      stand.benachrichtigungen = stand.benachrichtigungen.filter((n) => n.userId !== requesterId || n.id !== zweites);
+      return new Response(null, { status: 204 });
+    }
+    if (methode === "POST" && zweites === "read-all") {
+      inbox.forEach((x) => { x.isRead = true; });
       return {};
     }
-    return stand.benachrichtigungen;
+    return inbox;
   }
   if (bereich === "roles") return zweites === "permissions" ? [] : ROLLEN;
   if (bereich === "users") return zweites === "pending" ? [] : TEAM;
