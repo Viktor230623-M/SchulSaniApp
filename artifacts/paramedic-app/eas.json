@@ -9,6 +9,7 @@
       "distribution": "internal",
       "node": "22.14.0",
       "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1",
         "resourceClass": "m-medium"
       },
       "android": {
@@ -27,6 +28,7 @@
       "node": "22.14.0",
       "autoIncrement": true,
       "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1",
         "resourceClass": "m-medium"
       },
       "android": {
@@ -44,6 +46,7 @@
       "autoIncrement": true,
       "node": "22.14.0",
       "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1",
         "resourceClass": "m-medium"
       },
       "android": {

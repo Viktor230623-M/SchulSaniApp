@@ -552,7 +552,7 @@ export default function NewsScreen() {
   const editEndeZeitFehler =
     editIsMeeting && editMeetingEndTime.length > 0 && zeitZuHHMM(editMeetingEndTime) === null;
 
-  const filterScrollRef = useRef<ScrollView>(null);
+  const filterScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const aktiverChipX = useRef(0);
 
   const listPadding = useListPadding();

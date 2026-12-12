@@ -30,10 +30,10 @@ interface TabRoute {
 interface TabLeisteProps {
   state: { index: number; routes: TabRoute[] };
   descriptors: Record<string, { options: TabOptionen }>;
-  navigation: {
-    emit: (ereignis: any) => any;
-    navigate: (...args: any[]) => void;
+  emitter: {
+    emit: (ereignis: { type: "tabPress"; target: string; canPreventDefault: true }) => { defaultPrevented?: boolean };
   };
+  navigateToTab: (routeKey: string) => void;
 }
 
 interface TabOptionen {
@@ -87,7 +87,8 @@ function passendeGroesse(label: string, breite: number): number {
 export function GlasTabLeiste({
   state,
   descriptors,
-  navigation,
+  emitter,
+  navigateToTab,
   theme,
 }: TabLeisteProps & { theme: ThemeColors }) {
   const insets = useSafeAreaInsets();
@@ -123,7 +124,8 @@ export function GlasTabLeiste({
             route={route}
             aktiv={state.routes[state.index]?.key === route.key}
             descriptors={descriptors}
-            navigation={navigation}
+            emitter={emitter}
+            navigateToTab={navigateToTab}
             theme={theme}
             textBreite={textBreiteProTab}
           />
@@ -256,14 +258,16 @@ function Feld({
   route,
   aktiv,
   descriptors,
-  navigation,
+  emitter,
+  navigateToTab,
   theme,
   textBreite = 60,
 }: {
   route: TabRoute;
   aktiv: boolean;
   descriptors: TabLeisteProps["descriptors"];
-  navigation: TabLeisteProps["navigation"];
+  emitter: TabLeisteProps["emitter"];
+  navigateToTab: TabLeisteProps["navigateToTab"];
   theme: ThemeColors;
   textBreite?: number;
 }) {
@@ -282,9 +286,9 @@ function Feld({
   }));
 
   function beiDruck() {
-    const ereignis = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+    const ereignis = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
     if (!aktiv && !ereignis.defaultPrevented) {
-      navigation.navigate(route.name, route.params);
+      navigateToTab(route.key);
     }
   }
 

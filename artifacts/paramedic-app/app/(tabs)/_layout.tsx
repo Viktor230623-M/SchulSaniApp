@@ -1,6 +1,6 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import { Tabs } from "expo-router";
-import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
+import { NativeTabs } from "expo-router/native-tabs";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
 import { DynamicColorIOS, Platform } from "react-native";
@@ -36,7 +36,8 @@ export default function TabLayout() {
           <GlasTabLeiste
             state={props.state}
             descriptors={props.descriptors}
-            navigation={props.navigation}
+            emitter={props.emitter}
+            navigateToTab={props.navigateToTab}
             theme={theme}
           />
         )}
@@ -53,7 +54,7 @@ export default function TabLayout() {
             ...webHref("missions"),
             title: t("tabs.missions", lang),
             tabBarLabel: t("tabs.missionsShort", lang),
-            tabBarIcon: ({ color }) => <Ionicons name="flash-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => <Ionicons name="flash-outline" size={22} color={typeof color === "number" ? theme.tabBarInactive : color ?? undefined} />,
           }}
         />
         <Tabs.Screen
@@ -62,7 +63,7 @@ export default function TabLayout() {
             ...webHref("reports"),
             title: t("tabs.reports", lang),
             tabBarLabel: t("tabs.reportsShort", lang),
-            tabBarIcon: ({ color }) => <Ionicons name="document-text-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => <Ionicons name="document-text-outline" size={22} color={typeof color === "number" ? theme.tabBarInactive : color ?? undefined} />,
           }}
         />
         <Tabs.Screen
@@ -72,7 +73,7 @@ export default function TabLayout() {
             title: t("tabs.duty", lang),
             tabBarLabel: t("tabs.dutyShort", lang),
             tabBarIcon: ({ color }) => (
-              <MaterialCommunityIcons name="medical-bag" size={22} color={color} />
+              <MaterialCommunityIcons name="medical-bag" size={22} color={typeof color === "number" ? theme.tabBarInactive : color ?? undefined} />
             ),
           }}
         />
@@ -82,7 +83,7 @@ export default function TabLayout() {
             ...webHref("news"),
             title: t("tabs.news", lang),
             tabBarLabel: t("tabs.newsShort", lang),
-            tabBarIcon: ({ color }) => <Ionicons name="newspaper-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => <Ionicons name="newspaper-outline" size={22} color={typeof color === "number" ? theme.tabBarInactive : color ?? undefined} />,
           }}
         />
         <Tabs.Screen
@@ -91,7 +92,7 @@ export default function TabLayout() {
             ...webHref("chat"),
             title: t("tabs.chat", lang),
             tabBarLabel: t("tabs.chatShort", lang),
-            tabBarIcon: ({ color }) => <Ionicons name="chatbubbles-outline" size={22} color={color} />,
+            tabBarIcon: ({ color }) => <Ionicons name="chatbubbles-outline" size={22} color={typeof color === "number" ? theme.tabBarInactive : color ?? undefined} />,
           }}
         />
       </Tabs>
@@ -122,33 +123,33 @@ export default function TabLayout() {
         // Die Navigation bleibt auch beim Scrollen an derselben Stelle.
         minimizeBehavior="never"
         tintColor={theme.tabBarActive}
-        labelStyle={{ color: labelFarbe }}
+        labelStyle={{ color: labelFarbe ?? undefined }}
       >
         <NativeTabs.Trigger name="missions" hidden={!visible.has("missions")}>
-          <Label>{t("tabs.missionsShort", lang)}</Label>
-          <Icon sf={{ default: "bolt", selected: "bolt.fill" }} drawable="tab_missions" />
+          <NativeTabs.Trigger.Label>{t("tabs.missionsShort", lang)}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon sf={{ default: "bolt", selected: "bolt.fill" }} drawable="tab_missions" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="reports" hidden={!visible.has("reports")}>
-          <Label>{t("tabs.reportsShort", lang)}</Label>
-          <Icon sf={{ default: "doc.text", selected: "doc.text.fill" }} />
+          <NativeTabs.Trigger.Label>{t("tabs.reportsShort", lang)}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon sf={{ default: "doc.text", selected: "doc.text.fill" }} />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="duty" hidden={!visible.has("duty")}>
-          <Label>{t("tabs.dutyShort", lang)}</Label>
-          <Icon
+          <NativeTabs.Trigger.Label>{t("tabs.dutyShort", lang)}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon
             sf={{ default: "cross.circle", selected: "cross.circle.fill" }}
             drawable="tab_duty"
           />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="news" hidden={!visible.has("news")}>
-          <Label>{t("tabs.newsShort", lang)}</Label>
-          <Icon
+          <NativeTabs.Trigger.Label>{t("tabs.newsShort", lang)}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon
             sf={{ default: "newspaper", selected: "newspaper.fill" }}
             drawable="tab_news"
           />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="chat" hidden={!visible.has("chat")}>
-          <Label>{t("tabs.chatShort", lang)}</Label>
-          <Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} />
+          <NativeTabs.Trigger.Label>{t("tabs.chatShort", lang)}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} />
         </NativeTabs.Trigger>
       </NativeTabs>
     </ThemeProvider>

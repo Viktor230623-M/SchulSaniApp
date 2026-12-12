@@ -50,21 +50,51 @@ const COMPAT_SCRIPT = `
     if (root && root.childElementCount > 1) return; // App hat gerendert, nur langsam
     var overlay = document.createElement("div");
     overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:#ffffff;z-index:2147483647;overflow:auto;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;";
-    overlay.innerHTML = "<div style='max-width:640px;margin:0 auto'><h2 style='font-size:20px;color:#111111;margin:0 0 8px'>Die App konnte nicht gestartet werden</h2><p style='font-size:14px;color:#444444;margin:0 0 12px'>Dieser Fehler ist beim Start aufgetreten. Bitte melde ihn, damit er behoben werden kann:</p><pre style='font-size:12px;line-height:1.5;background:#f5f5f5;padding:12px;border-radius:8px;white-space:pre-wrap;word-break:break-word;color:#222222;margin:0 0 16px'>" + String(__lastErr).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</pre><button onclick='location.reload()' style='padding:10px 20px;border:0;border-radius:8px;background:#0a7dff;color:#ffffff;font-size:15px;cursor:pointer'>Neu laden</button></div>";
+    var content = document.createElement("div");
+    content.style.cssText = "max-width:640px;margin:0 auto";
+    var title = document.createElement("h2");
+    title.textContent = "Die App konnte nicht gestartet werden";
+    title.style.cssText = "font-size:20px;color:#111111;margin:0 0 8px";
+    var description = document.createElement("p");
+    description.textContent = "Dieser Fehler ist beim Start aufgetreten. Bitte melde ihn, damit er behoben werden kann:";
+    description.style.cssText = "font-size:14px;color:#444444;margin:0 0 12px";
+    var errorDetails = document.createElement("pre");
+    errorDetails.textContent = String(__lastErr);
+    errorDetails.style.cssText = "font-size:12px;line-height:1.5;background:#f5f5f5;padding:12px;border-radius:8px;white-space:pre-wrap;word-break:break-word;color:#222222;margin:0 0 16px";
+    var reload = document.createElement("button");
+    reload.type = "button";
+    reload.textContent = "Neu laden";
+    reload.setAttribute("aria-label", "App neu laden");
+    reload.style.cssText = "padding:10px 20px;border:0;border-radius:8px;background:#0a7dff;color:#ffffff;font-size:15px;cursor:pointer";
+    reload.addEventListener("click", function () { window.location.reload(); });
+    content.appendChild(title);
+    content.appendChild(description);
+    content.appendChild(errorDetails);
+    content.appendChild(reload);
+    overlay.appendChild(content);
     document.body.appendChild(overlay);
   }, 8000);
 
-  var canParse = true;
-  try {
-    new Function("class A { #p = 1; } var x = a?.b ?? 0; x ??= 1;");
-  } catch (e) {
-    canParse = false;
-  }
+  // Safari's release version is available in ES5 environments where syntax
+  // feature detection via eval/new Function would violate the CSP boundary.
+  var safariVersion = /Version[/]([0-9]+)[.]([0-9]+)/.exec(navigator.userAgent);
+  var isSafari = /Safari[/]/.test(navigator.userAgent) && !/(Chrome|Chromium|CriOS|Edg|OPR)[/]/.test(navigator.userAgent);
+  var canParse = !isSafari || !safariVersion || Number(safariVersion[1]) > 14 || Number(safariVersion[1]) === 14 && Number(safariVersion[2]) >= 1;
   if (!canParse) {
     var styles = "position:fixed;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:#ffffff;z-index:2147483647;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;text-align:center;padding:24px;";
     var box = document.createElement("div");
     box.style.cssText = styles;
-    box.innerHTML = "<div style='max-width:460px'><h1 style='font-size:22px;line-height:1.3;margin:0 0 12px;color:#111111'>Dein Browser ist zu alt</h1><p style='font-size:15px;line-height:1.5;margin:0;color:#444444'>Diese App braucht einen aktuellen Browser. Bitte aktualisiere Safari (14.1 oder neuer) oder nutze die neueste Version von Chrome, Firefox oder Edge.</p></div>";
+    var message = document.createElement("div");
+    message.style.cssText = "max-width:460px";
+    var title = document.createElement("h1");
+    title.textContent = "Dein Browser ist zu alt";
+    title.style.cssText = "font-size:22px;line-height:1.3;margin:0 0 12px;color:#111111";
+    var description = document.createElement("p");
+    description.textContent = "Diese App braucht einen aktuellen Browser. Bitte aktualisiere Safari (14.1 oder neuer) oder nutze die neueste Version von Chrome, Firefox oder Edge.";
+    description.style.cssText = "font-size:15px;line-height:1.5;margin:0;color:#444444";
+    message.appendChild(title);
+    message.appendChild(description);
+    box.appendChild(message);
     document.addEventListener("DOMContentLoaded", function () {
       document.body.appendChild(box);
     });

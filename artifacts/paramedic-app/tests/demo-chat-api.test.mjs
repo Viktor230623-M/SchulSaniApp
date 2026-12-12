@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { loadCommonJs } from './loadCommonJs.mjs';
 import ts from 'typescript';
 
 function loadDemoFetch() {
@@ -9,7 +10,6 @@ function loadDemoFetch() {
   const compiled = ts.transpileModule(readFileSync(sourcePath, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const exports = {};
   const users = [
     { id: 'demo-user', firstName: 'Demo', lastName: 'User', role: 'sanitaeter', permissions: ['roster.manage'] },
     { id: 'demo-peer', firstName: 'Alex', lastName: 'Beispiel', role: 'sanitaeter', permissions: [] },
@@ -30,8 +30,7 @@ function loadDemoFetch() {
     };
     throw new Error(`Unexpected import: ${path}`);
   };
-  new Function('exports', 'require', compiled)(exports, requireStub);
-  return exports;
+  return loadCommonJs(compiled, sourcePath, requireStub);
 }
 
 test('demo chat API returns encrypted sample history and accepts encrypted sends', async () => {

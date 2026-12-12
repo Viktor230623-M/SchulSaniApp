@@ -18,7 +18,7 @@ export function WaveBackground({ color = "#F0FDF4" }: WaveBackgroundProps) {
   const waveColor = adjustColor(color, -30);
   return (
     <>
-      <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
+      <StatusBar barStyle="dark-content" />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: color }]} pointerEvents="none">
         <Svg
           height="100%"

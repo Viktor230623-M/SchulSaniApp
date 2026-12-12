@@ -301,11 +301,11 @@ export default function ChatThreadScreen() {
                   refreshControl={Platform.OS === "web" ? undefined : <RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} tintColor={theme.action} />}
                   ListHeaderComponent={cursor ? <Pressable accessibilityRole="button" accessibilityState={{ disabled: loadingOlder }} disabled={loadingOlder} onPress={() => void loadOlder()} style={styles.loadOlder}>
                     {loadingOlder ? <ActivityIndicator size="small" color={theme.action} /> : <Text style={[styles.loadOlderText, { color: theme.action }]}>{tr("loadOlder")}</Text>}
-                  </Pressable> : null}
+                  </Pressable> : undefined}
                   ListEmptyComponent={!historyFailed && unreadableCount === 0 ? <View style={styles.emptyMessages}>
                     <Text style={[styles.emptyTitle, { color: theme.text }]}>{tr("noMessages")}</Text>
                     <Text style={[styles.emptyHint, { color: theme.textSecondary }]}>{tr(group.keyVersion > 0 ? "firstMessageHint" : "firstMessageHintUnencrypted")}</Text>
-                  </View> : null}
+                  </View> : undefined}
                   renderItem={({ item, index }) => {
                     const previous = messagesForList[index - 1];
                     const dayKey = new Date(item.createdAt).toDateString();

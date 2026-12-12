@@ -96,7 +96,7 @@ export default function ReportScreen() {
   const [discardReason, setDiscardReason] = useState("");
   const [focusSection, setFocusSection] = useState<SectionKey | null>(null);
   const hydrated = useRef(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const formY = useRef(0);
   const sectionY = useRef<Partial<Record<SectionKey, number>>>({});
 

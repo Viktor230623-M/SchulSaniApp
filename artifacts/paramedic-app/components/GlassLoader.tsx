@@ -191,7 +191,7 @@ function Kreuz({
 
 const styles = StyleSheet.create({
   mitte: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
   },
