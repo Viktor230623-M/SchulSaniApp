@@ -10,7 +10,7 @@ index fbc745de0b351ca6193930a5682e5fa44589e8bf..7aa12dc675835e733e9afb2e5ab62ced
  #import "react-native-libsodium.h"
  
 +// React Native 0.88 supplies a bridge proxy to legacy modules. The proxy
-+// retains this runtime selector even though RCTCxxBridge no longer declares it.
++// implements this selector even though RCTBridge no longer declares it.
 +@protocol LibsodiumRuntimeAccess
 +- (void *)runtime;
 +@end
@@ -18,7 +18,7 @@ index fbc745de0b351ca6193930a5682e5fa44589e8bf..7aa12dc675835e733e9afb2e5ab62ced
  @implementation Libsodium
  
  @synthesize bridge=_bridge;
-@@ -13,14 +18,19 @@ RCT_EXPORT_MODULE()
+@@ -13,14 +18,16 @@ RCT_EXPORT_MODULE()
  RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install) {
  
    RCTLogInfo(@"installing libsodium");
@@ -26,11 +26,8 @@ index fbc745de0b351ca6193930a5682e5fa44589e8bf..7aa12dc675835e733e9afb2e5ab62ced
 -  if (!cxxBridge.runtime) {
 -    RCTLogInfo(@"libsodium install failure: no cxx bridge runtime");
 +  id bridge = self.bridge;
-+  if (![bridge respondsToSelector:@selector(runtime)]) {
-+    RCTLogError(@"libsodium install failure: bridge has no runtime selector");
-+    return nil;
-+  }
-+
++  // RCTBridgeProxy respondsToSelector: consults RCTBridge's method signatures,
++  // which omit runtime on RN 0.88 despite the proxy implementing it.
 +  void *runtime = [(id<LibsodiumRuntimeAccess>)bridge runtime];
 +  if (!runtime) {
 +    RCTLogError(@"libsodium install failure: bridge runtime is unavailable");
