@@ -7,8 +7,9 @@ export function TranslatedContent({ source, language, ...props }: Omit<TextProps
   const display = useContentTranslation(source, language);
   if (display === source) return <Text {...props}>{source}</Text>;
   return (
-    <Text {...props} accessibilityLabel={`English translation: ${display}. German original: ${source}`}>
-      {`EN · ${display}\nDE · ${source}`}
+    <Text {...props} numberOfLines={undefined} accessibilityLabel={`English translation: ${display}. German original: ${source}`}>
+      {`EN · ${display}`}
+      <Text style={{ fontSize: 11, fontFamily: "Inter_400Regular", opacity: 0.72 }}>{`\nDE · ${source}`}</Text>
     </Text>
   );
 }

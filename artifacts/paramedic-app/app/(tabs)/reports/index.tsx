@@ -233,13 +233,13 @@ export default function ReportsIndexScreen() {
                   />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <TranslatedContent source={title} language={item.missionTitle || c?.title ? lang : "de"} style={[styles.cardTitle, { color: theme.text }]} numberOfLines={2} />
+                  <TranslatedContent source={title} language={item.missionTitle || c?.title ? lang : "de"} style={[styles.cardTitle, { color: theme.text }]} />
                   {!!(dispositionLabel || location || secondaryCategory) && (
-                    <Text style={[styles.cardMeta, { color: theme.textSecondary }]} numberOfLines={3}>
-                      {dispositionLabel}
-                      {location && <>{dispositionLabel ? " · " : ""}<TranslatedContent source={location} language={lang} /></>}
-                      {secondaryCategory && <>{dispositionLabel || location ? " · " : ""}{secondaryCategory}</>}
-                    </Text>
+                    <View>
+                      {dispositionLabel && <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>{dispositionLabel}</Text>}
+                      {location && <TranslatedContent source={location} language={lang} style={[styles.cardMeta, { color: theme.textSecondary }]} />}
+                      {secondaryCategory && <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>{secondaryCategory}</Text>}
+                    </View>
                   )}
                 </View>
                 <View style={[

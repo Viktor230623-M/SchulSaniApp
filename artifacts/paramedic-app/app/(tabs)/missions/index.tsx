@@ -186,7 +186,10 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
 
       <View style={styles.metaRow}>
         <Feather name="map-pin" size={13} color={theme.textTertiary} />
-        <Text style={[styles.metaText, { color: theme.textTertiary }]}>{lang === "en" && location !== mission.location ? `EN · ${location} · DE · ${mission.location}` : location}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.metaText, { color: theme.textTertiary }]}>{lang === "en" && location !== mission.location ? `EN · ${location}` : location}</Text>
+          {lang === "en" && location !== mission.location && <Text style={[styles.metaText, { color: theme.textTertiary, opacity: 0.72 }]}>{`DE · ${mission.location}`}</Text>}
+        </View>
       </View>
       {mission.status === "pending" && (
         <View style={styles.metaRow}>
@@ -206,9 +209,10 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
       {!!mission.patientInfo && (
         <View style={styles.metaRow}>
           <Ionicons name="person-outline" size={13} color={theme.textTertiary} />
-          <Text style={[styles.metaText, { color: theme.textTertiary }]}>
-            {t("missions.legacyPatientInfo", lang)}: {lang === "en" && patientInfo !== mission.patientInfo ? `EN · ${patientInfo} · DE · ${mission.patientInfo}` : patientInfo}
-          </Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.metaText, { color: theme.textTertiary }]}>{t("missions.legacyPatientInfo", lang)}: {lang === "en" && patientInfo !== mission.patientInfo ? `EN · ${patientInfo}` : patientInfo}</Text>
+            {lang === "en" && patientInfo !== mission.patientInfo && <Text style={[styles.metaText, { color: theme.textTertiary, opacity: 0.72 }]}>{`DE · ${mission.patientInfo}`}</Text>}
+          </View>
         </View>
       )}
 

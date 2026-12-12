@@ -33,7 +33,9 @@ function translateFragment(source: string): Promise<string> {
   if (!source.trim() || !SchoolTranslationModule) return Promise.resolve(source);
   const existing = translationCache.get(source);
   if (existing) return existing;
-  const pending = SchoolTranslationModule.translate(source).catch((error: unknown) => {
+  const leading = source.match(/^\s*/)?.[0] ?? "";
+  const trailing = source.match(/\s*$/)?.[0] ?? "";
+  const pending = SchoolTranslationModule.translate(source.trim()).then((value) => leading + value + trailing).catch((error: unknown) => {
     translationCache.delete(source);
     throw error;
   });
