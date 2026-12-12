@@ -36,4 +36,4 @@ Diensteanbieterin und technischer Betrieb sind im [Impressum](https://schulsania
 
 ---
 
-[Impressum](https://schulsaniapp.com/impressum.html) · [Datenschutzerklärung](https://schulsaniapp.com/datenschutz.html) · [Kontakt](https://schulsaniapp.com/contact) · [llms.txt](https://schulsaniapp.com/llms.txt) · [Sitemap](https://schulsaniapp.com/sitemap.xml)
+[Impressum](https://schulsaniapp.com/impressum.html) · [Datenschutz](https://schulsaniapp.com/privacy) · [Nutzungsbedingungen](https://schulsaniapp.com/terms) · [Barrierefreiheit](https://schulsaniapp.com/accessibility) · [Kontakt](https://schulsaniapp.com/contact) · [llms.txt](https://schulsaniapp.com/llms.txt) · [Sitemap](https://schulsaniapp.com/sitemap.xml)

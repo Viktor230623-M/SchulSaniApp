@@ -31,6 +31,42 @@ test("out/ entspricht content.mjs", () => {
   for (const [name, content] of Object.entries(renderAll())) assert.equal(out(name), content, name);
 });
 
+test("Footer verlinkt die drei erreichbaren Vertrauensseiten", () => {
+  for (const page of ["index", "about", "contact", "404"]) {
+    const html = out(`${page}.html`);
+    for (const [href, label] of [["/privacy", "Datenschutz"], ["/terms", "Nutzungsbedingungen"], ["/accessibility", "Barrierefreiheit"]]) {
+      assert.match(html, new RegExp(`<a href="${href}">${label}</a>`), `${page}: ${href}`);
+    }
+  }
+});
+
+test("Rechtstexte haben Landmarks, Motion-Preference und die verlangten Inhalte", () => {
+  const privacy = fs.readFileSync(path.join(repo, "landing-site/datenschutz.html"), "utf8");
+  assert.match(privacy, /<header>/);
+  assert.match(privacy, /<main\b/);
+  assert.match(privacy, /<footer>/);
+  assert.match(privacy, /id="cookies"/);
+  assert.match(privacy, /keine Analyse- oder Werbe-Cookies/);
+  for (const file of ["nutzungsbedingungen.html", "barrierefreiheit.html", "impressum.html", "konto-loeschen.html"]) {
+    const html = fs.readFileSync(path.join(repo, "landing-site", file), "utf8");
+    assert.match(html, /<header>/, file);
+    assert.match(html, /<main\b/, file);
+    assert.match(html, /<footer>/, file);
+    assert.match(html, /aria-label="Hauptnavigation"/, file);
+    assert.match(html, /prefers-reduced-motion:\s*reduce/, file);
+    assert.match(html, /href="\/privacy"/, file);
+    assert.match(html, /href="\/terms"/, file);
+    assert.match(html, /href="\/accessibility"/, file);
+  }
+  const terms = fs.readFileSync(path.join(repo, "landing-site/nutzungsbedingungen.html"), "utf8");
+  assert.match(terms, /Haftung/);
+  assert.match(terms, /Streitbeilegung/);
+  const accessibility = fs.readFileSync(path.join(repo, "landing-site/barrierefreiheit.html"), "utf8");
+  assert.match(accessibility, /WCAG\) 2\.2/);
+  assert.match(accessibility, /Bekannte Einschränkungen/);
+  assert.match(accessibility, /mailto:support@schulsaniapp.com/);
+});
+
 for (const page of ["index", "about", "contact", "404"]) {
   test(`${page}.html: ein h1, keine uebersprungenen Ebenen, Landmarks`, () => {
     const html = out(`${page}.html`);
@@ -106,7 +142,7 @@ test("sitemap.xml: absolute kanonische, oeffentliche URLs", () => {
   assert.equal(xml.match(/<url>/g).length, xml.match(/<\/url>/g).length);
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   for (const loc of locs) assert.match(loc, /^https:\/\/schulsaniapp\.com\//);
-  for (const p of ["/", "/about", "/contact", "/datenschutz.html", "/impressum.html"]) {
+  for (const p of ["/", "/about", "/contact", "/datenschutz.html", "/impressum.html", "/terms", "/accessibility"]) {
     assert.ok(locs.includes(`https://schulsaniapp.com${p}`), p);
   }
   for (const loc of locs) assert.doesNotMatch(loc, /\/(login|registrieren|admin|api|settings)/);

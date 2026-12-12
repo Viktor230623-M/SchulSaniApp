@@ -11,6 +11,7 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
   body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #111827; background: #fff; line-height: 1.7; -webkit-font-smoothing: antialiased; }
   a { color: #15803D; text-decoration: none; }
   a:hover { text-decoration: underline; }
@@ -37,10 +38,12 @@
   footer { border-top: 1px solid #E5E7EB; padding: 32px 24px; text-align: center; color: #6B7280; font-size: 13.5px; }
   footer a { color: #6B7280; }
 </style>
+<link rel="stylesheet" href="/interactions.css">
+<script src="/interactions.js" defer></script>
 </head>
 <body>
 
-<nav class="nav">
+<header><nav class="nav" aria-label="Hauptnavigation">
   <div class="nav-inner">
     <a class="brand" href="/" aria-label="SchulSaniApp Startseite">
       <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#22C55E"/><rect x="26" y="12" width="12" height="40" rx="3" fill="#fff"/><rect x="12" y="26" width="40" height="12" rx="3" fill="#fff"/></svg>
@@ -48,9 +51,9 @@
     </a>
     <a class="nav-back" href="/">← Zur Startseite</a>
   </div>
-</nav>
+</nav></header>
 
-<article>
+<main id="inhalt"><article>
   <span class="eyebrow">Rechtliches</span>
   <h1>Datenschutzerklärung</h1>
   <p class="lede">Diese Erklärung beschreibt, welche Daten die SchulSaniApp verarbeitet, wofür sie das tut, wie lange sie sie speichert und welche Rechte dir zustehen. Stand: Oktober 2026.</p>
@@ -66,6 +69,7 @@
     <a href="#speicherdauer">7. Speicherdauer und Löschung</a>
     <a href="#rechte">8. Deine Rechte</a>
     <a href="#sicherheit">9. Sicherheit</a>
+    <a href="#cookies">10. Cookies und ähnliche Technologien</a>
   </div>
 
   <h2 id="verantwortlicher">1. Verantwortlicher und Kontakt</h2>
@@ -102,10 +106,14 @@
   <h2 id="sicherheit">9. Sicherheit</h2>
   <p>Die Verbindung läuft ausschließlich verschlüsselt (TLS). Die Server stehen in der EU (Rechenzentrum Wien, Österreich). Zugriffe sind über Rollen und Berechtigungen beschränkt und werden protokolliert. Jede Schule ist von anderen Schulen getrennt; die Schul-Zugehörigkeit wird serverseitig erzwungen. Der Stand der technischen und organisatorischen Maßnahmen ist in der Anlage zum AVV dokumentiert.</p>
 
-</article>
+  <h2 id="cookies">10. Cookies und ähnliche Technologien</h2>
+  <p>Die öffentliche Website setzt keine Analyse- oder Werbe-Cookies und verwendet keine Werbe- oder Analyse-Tracker. Für die Anmeldung und den Betrieb der App werden technisch notwendige Sitzungscookies verwendet. Sie dienen der sicheren Anmeldung und Kontenauswahl und werden nicht für Werbung oder websiteübergreifendes Tracking genutzt. Die App kann außerdem Informationen lokal auf dem Gerät speichern, die für Einstellungen, den Offlinebetrieb oder die Fehlerdiagnose benötigt werden. Push-Benachrichtigungen werden nur eingerichtet, wenn du sie auf deinem Gerät aktivierst. Details zur Verarbeitung von Kontodaten und Push-Tokens stehen in den Abschnitten 3 und 6.</p>
 
-<footer>
-  © 2026 SchulSaniApp · <a href="/">Zur Startseite</a> · <a href="mailto:support@schulsaniapp.com">support@schulsaniapp.com</a>
+</article></main>
+
+<footer><nav aria-label="Rechtliches und Ressourcen">
+  © 2026 SchulSaniApp · <a href="/">Zur Startseite</a> · <a href="/privacy" aria-current="page">Datenschutz</a> · <a href="/terms">Nutzungsbedingungen</a> · <a href="/accessibility">Barrierefreiheit</a> · <a href="/impressum.html">Impressum</a> · <a href="mailto:support@schulsaniapp.com">support@schulsaniapp.com</a>
+</nav>
 </footer>
 
 </body>

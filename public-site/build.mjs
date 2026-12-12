@@ -54,6 +54,7 @@ function navHtml(currentPath) {
 const STYLE = `
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
+html{scroll-behavior:smooth}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#111827;background:#fff;line-height:1.65}
 a{color:#15803D}
 a:focus-visible{outline:3px solid #15803D;outline-offset:2px;border-radius:2px}
@@ -76,6 +77,7 @@ h2{font-size:22px;line-height:1.3;margin:40px 0 12px}
 li{margin:6px 0}
 footer{border-top:1px solid #E5E7EB}
 footer ul{max-width:820px;margin:0 auto;padding:24px 16px;list-style:none;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:15px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media (prefers-color-scheme:dark){
 body{background:#0B0F0C;color:#E5E7EB}
 .lead{color:#D1D5DB}
