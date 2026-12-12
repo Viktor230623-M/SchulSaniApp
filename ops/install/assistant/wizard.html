@@ -957,7 +957,7 @@
       ["Eigentuemer", isLocal() ? el("ownerEmail").value : (el("externalSubject").value || "(nicht gesetzt)")]
     ];
     var dl = el("summaryList");
-    dl.innerHTML = "";
+    dl.textContent = "";
     rows.forEach(function (pair) {
       var dt = document.createElement("dt");
       dt.textContent = pair[0];
