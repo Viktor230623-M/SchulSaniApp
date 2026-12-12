@@ -176,11 +176,11 @@ function MissionCard({ mission, onChanged, onDismissed, theme, lang, currentUser
       </View>
 
       <Text style={[styles.missionTitle, { color: theme.text }]}>{lang === "en" && title !== mission.title ? `EN · ${title}` : title}</Text>
-      {lang === "en" && title !== mission.title && <Text style={[styles.missionDesc, { color: theme.textTertiary }]}>{`DE · ${mission.title}`}</Text>}
+      {lang === "en" && title !== mission.title && <Text style={[styles.missionDesc, { color: theme.textTertiary, fontSize: 11, opacity: 0.72 }]}>{`DE · ${mission.title}`}</Text>}
       {!!mission.description && (
         <View>
           <Text style={[styles.missionDesc, { color: theme.textSecondary }]}>{lang === "en" && description !== mission.description ? `EN · ${description}` : description}</Text>
-          {lang === "en" && description !== mission.description && <Text style={[styles.missionDesc, { color: theme.textTertiary }]}>{`DE · ${mission.description}`}</Text>}
+          {lang === "en" && description !== mission.description && <Text style={[styles.missionDesc, { color: theme.textTertiary, fontSize: 11, opacity: 0.72 }]}>{`DE · ${mission.description}`}</Text>}
         </View>
       )}
 
