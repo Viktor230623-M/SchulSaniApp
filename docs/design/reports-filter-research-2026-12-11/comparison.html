@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Berichte · Filterrichtungen</title>
+  <style>
+    :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #e9eee9; color: #18221c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px 20px 64px; }
+    h1 { font-size: 28px; letter-spacing: -.025em; margin: 0 0 8px; }
+    .intro { margin: 0 0 28px; max-width: 720px; line-height: 1.45; color: #536158; }
+    .comparison { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+    .concept { width: min(342px, 100%); }
+    .concept h2 { margin: 0 0 4px; font-size: 17px; }
+    .concept > p { margin: 0 0 14px; min-height: 58px; color: #536158; font-size: 13px; line-height: 1.4; }
+    .phone { width: 100%; height: 660px; overflow: hidden; border: 7px solid #172019; border-radius: 35px; background: #f7f7f9; box-shadow: 0 16px 40px #24362a24; }
+    .status { height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font-size: 13px; font-weight: 600; }
+    .screen { height: 570px; overflow: hidden; padding: 16px 16px 0; }
+    .top { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+    .top strong { font-size: 26px; letter-spacing: -.025em; }
+    .add { width: 42px; height: 42px; border: 0; border-radius: 21px; background: #e7f2e9; color: #166534; font-size: 25px; font-weight: 300; }
+    .scope { display: flex; align-items: baseline; gap: 5px; margin: 21px 0 14px; border: 0; background: none; padding: 0; color: #18221c; font-size: 20px; font-weight: 650; letter-spacing: -.015em; text-align: left; white-space: nowrap; }
+    .scope span { color: #67736a; font-size: 15px; }
+    .tabs { display: flex; justify-content: space-between; border-bottom: 1px solid #d9e0db; margin-bottom: 18px; }
+    .tabs button { position: relative; min-height: 46px; padding: 0 2px; border: 0; background: none; color: #6c756e; font-size: 14px; }
+    .tabs button[aria-selected="true"] { color: #18221c; font-weight: 650; }
+    .tabs button[aria-selected="true"]::after { position: absolute; content: ""; height: 2px; left: 0; right: 0; bottom: -1px; background: #166534; border-radius: 1px; }
+    .rows { display: grid; gap: 0; }
+    .row { display: flex; gap: 12px; padding: 16px 0; border-bottom: 1px solid #e2e6e2; }
+    .row:last-child { border: 0; }
+    .marker { width: 4px; align-self: stretch; border-radius: 2px; background: #81bd94; }
+    .rowmain { flex: 1; min-width: 0; }
+    .rowtitle { font-size: 15px; line-height: 1.3; font-weight: 610; }
+    .rowmeta { color: #66716b; font-size: 12px; line-height: 1.4; margin-top: 5px; }
+    .rowdate { color: #6a766d; font-size: 12px; white-space: nowrap; }
+    .tabbar { height: 45px; border-top: 1px solid #d9dfda; background: #ffffffd9; display: flex; align-items: center; justify-content: space-around; font-size: 11px; color: #6c756e; }
+    .tabbar b { color: #166534; font-weight: 650; }
+    .titlepicker { margin: 19px 0 5px; padding: 0; border: 0; background: none; color: #18221c; font-size: 21px; font-weight: 650; text-align: left; letter-spacing: -.015em; white-space: nowrap; }
+    .titlepicker small { font-size: 15px; color: #67736a; }
+    .hint { margin: 0 0 18px; font-size: 12px; color: #66716b; }
+    .sectionhead { display: flex; align-items: center; justify-content: space-between; margin: 19px 0 1px; font-size: 18px; font-weight: 650; }
+    .sectionhead span { color: #66716b; font-size: 12px; font-weight: 400; }
+    .archive-link { width: 100%; min-height: 48px; margin-top: 16px; display: flex; justify-content: space-between; align-items: center; border: 0; border-top: 1px solid #d9e0db; background: none; font-size: 15px; color: #18221c; text-align: left; }
+    .menu { display: none; position: absolute; z-index: 2; width: 210px; padding: 7px; border: 1px solid #d4ddd5; border-radius: 14px; background: #fff; box-shadow: 0 12px 28px #182c1d20; }
+    .menu.open { display: grid; }
+    .menu button { min-height: 44px; border: 0; border-radius: 9px; background: none; text-align: left; font: inherit; font-size: 14px; padding: 0 12px; }
+    .menu button:hover { background: #edf4ee; }
+    .context { position: relative; }
+    button:focus-visible { outline: 2px solid #166534; outline-offset: 3px; }
+    .empty-view { padding: 36px 8px; text-align: center; color: #66716b; font-size: 14px; line-height: 1.5; }
+    @media (max-width: 390px) { .tabs button { font-size: 13px; } }
+    @media (max-width: 750px) { body { padding: 22px 12px 40px; } .comparison { justify-content: center; } }
+  </style>
+</head>
+<body>
+  <h1>Berichte: drei Wege für Status und Sichtbarkeit</h1>
+  <p class="intro">Skizzen für die Berichteübersicht bei einer Person mit Leitungsrecht. Inhalt und Zahlen sind synthetisch. Offen, Abgeschlossen und Archiv sind Statusbereiche. Meine und Alle bestimmen, wessen Berichte sichtbar sind.</p>
+  <main class="comparison">
+    <section class="concept">
+      <h2>A · Ruhige Bereichsleiste</h2>
+      <p>Der Status bleibt direkt erreichbar. Die Auswahl zwischen eigenen und allen Berichten wird zur Überschrift statt zur zweiten Knopfreihe.</p>
+      <div class="phone"><div class="status">9:41 <span>●●● ▰</span></div><div class="screen"><div class="top"><strong>Berichte</strong><button class="add" aria-label="Neuer Bericht">+</button></div><div class="context"><button class="scope" onclick="toggleMenu(this)">Alle Berichte <span>⌄</span></button><div class="menu"><button onclick="setScope(this,'Meine')">Meine Berichte</button><button onclick="setScope(this,'Alle')">✓ Alle Berichte</button></div></div><div class="tabs"><button aria-selected="true">Offen</button><button>Abgeschlossen</button><button>Archiv</button></div><div class="rows"><div class="row"><i class="marker"></i><div class="rowmain"><div class="rowtitle">Kopfverletzung beim Sport</div><div class="rowmeta">Sporthalle · Erste Hilfe dokumentieren</div></div><div class="rowdate">18. Nov.</div></div><div class="row"><i class="marker"></i><div class="rowmain"><div class="rowtitle">Kreislaufprobleme</div><div class="rowmeta">Flur, 2. OG · Entwurf</div></div><div class="rowdate">18. Nov.</div></div></div></div><div class="tabbar">Einsatz <b>Berichte</b> Dienst News Chat</div></div>
+    </section>
+    <section class="concept">
+      <h2>B · Eine Sammlungswahl</h2>
+      <p>Eine einzige Auswahl benennt die aktuelle Kombination. Sie spart Platz, verlangt aber für jeden Wechsel ein Menü.</p>
+      <div class="phone"><div class="status">9:41 <span>●●● ▰</span></div><div class="screen"><div class="top"><strong>Berichte</strong><button class="add" aria-label="Neuer Bericht">+</button></div><div class="context"><button class="titlepicker" onclick="toggleMenu(this)">Alle offenen Berichte <small>⌄</small></button><div class="menu"><button>Meine offenen Berichte</button><button>✓ Alle offenen Berichte</button><button>Meine abgeschlossenen Berichte</button><button>Alle abgeschlossenen Berichte</button><button>Archiv</button></div></div><p class="hint">2 Berichte</p><div class="rows"><div class="row"><i class="marker"></i><div class="rowmain"><div class="rowtitle">Kopfverletzung beim Sport</div><div class="rowmeta">Sporthalle · Erste Hilfe dokumentieren</div></div><div class="rowdate">18. Nov.</div></div><div class="row"><i class="marker"></i><div class="rowmain"><div class="rowtitle">Kreislaufprobleme</div><div class="rowmeta">Flur, 2. OG · Entwurf</div></div><div class="rowdate">18. Nov.</div></div></div></div><div class="tabbar">Einsatz <b>Berichte</b> Dienst News Chat</div></div>
+    </section>
+    <section class="concept">
+      <h2>C · Ein fortlaufender Überblick</h2>
+      <p>Offene und abgeschlossene Berichte stehen als Abschnitte in einer Liste. Das Archiv erhält einen eigenen Weg. Gut für kleine Bestände, schwächer bei langen Listen.</p>
+      <div class="phone"><div class="status">9:41 <span>●●● ▰</span></div><div class="screen"><div class="top"><strong>Berichte</strong><button class="add" aria-label="Neuer Bericht">+</button></div><div class="context"><button class="scope" onclick="toggleMenu(this)">Alle Berichte <span>⌄</span></button><div class="menu"><button onclick="setScope(this,'Meine')">Meine Berichte</button><button onclick="setScope(this,'Alle')">✓ Alle Berichte</button></div></div><div class="sectionhead">Offen <span>2</span></div><div class="rows"><div class="row"><i class="marker"></i><div class="rowmain"><div class="rowtitle">Kopfverletzung beim Sport</div><div class="rowmeta">Sporthalle · Erste Hilfe dokumentieren</div></div><div class="rowdate">18. Nov.</div></div><div class="row"><i class="marker"></i><div class="rowmain"><div class="rowtitle">Kreislaufprobleme</div><div class="rowmeta">Flur, 2. OG · Entwurf</div></div><div class="rowdate">18. Nov.</div></div></div><div class="sectionhead">Abgeschlossen <span>1</span></div><div class="row"><i class="marker" style="background:#bec9c0"></i><div class="rowmain"><div class="rowtitle">Bauchschmerzen im Unterricht</div><div class="rowmeta">Klassenraum 2B · Dokumentiert</div></div><div class="rowdate">17. Nov.</div></div><button class="archive-link">Archiv <span>›</span></button></div><div class="tabbar">Einsatz <b>Berichte</b> Dienst News Chat</div></div>
+    </section>
+  </main>
+  <script>
+    function toggleMenu(button) {
+      const opened = button.nextElementSibling.classList.toggle('open');
+      button.setAttribute('aria-expanded', String(opened));
+    }
+    function setScope(button, scope) {
+      const menu = button.parentElement;
+      menu.previousElementSibling.firstChild.textContent = scope + ' Berichte ';
+      menu.querySelectorAll('button').forEach(option => { option.textContent = option.textContent.replace('✓ ', ''); });
+      button.textContent = '✓ ' + button.textContent;
+      menu.classList.remove('open');
+      menu.previousElementSibling.setAttribute('aria-expanded', 'false');
+    }
+    const firstConcept = document.querySelector('.concept');
+    firstConcept.querySelector('.tabs').setAttribute('role', 'tablist');
+    firstConcept.querySelectorAll('.tabs button').forEach(button => {
+      button.setAttribute('role', 'tab');
+      button.addEventListener('click', () => {
+        firstConcept.querySelectorAll('.tabs button').forEach(option => option.setAttribute('aria-selected', String(option === button)));
+        const rows = firstConcept.querySelector('.rows');
+        if (button.textContent === 'Offen') {
+          rows.innerHTML = '<div class="row"><i class="marker"></i><div class="rowmain"><div class="rowtitle">Kopfverletzung beim Sport</div><div class="rowmeta">Sporthalle · Erste Hilfe dokumentieren</div></div><div class="rowdate">18. Nov.</div></div><div class="row"><i class="marker"></i><div class="rowmain"><div class="rowtitle">Kreislaufprobleme</div><div class="rowmeta">Flur, 2. OG · Entwurf</div></div><div class="rowdate">18. Nov.</div></div>';
+        } else if (button.textContent === 'Abgeschlossen') {
+          rows.innerHTML = '<div class="row"><i class="marker" style="background:#bec9c0"></i><div class="rowmain"><div class="rowtitle">Bauchschmerzen im Unterricht</div><div class="rowmeta">Klassenraum 2B · Dokumentiert</div></div><div class="rowdate">17. Nov.</div></div>';
+        } else {
+          rows.innerHTML = '<p class="empty-view">Keine archivierten Berichte in dieser Auswahl.</p>';
+        }
+      });
+    });
+    document.querySelectorAll('.concept')[1].querySelectorAll('.menu button').forEach(button => button.addEventListener('click', () => {
+      const picker = button.parentElement.previousElementSibling;
+      picker.firstChild.textContent = button.textContent.replace('✓ ', '') + ' ';
+      button.parentElement.querySelectorAll('button').forEach(option => { option.textContent = option.textContent.replace('✓ ', ''); });
+      button.textContent = '✓ ' + button.textContent;
+      button.parentElement.classList.remove('open');
+      picker.setAttribute('aria-expanded', 'false');
+    }));
+    document.querySelector('.archive-link').addEventListener('click', event => {
+      const button = event.currentTarget;
+      const open = button.dataset.open !== 'true';
+      button.dataset.open = String(open);
+      button.innerHTML = open ? 'Zurück <span>‹</span>' : 'Archiv <span>›</span>';
+      const screen = button.closest('.screen');
+      screen.querySelectorAll('.sectionhead, .row, .rows').forEach(element => { element.style.display = open ? 'none' : ''; });
+      let empty = screen.querySelector('.empty-view');
+      if (!empty) { empty = document.createElement('p'); empty.className = 'empty-view'; empty.textContent = 'Keine archivierten Berichte in dieser Auswahl.'; screen.appendChild(empty); }
+      empty.style.display = open ? '' : 'none';
+    });
+  </script>
+</body>
+</html>

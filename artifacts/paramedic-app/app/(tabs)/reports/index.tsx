@@ -1,9 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
+import { BlurTargetView, BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import { router, Stack } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Platform,
   Pressable,
@@ -14,10 +14,12 @@ import {
 } from "react-native";
 import { useTabListPadding } from "@/hooks/useScreenInsets";
 import { TabScreenHeader } from "@/components/TabScreenHeader";
-import { FilterButton } from "@/components/FilterButton";
+import { ReportViewPicker, type ReportView } from "@/components/report/ReportViewPicker";
+import { useReduceTransparency } from "@/hooks/useReduceTransparency";
 import { HeaderIconButton } from "@/components/HeaderIconButton";
 import { ManagementHeaderButton } from "@/components/ManagementHeaderButton";
 import { GlassLoader } from "@/components/GlassLoader";
+import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { RefreshActivity } from "@/components/RefreshActivity";
 import { InlineRefreshButton } from "@/components/InlineRefreshButton";
 import { t } from "@/constants/i18n";
@@ -34,12 +36,25 @@ export default function ReportsIndexScreen() {
   const dunkel = istDunklesThema(theme.background);
 
   const isLeadership = has("reports.read_all");
-  const [reports, setReports] = useState<IncidentReport[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [scopeMine, setMine] = useState(!isLeadership);
+  const [status, setView] = useState<ReportView>("open");
+  const mine = !isLeadership || scopeMine;
+  const view = !isLeadership && status === "archive" ? "open" : status;
+  const archived = view === "archive";
+  const [result, setResult] = useState<{
+    mine: boolean;
+    archived: boolean;
+    reports: IncidentReport[];
+    failed: boolean;
+  }>();
   const [refreshing, setRefreshing] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [mine, setMine] = useState(!isLeadership);
-  const [view, setView] = useState<"open" | "completed" | "archive">("open");
+  const request = useRef(0);
+  const current = result?.mine === mine && result.archived === archived ? result : undefined;
+  const reports = current?.reports ?? [];
+  const visibleReports = archived ? reports : reports.filter((r) => r.status === (view === "open" ? "draft" : "submitted"));
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const blurTarget = useRef<React.ComponentRef<typeof View>>(null);
+  const reduceTransparency = useReduceTransparency();
 
   const contentPadding = useTabListPadding();
   const canWrite = has("reports.write");
@@ -51,23 +66,27 @@ export default function ReportsIndexScreen() {
     router.push("/report/new");
   }
 
-  useEffect(() => { load(); }, [mine, view === "archive"]);
-
-  async function load() {
+  const load = useCallback(async () => {
+    const id = ++request.current;
     try {
-      const data = await ApiService.getIncidentReports({ mine: mine || undefined, archived: view === "archive" || undefined });
-      setReports(data);
-      setLoadError(false);
-    } catch (e) {
-      // M3: Netzfehler ist KEIN „keine Protokolle" — der Fehlerzustand ist
-      // getrennt, damit niemand glaubt, seine Protokolle seien weg.
-      console.error("Failed to load reports:", e);
-      setLoadError(true);
+      const data = await ApiService.getIncidentReports({ mine: mine || undefined, archived: archived || undefined });
+      if (id === request.current) setResult({ mine, archived, reports: data, failed: false });
+    } catch (error) {
+      if (id !== request.current) return;
+      console.error("Failed to load reports:", error);
+      setResult((previous) => ({
+        mine, archived, failed: true,
+        reports: previous?.mine === mine && previous.archived === archived ? previous.reports : [],
+      }));
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (id === request.current) setRefreshing(false);
     }
-  }
+  }, [mine, archived]);
+
+  useEffect(() => {
+    void load();
+    return () => { request.current++; };
+  }, [load]);
 
   async function onRefresh() {
     setRefreshing(true);
@@ -81,8 +100,8 @@ export default function ReportsIndexScreen() {
     return "#22C55E";
   };
 
-  return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+  const content = (
+    <BlurTargetView ref={blurTarget} style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen
         options={{
           ...(canSeeAdmin ? { headerLeft: () => <ManagementHeaderButton /> } : {}),
@@ -102,7 +121,7 @@ export default function ReportsIndexScreen() {
         }}
       />
       <FlatList
-        data={view === "archive" ? reports : reports.filter((r) => (view === "open" ? r.status === "draft" : r.status === "submitted"))}
+        data={visibleReports}
         keyExtractor={(r) => r.id}
         contentContainerStyle={{
           ...contentPadding,
@@ -130,55 +149,36 @@ export default function ReportsIndexScreen() {
               }
             />
 
-            <View style={styles.filterRow}>
-              {([
-                ["open", "filterOpen"],
-                ["completed", "filterCompleted"],
-                ...(isLeadership ? [["archive", "filterArchive"]] : []),
-              ] as [typeof view, string][]).map(([value, key]) => (
-                <FilterButton
-                  key={value}
-                  label={t(`report.v2.${key}`, lang)}
-                  selected={view === value}
-                  onPress={() => { if (value !== view) { setView(value); setLoading(value === "archive" || view === "archive"); } }}
-                  theme={theme}
-                />
-              ))}
+            <View style={styles.toolbar}>
+              <ReportViewPicker
+                view={view}
+                mine={mine}
+                canReadAll={isLeadership}
+                onView={setView}
+                onMine={setMine}
+                open={pickerOpen}
+                onOpenChange={setPickerOpen}
+                reduceTransparency={reduceTransparency}
+                theme={theme}
+                lang={lang}
+              />
+              {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void onRefresh(); }} refreshing={refreshing} label={t("common.refresh", lang)} theme={theme} />}
             </View>
-            {Platform.OS === "web" && <InlineRefreshButton onPress={() => { void onRefresh(); }} refreshing={refreshing} label={t("common.refresh", lang)} theme={theme} />}
-            {isLeadership && (
-              <View style={styles.filterRow}>
-                {[
-                  { label: lang === "de" ? "Meine" : "Mine", value: true },
-                  { label: lang === "de" ? "Alle" : "All", value: false },
-                ].map((opt) => (
-                  <Pressable
-                    key={String(opt.value)}
-                    onPress={() => { setMine(opt.value); setLoading(true); }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: mine === opt.value }}
-                    style={[styles.scopeFilterBtn, {
-                      backgroundColor: mine === opt.value ? theme.tint + "22" : "transparent",
-                      borderColor: mine === opt.value ? theme.tint : theme.cardBorder,
-                    }]}
-                  >
-                    <Text style={[styles.scopeFilterText, { color: mine === opt.value ? theme.tint : theme.textSecondary }]}>{opt.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
+            {current?.failed && visibleReports.length > 0 && (
+              <LoadErrorNotice message={t("report.loadError", lang)} onRetry={onRefresh} />
             )}
           </View>
         }
         ListEmptyComponent={
-          loading ? (
+          !current ? (
             <View style={{ marginTop: 60, alignItems: "center" }}><GlassLoader size={140} color={theme.tint} dark={istDunklesThema(theme.background)} /></View>
-          ) : loadError ? (
+          ) : current.failed ? (
             <View style={styles.empty}>
               <Ionicons name="cloud-offline-outline" size={52} color={theme.danger} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("report.loadError", lang)}</Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("report.loadErrorDesc", lang)}</Text>
               <Pressable
-                onPress={() => { setLoading(true); void load(); }}
+                onPress={() => { setResult(undefined); void load(); }}
                 accessibilityRole="button"
                 accessibilityLabel={t("common.retry", lang)}
                 style={[styles.retryBtn, { borderColor: theme.tint }]}
@@ -191,7 +191,7 @@ export default function ReportsIndexScreen() {
             <View style={styles.empty}>
               <Ionicons name="document-text-outline" size={52} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("report.noReports", lang)}</Text>
-              <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t("report.noReportsDesc", lang)}</Text>
+              <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{t(mine ? "report.v2.emptyMine" : "report.v2.emptyAll", lang)}</Text>
             </View>
           )
         }
@@ -268,7 +268,24 @@ export default function ReportsIndexScreen() {
         showsVerticalScrollIndicator={false}
       />
       <RefreshActivity visible={refreshing} color={theme.action} backgroundColor={theme.background} dark={dunkel} />
-    </View>
+    </BlurTargetView>
+  );
+
+  return (
+    <>
+      {content}
+      {/* Android needs the blur and its target in the same native window. */}
+      {Platform.OS === "android" && pickerOpen && !reduceTransparency && (
+        <BlurView
+          pointerEvents="none"
+          blurTarget={blurTarget}
+          blurMethod="dimezisBlurViewSdk31Plus"
+          intensity={32}
+          tint={dunkel ? "dark" : "light"}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+    </>
   );
 }
 
@@ -298,9 +315,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   retryBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  filterRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
-  scopeFilterBtn: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 10, borderWidth: 1 },
-  scopeFilterText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  toolbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", columnGap: 12 },
   card: {
     borderRadius: 14,
     borderWidth: 1,
