@@ -2226,10 +2226,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     const kp = keyManager.getKeypair();
     if (!kp) throw new UnlockRequiredError();
     const { wraps } = await this.getMyDekWraps();
-    const wrap = wraps[0];
-    if (!wrap) throw new Error("Du hast selbst keinen Datenschluessel.");
-    const dek = dekCache.get(wrap.dekVersion) ?? (await keyManager.unwrapDek(wrap.wrappedDek, kp));
-    dekCache.set(wrap.dekVersion, dek);
+    if (wraps.length === 0) throw new Error("Du hast selbst keinen Datenschluessel.");
 
     const keys = await this.listSchoolPublicKeys();
     const target = keys.find((k) => k.userId === targetUserId);
@@ -2239,14 +2236,22 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
       await keyManager.forgetPublicKeyPin(targetUserId);
     }
     await keyManager.assertPublicKeyPinned(targetUserId, target.publicKey);
-    const wrappedDek = await keyManager.wrapFor(dek, target.publicKey);
-    const resp = await apiFetch(`${API_BASE}/crypto/dek/grant`, {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify({ targetUserId, wrappedDek, dekVersion: wrap.dekVersion, recover }),
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error ?? "Zugriff konnte nicht freigegeben werden");
+    for (const wrap of wraps) {
+      const dek = dekCache.get(wrap.dekVersion) ?? (await keyManager.unwrapDek(wrap.wrappedDek, kp));
+      dekCache.set(wrap.dekVersion, dek);
+      const wrappedDek = await keyManager.wrapFor(dek, target.publicKey);
+      const resp = await apiFetch(`${API_BASE}/crypto/dek/grant`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ targetUserId, wrappedDek, dekVersion: wrap.dekVersion, recover }),
+      });
+      // A previous grant for this version remains valid; continue with older versions.
+      if (resp.status === 409 && !recover) continue;
+      if (!resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        throw new Error(data.error ?? "Zugriff konnte nicht freigegeben werden");
+      }
+    }
   },
 
 };
