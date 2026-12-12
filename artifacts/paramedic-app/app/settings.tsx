@@ -18,6 +18,7 @@ import type { Href } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -45,6 +46,82 @@ function RoleBadgeLarge({ label, bg, text }: { label: string; bg: string; text: 
   return (
     <View style={[styles.roleBadgeLarge, { backgroundColor: bg, borderColor: text + "30" }]}>
       <Text style={[styles.roleBadgeLargeText, { color: text }]}>{label}</Text>
+    </View>
+  );
+}
+
+function AppIconSettingsSection({ theme, lang }: { theme: ThemeColors; lang: AppLanguage }) {
+  const nativeIcons = React.useRef<typeof import("expo-awesome-app-icon") | null>(null);
+  const [available, setAvailable] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    let active = true;
+    void import("expo-awesome-app-icon").then((icons) => {
+      if (!active) return;
+      nativeIcons.current = icons;
+      setAvailable(icons.supportsAlternateIcons());
+      setSelected(icons.getAppIcon());
+    }).catch(() => {
+      if (active) setAvailable(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function choose(iconName: string | null) {
+    const icons = nativeIcons.current;
+    if (!icons || changing || selected === iconName) return;
+    setChanging(true);
+    try {
+      await icons.setAppIcon(iconName);
+      setSelected(iconName);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {
+      await notify(t("common.error", lang), t("settings.appIconFailed", lang));
+    } finally {
+      setChanging(false);
+    }
+  }
+
+  if (!available) return null;
+
+  const choices = [
+    { name: null, label: t("settings.appIconOriginal", lang), image: require("../assets/images/icon.png") },
+    { name: "greenCross", label: t("settings.appIconGreenCross", lang), image: require("../assets/images/app-icons/green-cross.png") },
+  ];
+
+  return (
+    <View style={[styles.section, appleCardStyle(theme)]}>
+      <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>{t("settings.appIcon", lang)}</Text>
+      <Text style={[styles.emptyText, { color: theme.textSecondary }]}>{t("settings.appIconDesc", lang)}</Text>
+      {choices.map((choice) => {
+        const isSelected = selected === choice.name;
+        return (
+          <Pressable
+            key={choice.name ?? "original"}
+            accessibilityRole="button"
+            accessibilityLabel={`${choice.label}, ${isSelected ? t("settings.appIconCurrent", lang) : t("settings.appIconSelect", lang)}`}
+            accessibilityState={{ selected: isSelected, disabled: changing }}
+            disabled={changing}
+            onPress={() => { void choose(choice.name); }}
+            style={({ pressed }) => [
+              styles.appIconChoice,
+              {
+                borderColor: isSelected ? theme.tint : theme.cardBorder,
+                backgroundColor: isSelected ? theme.tintLight : theme.backgroundTertiary,
+                opacity: pressed || changing ? 0.7 : 1,
+              },
+            ]}
+          >
+            <Image source={choice.image} style={styles.appIconPreview} accessibilityIgnoresInvertColors />
+            <Text style={[styles.themeLabel, { color: theme.text, flex: 1 }]}>{choice.label}</Text>
+            {changing && isSelected ? <ActivityIndicator size="small" color={theme.tint} /> :
+              isSelected ? <Ionicons name="checkmark-circle" size={20} color={theme.tint} /> : null}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -408,6 +485,8 @@ export default function SettingsScreen() {
         </View>
       </View>
 
+      {Platform.OS === "ios" && <AppIconSettingsSection theme={theme} lang={lang} />}
+
       <View style={[styles.section, appleCardStyle(theme)]}>
         <Text style={[styles.sectionTitle, { color: theme.textTertiary }]}>
           {t("settings.theme", lang)}
@@ -630,6 +709,8 @@ const styles = StyleSheet.create({
   langFlag: { fontSize: 20 },
   langLabel: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   themeBtn: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 12 },
+  appIconChoice: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, marginTop: 8 },
+  appIconPreview: { width: 44, height: 44, borderRadius: 11 },
   themePreview: { width: 28, height: 28, borderRadius: 8, borderWidth: 1 },
   themeLabel: { flex: 1, fontSize: 15, fontFamily: "Inter_500Medium" },
   adminHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 6 },
