@@ -38,6 +38,7 @@ test('server and malformed status responses keep crypto protected for retry', as
   assert.equal(await resolveCryptoLockedState({ ok: false, json: async () => ({ hasKeypair: false }) }, isUnlocked), true);
   assert.equal(await resolveCryptoLockedState({ ok: true, json: async () => { throw new Error('invalid json'); } }, isUnlocked), true);
   assert.equal(await resolveCryptoLockedState({ ok: true, json: async () => ({}) }, isUnlocked), true);
+  assert.equal(await resolveCryptoLockedState({ ok: true, json: async () => ({ hasKeypair: false }) }, isUnlocked), true);
 });
 
 test('demo crypto key lookup explicitly reports that no keypair exists', async () => {

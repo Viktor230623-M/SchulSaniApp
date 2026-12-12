@@ -9,11 +9,11 @@ import { keyMaterialStorageKey } from "./keyMaterialStorageKey";
  * mit dem KEK verschluesseltes Chiffrat des privaten Schluessels, enc-Salt).
  *
  * Auf Native gehoert das Material in die Keychain (iOS) bzw. den Keystore
- * (Android) -- nicht in normales Storage. Hier wird ausschliesslich das
- * *Chiffrat* abgelegt; der KEK und der entschluesselte private Schluessel
- * leben nur im Speicher der Sitzung (keyManager). WHEN_UNLOCKED_THIS_DEVICE_ONLY
- * verhindert, dass iOS das Material ueber iCloud/Keychain-Sync auf andere
- * Geraete traegt. Im Web gibt es keine Ablage: dort bleibt alles in-memory.
+ * (Android) -- nicht in normales Storage. Das Schluesselmaterial bleibt
+ * verschluesselt; auf Native wird der KEK nur mit Biometrie geschuetzt
+ * separat in der Keychain gespeichert. Der entschluesselte private
+ * Schluessel lebt nur im Sitzungsspeicher. WHEN_UNLOCKED_THIS_DEVICE_ONLY
+ * verhindert iCloud/Keychain-Sync. Im Web gibt es keine Ablage.
  *
  * Die Ablage ist ein reiner Offline-Fallback -- die Quelle der Wahrheit bleibt
  * der Server (PUT /crypto/key). Sie ist nie die einzige Kopie.

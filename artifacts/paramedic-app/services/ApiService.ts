@@ -203,15 +203,25 @@ async function currentUserId(): Promise<string> {
  * entscheidet; bei Netzfehler bleibt der Zustand unveraendert, statt den Nutzer
  * faelschlich zu sperren.
  */
-export async function syncCryptoLockState(): Promise<void> {
+export async function syncCryptoLockState(userId?: string): Promise<void> {
+  let locked = true;
   try {
     const resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
-    await setStoreCryptoLocked(await resolveCryptoLockedState(resp, () => keyManager.isUnlocked()));
+    locked = await resolveCryptoLockedState(resp, () => keyManager.isUnlocked());
   } catch {
-    // Ohne bestaetigten Serverzustand bleiben geschuetzte Bereiche gesperrt;
-    // ein erneuter Statusabruf kann den Zustand spaeter aktualisieren.
-    await setStoreCryptoLocked(true);
+    // A failed status check keeps protected areas locked for recovery.
   }
+  if (locked && userId) {
+    try {
+      const { useAppStore } = await import("@/store/useAppStore");
+      const { t } = await import("@/constants/i18n");
+      const prompt = t("crypto.biometricPrompt", useAppStore.getState().language);
+      if (await ensureCryptoUnlockedWithBiometrics(prompt, userId)) return;
+    } catch {
+      // Keep the recovery route available when native crypto or storage fails.
+    }
+  }
+  await setStoreCryptoLocked(locked);
 }
 
 async function myDekWraps(): Promise<DekWrap[]> {
@@ -535,16 +545,22 @@ export async function changeCryptoSecret(currentSecret: string, newSecret: strin
 }
 
 /** Unlocks the current account with its device-bound, biometric protected KEK. */
-export async function ensureCryptoUnlockedWithBiometrics(prompt?: string): Promise<boolean> {
-  const { useAppStore } = await import("@/store/useAppStore");
-  const userId = useAppStore.getState().user?.id;
-  if (!userId) return false;
+export async function ensureCryptoUnlockedWithBiometrics(prompt?: string, accountUserId?: string): Promise<boolean> {
+  const userId = accountUserId ?? await currentUserId();
   const encodedKek = await secureStore.readBiometricUnlockKey(userId, prompt);
   if (!encodedKek) return false;
 
-  const resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
-  if (!resp.ok) throw new Error("Verschluesselung konnte nicht geladen werden.");
-  const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+  let resp: Response | null = null;
+  let data: Record<string, unknown>;
+  try {
+    resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
+    data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+  } catch {
+    const cached = await secureStore.readKeyMaterial(userId);
+    if (!cached) throw new Error("Schluesselmaterial ist offline nicht verfuegbar.");
+    data = { hasKeypair: true, ...cached };
+  }
+  if (resp && !resp.ok) throw new Error("Verschluesselung konnte nicht geladen werden.");
   if (
     data.hasKeypair !== true ||
     typeof data.saltEnc !== "string" ||
@@ -558,10 +574,11 @@ export async function ensureCryptoUnlockedWithBiometrics(prompt?: string): Promi
   let privateKey: Uint8Array;
   try {
     privateKey = await keyManager.decryptWithKey(data.encryptedPrivateKey, kek);
-  } catch {
-    // A password change or key rotation invalidates the old local biometric key.
+  } catch (cause) {
+    if (!(cause instanceof keyManager.CryptoAuthenticationError)) throw cause;
+    // Only an authentication failure proves that the saved key is stale.
     await secureStore.clearBiometricUnlockKey(userId);
-    throw new Error("Biometrischer Schluessel ist veraltet. Bitte mit deinem Passwort entsperren.");
+    throw new Error("Biometrischer Schluessel ist veraltet. Bitte mit deinem Verschluesselungsgeheimnis entsperren.");
   }
 
   keyManager.setCryptoSession({
@@ -569,11 +586,13 @@ export async function ensureCryptoUnlockedWithBiometrics(prompt?: string): Promi
     keypair: { publicKey: fromBase64(data.publicKey), privateKey },
     saltEnc: data.saltEnc,
   });
-  await secureStore.writeKeyMaterial(userId, {
-    publicKey: data.publicKey,
-    encryptedPrivateKey: data.encryptedPrivateKey,
-    saltEnc: data.saltEnc,
-  });
+  if (resp) {
+    await secureStore.writeKeyMaterial(userId, {
+      publicKey: data.publicKey,
+      encryptedPrivateKey: data.encryptedPrivateKey,
+      saltEnc: data.saltEnc,
+    });
+  }
   await setStoreCryptoLocked(false);
   return true;
 }
@@ -604,7 +623,7 @@ const ApiService = {
       setAuthToken(data.token);
       const user: User = { ...data.user, permissions: data.permissions } as User;
       // Sitzung da, aber der Entschluesselungs-Key fehlt noch (Reload).
-      await syncCryptoLockState();
+      await syncCryptoLockState(user.id);
       return { user, token: data.token };
     } catch {
       // Netzwerkfehler, Serverfehler, ungültige Antworten und Zeitlimit sind
@@ -639,7 +658,7 @@ const ApiService = {
     }
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
-    await syncCryptoLockState();
+    await syncCryptoLockState(data.user.id);
     return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
@@ -758,7 +777,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     }
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
-    await syncCryptoLockState();
+    await syncCryptoLockState(data.user.id);
     return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
@@ -777,7 +796,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     if (!resp.ok) throw new Error(data.error ?? "Der Schul-Zugangscode ist falsch.");
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
-    await syncCryptoLockState();
+    await syncCryptoLockState(data.user.id);
     return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
@@ -797,7 +816,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     if (!resp.ok || typeof data.token !== "string") throw new Error(data.error ?? "Kontowahl ist fehlgeschlagen.");
     pendingAccountSelection = null;
     setAuthToken(data.token);
-    await syncCryptoLockState();
+    await syncCryptoLockState(data.user.id);
     return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
@@ -827,7 +846,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     }
     if (typeof data.token !== "string") return null;
     setAuthToken(data.token);
-    await syncCryptoLockState();
+    await syncCryptoLockState(data.user.id);
     return {
       user: { ...data.user, permissions: data.permissions ?? [] },
       token: data.token,

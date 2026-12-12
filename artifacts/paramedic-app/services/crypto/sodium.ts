@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import { NativeCryptoUnavailableError } from "./cryptoErrors";
 
 /**
  * Einzige Krypto-Quelle: libsodium. Auf dem Web die WASM-Variante
@@ -63,12 +64,18 @@ export async function loadSodium(): Promise<Sodium> {
   try {
     mod = require("react-native-libsodium");
   } catch {
-    throw new Error(
-      "Verschluesselung ist auf diesem Geraet nicht verfuegbar (react-native-libsodium fehlt). " +
-        "Bitte eine Build-Version der App verwenden.",
-    );
+    throw new NativeCryptoUnavailableError();
   }
   await mod.ready;
+  // The JS package can load even when the native installer did not register its JSI bindings.
+  const jsi = globalThis as Record<string, unknown>;
+  if (typeof jsi.jsi_crypto_pwhash !== "function" ||
+      typeof jsi.jsi_crypto_secretbox_open_easy !== "function" ||
+      typeof jsi.jsi_crypto_box_seal_open !== "function" ||
+      typeof jsi.jsi_randombytes_buf !== "function" ||
+      mod.crypto_secretbox_NONCEBYTES !== 24) {
+    throw new NativeCryptoUnavailableError();
+  }
   instance = {
     crypto_secretbox_NONCEBYTES: mod.crypto_secretbox_NONCEBYTES,
     randombytes_buf: (n) => mod.randombytes_buf(n),

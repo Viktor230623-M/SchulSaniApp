@@ -88,3 +88,26 @@ test('sealed box auth failures are normalized while malformed and operational fa
   await assert.rejects(operationalApi.unwrapDek(encoded(47), keypair), { name: 'CryptoDataError' });
   await assert.rejects(operationalApi.unwrapDek(encoded(48), keypair), (cause) => cause === sodiumFailure);
 });
+
+test('native sodium loader rejects a JS package without installed JSI bindings', async () => {
+  const filename = fileURLToPath(new URL('../services/crypto/sodium.ts', import.meta.url));
+  const compiled = ts.transpileModule(readFileSync(filename, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const previous = globalThis.jsi_crypto_pwhash;
+  try {
+    delete globalThis.jsi_crypto_pwhash;
+    const api = loadCommonJs(compiled, filename, (id) => {
+      if (id === 'react-native') return { Platform: { OS: 'ios' } };
+      if (id === './cryptoErrors') return { NativeCryptoUnavailableError: class NativeCryptoUnavailableError extends Error {
+        constructor() { super(); this.name = 'NativeCryptoUnavailableError'; }
+      } };
+      if (id === 'react-native-libsodium') return { ready: Promise.resolve(), crypto_secretbox_NONCEBYTES: 24 };
+      throw new Error(`Unexpected import: ${id}`);
+    });
+    await assert.rejects(api.loadSodium(), { name: 'NativeCryptoUnavailableError' });
+  } finally {
+    if (previous === undefined) delete globalThis.jsi_crypto_pwhash;
+    else globalThis.jsi_crypto_pwhash = previous;
+  }
+});

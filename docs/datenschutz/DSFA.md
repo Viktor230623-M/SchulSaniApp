@@ -130,7 +130,7 @@ Bewertungsskala: **niedrig / mittel / hoch**. Wahrscheinlichkeit × Schwere.
 | Zugriffsprotokollierung (Rechenschaft) | `lib/reportAccessLog.ts` |
 | Automatisierte Löschfristen | `lib/retentionRules.ts`, `jobs/retention.ts` |
 | TLS/HTTPS (keine Klartext-Endpunkte), Helmet, CSRF, Rate-Limiting | `app.ts`, `routes/auth.ts` |
-| Schlüsselmaterial nur auf Gerät (Keychain/Keystore, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`), KEK nur im Speicher | `secureStore.ts` |
+| Privater Schlüssel auf dem Server nur verschlüsselt; biometrisch geschützter Geräteschlüssel nur in der gerätegebundenen Keychain oder im Keystore (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`); entschlüsselter privater Schlüssel nur im Sitzungsspeicher | `secureStore.ts`, `keyManager.ts` |
 | Inhaltsleere Push-Payloads | `services/notifications.ts`, `anlage-2` |
 | Keine Tracking-/Werbe-SDKs | Repo-Audit Station 4/10 |
 

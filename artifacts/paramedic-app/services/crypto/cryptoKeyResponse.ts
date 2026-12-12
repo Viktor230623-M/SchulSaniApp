@@ -58,8 +58,9 @@ export async function resolveCryptoLockedState(
   isUnlocked: () => boolean,
 ): Promise<boolean> {
   try {
-    const status = await parseCryptoKeyStatusResponse(response);
-    return status.hasKeypair && !isUnlocked();
+    await parseCryptoKeyStatusResponse(response);
+    // A new account also needs the recovery route to create its first keypair.
+    return !isUnlocked();
   } catch {
     return true;
   }
