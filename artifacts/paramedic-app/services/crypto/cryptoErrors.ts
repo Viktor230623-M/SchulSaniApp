@@ -13,3 +13,11 @@ export class CryptoDataError extends Error {
     this.name = "CryptoDataError";
   }
 }
+
+/** The native encryption module did not install its JSI functions. */
+export class NativeCryptoUnavailableError extends Error {
+  constructor() {
+    super("Native encryption is unavailable on this build.");
+    this.name = "NativeCryptoUnavailableError";
+  }
+}

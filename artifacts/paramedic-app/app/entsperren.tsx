@@ -21,24 +21,16 @@ import { useTopPad } from "@/hooks/useTopPad";
 import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
-import ApiService, { changeCryptoSecret, ensureCryptoUnlocked, ensureCryptoUnlockedWithBiometrics } from "@/services/ApiService";
+import ApiService, { changeCryptoSecret, ensureCryptoUnlocked, ensureCryptoUnlockedWithBiometrics, ensureCryptoUnlockedWithDeviceKey } from "@/services/ApiService";
 import * as secureStore from "@/services/crypto/secureStore";
-import * as keyManager from "@/services/crypto/keyManager";
-import { toBase64 } from "@/services/crypto/encoding";
 import { useAppStore } from "@/store/useAppStore";
 import { HOME_ROUTE } from "@/constants/routes";
 import { WrongEncryptionSecretError } from "@/services/crypto/rewrapPrivateKey";
+import { CryptoDataError, NativeCryptoUnavailableError } from "@/services/crypto/cryptoErrors";
 import { confirmAction } from "@/lib/dialog";
 import { hasIncidentDraftsForUser } from "@/services/incidentDraftStore";
 
-/**
- * Entsperrt die Ende-zu-Ende-Verschluesselung dieser Sitzung. Gezeigt wird der
- * Screen immer dann, wenn die Sitzung besteht, der KEK aber noch nicht
- * eingegeben wurde -- also nach einem Reload, fuer OIDC-Konten nach dem
- * Login-Umweg und nach dem Passwort-Wechsel. Ist noch kein Schluesselpaar
- * vorhanden (frisches OIDC-Konto), wird hier erstmals ein Entsperr-Code
- * gesetzt; das Passwort bzw. der Code verlaesst das Geraet nie.
- */
+/** Recovers the encryption session when this device has no usable saved key. */
 export default function EntsperrenScreen() {
   const insets = useSafeAreaInsets();
   const lang = useAppStore((s) => s.language);
@@ -58,24 +50,33 @@ export default function EntsperrenScreen() {
   const [showSecret, setShowSecret] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [biometricsAvailable, setBiometricsAvailable] = useState(false);
-  const [useBiometrics, setUseBiometrics] = useState(false);
   const [checkingBiometrics, setCheckingBiometrics] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setKeyStatus("loading");
-    ApiService.getMyCryptoKey()
-      .then((data) => {
+    void (async () => {
+      if (userId && Platform.OS !== "web") {
+        try {
+          if (await ensureCryptoUnlockedWithDeviceKey()) {
+            if (!cancelled) router.replace(HOME_ROUTE);
+            return;
+          }
+        } catch (cause) {
+          if (!cancelled && cause instanceof NativeCryptoUnavailableError) setError(t("crypto.nativeUnavailable", lang));
+        }
+      }
+      try {
+        const data = await ApiService.getMyCryptoKey();
         if (!cancelled) setKeyStatus(data.hasKeypair ? data.cryptoSecretConfigured ? "present" : "legacy" : "absent");
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) setKeyStatus("error");
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [keyLookupRetry]);
+  }, [keyLookupRetry, userId]);
 
   useEffect(() => {
     if (!userId || Platform.OS === "web" || keyStatus !== "present") return;
@@ -88,8 +89,6 @@ export default function EntsperrenScreen() {
           LocalAuthentication.isEnrolledAsync(),
         ]);
         if (cancelled) return;
-        setBiometricsAvailable(hasHardware && enrolled);
-        setUseBiometrics(enabled && hasHardware && enrolled);
         if (enabled && hasHardware && enrolled) {
           setCheckingBiometrics(true);
           try {
@@ -102,7 +101,7 @@ export default function EntsperrenScreen() {
           }
         }
       } catch {
-        if (!cancelled) setBiometricsAvailable(false);
+        // Biometric recovery is optional; the one time secret remains available.
       }
     })();
     return () => { cancelled = true; };
@@ -126,22 +125,13 @@ export default function EntsperrenScreen() {
       if (keyStatus === "legacy" || changeMode) await changeCryptoSecret(secret, newSecret);
       else if (keyStatus === "absent") await ensureCryptoUnlocked(newSecret);
       else await ensureCryptoUnlocked(secret);
-      if (userId && biometricsAvailable) {
-        try {
-          if (useBiometrics) {
-            const kek = keyManager.getKek();
-            if (kek) await secureStore.writeBiometricUnlockKey(userId, toBase64(kek), t("crypto.biometricPrompt", lang));
-          } else {
-            await secureStore.clearBiometricUnlockKey(userId);
-          }
-        } catch {
-          // The password unlock still succeeds if this device cannot save a biometric key.
-        }
-      }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace(HOME_ROUTE);
     } catch (err) {
-      setError(err instanceof WrongEncryptionSecretError ? t("crypto.wrongSecret", lang) : t("crypto.unlockFailed", lang));
+      setError(err instanceof WrongEncryptionSecretError ? t(keyStatus === "legacy" ? "crypto.wrongLegacySecret" : "crypto.wrongSecret", lang)
+        : err instanceof NativeCryptoUnavailableError ? t("crypto.nativeUnavailable", lang)
+        : err instanceof CryptoDataError ? t("crypto.keyMaterialInvalid", lang)
+        : t("crypto.unlockFailed", lang));
     } finally {
       setBusy(false);
     }
@@ -233,25 +223,6 @@ export default function EntsperrenScreen() {
             </Pressable>
           ) : (
           <>
-          {biometricsAvailable && keyStatus === "present" && (
-            <Pressable
-              onPress={() => setUseBiometrics((current) => !current)}
-              style={styles.biometricOption}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: useBiometrics }}
-              accessibilityLabel={t("crypto.enableBiometric", lang)}
-            >
-              <Ionicons
-                name={useBiometrics ? "checkbox" : "square-outline"}
-                size={20}
-                color={useBiometrics ? theme.tint : theme.textTertiary}
-              />
-              <Text style={[styles.biometricText, { color: theme.textSecondary }]}>
-                {t("crypto.enableBiometric", lang)}
-              </Text>
-            </Pressable>
-          )}
-
           {keyStatus !== "absent" && (
             <>
               <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
@@ -380,7 +351,6 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
   cardBody: { fontSize: 13, lineHeight: 19, fontFamily: "Inter_400Regular" },
   fieldLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold", marginTop: 4 },
-  biometricOption: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 },
   biometricCheck: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, marginBottom: 20 },
   biometricText: { fontSize: 14, fontFamily: "Inter_500Medium" },
   lookupRetry: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },

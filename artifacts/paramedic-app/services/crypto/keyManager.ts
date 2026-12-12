@@ -33,8 +33,8 @@ function isSealedBoxAuthenticationFailure(cause: unknown): boolean {
     isExpectedAuthenticationFailure(cause, "[react-native-libsodium][crypto_box_seal_open] crypto_box_seal_open failed");
 }
 
-// Sitzungszustand: Der KEK und der entschluesselte private Schluessel leben
-// nur im Speicher dieser Sitzung und werden nie persistiert.
+// Der entschluesselte private Schluessel lebt nur im Speicher dieser Sitzung.
+// Ein Geraeteschluessel kann den KEK geschuetzt in der Keychain halten.
 let kek: Uint8Array | null = null;
 let keypair: KeyPair | null = null;
 let saltEnc: string | null = null;

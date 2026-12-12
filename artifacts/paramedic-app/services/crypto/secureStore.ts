@@ -9,17 +9,18 @@ import { keyMaterialStorageKey } from "./keyMaterialStorageKey";
  * mit dem KEK verschluesseltes Chiffrat des privaten Schluessels, enc-Salt).
  *
  * Auf Native gehoert das Material in die Keychain (iOS) bzw. den Keystore
- * (Android) -- nicht in normales Storage. Hier wird ausschliesslich das
- * *Chiffrat* abgelegt; der KEK und der entschluesselte private Schluessel
- * leben nur im Speicher der Sitzung (keyManager). WHEN_UNLOCKED_THIS_DEVICE_ONLY
- * verhindert, dass iOS das Material ueber iCloud/Keychain-Sync auf andere
- * Geraete traegt. Im Web gibt es keine Ablage: dort bleibt alles in-memory.
+ * (Android) -- nicht in normales Storage. Das Schluesselmaterial bleibt
+ * verschluesselt; auf Native wird der KEK separat fuer automatisches
+ * Entsperren in der Keychain gespeichert. Der entschluesselte private
+ * Schluessel lebt nur im Sitzungsspeicher. WHEN_UNLOCKED_THIS_DEVICE_ONLY
+ * verhindert iCloud/Keychain-Sync. Im Web gibt es keine Ablage.
  *
  * Die Ablage ist ein reiner Offline-Fallback -- die Quelle der Wahrheit bleibt
  * der Server (PUT /crypto/key). Sie ist nie die einzige Kopie.
  */
 
 const BIOMETRIC_KEY_PREFIX = "crypto_biometric_kek_v1_";
+const DEVICE_KEY_PREFIX = "crypto_device_kek_v1_";
 
 async function biometricKeyName(userId: string): Promise<string> {
   const digest = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, userId);
@@ -28,6 +29,29 @@ async function biometricKeyName(userId: string): Promise<string> {
 
 async function biometricPreferenceName(userId: string): Promise<string> {
   return `${BIOMETRIC_KEY_PREFIX}enabled_${(await biometricKeyName(userId)).slice(BIOMETRIC_KEY_PREFIX.length)}`;
+}
+
+async function deviceKeyName(userId: string): Promise<string> {
+  const digest = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, userId);
+  return `${DEVICE_KEY_PREFIX}${digest.slice(0, 32)}`;
+}
+
+/** A device bound key can reopen the session while this phone is unlocked. */
+export async function writeDeviceUnlockKey(userId: string, keyBase64: string): Promise<void> {
+  if (Platform.OS === "web") return;
+  await SecureStore.setItemAsync(await deviceKeyName(userId), keyBase64, {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  });
+}
+
+export async function readDeviceUnlockKey(userId: string): Promise<string | null> {
+  if (Platform.OS === "web") return null;
+  return SecureStore.getItemAsync(await deviceKeyName(userId));
+}
+
+export async function clearDeviceUnlockKey(userId: string): Promise<void> {
+  if (Platform.OS === "web") return;
+  await SecureStore.deleteItemAsync(await deviceKeyName(userId));
 }
 
 export async function writeBiometricUnlockKey(userId: string, keyBase64: string, prompt?: string): Promise<void> {

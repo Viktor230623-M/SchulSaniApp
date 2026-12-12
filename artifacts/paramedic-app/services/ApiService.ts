@@ -203,15 +203,22 @@ async function currentUserId(): Promise<string> {
  * entscheidet; bei Netzfehler bleibt der Zustand unveraendert, statt den Nutzer
  * faelschlich zu sperren.
  */
-export async function syncCryptoLockState(): Promise<void> {
+export async function syncCryptoLockState(userId?: string): Promise<void> {
+  let locked = true;
   try {
     const resp = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
-    await setStoreCryptoLocked(await resolveCryptoLockedState(resp, () => keyManager.isUnlocked()));
+    locked = await resolveCryptoLockedState(resp, () => keyManager.isUnlocked());
   } catch {
-    // Ohne bestaetigten Serverzustand bleiben geschuetzte Bereiche gesperrt;
-    // ein erneuter Statusabruf kann den Zustand spaeter aktualisieren.
-    await setStoreCryptoLocked(true);
+    // An existing device key can still restore from cached encrypted material.
   }
+  if (locked && userId) {
+    try {
+      if (await ensureCryptoUnlockedWithDeviceKey(userId)) return;
+    } catch {
+      // Keep the recovery route available when native crypto or storage fails.
+    }
+  }
+  await setStoreCryptoLocked(locked);
 }
 
 async function myDekWraps(): Promise<DekWrap[]> {
@@ -470,6 +477,7 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
         saltEnc: data.saltEnc,
       });
     }
+    await secureStore.writeDeviceUnlockKey(userId, toBase64(kek)).catch(() => {});
     await setStoreCryptoLocked(false);
     return;
   }
@@ -501,8 +509,65 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
   }
   keyManager.setCryptoSession({ kek, keypair: kp, saltEnc });
   await secureStore.writeKeyMaterial(userId, { publicKey: toBase64(kp.publicKey), encryptedPrivateKey, saltEnc });
+  await secureStore.writeDeviceUnlockKey(userId, toBase64(kek)).catch(() => {});
   clearDekCache();
   await setStoreCryptoLocked(false);
+}
+
+/** Restores a verified encryption session from this device's Keychain. */
+export async function ensureCryptoUnlockedWithDeviceKey(accountUserId?: string): Promise<boolean> {
+  const userId = accountUserId ?? await currentUserId();
+  const savedKey = await secureStore.readDeviceUnlockKey(userId);
+  if (!savedKey) return false;
+
+  let response: Response | null = null;
+  let data: Record<string, unknown>;
+  try {
+    response = await apiFetch(`${API_BASE}/crypto/key`, { headers: headers() });
+    data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  } catch {
+    const cached = await secureStore.readKeyMaterial(userId);
+    if (!cached) throw new Error("Schluesselmaterial ist offline nicht verfuegbar.");
+    data = { hasKeypair: true, ...cached };
+  }
+  if (response && !response.ok) throw new Error("Verschluesselung konnte nicht geladen werden.");
+  if (data.hasKeypair !== true || typeof data.saltEnc !== "string" ||
+      typeof data.encryptedPrivateKey !== "string" || typeof data.publicKey !== "string") {
+    return false;
+  }
+
+  let kek: Uint8Array;
+  try {
+    kek = fromBase64(savedKey);
+    if (kek.length !== keyManager.KEY_LENGTH) throw new Error("Invalid device key length");
+  } catch {
+    await secureStore.clearDeviceUnlockKey(userId);
+    return false;
+  }
+
+  let privateKey: Uint8Array;
+  try {
+    privateKey = await keyManager.decryptWithKey(data.encryptedPrivateKey, kek);
+  } catch (cause) {
+    if (!(cause instanceof keyManager.CryptoAuthenticationError)) throw cause;
+    await secureStore.clearDeviceUnlockKey(userId);
+    return false;
+  }
+
+  keyManager.setCryptoSession({
+    kek,
+    keypair: { publicKey: fromBase64(data.publicKey), privateKey },
+    saltEnc: data.saltEnc,
+  });
+  if (response) {
+    await secureStore.writeKeyMaterial(userId, {
+      publicKey: data.publicKey,
+      encryptedPrivateKey: data.encryptedPrivateKey,
+      saltEnc: data.saltEnc,
+    });
+  }
+  await setStoreCryptoLocked(false);
+  return true;
 }
 
 /** Rewraps this account's existing private key with its separately chosen encryption secret. */
@@ -529,6 +594,7 @@ export async function changeCryptoSecret(currentSecret: string, newSecret: strin
   keyManager.setCryptoSession({ kek, keypair: { publicKey: fromBase64(data.publicKey), privateKey }, saltEnc });
   await secureStore.clearBiometricUnlockKey(userId);
   await secureStore.writeKeyMaterial(userId, { publicKey: data.publicKey, encryptedPrivateKey, saltEnc });
+  await secureStore.writeDeviceUnlockKey(userId, toBase64(kek)).catch(() => {});
   clearDekCache();
   clearChatKeyCache();
   await setStoreCryptoLocked(false);
@@ -574,6 +640,7 @@ export async function ensureCryptoUnlockedWithBiometrics(prompt?: string): Promi
     encryptedPrivateKey: data.encryptedPrivateKey,
     saltEnc: data.saltEnc,
   });
+  await secureStore.writeDeviceUnlockKey(userId, encodedKek).catch(() => {});
   await setStoreCryptoLocked(false);
   return true;
 }
@@ -604,7 +671,7 @@ const ApiService = {
       setAuthToken(data.token);
       const user: User = { ...data.user, permissions: data.permissions } as User;
       // Sitzung da, aber der Entschluesselungs-Key fehlt noch (Reload).
-      await syncCryptoLockState();
+      await syncCryptoLockState(user.id);
       return { user, token: data.token };
     } catch {
       // Netzwerkfehler, Serverfehler, ungültige Antworten und Zeitlimit sind
@@ -639,7 +706,7 @@ const ApiService = {
     }
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
-    await syncCryptoLockState();
+    await syncCryptoLockState(data.user.id);
     return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
@@ -758,7 +825,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     }
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
-    await syncCryptoLockState();
+    await syncCryptoLockState(data.user.id);
     return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
@@ -777,7 +844,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     if (!resp.ok) throw new Error(data.error ?? "Der Schul-Zugangscode ist falsch.");
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
-    await syncCryptoLockState();
+    await syncCryptoLockState(data.user.id);
     return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
@@ -797,7 +864,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     if (!resp.ok || typeof data.token !== "string") throw new Error(data.error ?? "Kontowahl ist fehlgeschlagen.");
     pendingAccountSelection = null;
     setAuthToken(data.token);
-    await syncCryptoLockState();
+    await syncCryptoLockState(data.user.id);
     return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 
@@ -827,7 +894,7 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
     }
     if (typeof data.token !== "string") return null;
     setAuthToken(data.token);
-    await syncCryptoLockState();
+    await syncCryptoLockState(data.user.id);
     return {
       user: { ...data.user, permissions: data.permissions ?? [] },
       token: data.token,
@@ -1006,6 +1073,11 @@ async changePassword(currentPassword: string, newPassword: string): Promise<stri
         await secureStore.clearBiometricUnlockKey(userId);
       } catch {
         // A biometric key cleanup failure must not prevent logout.
+      }
+      try {
+        await secureStore.clearDeviceUnlockKey(userId);
+      } catch {
+        // A device key cleanup failure must not prevent logout.
       }
     }
     setAuthToken(null);

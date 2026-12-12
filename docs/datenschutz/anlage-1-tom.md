@@ -33,17 +33,19 @@ Umsetzung im Einzelnen:
   öffentlichem Schlüssel verpackt (Envelope Encryption); der Server lagert
   nur die verpackten DEKs und kann sie nicht öffnen. Der DEK wird
   versioniert; bei Rotation entsteht eine neue Version.
-- **Schlüsselquelle je Anmeldeweg:**
-  - E-Mail + Passwort: zwei getrennte Argon2id-Ableitungen mit
-    verschiedenen, zufälligen, pro Nutzer gespeicherten Salts — eine
-    dient als Login-Nachweis an den Server, eine als
-    Verschlüsselungs-Schlüssel. Das Passwort erreicht den Server nie in
-    einer Form, aus der er den Verschlüsselungs-Schlüssel ableiten könnte
-    (an den Server geht ausschließlich der abgeleitete Login-Proof).
-  - OIDC (Google/Microsoft/Apple/IServ): separater, einmalig gesetzter
-    Entsperr-Code, aus dem der Verschlüsselungs-Schlüssel abgeleitet wird.
-    Der Entsperr-Code wird nur lokal verwendet und nicht an den Server
-    übertragen. Passkey/PRF bleiben als spätere Option offen.
+- **Schlüsselquelle je Anmeldeweg:** Für die Anmeldung per E-Mail und Passwort
+  wird aus dem Passwort mit Argon2id ein Login-Nachweis abgeleitet. Für die
+  Verschlüsselung wird bei allen Anmeldewegen ein separates Geheimnis mit
+  einem anderen Salt verwendet. Bei älteren Konten kann noch das bisherige
+  Passwort oder ein Entsperr-Code den Schlüssel ableiten, bis der private
+  Schlüssel auf ein eigenes Verschlüsselungsgeheimnis umgeschlüsselt wurde.
+  Das Geheimnis und der daraus abgeleitete Schlüssel werden nie an den Server
+  übertragen. Passkey/PRF bleiben als spätere Option offen.
+- **Automatische Entsperrung:** Nach einer erfolgreichen Entsperrung speichert
+  das Gerät den abgeleiteten Schlüssel nur in seiner gerätegebundenen
+  Keychain oder seinem Keystore. Auf einem entsperrten Gerät kann die App
+  damit die Sitzung ohne erneute Eingabe öffnen. Bei Abmeldung wird dieser
+  Eintrag gelöscht. Ein neues Gerät benötigt weiterhin das Geheimnis.
 - **Speicherung:** Der Server speichert ausschließlich: öffentliche
   Schlüssel, mit dem abgeleiteten Schlüssel verschlüsselte private
   Schlüssel, Salts und verpackte DEKs — niemals einen Wert, mit dem er
