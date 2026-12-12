@@ -1,8 +1,8 @@
 # SchulSaniApp Agent Readiness
 
-Status: implemented on `fix/agent-readiness`, rebased onto `main@1687749` (V2 merged). Not deployed.
-Only local tests and curl runs against a local nginx have checked it. No new score is claimed until
-production is rescanned.
+Status: deployed to production on 2026-11-14. Production HTTPS checks passed after deployment.
+The public site is installed at `/opt/schulsani/public-site`; legal pages remain in
+`/opt/schulsani/landing-site`. No new score is claimed until production is rescanned.
 
 ## Baseline
 
@@ -46,8 +46,8 @@ There is no Vercel and no Next.js. The marketing page lives on `demo.schulsaniap
 | Tests | `public-site/test/site.test.mjs` (content), `public-site/test/http.test.mjs` + `public-site/test/local-nginx.mjs` (HTTP against a throwaway nginx) |
 | Gate | `scripts/verify.sh` runs all of these. The HTTP part is skipped with a message when nginx is not installed |
 
-The authenticated app was not changed. Self-hosted school instances (`ops/install/`) are not changed and
-do not get the product homepage.
+The app shell and security headers were also hardened. Self-hosted school installs do not get the product
+homepage, but the standalone legal page responses now carry the security headers as well.
 
 ### Why `/` is now a static page, with a cookie exception
 
@@ -210,28 +210,43 @@ All site responses also carry HSTS, `X-Content-Type-Options: nosniff` and `Refer
 Browser check: the home page renders in light and dark mode and at 375 px. `/login` loads the real app.
 `/` with a `sani-session` cookie loads the app, which runs its usual start redirect.
 
-## Deployment (after review)
+## Production Deployment
 
 Production is the host behind `ssh netcup`. Paths below are the current ones on that host.
 
-1. Copy `public-site/` to `/opt/schulsani/public-site/` and the changed `artifacts/paramedic-app/public/`
-   files into the app. Then run the normal frontend build (see the deploy runbook) so `dist/` gets the new
-   `llms.txt` and `sitemap.xml`.
-2. Render the two snippets into `/etc/nginx/schulsani/`:
+The 2026-11-14 release copied the built site and app export, the five legal pages, and the API build.
+The API was restarted as the `sani-backend` PM2 process only. Its listener is bound to `127.0.0.1:3002`.
+The separate review API was left untouched. The host firewall now defaults to drop and permits only
+the configured SSH, web, mail, and proxy ports in `ops/netcup/schulsani-ingress.nft`; the persistent
+systemd unit is `ops/netcup/schulsani-ingress-firewall.service`.
+
+1. Copy `public-site/` to `/opt/schulsani/public-site/`, `landing-site/` to `/opt/schulsani/landing-site/`,
+   and the changed `artifacts/paramedic-app/` source and public files into the app. Build the web export
+   using its local `.env` values so `dist/` contains the new app shell and discovery files.
+2. Render the snippets into `/etc/nginx/schulsani/`:
    ```bash
-   sed -e 's#<DIST_PATH>#/opt/schulsani/artifacts/paramedic-app/dist#g' -e 's#<LANDING_PATH>#/opt/schulsani/landing-site#g' -e 's#<SITE_PATH>#/opt/schulsani/public-site/out#g' -e 's#<SNIPPET_DIR>#/etc/nginx/schulsani#g' /opt/schulsani/public-site/nginx/canonical-site.conf > /etc/nginx/schulsani/canonical-site.conf
+   sed -e 's#<DIST_PATH>#/opt/schulsani/artifacts/paramedic-app/dist#g' -e 's#<LANDING_PATH>#/opt/schulsani/landing-site#g' -e 's#<SITE_PATH>#/opt/schulsani/public-site/out#g' -e 's#<SITE_SOURCE_PATH>#/opt/schulsani/public-site#g' -e 's#<SNIPPET_DIR>#/etc/nginx/schulsani#g' /opt/schulsani/public-site/nginx/canonical-site.conf > /etc/nginx/schulsani/canonical-site.conf
    ```
    ```bash
    cp /opt/schulsani/public-site/nginx/security-headers.conf /etc/nginx/schulsani/security-headers.conf
    ```
 3. Back up `/etc/nginx/schulsani/locations.conf`. Replace its block
    `location / { try_files $uri $uri/ /index.html; }` with `include /etc/nginx/schulsani/canonical-site.conf;`.
-   Keep everything else, including the host extra `/freischalten/` for the sani-proxy.
-4. `nginx -t`, then `systemctl reload nginx`.
+   Keep everything else, including the host extra `/freischalten/` for the sani-proxy. Include
+   `security-headers.conf` at the main TLS server level, hide the seven upstream security headers in
+   `/api/` with `proxy_hide_header` so nginx emits one canonical copy, and include the security snippet
+   in the PAC location. Standalone legal page locations also need the snippet because their local
+   `add_header` directives override inherited headers.
+4. Run `nginx -t`, then `systemctl reload nginx`.
 5. Run the curl checks from the Verification section against `https://schulsaniapp.com`.
    Rollback: restore the backed-up `locations.conf`, then `nginx -t && systemctl reload nginx`.
 
-Not affected: `demo.schulsaniapp.com` and `review.schulsaniapp.com`, which have their own location files.
+SPF and DMARC are managed at the DNS provider, not by nginx. Production currently publishes SPF for
+the apex and the `send` subdomain. DMARC remains `p=none` with `rua=mailto:info@schulsaniapp.com`;
+the DNS provider account was not available during this deployment. Confirm SPF, DKIM, and DMARC
+alignment and mailbox monitoring before changing it to at least `p=quarantine`.
+
+`demo.schulsaniapp.com` and `review.schulsaniapp.com` were not changed; they have their own location files.
 
 ## Remaining Issues
 

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="560" viewBox="0 0 1600 560">
+  <rect width="1500" height="560" fill="#f3f7f4"/>
+  <text x="52" y="58" fill="#111827" font-family="Arial,sans-serif" font-size="27" font-weight="700">SchulSaniApp · navigation motion directions</text>
+  <text x="52" y="91" fill="#4b5563" font-family="Arial,sans-serif" font-size="16">Three treatments for the same anchor navigation and mobile menu</text>
+  <g transform="translate(52 125)">
+    <rect width="440" height="370" rx="24" fill="#fff" stroke="#d9e3dc"/>
+    <text x="24" y="40" fill="#111827" font-family="Arial,sans-serif" font-size="18" font-weight="700">A · Native, minimal</text>
+    <text x="24" y="67" fill="#4b5563" font-family="Arial,sans-serif" font-size="14">Browser smooth scroll · panel opacity only</text>
+    <rect x="16" y="90" width="408" height="250" rx="15" fill="#f0fdf4"/>
+    <rect x="16" y="90" width="408" height="46" rx="15" fill="#fff" stroke="#e5e7eb"/>
+    <rect x="16" y="122" width="408" height="14" fill="#fff"/>
+    <rect x="40" y="105" width="21" height="21" rx="5" fill="#22c55e"/>
+    <path d="M49 109h4v13h-4zm-4.5 4.5h13v4h-13z" fill="#fff"/>
+    <rect x="364" y="99" width="42" height="32" rx="9" fill="#fff" stroke="#e5e7eb"/>
+    <path d="M376 109h18m-18 6h18m-18 6h18" stroke="#111827" stroke-width="2"/>
+    <rect x="16" y="136" width="408" height="143" fill="#fff" stroke="#e5e7eb"/>
+    <text x="42" y="171" fill="#4b5563" font-family="Arial,sans-serif" font-size="16">Funktionen</text><text x="42" y="211" fill="#4b5563" font-family="Arial,sans-serif" font-size="16">Ablauf</text><text x="42" y="251" fill="#4b5563" font-family="Arial,sans-serif" font-size="16">Datenschutz</text>
+    <text x="24" y="364" fill="#6b7280" font-family="Arial,sans-serif" font-size="14">Clear and quiet, but a little flat.</text>
+  </g>
+  <g transform="translate(530 125)">
+    <rect width="440" height="370" rx="24" fill="#fff" stroke="#22c55e" stroke-width="2"/>
+    <text x="24" y="40" fill="#111827" font-family="Arial,sans-serif" font-size="18" font-weight="700">B · Anchored, measured</text>
+    <text x="24" y="67" fill="#4b5563" font-family="Arial,sans-serif" font-size="14">Longer section glide · menu unfolds from button</text>
+    <rect x="16" y="90" width="408" height="250" rx="15" fill="#f0fdf4"/>
+    <rect x="16" y="90" width="408" height="46" rx="15" fill="#fff" stroke="#e5e7eb"/>
+    <rect x="16" y="122" width="408" height="14" fill="#fff"/>
+    <rect x="40" y="105" width="21" height="21" rx="5" fill="#22c55e"/>
+    <path d="M49 109h4v13h-4zm-4.5 4.5h13v4h-13z" fill="#fff"/>
+    <rect x="364" y="99" width="42" height="32" rx="9" fill="#fff" stroke="#e5e7eb"/>
+    <path d="M376 109h18m-18 6h18m-18 6h18" stroke="#111827" stroke-width="2"/>
+    <rect x="16" y="136" width="408" height="143" fill="#fff" stroke="#e5e7eb"/>
+    <text x="42" y="171" fill="#4b5563" font-family="Arial,sans-serif" font-size="16">Funktionen</text><text x="42" y="211" fill="#4b5563" font-family="Arial,sans-serif" font-size="16">Ablauf</text><rect x="27" y="224" width="370" height="38" rx="12" fill="#f3f4f6"/><text x="42" y="250" fill="#111827" font-family="Arial,sans-serif" font-size="16" font-weight="600">Datenschutz</text>
+    <circle cx="385" cy="115" r="31" fill="#22c55e" opacity=".12"/>
+    <path d="M375 113q10-7 20 0M375 119q10-7 20 0M375 125q10-7 20 0" fill="none" stroke="#15803d" stroke-width="2"/>
+    <text x="24" y="364" fill="#14532d" font-family="Arial,sans-serif" font-size="14" font-weight="700">Chosen · calm, clear, works for touch and pointer.</text>
+  </g>
+  <g transform="translate(1008 125)">
+    <rect width="440" height="370" rx="24" fill="#fff" stroke="#d9e3dc"/>
+    <text x="24" y="40" fill="#111827" font-family="Arial,sans-serif" font-size="18" font-weight="700">C · Full-screen takeover</text>
+    <text x="24" y="67" fill="#4b5563" font-family="Arial,sans-serif" font-size="14">Oversized menu sheet · strong page transition</text>
+    <rect x="16" y="90" width="408" height="250" rx="15" fill="#f0fdf4"/>
+    <rect x="16" y="90" width="408" height="46" rx="15" fill="#fff" stroke="#e5e7eb"/>
+    <rect x="16" y="122" width="408" height="14" fill="#fff"/>
+    <rect x="40" y="105" width="21" height="21" rx="5" fill="#22c55e"/>
+    <path d="M49 109h4v13h-4zm-4.5 4.5h13v4h-13z" fill="#fff"/>
+    <rect x="16" y="136" width="408" height="204" fill="#0b0f0c"/>
+    <text x="48" y="187" fill="#fff" font-family="Arial,sans-serif" font-size="19">Funktionen</text><text x="48" y="230" fill="#fff" font-family="Arial,sans-serif" font-size="19">Ablauf</text><text x="48" y="273" fill="#fff" font-family="Arial,sans-serif" font-size="19">Datenschutz</text><rect x="35" y="150" width="370" height="52" rx="14" fill="#fff" opacity=".09"/>
+    <text x="24" y="364" fill="#6b7280" font-family="Arial,sans-serif" font-size="14">Confident, but too disruptive for this page.</text>
+  </g>
+</svg>
