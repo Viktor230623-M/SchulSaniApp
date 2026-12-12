@@ -204,7 +204,7 @@ function RootLayoutNav() {
         <Stack.Screen name="admin/members" options={{ headerShown: false }} />
         <Stack.Screen name="admin/report-settings" options={{ headerShown: false }} />
         <Stack.Screen name="privacy-request" options={{ headerShown: false }} />
-        <Stack.Screen name="settings" options={{ headerShown: false }} />
+        <Stack.Screen name="settings" options={{ headerShown: false, animation: "fade" }} />
         <Stack.Screen name="konto-loeschen" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={needsPasswordChange}>
