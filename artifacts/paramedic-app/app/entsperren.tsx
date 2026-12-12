@@ -1,11 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import * as LocalAuthentication from "expo-local-authentication";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -21,10 +19,7 @@ import { useTopPad } from "@/hooks/useTopPad";
 import { APP_NAME } from "@/constants/appConfig";
 import { t } from "@/constants/i18n";
 import { getTheme, istDunklesThema, withAlpha } from "@/constants/theme";
-import ApiService, { changeCryptoSecret, ensureCryptoUnlocked } from "@/services/ApiService";
-import * as secureStore from "@/services/crypto/secureStore";
-import * as keyManager from "@/services/crypto/keyManager";
-import { toBase64 } from "@/services/crypto/encoding";
+import ApiService, { changeCryptoSecret, ensureCryptoUnlocked, rememberBiometricCryptoUnlock } from "@/services/ApiService";
 import { useAppStore } from "@/store/useAppStore";
 import { HOME_ROUTE } from "@/constants/routes";
 import { WrongEncryptionSecretError } from "@/services/crypto/rewrapPrivateKey";
@@ -87,12 +82,9 @@ export default function EntsperrenScreen() {
       if (keyStatus === "legacy" || changeMode) await changeCryptoSecret(secret, newSecret);
       else if (keyStatus === "absent") await ensureCryptoUnlocked(newSecret);
       else await ensureCryptoUnlocked(secret);
-      if (userId && Platform.OS !== "web") {
+      if (userId) {
         try {
-          if (await LocalAuthentication.hasHardwareAsync() && await LocalAuthentication.isEnrolledAsync()) {
-            const kek = keyManager.getKek();
-            if (kek) await secureStore.writeBiometricUnlockKey(userId, toBase64(kek), t("crypto.biometricPrompt", lang));
-          }
+          await rememberBiometricCryptoUnlock(userId, t("crypto.biometricPrompt", lang));
         } catch {
           // A biometric enrollment failure must not discard the unlocked session.
         }
