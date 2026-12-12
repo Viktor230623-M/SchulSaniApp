@@ -612,7 +612,9 @@ router.post("/login", authLimiter, async (req, res) => {
       res.status(403).json({ error: "Dein Account wartet auf Freischaltung durch einen Administrator." });
       return;
     }
-    if (!user.emailVerifiedAt) {
+    // Manually approved local accounts without a mailbox use their username.
+    // A supplied email still requires proof that the user controls it.
+    if (user.email && !user.emailVerifiedAt) {
       res.status(403).json({ error: "Bitte bestaetige zuerst deine E-Mail-Adresse.", code: "EMAIL_NOT_VERIFIED" });
       return;
     }

@@ -36,6 +36,8 @@ import { parseCryptoKeyStatusResponse, resolveCryptoLockedState } from "./crypto
 import { clearIncidentDraftsForUser } from "./incidentDraftStore";
 import { fromBase64, toBase64 } from "./crypto/encoding";
 import { loadSodium } from "./crypto/sodium";
+import * as LocalAuthentication from "expo-local-authentication";
+import { Platform } from "react-native";
 import { APP_ORIGIN } from "@/constants/routes";
 import { parseSessionRestoreResponse } from "./sessionRestoreResponse";
 import {
@@ -424,8 +426,8 @@ async function fetchAuthParamsForCurrentUser(): Promise<string | null> {
  * der private Schluessel mit dem abgeleiteten KEK verschluesselt und auf dem
  * Server hinterlegt. Der KEK bleibt im Speicher dieser Sitzung.
  */
-export async function ensureCryptoUnlocked(secret: string): Promise<void> {
-  const userId = await currentUserId();
+export async function ensureCryptoUnlocked(secret: string, accountUserId?: string): Promise<void> {
+  const userId = accountUserId ?? await currentUserId();
   // Nur ein Netzfehler darf die Keychain-Ablage einspringen lassen. Ein
   // HTTP-Fehler (401) hat schon das Logout ausgeloest und ist kein Fall fuer
   // den Offline-Pfad. Die Ablage ist ein Notpfad: Wurde das Schluesselpaar
@@ -513,6 +515,14 @@ export async function ensureCryptoUnlocked(secret: string): Promise<void> {
   await secureStore.writeKeyMaterial(userId, { publicKey: toBase64(kp.publicKey), encryptedPrivateKey, saltEnc });
   clearDekCache();
   await setStoreCryptoLocked(false);
+}
+
+/** Saves the active KEK for a biometric unlock on the next app start. */
+export async function rememberBiometricCryptoUnlock(userId: string, prompt: string): Promise<void> {
+  if (Platform.OS === "web") return;
+  if (!(await LocalAuthentication.hasHardwareAsync()) || !(await LocalAuthentication.isEnrolledAsync())) return;
+  const kek = keyManager.getKek();
+  if (kek) await secureStore.writeBiometricUnlockKey(userId, toBase64(kek), prompt);
 }
 
 /** Rewraps this account's existing private key with its separately chosen encryption secret. */
@@ -636,9 +646,9 @@ const ApiService = {
 
   /**
    * Lokale Anmeldung: Das Passwort verlaesst das Geraet nie. Aus ihm werden
-   * lokal zwei unabhaengige Argon2id-Keys abgeleitet (Login-Proof an den
-   * Server, Verschuesselungs-Key auf dem Geraet), danach wird das eigene
-   * Schluesselpaar entsperrt bzw. beim ersten Login eingerichtet.
+   * lokal den Argon2id-Login-Proof abgeleitet. Ein altes, mit demselben
+   * Passwort geschuetztes Schluesselpaar wird automatisch entsperrt.
+   * Sonst bleibt der Wiederherstellungsbildschirm erreichbar.
    */
   async loginLocal(providerKey: string, username: string, password: string, schoolId?: string): Promise<{ user: User; token: string } | AccountSelectionChallenge> {
     const params = await fetchAuthParams(providerKey, username, schoolId);
@@ -659,6 +669,28 @@ const ApiService = {
     if (typeof data.token !== "string") throw new Error("Anmeldung fehlgeschlagen");
     setAuthToken(data.token);
     await syncCryptoLockState(data.user.id);
+    // Only legacy password protected keys should try the sign in password.
+    // Explicitly configured separate secrets must not pay for another Argon2 derivation.
+    const keyStatus = params.hasKeypair && !keyManager.isUnlocked()
+      ? await ApiService.getMyCryptoKey().catch(() => null)
+      : null;
+    if (keyStatus?.hasKeypair && keyStatus.cryptoSecretConfigured === false) {
+      try {
+        await ensureCryptoUnlocked(password, data.user.id);
+      } catch {
+        // A legacy key may still use another secret; recovery remains available.
+      }
+      if (keyManager.isUnlocked()) {
+        const { useAppStore } = await import("@/store/useAppStore");
+        const { t } = await import("@/constants/i18n");
+        const prompt = t("crypto.biometricPrompt", useAppStore.getState().language);
+        try {
+          await rememberBiometricCryptoUnlock(data.user.id, prompt);
+        } catch {
+          // Biometric enrollment failure must not discard the unlocked session.
+        }
+      }
+    }
     return { user: { ...data.user, permissions: data.permissions ?? [] }, token: data.token };
   },
 

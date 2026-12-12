@@ -60,17 +60,19 @@ describe.skipIf(!DB_URL)("Bearer-Widerruf bei Logout", () => {
     }
   });
 
-  async function createLocalUser(overrides: Partial<{ mustChangePassword: boolean }> = {}) {
+  async function createLocalUser(overrides: Partial<{ mustChangePassword: boolean; emailLess: boolean; unverified: boolean }> = {}) {
     emailCounter.n += 1;
     const id = `s3-bearer-${Date.now()}-${emailCounter.n}`;
+    const identifier = `${id}@vitest.beispiel.invalid`;
     const proof = `proof-wert-${id}-hinreichend-lang`;
     const jetzt = new Date();
     await db.insert(dbMod.usersTable).values({
       id,
       authProvider: "local",
-      externalSubject: `${id}@vitest.beispiel.invalid`,
-      email: `${id}@vitest.beispiel.invalid`,
-      emailVerifiedAt: jetzt,
+      externalSubject: identifier,
+      email: overrides.emailLess ? null : identifier,
+      emailVerifiedAt: overrides.emailLess || overrides.unverified ? null : jetzt,
+      username: overrides.emailLess ? identifier : null,
       passwordHash: hashLoginProof(proof),
       loginSalt: "salt-fuer-diesen-nutzer",
       passwordVersion: 0,
@@ -83,7 +85,7 @@ describe.skipIf(!DB_URL)("Bearer-Widerruf bei Logout", () => {
       updatedAt: jetzt,
     });
     createdUserIds.push(id);
-    return { id, email: `${id}@vitest.beispiel.invalid`, proof };
+    return { id, email: identifier, proof };
   }
 
   async function login(email: string, proof: string) {
@@ -91,6 +93,19 @@ describe.skipIf(!DB_URL)("Bearer-Widerruf bei Logout", () => {
     expect(res.status).toBe(200);
     return res;
   }
+
+  it("allows an approved username only account without a mailbox", async () => {
+    const user = await createLocalUser({ emailLess: true });
+    const res = await login(user.email, user.proof);
+    expect(res.body.user.email).toBeNull();
+  });
+
+  it("still requires verification when an email address is stored", async () => {
+    const user = await createLocalUser({ unverified: true });
+    const res = await request(app).post("/api/auth/login").send({ providerKey: "local", username: user.email, proof: user.proof });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("EMAIL_NOT_VERIFIED");
+  });
 
   function decode(token: string): { sid?: string; userId: string } {
     return jwt.verify(token, "test-secret-12345678901234567890123456789012") as { sid?: string; userId: string };
