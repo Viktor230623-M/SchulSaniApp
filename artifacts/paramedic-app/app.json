@@ -14,7 +14,8 @@
     },
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "20",
+      "deploymentTarget": "26.0",
+      "buildNumber": "40",
       "entitlements": {
         "aps-environment": "development"
       },
