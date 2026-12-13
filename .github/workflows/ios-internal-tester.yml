@@ -1,0 +1,49 @@
+name: Invite internal iOS tester
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: Tester email
+        required: true
+        type: string
+      first_name:
+        description: First name
+        required: true
+        type: string
+      last_name:
+        description: Last name
+        required: true
+        type: string
+
+jobs:
+  invite:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/artifacts/paramedic-app/fastlane/Gemfile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ruby/setup-ruby@824c0e29fdfc7d689c191c27acc969d2d04b7dd8 # v1
+        with:
+          ruby-version: "3.3.12"
+          bundler-cache: true
+      - name: Decode App Store Connect key
+        env:
+          ASC_API_KEY_B64: ${{ secrets.ASC_API_KEY_B64 }}
+        run: |
+          umask 077
+          printf '%s' "$ASC_API_KEY_B64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+      - name: Invite tester
+        env:
+          TESTER_EMAIL: ${{ inputs.email }}
+          TESTER_FIRST_NAME: ${{ inputs.first_name }}
+          TESTER_LAST_NAME: ${{ inputs.last_name }}
+          APP_STORE_CONNECT_API_KEY_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_KEY_FILEPATH: ${{ runner.temp }}/AuthKey.p8
+        run: bundle exec ruby scripts/asc_internal_tester.rb
+      - name: Remove App Store Connect key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
