@@ -45,6 +45,10 @@ def delete(path, token, body)
   request("Delete", path, token, body)
 end
 
+def patch(path, token, body)
+  request("Patch", path, token, body)
+end
+
 app = get("/v1/apps?filter[bundleId]=com.schulsaniapp.app&limit=2", token).fetch("data").first
 raise "SchulSaniApp app was not found" unless app
 app_id = app.fetch("id")
@@ -60,6 +64,7 @@ group_id = group.fetch("id")
 
 builds = get("/v1/builds?filter[app]=#{app_id}&filter[version]=#{build_number}&limit=10", token).fetch("data")
 raise "Build #{build_number} was not found in App Store Connect" if builds.empty?
+raise "Build #{build_number} is not ready for testing" unless builds.first.dig("attributes", "processingState") == "VALID" && !builds.first.dig("attributes", "expired")
 build_id = builds.first.fetch("id")
 group_builds = get("/v1/betaGroups/#{group_id}/relationships/builds?limit=200", token).fetch("data")
 unless group_builds.any? { |item| item.fetch("id") == build_id }
@@ -78,6 +83,13 @@ unless remove_build_number.empty?
       data: assigned_old_builds.map { |item| { type: "builds", id: item.fetch("id") } }
     })
     puts "Removed build #{remove_build_number} from the internal TestFlight group."
+  end
+  old_builds.each do |old_build|
+    next if old_build.dig("attributes", "expired")
+    patch("/v1/builds/#{old_build.fetch('id')}", token, {
+      data: { type: "builds", id: old_build.fetch("id"), attributes: { expired: true } }
+    })
+    puts "Expired build #{remove_build_number}."
   end
 end
 
