@@ -15,6 +15,19 @@ on:
         description: Last name
         required: true
         type: string
+      build_number:
+        description: Build number to make available
+        required: true
+        type: string
+      remove_build_number:
+        description: Previous build number to remove from the internal group
+        required: false
+        type: string
+      allow_team_invite:
+        description: Send a new App Store Connect team invitation if needed
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   invite:
@@ -40,6 +53,9 @@ jobs:
           TESTER_EMAIL: ${{ inputs.email }}
           TESTER_FIRST_NAME: ${{ inputs.first_name }}
           TESTER_LAST_NAME: ${{ inputs.last_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          REMOVE_BUILD_NUMBER: ${{ inputs.remove_build_number }}
+          ALLOW_TEAM_INVITE: ${{ inputs.allow_team_invite }}
           APP_STORE_CONNECT_API_KEY_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_KEY_FILEPATH: ${{ runner.temp }}/AuthKey.p8

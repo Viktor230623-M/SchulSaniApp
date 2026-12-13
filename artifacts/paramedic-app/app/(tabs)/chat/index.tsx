@@ -99,15 +99,7 @@ export default function ChatIndexScreen() {
               dark={dark}
               actions={<ChatPrimaryAction label={tr("newConversation")} icon="add" onPress={openPrivate} theme={theme} />}
             />
-            {canManage ? <ChatPrimaryAction label={tr("create")} icon="people" onPress={openCreate} theme={theme} outlined /> : null}
-            <ChatSurface style={styles.retentionNotice} theme={theme}>
-              <View style={styles.noticeRow}>
-                <View style={[styles.noticeIcon, { backgroundColor: theme.tintLight }]}>
-                  <Ionicons name="lock-closed-outline" size={16} color={theme.action} />
-                </View>
-                <Text style={[styles.noticeText, { color: theme.textSecondary }]}>{tr("retentionNotice")}</Text>
-              </View>
-            </ChatSurface>
+            {canManage && groups.length > 0 ? <ChatPrimaryAction label={tr("create")} icon="people" onPress={openCreate} theme={theme} outlined /> : null}
             {groups.length > 0 ? <View style={[styles.searchWrap, { backgroundColor: theme.inputBackground, borderColor: theme.inputBorder }]}>
               <Ionicons accessible={false} name="search" size={19} color={theme.textTertiary} />
               <TextInput
@@ -121,11 +113,11 @@ export default function ChatIndexScreen() {
                 style={[styles.searchInput, { color: theme.text }]}
               />
             </View> : null}
-            <View style={styles.filters} accessibilityRole="tablist">
+            {groups.length > 0 ? <View style={styles.filters} accessibilityRole="tablist">
               {(["all", "unread", "direct", "groups"] as const).map((value) => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: filter === value }} onPress={() => setFilter(value)} style={[styles.filter, { backgroundColor: filter === value ? theme.tintLight : theme.card, borderColor: theme.cardBorder }]}>
                 <Text style={[styles.filterText, { color: filter === value ? theme.action : theme.textSecondary }]}>{tr(`filter_${value}`)}</Text>
               </Pressable>)}
-            </View>
+            </View> : null}
             {loading ? <View style={styles.loadingRow}><ActivityIndicator accessibilityLabel={tr("loading")} color={theme.action} /></View> : null}
             {failed ? <ChatError message={tr("error")} theme={theme} onRetry={() => { void loadGroups(); }} retryLabel={tr("retryLoad")} /> : null}
             {!loading && !failed && (query.trim() || filter !== "all") && visibleGroups.length === 0 ? <View style={styles.emptySearch}>
@@ -200,10 +192,6 @@ const styles = StyleSheet.create({
   headerContent: { width: "100%", alignSelf: "center", gap: 14, marginBottom: 2 },
   nativeHeaderActions: { flexDirection: "row", alignItems: "center", gap: 4 },
   subtitle: { fontSize: 14, lineHeight: 20 },
-  retentionNotice: { width: "100%", maxWidth: 920, alignSelf: "stretch", borderRadius: 20, padding: 12 },
-  noticeRow: { width: "100%", alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 10 },
-  noticeIcon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-  noticeText: { flex: 1, flexShrink: 1, minWidth: 0, fontSize: 13, lineHeight: 19 },
   filters: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingVertical: 2 },
   filter: { minHeight: 38, borderWidth: StyleSheet.hairlineWidth, borderRadius: 20, paddingHorizontal: 14, justifyContent: "center" },
   filterText: { fontSize: 13, lineHeight: 18, fontWeight: "600" },

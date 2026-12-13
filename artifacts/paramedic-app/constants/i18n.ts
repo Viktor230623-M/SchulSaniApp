@@ -33,7 +33,6 @@ const translations = {
     chat: {
       title: "Teamchat",
       intro: "Nachrichten sind Ende zu Ende verschlüsselt. Der Server kann sie nicht lesen.",
-      retentionNotice: "Geplante Aufbewahrung: unbegrenzt. Externe Prüfung zum Datenschutz offen; keine rechtliche Freigabe.",
       search: "Gruppen suchen",
       noSearchResults: "Keine Gruppen gefunden.",
       newConversation: "Neuer Chat",
@@ -61,7 +60,7 @@ const translations = {
       retrySend: "Erneut senden",
       emptyTitle: "Noch keiner Chatgruppe zugeordnet",
       empty: "Du bist noch keiner Chatgruppe zugeordnet. Bitte die Gruppenleitung, dich hinzuzufügen.",
-      emptyManager: "Erstelle oben eine Gruppe oder bitte die Gruppenleitung, dich hinzuzufügen.",
+      emptyManager: "Erstelle eine Gruppe oder bitte die Gruppenleitung, dich hinzuzufügen.",
       settings: "Einstellungen",
       groupDetails: "Gruppeninfos",
       encryptionSection: "Verschlüsselung",
@@ -1293,7 +1292,6 @@ const translations = {
     chat: {
       title: "Team chat",
       intro: "Messages are end to end encrypted. The server cannot read them.",
-      retentionNotice: "Planned retention: indefinitely. External privacy review pending; not legal approval.",
       search: "Search groups",
       noSearchResults: "No groups found.",
       newConversation: "New chat",
@@ -1321,7 +1319,7 @@ const translations = {
       retrySend: "Retry send",
       emptyTitle: "No chat group yet",
       empty: "You are not in a chat group yet. Ask a group manager to add you.",
-      emptyManager: "Create a group above or ask a group manager to add you.",
+      emptyManager: "Create a group or ask a group manager to add you.",
       settings: "Settings",
       groupDetails: "Group info",
       encryptionSection: "Encryption",
