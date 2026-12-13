@@ -92,7 +92,7 @@ platform :ios do
       skip_waiting_for_build_processing: false,
       uses_non_exempt_encryption: false,
       distribute_external: false,
-      groups: ["IT Internal Test"]
+      groups: ["Internal Test"]
     )
   end
 end
