@@ -5,6 +5,11 @@ require "jwt"
 
 EMAIL = ENV.fetch("TESTER_EMAIL").strip.downcase
 raise "A valid tester email is required" unless EMAIL.match?(/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/)
+build_number = ENV.fetch("BUILD_NUMBER")
+remove_build_number = ENV.fetch("REMOVE_BUILD_NUMBER", "").strip
+raise "A numeric build number is required" unless build_number.match?(/\A\d+\z/)
+raise "The old build number must be numeric" unless remove_build_number.empty? || remove_build_number.match?(/\A\d+\z/)
+raise "The old and new build numbers must differ" if remove_build_number == build_number
 
 key = OpenSSL::PKey.read(File.read(ENV.fetch("APP_STORE_CONNECT_API_KEY_KEY_FILEPATH")))
 token = JWT.encode(
@@ -36,6 +41,10 @@ def post(path, token, body)
   request("Post", path, token, body)
 end
 
+def delete(path, token, body)
+  request("Delete", path, token, body)
+end
+
 app = get("/v1/apps?filter[bundleId]=com.schulsaniapp.app&limit=2", token).fetch("data").first
 raise "SchulSaniApp app was not found" unless app
 app_id = app.fetch("id")
@@ -49,15 +58,27 @@ unless group
 end
 group_id = group.fetch("id")
 
-builds = get("/v1/builds?filter[app]=#{app_id}&filter[version]=40&limit=10", token).fetch("data")
-raise "Build 40 was not found in App Store Connect" if builds.empty?
+builds = get("/v1/builds?filter[app]=#{app_id}&filter[version]=#{build_number}&limit=10", token).fetch("data")
+raise "Build #{build_number} was not found in App Store Connect" if builds.empty?
 build_id = builds.first.fetch("id")
 group_builds = get("/v1/betaGroups/#{group_id}/relationships/builds?limit=200", token).fetch("data")
 unless group_builds.any? { |item| item.fetch("id") == build_id }
   post("/v1/betaGroups/#{group_id}/relationships/builds", token, {
     data: [{ type: "builds", id: build_id }]
   })
-  puts "Added build 40 to the internal TestFlight group."
+  puts "Added build #{build_number} to the internal TestFlight group."
+end
+
+unless remove_build_number.empty?
+  old_builds = get("/v1/builds?filter[app]=#{app_id}&filter[version]=#{remove_build_number}&limit=10", token).fetch("data")
+  old_build_ids = old_builds.map { |item| item.fetch("id") }
+  assigned_old_builds = group_builds.select { |item| old_build_ids.include?(item.fetch("id")) }
+  unless assigned_old_builds.empty?
+    delete("/v1/betaGroups/#{group_id}/relationships/builds", token, {
+      data: assigned_old_builds.map { |item| { type: "builds", id: item.fetch("id") } }
+    })
+    puts "Removed build #{remove_build_number} from the internal TestFlight group."
+  end
 end
 
 users = get("/v1/users?filter[username]=#{URI.encode_www_form_component(EMAIL)}&limit=2", token).fetch("data")
@@ -67,6 +88,7 @@ if users.empty?
     puts "App Store Connect team invitation is already pending. The tester must accept it before joining the internal group."
     exit
   end
+  raise "Tester is not an App Store Connect user and no invitation is pending" unless ENV["ALLOW_TEAM_INVITE"] == "true"
 
   post("/v1/userInvitations", token, {
     data: {
@@ -97,7 +119,7 @@ if testers.empty?
       relationships: { betaGroups: { data: [{ type: "betaGroups", id: group_id }] } }
     }
   })
-  puts "Added the App Store Connect user to the internal TestFlight group for build 40."
+  puts "Added the App Store Connect user to the internal TestFlight group for build #{build_number}."
 else
   tester_id = testers.first.fetch("id")
   memberships = get("/v1/betaTesters/#{tester_id}/betaGroups?limit=200", token).fetch("data")
@@ -107,6 +129,6 @@ else
     post("/v1/betaGroups/#{group_id}/relationships/betaTesters", token, {
       data: [{ type: "betaTesters", id: tester_id }]
     })
-    puts "Added the existing tester to the internal TestFlight group for build 40."
+    puts "Added the existing tester to the internal TestFlight group for build #{build_number}."
   end
 end
