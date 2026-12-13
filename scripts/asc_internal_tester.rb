@@ -39,10 +39,14 @@ end
 app = get("/v1/apps?filter[bundleId]=com.schulsaniapp.app&limit=2", token).fetch("data").first
 raise "SchulSaniApp app was not found" unless app
 app_id = app.fetch("id")
-group = get("/v1/apps/#{app_id}/betaGroups?limit=200", token).fetch("data").find do |item|
+groups = get("/v1/apps/#{app_id}/betaGroups?limit=200", token).fetch("data")
+group = groups.find do |item|
   item.dig("attributes", "name") == "IT Internal Test" && item.dig("attributes", "isInternalGroup")
 end
-raise "Internal TestFlight group was not found" unless group
+unless group
+  available = groups.map { |item| "#{item.dig('attributes', 'name')} (internal: #{item.dig('attributes', 'isInternalGroup')})" }
+  raise "IT Internal Test group was not found. Available groups: #{available.join(', ')}"
+end
 group_id = group.fetch("id")
 
 builds = get("/v1/builds?filter[app]=#{app_id}&filter[version]=40&limit=10", token).fetch("data")
