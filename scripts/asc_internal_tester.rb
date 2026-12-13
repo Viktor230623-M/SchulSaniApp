@@ -25,7 +25,7 @@ def request(method, path, token, body = nil)
     errors = JSON.parse(response.body).fetch("errors", []).map { |e| "#{e['code']}: #{e['title']}" }.join(", ") rescue ""
     raise "App Store Connect #{method} #{uri.path} returned #{response.code} #{errors}"
   end
-  JSON.parse(response.body)
+  response.body.to_s.empty? ? {} : JSON.parse(response.body)
 end
 
 def get(path, token)
@@ -41,16 +41,24 @@ raise "SchulSaniApp app was not found" unless app
 app_id = app.fetch("id")
 groups = get("/v1/apps/#{app_id}/betaGroups?limit=200", token).fetch("data")
 group = groups.find do |item|
-  item.dig("attributes", "name") == "IT Internal Test" && item.dig("attributes", "isInternalGroup")
+  item.dig("attributes", "name") == "Internal Test" && item.dig("attributes", "isInternalGroup")
 end
 unless group
   available = groups.map { |item| "#{item.dig('attributes', 'name')} (internal: #{item.dig('attributes', 'isInternalGroup')})" }
-  raise "IT Internal Test group was not found. Available groups: #{available.join(', ')}"
+  raise "Internal Test group was not found. Available groups: #{available.join(', ')}"
 end
 group_id = group.fetch("id")
 
 builds = get("/v1/builds?filter[app]=#{app_id}&filter[version]=40&limit=10", token).fetch("data")
 raise "Build 40 was not found in App Store Connect" if builds.empty?
+build_id = builds.first.fetch("id")
+group_builds = get("/v1/betaGroups/#{group_id}/relationships/builds?limit=200", token).fetch("data")
+unless group_builds.any? { |item| item.fetch("id") == build_id }
+  post("/v1/betaGroups/#{group_id}/relationships/builds", token, {
+    data: [{ type: "builds", id: build_id }]
+  })
+  puts "Added build 40 to the internal TestFlight group."
+end
 
 users = get("/v1/users?filter[username]=#{URI.encode_www_form_component(EMAIL)}&limit=2", token).fetch("data")
 if users.empty?
